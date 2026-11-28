@@ -461,13 +461,13 @@ function sugerencias(q){
     {r:/^(1|surt|invent|pedir|provee|compra)/,e:'🚚',t:'Abrir Inventario',s:'Pedidos a proveedores',act:'surtido'},
     {r:/^(2|taller|client|canasta|tienda online)/,e:'🧺',t:'Abrir La Feria',s:'Lo que ven los clientes',act:'canasta'},
     {r:/^(3|pos|caja|vend|cobr|factur)/,e:'🧾',t:'Abrir ARAMO POS',s:'Ventas y caja del mostrador',act:'pos'},
-    {r:/^(m$|mostr|pedidos|encarg|recib)/,e:'🛎️',t:'Abrir Pedidos y Caja',s:'Recibir, alistar, cobrar y entregar',act:'mostrador'},
+    {r:/^(m$|mostr|pedidos|encarg|recib)/,e:'🧾',t:'Pedidos está en el ARAMO POS',s:'Abrí el POS de la tienda: ahí se reciben, pesan y cobran',act:'pos'},
     {r:/^(prec|vitrin|product)/,e:'🏷️',t:'Precios y productos',s:'Cambiar precio, unidad o nombre',act:'vitrina'},
     {r:/^(recet)/,e:'📖',t:'Recetario',s:'Recetas de La Feria',act:'recetario'},
     {r:/^(ajust|sinpe|horari|whats)/,e:'⚙️',t:'Pagos y horarios',s:'SINPE, WhatsApp de cada tienda, horarios',act:'ajustes'},
     {r:/^(cierre|hoy|cobrad)/,e:'🧾',t:'Caja de hoy',s:'Cobros del día por método',act:'caja'},
   ];
-  if(!q)return[{e:'🚚',t:'1 · Inventario',s:'Pedidos a proveedores',act:'surtido'},{e:'🧺',t:'2 · La Feria',s:'Lo que ven los clientes',act:'canasta'},{e:'🧾',t:'3 · ARAMO POS',s:'Ventas y caja',act:'pos'},{e:'🛎️',t:'M · Pedidos',s:'Pedidos de clientes',act:'mostrador'}];
+  if(!q)return[{e:'🚚',t:'1 · Inventario',s:'Pedidos a proveedores',act:'surtido'},{e:'🧺',t:'2 · La Feria',s:'Lo que ven los clientes',act:'canasta'},{e:'🧾',t:'3 · ARAMO POS',s:'Ventas, caja y pedidos de clientes',act:'pos'}];
   P.forEach(x=>{if(x.r.test(q))L.push(x);});
   // pedidos por código o por nombre del cliente
   N.lista().filter(o=>!o.archivado&&(nrm(o.ref).replace('-','').includes(q.replace('-',''))||nrm(o.cliente?.nombre).includes(q))).slice(0,4)
@@ -594,7 +594,16 @@ async function reiniciarApp(el){
 }
 
 // ══════════════ Mostrador ══════════════
+// Pedidos vive SOLO dentro del ARAMO POS (dueño, 2026-11-28). Fuera del POS (el menú, un aviso, un enlace)
+// se va al POS de la tienda con Pedidos abierto (pos-pedidos.js lee #pedidos[=id]).
+function irAPedidosPOS(id){
+  const k=localK(),cel=!esCompu(),u=(cel?'pos/cobrar.html':'pos/index.html')+'?suc='+encodeURIComponent(k)+'#pedidos'+(id?'='+encodeURIComponent(id):'');
+  toast('🧾 Pedidos está dentro del ARAMO POS · abriendo…');
+  if(!cel){const w=window.open(u,'aramo-pos-'+k);if(w)return;}
+  location.href=u;
+}
 function abrirMostrador(id){
+  if(!MODO_POS){irAPedidosPOS(id);return;}
   $('mostrador').classList.add('open');document.body.classList.add('pu-lock');
   pintarMostrador();autoPrecios();pantallaEncendida();
   if(id)abrirEncargo(id);
@@ -602,6 +611,7 @@ function abrirMostrador(id){
 // Desde afuera del Mostrador (portada, notificación, link de WhatsApp) el pedido NO se abre solo:
 // queda marcado en su lista y se abre cuando lo tocás.
 function mostrarEnLista(id){
+  if(!MODO_POS){irAPedidosPOS(id);return;}
   const o=id&&N.get(id);
   // Si estabas pesando, cobrando o viendo otro pedido, esa ventana se queda tal cual.
   const ocupado=$('mostrador').classList.contains('open')&&$('moSheet').classList.contains('open')&&M.abierto!==id;
@@ -1711,7 +1721,7 @@ const ACT={
     pintarMostrador();pintarPuerta();document.title='ARAMO';
     toast(`🔄 ${zona} reiniciado · ${n} pedido${n===1?'':'s'} borrado${n===1?'':'s'}`);
   },
-  abrir(el){if(!$('mostrador').classList.contains('open')){cerrarPuerta();abrirMostrador();}abrirEncargo(el.dataset.id);},
+  abrir(el){if(!MODO_POS){irAPedidosPOS(el.dataset.id);return;}if(!$('mostrador').classList.contains('open')){cerrarPuerta();abrirMostrador();}abrirEncargo(el.dataset.id);},
   cerrar(){cerrarHoja();},
   prueba(){pedidoPrueba();},
   caja(){M.vista='caja';pintarCajaHoy();},
@@ -2053,7 +2063,7 @@ document.addEventListener('keydown',e=>{
   // Teclas rápidas en la pantalla principal: 1 Surtido · 2 Taller · 3 POS · M Mostrador · / buscar
   if(!$('puerta')?.classList.contains('open')||$('moSheet')?.classList.contains('open'))return;
   if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches?.('input,textarea,select'))return;
-  const mapa={'1':'surtido','2':'canasta','3':'pos','4':'control',m:'mostrador',M:'mostrador'};
+  const mapa={'1':'surtido','2':'canasta','3':'pos','4':'control'};   // sin M: Pedidos vive solo dentro del ARAMO POS
   if(mapa[e.key]==='control'&&localK()!=='angeles')return; // el Control es solo de Los Ángeles
   if(mapa[e.key]){e.preventDefault();const el=document.querySelector(`#puIn [data-pu="${mapa[e.key]}"]`);ACT[mapa[e.key]](el);}
   else if(e.key==='/'&&$('poCmdQ')){e.preventDefault();$('poCmdQ').focus();}

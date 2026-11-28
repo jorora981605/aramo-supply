@@ -68,6 +68,17 @@ function iniciar(o){
   const N=window.AramoNube;
   if(N){try{N.on(()=>{if(!abierto())contar();});if(o.conectar)N.conectar().then(contar).catch(()=>{});}catch(e){}}
   contar();setInterval(()=>{if(!abierto())contar();},15000);
+  porEnlace();
 }
+// Desde el menú principal de ARAMO (o un aviso de pedido nuevo) se llega con #pedidos o #pedidos=<id>: se abre Pedidos de una.
+function porEnlace(){
+  const m=location.hash.match(/^#pedidos(?:=(.+))?$/);if(!m)return false;
+  try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  const id=m[1]?decodeURIComponent(m[1]):null;
+  const ir=()=>{if(!abrir(id))setTimeout(ir,400);};
+  if(D.body)ir();else D.addEventListener('DOMContentLoaded',ir,{once:true});
+  return true;
+}
+window.addEventListener('hashchange',porEnlace);
 return{abrir,cerrar,abierto,iniciar,contar,on:f=>{subs.add(f);return()=>subs.delete(f);},get cuenta(){return cuenta;}};
 })();

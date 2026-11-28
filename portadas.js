@@ -154,16 +154,7 @@ function v6(){
     <div class="po6-der"><span class="po6-tienda" data-dh="tienda6"></span><button type="button" class="ui-nube po6-nube" data-pu="compartir" data-nube data-d="nube" title="Compartir La Feria"></button><button type="button" class="ui-btn-ico" data-pu="ajustes-app" aria-label="Ajustes" title="Ajustes">${ic('ajustes',22)}</button></div>
   </header>
   <div class="po6-avisos" data-dh="avisos6"></div>
-  <div class="po6-grid">
-    <section class="po6-mos" data-ahora-tono>
-      <button type="button" class="po6-mos-cab" data-pu="mostrador" aria-label="M · Entrar a Pedidos">
-        <span class="ui-cuadro ui-cuadro--l ui-cuadro--mostrador">${ic('aviso',24)}</span>
-        <span class="po6-mos-tx"><b data-d="mo6.tit"></b><small data-d="mo6.sub"></small></span>
-        <span class="po6-mos-ir" aria-hidden="true"><span class="po6-abrir">Abrir</span>${ic('siguiente',22)}</span>
-      </button>
-      <div class="po6-mos-lista" data-dh="mo6.lista"></div>
-      <div class="po6-mos-pie"><p data-d="mo6.caja"></p><button type="button" class="ui-btn ui-btn--l po6-mos-btn" data-pu="mostrador">Entrar a Pedidos<kbd>M</kbd></button></div>
-    </section>
+  <div class="po6-grid po6-grid--sin-pedidos">   <!-- Pedidos vive solo dentro del ARAMO POS (2026-11-28) -->
     <div class="po6-puertas">${PUERTAS6.map(p=>`${p.k==='pos'?'<div class="po6-pos2" data-pos2>':''}<button type="button" class="po6-door po6-door--${p.c}${p.k==='pos'?' po6-door--entera':''}" data-pu="${p.k}" aria-label="${p.tecla} · Abrir ${esc(p.n)}">
       <span class="po6-door-tx"><span class="po6-door-nom"><span class="ui-cuadro ui-cuadro--l ui-cuadro--${p.c}">${ic(p.i,24)}</span><b>${esc(p.n)}</b><kbd>${p.tecla}</kbd></span>
         <span class="po6-door-sub" data-d="${p.sub}"></span>${p.ins?`<span class="po6-door-ins" data-dh="${p.ins}"></span>`:''}</span>
