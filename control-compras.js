@@ -333,12 +333,15 @@ function paraRevisar(f,G,cierres){
 window.Compras.paraRevisar=f=>{const D=clComputeWeek(clMonday(f)).perDay.find(x=>x.date===f),P=partes(f,D),C=cierresDe(f);return paraRevisar(f,quienes(f,P,C),C);};
 
 // Lo que se compra en un día normal: el promedio de los días con compras de las 4 semanas de antes (sin este día).
-function loNormal(f){
+function loNormal(f,val){
+  val=val||(d=>d.comprasTotal);
   const desde=clDateAdd(f,-28),vals=[];
-  for(let L=clMonday(desde);L<=f;L=clDateAdd(L,7))clComputeWeek(L).perDay.forEach(d=>{if(d.date>=desde&&d.date<f){const v=num(d.comprasTotal);if(v>0)vals.push(v);}});
+  for(let L=clMonday(desde);L<=f;L=clDateAdd(L,7))clComputeWeek(L).perDay.forEach(d=>{if(d.date>=desde&&d.date<f){const v=num(val(d));if(v>0)vals.push(v);}});
   return vals.length>=3?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):null;
 }
 window.Compras.loNormal=loNormal;
+// Las mismas piezas para la pantalla Ventas (control-ventas.js): que las dos se vean y se lean igual.
+window.CMPiezas={loNormal:(f,val)=>loNormal(f,val),comparaHTML:(t,n)=>comparaHTML(t,n),semanaBarras:(f,val,et)=>semanaBarras(f,val,et),revisarHTML:R=>revisarHTML(R,[],{mer:[]})};
 
 /* ----- piezas de la pantalla ----- */
 function comparaHTML(t,normal){
@@ -347,9 +350,10 @@ function comparaHTML(t,normal){
   if(pct<10)return`<span class="cm-vs igual">${ic('listo',16)}<span>Como un día normal (${fmt(normal)})</span></span>`;
   return`<span class="cm-vs ${dif>0?'mas':'menos'}">${ic(dif>0?'subir':'bajar',16)}<span>${fmt(Math.abs(dif))} ${dif>0?'más':'menos'} que un día normal (${fmt(normal)})</span></span>`;
 }
-function semanaBarras(f){
-  const W=u.semana(),h=hoyISO(),vs=W.perDay.map(d=>Math.round(num(d.comprasTotal))),max=Math.max(1,...vs),tot=vs.reduce((a,b)=>a+b,0);
-  return`<section class="cm-sem" aria-label="Lo comprado cada día de la semana">
+function semanaBarras(f,val,etiqueta){
+  val=val||(d=>d.comprasTotal);
+  const W=u.semana(),h=hoyISO(),vs=W.perDay.map(d=>Math.round(num(val(d)))),max=Math.max(1,...vs),tot=vs.reduce((a,b)=>a+b,0);
+  return`<section class="cm-sem" aria-label="${etiqueta||'Lo comprado cada día de la semana'}">
     <div class="cm-sem-c">${W.perDay.map((d,i)=>{const v=vs[i],alto=v>0?Math.max(5,Math.round(v/max*100)):0;
       return`<button type="button" class="cm-sem-d${d.date===f?' on':''}${d.date>h?' futuro':''}" data-cx="dia" data-d="${d.date}" aria-pressed="${d.date===f}" aria-label="${esc(u.diaLargo(d.date))}: ${fmt(v)}"><em>${enMil(v)}</em><span class="cm-sem-b"><i style="height:${alto}%"></i></span><small>${esc(d.dayName.slice(0,1))}</small></button>`;}).join('')}</div>
     <p class="cm-sem-t"><span>Semana ${clWeekNumber(W.inicio)}</span><b>${fmt(tot)}</b></p>

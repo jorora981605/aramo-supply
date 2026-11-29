@@ -100,11 +100,13 @@
 
 /* ── 2026-11-29 · Compras para decidir de un vistazo: comparación, semana en barritas, «Para revisar»,
    a quién se le compró y quién lo pagó. Solo tokens de aramo-ui.css (sirven en claro y en oscuro). ── */
-.cx[data-vista="compras"] .cx-cab-pie{margin-top:10px}
+/* el color de cada pantalla que usa estas piezas: naranja en Compras, verde en Ventas (control-ventas.css) */
+.cx{--tono:var(--cx-com);--tono-s:var(--ar-o200)}
+.cx[data-vista="compras"] .cx-cab-pie,.cx[data-vista="ingresos"] .cx-cab-pie{margin-top:10px}
 /* el dueño (2026-11-29): la fecha, «Compras» y el monto centrados; «Volver» se queda a la izquierda */
-.cx[data-vista="compras"] .cx-cab{text-align:center}
-.cx[data-vista="compras"] .cx-cab .cx-pastilla{display:flex;width:max-content;margin-right:auto}
-.cx[data-vista="compras"] .cx-cab .cx-sobre{justify-content:center}
+.cx[data-vista="compras"] .cx-cab,.cx[data-vista="ingresos"] .cx-cab{text-align:center}
+.cx[data-vista="compras"] .cx-cab .cx-pastilla,.cx[data-vista="ingresos"] .cx-cab .cx-pastilla{display:flex;width:max-content;margin-right:auto}
+.cx[data-vista="compras"] .cx-cab .cx-sobre,.cx[data-vista="ingresos"] .cx-cab .cx-sobre{justify-content:center}
 .cm-vs{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:var(--ar-r-full);font:700 13.5px/1.3 var(--ar-f-ui)}
 .cm-vs .ic{flex:none}
 .cm-vs.mas{background:var(--ar-ambar100);color:var(--ar-ambar700)}
@@ -117,10 +119,10 @@
 .cm-sem-d{display:grid;grid-template-rows:auto 1fr auto;gap:5px;height:100%;min-width:0;padding:0;border:0;background:none;cursor:pointer;color:var(--ar-tinta-3);font:inherit;-webkit-tap-highlight-color:transparent}
 .cm-sem-d em{font:700 10.5px/1 var(--ar-f-ui);font-style:normal;white-space:nowrap;color:var(--ar-tinta-3);min-height:11px}
 .cm-sem-b{display:flex;align-items:flex-end;height:100%;border-radius:9px;background:var(--ar-hundido);overflow:hidden}
-.cm-sem-b i{display:block;width:100%;border-radius:9px;background:var(--ar-o200)}
+.cm-sem-b i{display:block;width:100%;border-radius:9px;background:var(--tono-s)}
 .cm-sem-d small{font:800 12px/1 var(--ar-f-ui)}
-.cm-sem-d.on .cm-sem-b i{background:var(--cx-com)}
-.cm-sem-d.on em,.cm-sem-d.on small{color:var(--cx-com)}
+.cm-sem-d.on .cm-sem-b i{background:var(--tono)}
+.cm-sem-d.on em,.cm-sem-d.on small{color:var(--tono)}
 .cm-sem-d.futuro{opacity:.4}
 .cm-sem-d:focus-visible{outline:none}.cm-sem-d:focus-visible .cm-sem-b{box-shadow:var(--ar-foco)}
 .cm-sem-t{display:flex;justify-content:space-between;align-items:baseline;margin:12px 2px 0;font:600 13.5px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
@@ -160,7 +162,7 @@ button.cm-rev-f{cursor:pointer}
 .cm-q-v{display:grid;color:var(--ar-tinta-3);transition:transform .2s}
 .cm-q.open .cm-q-v{transform:rotate(180deg)}
 .cm-q-bar{grid-column:1/-1;height:7px;border-radius:var(--ar-r-full);background:var(--ar-hundido);overflow:hidden}
-.cm-q-bar i{display:block;height:100%;border-radius:inherit;background:var(--cx-com)}
+.cm-q-bar i{display:block;height:100%;border-radius:inherit;background:var(--tono)}
 .cm-q-d{display:grid;gap:10px;padding:2px 12px 14px;border-top:1px dashed var(--ar-borde-2)}
 .cm-q-d>.cm-aviso:first-child{margin-top:12px}
 .cm-q-d .cx-renglon,.cm-q-d .cm-prov>.cx-renglon{box-shadow:none}

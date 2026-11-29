@@ -1,0 +1,135 @@
+// control-ventas.js — la pantalla Ventas del Control, rediseñada el 2026-11-29 igual que Compras (el dueño: «actualizá
+// también el de ventas dentro de Control, igual bonito, y lo mismo del texto centrado»).
+//   Arriba y centrado: la fecha, «Ventas», el monto y si es más o menos que un día normal; si el POS llegó y cuadra;
+//   la semana en barritas. Después «Para revisar» (lo que no cuadra, anuladas, descuentos, fiados atrasados) y
+//   «¿Cómo se vendió?»: efectivo, SINPE, tarjeta y fiado con su barrita; al tocar uno se ven sus renglones (y, el día
+//   que el POS no mandó nada, el botón para anotarlo a mano). Abajo, lo que te deben y los fiados que pagaron.
+// Las cuentas no cambian: son las mismas del motor (clComputeWeek) y de los renglones de control-cuadros.js.
+// Usa las piezas de Compras (window.CMPiezas, control-compras.js) para que las dos pantallas se vean igual.
+(function(){
+'use strict';
+if(typeof clComputeWeek!=='function')return;
+const PU=window.AramoPuente||null;
+
+(window.CX_MODULOS=window.CX_MODULOS||[]).push(u=>{
+const {col,ic,sumar,hora,cuando,diaCorto,mes}=u;
+const E=u.estado;
+const MET=[{k:'cash',t:'Efectivo',ic:'efectivo'},{k:'sinpe',t:'SINPE',ic:'sinpe'},{k:'card',t:'Tarjeta',ic:'tarjeta'},{k:'fiado',t:'Fiado',ic:'clientes'}];
+const VIEJOS=[{k:'bodega',t:'Bodega'},{k:'desechos',t:'Desechos',resta:true}];
+const valor=(D,k)=>k==='fiado'?num(D.cuentasPorCobrarTotal):num(D.manual[k]);
+const yLista=L=>L.length<2?(L[0]||''):L.slice(0,-1).join(', ')+' y '+L[L.length-1];
+const PZ=()=>window.CMPiezas||null;
+const VER=4;   // fiados a la vista antes de «Ver N más»
+
+function posDe(f){try{return PU&&PU.pos?PU.pos(f,TIENDA):null;}catch(e){return null;}}
+const cuadraPos=ps=>{const suma=ps.efectivo+ps.sinpe+ps.tarjeta+ps.fiado+ps.otros;return{suma,calza:Math.round(suma)===Math.round(ps.total)};};
+// lo anotado a mano en efectivo, SINPE o tarjeta (en la hoja o aquí) el mismo día que mandó el POS
+function aManoDe(f){return sumar(['cash','sinpe','card'],k=>num(clDailyRaw(f)[k])+((data.movs||[]).filter(m=>m&&m.date===f&&m.campo===k).reduce((t,m)=>t+num(m.monto),0)));}
+
+// Lo que hay que revisar de las ventas del día: una línea cada cosa, lo grave primero.
+function paraRevisar(f,ps,deben){
+  const out=[],h=u.hoy();
+  if(ps){
+    const q=cuadraPos(ps),am=aManoDe(f);
+    if(!q.calza)out.push({cl:'mal',ic:'alerta',t:'El POS no cuadra',d:`Las formas de pago suman ${fmt(q.suma)} y el POS dice ${fmt(ps.total)}`});
+    if(am)out.push({cl:'ojo',ic:'nota',t:`Además hay ${fmt(am)} anotados a mano`,d:'Si es lo mismo que mandó el POS, borralo (tocá la forma de pago para verlo).'});
+    if(ps.anuladas&&ps.anuladas.n)out.push({cl:'ojo',ic:'borrar',t:`${ps.anuladas.n===1?'1 tiquete anulado':ps.anuladas.n+' tiquetes anulados'} (${fmt(ps.anuladas.total)})`,d:'Revisá en el POS por qué se anularon'});
+    if(ps.descuentos)out.push({cl:'info',ic:'precio',t:`Descuentos del día: ${fmt(ps.descuentos)}`,d:'Lo que se rebajó en los tiquetes'});
+  }
+  if(f===h){
+    const venc=deben.filter(x=>x.dueDate&&x.dueDate<h);
+    if(venc.length)out.push({cl:'ojo',ic:'clientes',t:venc.length===1?`${venc[0].concept||'Un cliente'} ya debía pagar ${fmt(venc[0].amount)}`:`${venc.length} fiados ya debían pagarse (${fmt(sumar(venc,x=>x.amount))})`,
+      d:venc.length===1?`Quedó en pagar el ${diaCorto(venc[0].dueDate)}`:yLista(venc.map(x=>x.concept||'Cliente'))});
+  }
+  const orden={mal:0,ojo:1,bien:2,info:3};
+  return out.sort((a,b)=>orden[a.cl]-orden[b.cl]);
+}
+window.Ventas={paraRevisar:f=>paraRevisar(f,posDe(f),u.fiadosPendientes().filter(x=>x.date!==f))};
+
+/* ----- piezas ----- */
+function posHTML(f,ps){
+  if(ps){
+    const q=cuadraPos(ps);
+    return`<p class="cx-pos cv-pos ${q.calza?'bien':'mal'}">${ic(q.calza?'listo':'alerta',16)}<span>${q.calza?'Llegó solo del POS y cuadra':'El POS no cuadra'} · ${ps.n} tiquete${ps.n===1?'':'s'}</span></p>`;
+  }
+  if(f>u.hoy())return'';
+  const con=PU&&PU.posConectado&&PU.posConectado(TIENDA);
+  return`<p class="cx-pos cv-pos espera">${ic('nube',16)}<span>${con?'Las ventas llegan solas del POS: de este día todavía no ha llegado nada.':'Las ventas llegan solas del POS cuando esté conectado; mientras tanto se anotan aquí.'}</span></p>`;
+}
+function subMetodo(m,D,ps,soloPos,n){
+  if(m.k==='sinpe'&&ps&&ps.sinpePara&&Object.keys(ps.sinpePara).length)return'Le llegaron a: '+Object.entries(ps.sinpePara).map(([k,x])=>`${esc(k)} ${fmt(x)}`).join(' · ');
+  if(m.k==='card'&&m.v)return`Quedan ${fmt(D.datafonoNeto)} después del ${D.cardFeePct}% de comisión`;
+  if(m.k==='fiado'&&m.v)return'Vendido, todavía por cobrar';
+  if(soloPos)return m.v?'Del POS':'Nada este día';
+  return n?`${n} ${n===1?'renglón':'renglones'}`:'Tocá para anotar';
+}
+// una forma de pago: su monto, qué parte de las ventas es y su barrita; al tocarla, sus renglones
+function filaMetodo(m,D,ps,soloPos,L,max,tot){
+  const mios=L.filter(r=>r.campo===m.k),n=mios.filter(r=>!(r.tipo==='auto'&&(r.fuera||r.tapado))).length;
+  const ab=E.abiertos.has('cvm:'+m.k),pct=m.v>0?Math.max(3,Math.round(m.v/max*100)):0,parte=tot>0&&m.v>0?Math.round(m.v/tot*100):0;
+  const det=ab?`<div class="cm-q-d">${mios.map(r=>u.tarjetaRenglon(r,'ing')).join('')||`<p class="cx-nota">${soloPos?'Nada de esto este día.':'Todavía no hay nada anotado.'}</p>`}
+    ${soloPos?'':`<button type="button" class="cx-segundo cv-anotar" data-cx="anotar" data-g="ing" data-c="${m.k}">${ic('mas',18)} Anotar ${esc(m.t.toLowerCase())} a mano</button>`}</div>`:'';
+  return`<article class="cm-q cv-m${ab?' open':''}${m.v?'':' cero'}" data-m="${m.k}">
+    <button type="button" class="cm-q-b" data-cx="cv-m" data-k="${m.k}" aria-expanded="${ab}">
+      <span class="cm-q-t cv-t"><span class="cv-ico" aria-hidden="true">${ic(m.ic,18)}</span><span class="cv-n"><b>${m.t}</b><small>${subMetodo(m,D,ps,soloPos,n)}</small></span></span>
+      <b class="cm-q-m">${fmt(m.v)}${parte?`<small>${parte} %</small>`:''}</b>
+      <span class="cm-q-v" aria-hidden="true">${ic('bajar',18)}</span>
+      <span class="cm-q-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+    </button>${det}
+  </article>`;
+}
+function metodosHTML(D,ps,soloPos,L){
+  const ms=MET.map(m=>({...m,v:valor(D,m.k)})),tot=ms.reduce((t,m)=>t+m.v,0),max=Math.max(1,...ms.map(m=>m.v));
+  const tq=ps&&ps.n?`<p class="cv-tq">${ps.n} tiquete${ps.n===1?'':'s'} · ${fmt(Math.round(ps.total/ps.n))} por tiquete</p>`:'';
+  const viejos=VIEJOS.filter(c=>valor(D,c.k));
+  return`<h2 class="cx-h2">¿Cómo se vendió?</h2>${tq}
+  <div class="cm-qs">${ms.map(m=>filaMetodo(m,D,ps,soloPos,L,max,tot)).join('')}</div>
+  ${viejos.length?`<p class="cx-nota">${viejos.map(c=>`${c.t}: ${c.resta?'−':''}${fmt(valor(D,c.k))}`).join(' · ')} (de registros anteriores).</p>`:''}`;
+}
+function debenHTML(deben){
+  if(!deben.length)return'';
+  const todo=E.abiertos.has('cv:deben')||deben.length<=VER+1,V=todo?deben:deben.slice(0,VER);
+  return`<h2 class="cx-h2">Te deben de otros días <span>${fmt(sumar(deben,x=>x.amount))}</span></h2>
+  <div class="cx-lista cv-deben">${V.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.concept||'Cliente')}</b><small>Fiado el ${diaCorto(x.date)} de ${mes(x.date)}${x.dueDate?' · paga el '+diaCorto(x.dueDate):''}${x.abonado?` · ya abonó ${fmt(x.abonado)} de ${fmt(x.original)}`:''}</small></span><span class="cx-renglon-m">${x.dueDate&&x.dueDate<u.hoy()?'<span class="cx-marca ojo">Atrasado</span>':''}<b>${fmt(x.amount)}</b></span></div>
+    <button type="button" class="cx-enlace cx-cobro" data-cx="fiado-cobro" data-id="${esc(x.id)}" data-f="${x.date}">Marcar que ya pagó</button></article>`).join('')}</div>
+  ${deben.length>VER+1?`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cv-deben">${todo?'Ver menos':`Ver ${deben.length-VER} más`}</button>`:''}`;
+}
+function pagaronHTML(f,fp){
+  if(!fp.length)return'';
+  return`<h2 class="cx-h2">Pagaron fiados ${cuando(f)} <span>${fmt(sumar(fp,x=>x.monto))}</span></h2>
+  <p class="cx-nota arriba">Es plata de ventas de otros días: entra ${cuando(f)}, pero no es venta nueva (ya se contó el día que se fió).</p>
+  <div class="cx-lista">${fp.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.cliente||'Cliente')}</b><small>${x.metodo==='efectivo'?'En efectivo: entró al cajón':x.metodo==='sinpe'?'Por SINPE':'Con tarjeta'}${x.h?' · '+esc(x.h):''}</small></span><span class="cx-renglon-m"><span class="cx-marca bien">Pagó</span><b>${fmt(x.monto)}</b></span></div></article>`).join('')}</div>`;
+}
+
+/* ----- la pantalla ----- */
+function vVentas(){
+  const D=u.dia(),f=D.date,ms=x=>typeof x.at==='number'?x.at:(Date.parse(x.at)||0),L=u.renglones(f,'ing').sort((a,b)=>ms(b)-ms(a));
+  const ps=posDe(f),soloPos=!!ps,deben=u.fiadosPendientes().filter(x=>x.date!==f);
+  const fp=PU&&PU.fiadoPagos?PU.fiadoPagos(f,TIENDA)||[]:[];
+  const pz=PZ(),t=Math.round(num(D.ventas)),R=f>u.hoy()?[]:paraRevisar(f,ps,deben);
+  const val=d=>d.ventas;
+  return u.barra()+u.tiraDias()+u.cabeza(u.diaLargo(f),'Ventas',col(D.ventas),pz?pz.comparaHTML(t,pz.loNormal(f,val)):'','ing')+`
+  ${posHTML(f,ps)}
+  ${pz?pz.semanaBarras(f,val,'Lo vendido cada día de la semana'):''}
+  ${u.ranuraDe('ingresos:arriba')}
+  ${R.length&&pz?pz.revisarHTML(R):''}
+  ${metodosHTML(D,ps,soloPos,L)}
+  ${debenHTML(deben)}
+  ${pagaronHTML(f,fp)}
+  ${u.ranuraDe('ingresos:abajo')}
+  ${soloPos?'':`<div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="anotar" data-g="ing"><span>Anotar un ingreso a mano</span>${u.flecha('mas')}</button></div>`}`;
+}
+u.vista('ingresos',vVentas);
+
+// el cuadro del Inicio: también dice cuántas cosas hay para revisar
+u.cuadro({id:'ingresos',orden:20,vista:'ingresos',tono:'ing',icono:'efectivo',nombre:'Ventas',dato:D=>{
+  let n=0;try{n=D.date>u.hoy()?0:window.Ventas.paraRevisar(D.date).filter(r=>r.cl==='mal'||r.cl==='ojo').length;}catch(e){}
+  return{num:col(D.ventas),sub:'vendido '+cuando(D.date)+(n?` · ${n} para revisar`:'')};
+}});
+
+u.acciones({
+  'cv-m':d=>{const k='cvm:'+d.k;E.abiertos.has(k)?E.abiertos.delete(k):E.abiertos.add(k);u.pintar();},
+  'cv-deben':()=>{E.abiertos.has('cv:deben')?E.abiertos.delete('cv:deben'):E.abiertos.add('cv:deben');u.pintar();},
+});
+});
+})();

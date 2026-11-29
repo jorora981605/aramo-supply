@@ -1,0 +1,24 @@
+/* control-ventas.css — la pantalla Ventas del Control (control-ventas.js), 2026-11-29.
+   Usa las piezas de Compras (prefijo cm-, en control-compras.css) con el verde de Ventas; aquí solo lo propio (cv-). */
+.cx[data-vista="ingresos"]{--tono:var(--cx-ing);--tono-s:var(--ar-v200)}
+
+/* si el POS llegó y cuadra: una línea centrada debajo del monto */
+.cx .cv-pos{display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:100%;margin:-4px auto 14px;padding:8px 14px;border-radius:var(--ar-r-full);border:0;font:700 13.5px/1.35 var(--ar-f-ui);text-align:center}
+.cx .cv-pos .ic{flex:none}
+.cx .cv-pos.bien{background:var(--ar-v100);color:var(--ar-v800)}
+.cx .cv-pos.mal{background:var(--ar-rojo100);color:var(--ar-rojo700)}
+.cx .cv-pos.espera{background:var(--ar-azul50);color:var(--ar-azul700);border:1px solid var(--ar-azul100);border-radius:var(--ar-r-lg);width:auto}
+
+/* ¿Cómo se vendió? — una fila por forma de pago, con su barrita; al tocarla, sus renglones */
+.cv-tq{margin:-4px 2px 10px;font:600 13.5px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cm-q-t.cv-t{flex-wrap:nowrap;gap:12px}
+.cv-ico{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--cx-ing-s);color:var(--cx-ing)}
+.cv-n{display:grid;gap:2px;min-width:0}
+.cv-n b{font:700 16px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+.cv-n small{font:500 12.5px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cv-m .cm-q-m{display:grid;justify-items:end;gap:4px}
+.cv-m .cm-q-m small{font:700 12px/1 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.cv-m.cero .cm-q-m,.cv-m.cero .cv-n b{color:var(--ar-tinta-3)}
+.cv-m.cero .cv-ico{background:var(--ar-hundido);color:var(--ar-tinta-3)}
+.cv-m .cm-q-d{padding-top:12px}
+.cx .cv-anotar{width:100%}
