@@ -713,7 +713,17 @@ html[data-theme="dark"] .ci-pdf-ver{color:#bbf7d0;border-color:#4caa68}
 .cit-g-n .tot small{color:var(--ar-tinta-2)}
 .cit-g-n b{display:block;margin-top:2px;font:800 17px/1.15 var(--ar-f-ui);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cit-g-n .tot b{color:var(--ar-tinta)}
-.cit-g-b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
+.cit-g-b{display:grid;grid-template-columns:1fr;gap:8px;margin-top:13px}
+/* Mandar el PDF del cierre a WhatsApp: Solo Moravia · Solo LASR · Ambos (dueño, 2026-11-28) */
+.ci-wa3{margin-top:16px;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--ar-wa,#25d366) 12%,var(--card,#fff))}
+.ci-wa3.chico{margin-top:10px;padding:10px}
+.ci-wa3-t{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:800 15px var(--ar-f-ui,inherit);color:var(--ar-wa-tinta,#05371b)}
+.ci-wa3-t svg{width:20px;height:20px}
+.ci-wa3-b{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ci-wa3-b button{min-height:52px;padding:6px 8px;border:0;border-radius:14px;font:800 14px/1.15 var(--ar-f-ui,inherit);color:#fff;cursor:pointer;transition:transform .1s}
+.ci-wa3-b button:active{transform:scale(.96)}
+.ci-wa3-b .moravia{background:var(--pm,#176b3b)}.ci-wa3-b .angeles{background:var(--pa,#c2410c)}.ci-wa3-b .ambos{background:var(--ar-wa,#25d366);color:var(--ar-wa-tinta,#05371b)}
+html[data-theme="dark"] .ci-wa3{background:color-mix(in srgb,#25d366 14%,#14201a)}html[data-theme="dark"] .ci-wa3-t{color:#bbf7d0}
 .cit-g-b button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border:0;border-radius:16px;font:800 15px var(--ar-f-ui);cursor:pointer;transition:transform .1s}
 .cit-g-b button:active{transform:scale(.97)}
 .cit-g-b .pdf{background:var(--ar-primario);color:#fff}

@@ -1574,12 +1574,18 @@ function ciRenderTab(){
   </div>`;
   hojaPrecargar();
 }
+// Los tres botones que mandan el PDF del cierre: Solo Moravia · Solo LASR · Ambos
+function ciBotonesWa(act,j){
+  const h=j===''?'':` data-ci-h="${j}"`;
+  return `<div class="ci-wa3-b"><button type="button" class="moravia" data-ci="${act}"${h} data-solo="moravia">Solo Moravia</button><button type="button" class="angeles" data-ci="${act}"${h} data-solo="angeles">Solo LASR</button><button type="button" class="ambos" data-ci="${act}"${h} data-solo="">Ambos</button></div>`;
+}
 function ciTarjetaGuardado(x,j){
   const cu=ciCuadre(x),t=x.tiendas;
   return `<article class="cit-g">
     <div class="cit-g-t"><b>${esc(ciDia(x.inicio,{weekday:'long',day:'numeric',month:'short'}))}${x.firma?` <span>· ${esc(x.firma)}</span>`:''}</b>${x.llevo!=null?`<em class="${cu.cls}">${esc(cu.txt)}</em>`:''}</div>
     <div class="cit-g-n">${t?CI_TIENDAS.map(s=>`<div class="${s}"><small>${SIDE_NAME[s]}</small><b>₡${fmt(t[s].total)}</b></div>`).join(''):''}<div class="tot"><small>Total</small><b>₡${fmt(x.total)}</b></div></div>
-    <div class="cit-g-b"><button type="button" class="pdf" data-ci="pdf-ver" data-ci-h="${j}">${ico('pdf')}Ver en PDF</button><button type="button" class="wa" data-ci="wa" data-ci-h="${j}">${ico('mensaje')}WhatsApp</button></div>
+    <div class="cit-g-b"><button type="button" class="pdf" data-ci="pdf-ver" data-ci-h="${j}">${ico('pdf')}Ver en PDF</button></div>
+    <div class="ci-wa3 chico"><p class="ci-wa3-t">${ico('mensaje')}Mandar el PDF a mi WhatsApp</p>${ciBotonesWa('wa',j)}</div>
   </article>`;
 }
 $('cierreBody')?.addEventListener('click',e=>{
@@ -1587,7 +1593,7 @@ $('cierreBody')?.addEventListener('click',e=>{
   const a=b.dataset.ci;
   if(a==='abrir')return ciAbrir();
   const x=(LS.get('aramo_cierres',[])||[])[+b.dataset.ciH];if(!x)return;
-  if(a==='pdf-ver')ciPdfVer(x);else if(a==='wa')ciPdfWhatsApp(x);
+  if(a==='pdf-ver')ciPdfVer(x);else if(a==='wa')ciPdfWhatsApp(x,b.dataset.solo||'');
 });
 
 // ── Ventana del cierre ──
@@ -1681,10 +1687,10 @@ function ciPasoHecho(e){
     <h4>¡Cierre guardado!</h4>
     <p>${esc(ciDia(e.inicio))} · ₡${fmt(e.total)}</p>
     ${ciTiendasHtml(e)}
-    <button type="button" class="sx-pdf-wa" data-ci="wa-hecho">${ico('mensaje')}Mandar el cierre a mi WhatsApp</button>
+    <div class="ci-wa3"><p class="ci-wa3-t">${ico('mensaje')}Mandar el PDF a mi WhatsApp</p>${ciBotonesWa('wa-hecho','')}</div>
     <button type="button" class="ci-pdf-ver" data-ci="pdf-hecho">${ico('pdf')}Ver en PDF</button>
-    ${hojaPuedeCompartir()?'':`<label class="sx-pdf-num ci-num"><span>Mi número de WhatsApp</span><input id="ciNum" type="tel" inputmode="tel" autocomplete="tel" placeholder="8888 8888" value="${esc(hojaMiNumero())}"></label>`}
-    <p class="ci-hecho-ayuda">${hojaPuedeCompartir()?'Se abre WhatsApp con el PDF: elegí tu propio chat y tocá enviar.':'Se descarga el PDF y se abre tu WhatsApp: adjuntalo con el clip 📎 y enviá.'} Lo encontrás siempre en «Cierres guardados».</p>
+    ${ciPuedeArchivo()?'':`<label class="sx-pdf-num ci-num"><span>Mi número de WhatsApp</span><input id="ciNum" type="tel" inputmode="tel" autocomplete="tel" placeholder="8888 8888" value="${esc(hojaMiNumero())}"></label>`}
+    <p class="ci-hecho-ayuda">${ciPuedeArchivo()?'Se abre el menú de compartir con el PDF: tocá WhatsApp, elegí tu chat y enviá.':'Este aparato no deja mandar archivos: se descarga el PDF y se abre tu WhatsApp para adjuntarlo con el clip 📎.'} Lo encontrás siempre en «Cierres guardados».</p>
   </section>`;
 }
 function ciIndice(c){const i=c.provs.findIndex(p=>p.prov===CI.st.paso);return i>=0?i:CI.st.paso===''||!c.provs.length?c.provs.length:0;}
@@ -1786,8 +1792,8 @@ function ciClick(e){
   const h=$('sxCierre'),st=CI.st;
   if(e.target===h)return ciCerrar();
   if(CI.hecho){
-    const a=e.target.closest('[data-ci]')?.dataset.ci;
-    if(a==='cerrar')ciCerrar(false);else if(a==='wa-hecho')ciPdfWhatsApp(CI.hecho);else if(a==='pdf-hecho')ciPdfVer(CI.hecho);
+    const bt=e.target.closest('[data-ci]'),a=bt?.dataset.ci;
+    if(a==='cerrar')ciCerrar(false);else if(a==='wa-hecho')ciPdfWhatsApp(CI.hecho,bt.dataset.solo||'');else if(a==='pdf-hecho')ciPdfVer(CI.hecho);
     return;
   }
   const ir=e.target.closest('[data-ci-ir]');if(ir)return ciIr(+ir.dataset.ciIr);
@@ -1913,7 +1919,7 @@ function ciTerminar(btn){
   const e=ciArchivar(CI.st);
   CI.st=ciNuevo();LS.set('aramo_cierre',null);ciInvalidar();
   CI.hecho=e;ciPintar();
-  ciPdfObtener(e).catch(()=>{});   // el PDF se arma ya, así «Mandar a mi WhatsApp» responde en el mismo toque
+  ['','moravia','angeles'].forEach(s=>ciPdfObtener(e,s).catch(()=>{}));   // los tres PDF se arman ya, así cada botón manda el archivo en el mismo toque
   buzz(16);toast('✓ Cierre guardado','ok');
 }
 // ── PDF del cierre: limpio y profesional (jsPDF, igual que el PDF del pedido) ──
@@ -1924,8 +1930,11 @@ const CI_PDF={marca:[14,74,48],tinta:[17,24,39],suave:[104,112,108],raya:[225,22
   pago:{efectivo:[[22,101,52],[220,252,231]],tarjeta:[[30,64,175],[219,234,254]],sinpe:[[88,28,135],[243,232,255]]}};
 const ciM=n=>hojaTxt('₡'+fmt(n));
 const ciQU=(q,u)=>hojaTxt(fmtQ(q)+(u?' '+u:''));
-function ciPdfDibujar(doc,c){
+// solo: 'moravia' | 'angeles' → el PDF de esa tienda sola (sus compras, su parte de los gastos y sus pagos); sin solo → Ambos.
+function ciPdfDibujar(doc,c,solo){
   const C=CI_PDF,W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=40,R=W-M,PIE=H-44;
+  const S1=solo==='moravia'||solo==='angeles'?solo:null,NOM=S1==='moravia'?'Moravia':S1==='angeles'?'Los Ángeles (LASR)':'';
+  const CS=S1==='angeles'?C.ang:C.mor,CF=S1==='angeles'?C.angF:C.morF;
   let y=M,pag=1;
   const fu=(sz,est='normal',col=C.tinta)=>{doc.setFont('helvetica',est);doc.setFontSize(sz);doc.setTextColor(...col);};
   const tx=(s,x,yy,o={})=>doc.text(hojaTxt(s),x,yy,{baseline:'top',...o});
@@ -1933,28 +1942,77 @@ function ciPdfDibujar(doc,c){
   const raya=(yy,col=C.raya,x1=M,x2=R,g=.6)=>{doc.setDrawColor(...col);doc.setLineWidth(g);doc.line(x1,yy,x2,yy);};
   const ancho=(s,sz,est)=>{fu(sz,est);return doc.getTextWidth(hojaTxt(s));};
   const cortar=(s,sz,est,max)=>{fu(sz,est);return doc.splitTextToSize(hojaTxt(s),max)[0]||'';};
-  const nueva=()=>{doc.addPage('letter');pag++;y=M;fu(9,'bold',C.marca);tx('ARAMO',M,y);fu(8.5,'normal',C.suave);tx('Cierre de compras · '+hojaFecha(new Date(c.inicio)),M+40,y+.7);raya(y+16,C.raya);y+=28;};
+  const nueva=()=>{doc.addPage('letter');pag++;y=M;fu(9,'bold',C.marca);tx('ARAMO',M,y);fu(8.5,'normal',C.suave);tx('Cierre de compras · '+(S1?NOM+' · ':'')+hojaFecha(new Date(c.inicio)),M+40,y+.7);raya(y+16,C.raya);y+=28;};
   const espacio=h=>{if(y+h>PIE)nueva();};
   const seccion=(t,extra=0)=>{espacio(34+extra);fu(9,'bold',C.marca);tx(t.toUpperCase(),M,y,{charSpace:.6});y+=15;};
   // Columnas (bordes derechos): precio | Moravia cant. y monto | Los Ángeles cant. y monto
   const X={pre:300,mc:364,mm:440,ac:504,am:R};
   // Encabezado de la primera página
   caja(M,y,30,30,C.marca,8);fu(19,'bold',C.blanco);tx('A',M+15,y+6,{align:'center'});
-  fu(19,'bold',C.marca);tx('ARAMO',M+40,y+1);fu(9.5,'normal',C.suave);tx('Cierre de compras',M+40,y+22);
+  fu(19,'bold',C.marca);tx('ARAMO',M+40,y+1);fu(9.5,'normal',S1?CS:C.suave);tx('Cierre de compras'+(S1?' · '+NOM:''),M+40,y+22);
   fu(11,'bold',C.tinta);tx(hojaFecha(new Date(c.inicio)),R,y+3,{align:'right'});
   fu(9,'normal',C.suave);tx(c.firma?'Compras hechas por '+c.firma:'Cierre de las compras del día',R,y+19,{align:'right'});
   y+=40;raya(y,C.marca,M,R,1.2);y+=14;
   // Tres cifras grandes: total y cada tienda
-  const cw=(R-M-16)/3,t=c.tiendas||{moravia:{total:0,compras:0,gastos:0},angeles:{total:0,compras:0,gastos:0}};
-  [['Total de compras'+(c.gastado?' y gastos':''),c.total,C.fondo,C.tinta,'Compras '+ciM(c.compras)+(c.gastado?' + gastos '+ciM(c.gastado):'')],
+  const t=c.tiendas||{moravia:{total:0,compras:0,gastos:0,pago:{}},angeles:{total:0,compras:0,gastos:0,pago:{}}};
+  if(S1){
+    const ts=t[S1];caja(M,y,R-M,62,CF,8);
+    fu(8,'bold',CS);tx(('Total de '+NOM).toUpperCase(),M+12,y+9,{charSpace:.4});fu(20,'bold',CS);tx(ciM(ts.total),M+12,y+23);
+    fu(8,'normal',C.suave);tx('Compras '+ciM(ts.compras)+(ts.gastos?' + su parte de los gastos '+ciM(ts.gastos):''),M+12,y+48);
+    y+=78;
+  }
+  const cw=(R-M-16)/3;
+  if(!S1)[['Total de compras'+(c.gastado?' y gastos':''),c.total,C.fondo,C.tinta,'Compras '+ciM(c.compras)+(c.gastado?' + gastos '+ciM(c.gastado):'')],
    ['Moravia',t.moravia.total,C.morF,C.mor,'Compras '+ciM(t.moravia.compras)+(t.moravia.gastos?' + gastos '+ciM(t.moravia.gastos):'')],
    ['Los Ángeles',t.angeles.total,C.angF,C.ang,'Compras '+ciM(t.angeles.compras)+(t.angeles.gastos?' + gastos '+ciM(t.angeles.gastos):'')]].forEach(([l,v,f,col,s],i)=>{
     const x=M+i*(cw+8);caja(x,y,cw,62,f,8);
     fu(8,'bold',col);tx(l.toUpperCase(),x+10,y+9,{charSpace:.4});fu(18,'bold',col);tx(ciM(v),x+10,y+23);fu(7.5,'normal',C.suave);tx(cortar(s,7.5,'normal',cw-16),x+10,y+47);
   });
-  y+=78;
-  // Compras por proveedor
-  if(c.provs.length){
+  if(!S1)y+=78;
+  // Una sola tienda: cada proveedor con lo de ESA tienda (cantidad y monto), su parte de los gastos y sus pagos
+  if(S1){
+    const X1={pre:R-176,c:R-88,m:R},esM=S1==='moravia';
+    const delItem=it=>({ped:esM?it.pm:it.pa,q:esM?it.qm:it.qa,m:esM?it.sm:it.sa});
+    const delMas=x=>x.para===S1||x.para==='mitad'?{q:x.q*(x.para==='mitad'?.5:1),m:esM?x.sm:x.sa}:null;
+    const provs=c.provs.map(p=>({p,items:p.items.filter(it=>delItem(it).ped>0||delItem(it).q>0),mas:p.mas.filter(x=>x.q>0&&delMas(x)),tot:esM?p.tm:p.ta})).filter(z=>z.items.length||z.mas.length);
+    if(provs.length){
+      seccion('Compras de '+NOM+' por proveedor',80);
+      provs.forEach(({p,items,mas,tot})=>{
+        espacio(22+26+16+18);
+        caja(M,y,R-M,22,C.fondo,6);fu(11,'bold',C.tinta);tx(p.prov,M+9,y+5.5);
+        const pg=C.pago[p.pago]||C.pago.efectivo,pn=CI_PAGOS.find(z=>z[0]===p.pago)?.[2]||'',pw=ancho(pn,8,'bold')+14;
+        fu(11,'bold',CS);const tw=ancho(ciM(tot),11,'bold');tx(ciM(tot),R-9,y+5.5,{align:'right'});
+        caja(R-9-tw-10-pw,y+5,pw,12,pg[1],6);fu(8,'bold',pg[0]);tx(pn,R-9-tw-10-pw/2,y+8,{align:'center'});
+        y+=27;
+        fu(7.5,'bold',C.suave);tx('Producto',M+4,y);tx('Precio',X1.pre,y,{align:'right'});tx('Cant.',X1.c,y,{align:'right'});fu(7.5,'bold',CS);tx('Monto',X1.m,y,{align:'right'});
+        y+=12;
+        [...items.map(it=>({it})),...mas.map(x=>({x}))].forEach(({it,x},i)=>{
+          espacio(16);if(i%2===0)caja(M,y-2.5,R-M,15,[250,251,250]);
+          if(it){
+            const d=delItem(it),no=!(d.q>0);fu(9,no?'italic':'normal',no?C.suave:C.tinta);tx(cortar(it.t,9,no?'italic':'normal',X1.pre-M-70),M+4,y);
+            if(no){fu(8.5,'italic',C.suave);tx('No vino (pediste '+ciQU(d.ped,it.u)+')',X1.m,y+.3,{align:'right'});}
+            else{fu(9,'normal',C.suave);tx(it.precio>0?ciM(it.precio):'-',X1.pre,y,{align:'right'});fu(9,'normal',C.tinta);tx(ciQU(d.q,it.u),X1.c,y,{align:'right'});fu(9,'bold',CS);tx(it.precio>0?ciM(d.m):'-',X1.m,y,{align:'right'});}
+          }else{
+            const d=delMas(x);fu(9,'normal',C.tinta);tx('+ '+cortar(x.t||'Otro',9,'normal',X1.pre-M-110),M+4,y);fu(7,'italic',C.suave);tx(x.para==='mitad'?'fuera del pedido · la mitad':'fuera del pedido',M+4+ancho('+ '+cortar(x.t||'Otro',9,'normal',X1.pre-M-110),9,'normal')+5,y+1.6);
+            fu(9,'normal',C.suave);tx(x.precio>0?ciM(x.precio):'-',X1.pre,y,{align:'right'});fu(9,'normal',C.tinta);tx(ciQU(d.q,x.u),X1.c,y,{align:'right'});fu(9,'bold',CS);tx(x.precio>0?ciM(d.m):'-',X1.m,y,{align:'right'});
+          }
+          y+=15;
+        });
+        espacio(22);raya(y,C.raya,M,R,.8);y+=5;fu(9,'bold',C.tinta);tx('Total '+p.prov,M+4,y);fu(9.5,'bold',CS);tx(ciM(tot),X1.m,y,{align:'right'});y+=26;
+      });
+    }
+    const gs=c.gastos.filter(g=>(esM?g.gm:g.ga)>0);
+    if(gs.length){
+      seccion('Su parte de los gastos del viaje',44);
+      fu(7.5,'bold',C.suave);tx('Gasto',M+4,y);tx('Pagado con',230,y);tx('Total del gasto',X1.c,y,{align:'right'});fu(7.5,'bold',CS);tx('Parte de '+(esM?'Moravia':'Los Ángeles'),X1.m,y,{align:'right'});y+=12;
+      gs.forEach((g,i)=>{espacio(16);if(i%2===0)caja(M,y-2.5,R-M,15,[250,251,250]);
+        fu(9,'normal',C.tinta);tx(cortar(g.t||'Gasto',9,'normal',170),M+4,y);fu(9,'normal',C.suave);tx(CI_PAGOS.find(z=>z[0]===g.pago)?.[2]||'',230,y);
+        fu(9,'normal',C.tinta);tx(ciM(g.monto),X1.c,y,{align:'right'});fu(9,'bold',CS);tx(ciM(esM?g.gm:g.ga),X1.m,y,{align:'right'});y+=15;});
+      y+=12;
+    }
+  }
+  // Compras por proveedor (Ambos)
+  if(!S1&&c.provs.length){
     seccion('Compras por proveedor',80);
     c.provs.forEach(p=>{
       const filas=[...p.items.map(it=>({it})),...p.mas.filter(x=>x.q>0).map(x=>({x}))];
@@ -1996,8 +2054,8 @@ function ciPdfDibujar(doc,c){
       y+=26;
     });
   }
-  // Gastos del viaje
-  if(c.gastos.length){
+  // Gastos del viaje (Ambos)
+  if(!S1&&c.gastos.length){
     seccion('Gastos del viaje',44);
     fu(7.5,'bold',C.suave);tx('Gasto',M+4,y);tx('Pagado con',200,y);tx('Total',X.pre,y,{align:'right'});tx('Moravia',X.mm,y,{align:'right'});tx('Los Ángeles',X.am,y,{align:'right'});y+=12;
     c.gastos.forEach((g,i)=>{
@@ -2009,7 +2067,7 @@ function ciPdfDibujar(doc,c){
     y+=12;
   }
   // Pagos por método y total de cada tienda
-  seccion('Pagos y total de cada tienda',78);
+  seccion(S1?'Pagos de '+NOM:'Pagos y total de cada tienda',78);
   const xs=[248,314,380,446,512,R];
   fu(7.5,'bold',C.suave);['Compras','Gastos','Total','Efectivo','Tarjeta','SINPE'].forEach((s,i)=>tx(s,xs[i],y,{align:'right'}));
   y+=12;
@@ -2020,11 +2078,12 @@ function ciPdfDibujar(doc,c){
     [tt.compras,tt.gastos,tt.total,tt.pago.efectivo,tt.pago.tarjeta,tt.pago.sinpe].forEach((v,i)=>{fu(i===2?10:9,i===2||bold?'bold':'normal',i===2?col1:C.tinta);tx(v||i===2?ciM(v):'-',xs[i],y+(i===2?.5:1),{align:'right'});});
     y+=19;
   };
-  fila('Moravia',t.moravia,C.mor);fila('Los Ángeles',t.angeles,C.ang);
-  fila('Total',{compras:c.compras,gastos:c.gastado,total:c.total,pago:c.porPago},C.tinta,true);
+  if(S1)fila(NOM,{...t[S1],pago:t[S1].pago||{}},CS);
+  else{fila('Moravia',t.moravia,C.mor);fila('Los Ángeles',t.angeles,C.ang);
+    fila('Total',{compras:c.compras,gastos:c.gastado,total:c.total,pago:c.porPago},C.tinta,true);}
   y+=10;
-  // Cuadre del efectivo
-  if(c.llevo!=null){
+  // Cuadre del efectivo (es de todo el viaje: va en Ambos)
+  if(!S1&&c.llevo!=null){
     seccion('Cuadre del efectivo',100);
     const cu=ciCuadre(c),bw=250,bx=M;
     caja(bx,y,bw,98,C.fondo,8);
@@ -2057,18 +2116,19 @@ function ciPdfDibujar(doc,c){
   }
   return{paginas:total};
 }
-async function ciPdfHacer(c){
+const CI_SOLO={moravia:'Moravia',angeles:'LASR'};
+async function ciPdfHacer(c,solo){
   await hojaCargarJsPDF();
   const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter'});
-  const info=ciPdfDibujar(doc,c);
-  const nombre=`Cierre ARAMO ${auDiaTxt(new Date(c.inicio))}${c.firma?' '+c.firma:''}.pdf`;
+  const info=ciPdfDibujar(doc,c,solo);
+  const nombre=`Cierre ARAMO ${CI_SOLO[solo]?CI_SOLO[solo]+' ':''}${auDiaTxt(new Date(c.inicio))}${c.firma?' '+c.firma:''}.pdf`;
   doc.setProperties({title:nombre.replace(/\.pdf$/,''),author:'ARAMO'});
   return{...info,file:new File([doc.output('blob')],nombre,{type:'application/pdf'})};
 }
 // Un cierre guardado no cambia: su PDF se arma una vez y se reutiliza (así al tocar «WhatsApp» el teléfono todavía deja compartir).
-function ciPdfObtener(c){
-  const k=c.id||'ahora';
-  if(!CI.pdf.has(k))CI.pdf.set(k,ciPdfHacer(c).catch(err=>{CI.pdf.delete(k);throw err;}));
+function ciPdfObtener(c,solo){
+  const k=(c.id||'ahora')+'|'+(CI_SOLO[solo]?solo:'ambos');
+  if(!CI.pdf.has(k))CI.pdf.set(k,ciPdfHacer(c,CI_SOLO[solo]?solo:null).catch(err=>{CI.pdf.delete(k);throw err;}));
   return CI.pdf.get(k);
 }
 function ciPdfBajar(f){
@@ -2077,11 +2137,11 @@ function ciPdfBajar(f){
   setTimeout(()=>URL.revokeObjectURL(u),60000);
 }
 // «Ver en PDF»: se abre la pestaña en el mismo toque (si no, el teléfono la bloquea) y se llena cuando el PDF está listo.
-async function ciPdfVer(c){
+async function ciPdfVer(c,solo){
   const win=window.open('','_blank');
   toast('Armando el PDF…');
   try{
-    const r=await ciPdfObtener(c),u=URL.createObjectURL(r.file);
+    const r=await ciPdfObtener(c,solo),u=URL.createObjectURL(r.file);
     if(win&&!win.closed)win.location.href=u;
     else if(!window.open(u,'_blank')){ciPdfBajar(r.file);toast('⬇️ PDF descargado','ok');}
     setTimeout(()=>URL.revokeObjectURL(u),300000);
@@ -2089,15 +2149,19 @@ async function ciPdfVer(c){
 }
 // «Mandar el cierre a mi WhatsApp»: en el teléfono se comparte el ARCHIVO PDF (sale WhatsApp en la lista).
 // En la compu se descarga el PDF y se abre el chat propio con una línea corta: se adjunta con el clip.
-async function ciPdfWhatsApp(c){
-  const linea=`Cierre de compras ARAMO · ${hojaFecha(new Date(c.inicio))} · Total ₡${fmt(c.total)}`;
+// ¿Este aparato puede mandar el ARCHIVO (no solo un texto)? Teléfonos y la mayoría de compus con Chrome o Edge sí.
+function ciPuedeArchivo(f){try{return !!navigator.share&&!!navigator.canShare?.({files:[f||new File(['x'],'p.pdf',{type:'application/pdf'})]});}catch{return false;}}
+async function ciPdfWhatsApp(c,solo){
+  const t=c.tiendas||{},tot=CI_SOLO[solo]?t[solo]?.total:c.total;
+  const linea=`Cierre de compras ARAMO${CI_SOLO[solo]?' · '+CI_SOLO[solo]:' · Ambos'} · ${hojaFecha(new Date(c.inicio))} · Total ₡${fmt(tot||0)}`;
   let r;
-  try{toast('Armando el PDF…');r=await ciPdfObtener(c);}catch(err){toast('No se pudo armar el PDF','err');return;}
-  if(hojaPuedeCompartir()){
+  try{toast('Armando el PDF…');r=await ciPdfObtener(c,solo);}catch(err){toast('No se pudo armar el PDF','err');return;}
+  if(ciPuedeArchivo(r.file)){
     try{await navigator.share({files:[r.file],title:r.file.name.replace(/\.pdf$/,''),text:linea});return;}
     catch(e){
-      if(e?.name==='AbortError')return;
       if(e?.name==='NotAllowedError'){toast('Listo el PDF · tocá otra vez para mandarlo','ok');return;}   // el toque ya venció: el PDF queda armado
+      if(e?.name==='AbortError'&&!hojaEsCompu())return;   // en el teléfono, cerrar el menú es "no mandar"
+      // en la compu, si en el menú de compartir no estaba WhatsApp: se descarga y se abre el chat (abajo)
     }
   }
   ciPdfBajar(r.file);
