@@ -101,6 +101,10 @@
 /* ── 2026-11-29 · Compras para decidir de un vistazo: comparación, semana en barritas, «Para revisar»,
    a quién se le compró y quién lo pagó. Solo tokens de aramo-ui.css (sirven en claro y en oscuro). ── */
 .cx[data-vista="compras"] .cx-cab-pie{margin-top:10px}
+/* el dueño (2026-11-29): la fecha, «Compras» y el monto centrados; «Volver» se queda a la izquierda */
+.cx[data-vista="compras"] .cx-cab{text-align:center}
+.cx[data-vista="compras"] .cx-cab .cx-pastilla{display:flex;width:max-content;margin-right:auto}
+.cx[data-vista="compras"] .cx-cab .cx-sobre{justify-content:center}
 .cm-vs{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:var(--ar-r-full);font:700 13.5px/1.3 var(--ar-f-ui)}
 .cm-vs .ic{flex:none}
 .cm-vs.mas{background:var(--ar-ambar100);color:var(--ar-ambar700)}

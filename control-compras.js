@@ -279,7 +279,7 @@ const claveProv=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/
 const cierresDe=f=>(PU&&PU.cierresDia?PU.cierresDia(f,TIENDA)||[]:[]).slice().sort((a,b)=>num(a.inicio)-num(b.inicio));
 const yLista=L=>L.length<2?(L[0]||''):L.slice(0,-1).join(', ')+' y '+L[L.length-1];
 const capital=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
-const enMil=v=>v>=1000?Math.round(v/1000)+' mil':v>0?String(Math.round(v)):'';
+const enMil=v=>v>=1e6?(v/1e6).toLocaleString('es-CR',{maximumFractionDigits:1})+' M':v>=1000?Math.round(v/1000)+' mil':v>0?String(Math.round(v)):'';   // 1 799 000 → «1,8 M»
 const qU=(q,un)=>qTxt(q)+(un?' '+un:'');
 
 // Cada proveedor (o cada compra suelta) del día con lo que se le compró y lo que hay que saber de él.
