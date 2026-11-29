@@ -1,4 +1,5 @@
-// control-compras.js — el módulo Compras del Control total (2026-11-28).
+// control-compras.js — el módulo Compras del Control total (2026-11-28; pantalla rediseñada el 2026-11-29 para decidir
+// de un vistazo: cuánto vs un día normal, la semana, «Para revisar», a quién se le compró y quién lo pagó).
 //   · Lo que llega del Cierre de compras de Inventario, completo: quién compró, el cuadre de la plata del viaje, lo que
 //     no llegó, lo que quedó sin precio, los precios que cambiaron, y la foto de cada factura con su resumen.
 //   · Las entregas en la tienda (un proveedor que trae la mercadería): con sus productos, quién las pagó, la factura
@@ -238,23 +239,7 @@ function tiraFactura(id,apagada){
   return`<div class="cm-fact"><button type="button" class="cm-fact-b falta" data-cx="cm-factura" data-id="${esc(id)}"><span class="cm-fact-ico" aria-hidden="true">${ic('camara',22)}</span><span class="cm-fact-t"><b>Falta la factura</b><small>Sacale la foto y compará con lo anotado</small></span></button></div>`;
 }
 
-/* ----- bloque: lo que cuesta comprar en el día (pastillas de quién pagó) ----- */
-function pastillas(f,P){
-  const q={};
-  if(u.plataActiva(f)&&PL)PL.compras(f).forEach(c=>{q[c.pago]=(q[c.pago]||0)+c.monto;});
-  else P.ents.forEach(x=>{if(x.cuenta)q[x.e.pago]=(q[x.e.pago]||0)+ent(x.e.total);});
-  const L=Object.entries(q).filter(x=>x[1]).sort((a,b)=>['caja','bolsa','jefes','roger','joseph','credito'].indexOf(a[0])-['caja','bolsa','jefes','roger','joseph','credito'].indexOf(b[0]));
-  if(!L.length)return'';
-  const cl=k=>k==='bolsa'?'':k==='caja'?' cm-caja':k==='credito'?' cm-debe':' bolsillo';
-  return`<div class="cx-quien-pagos" aria-label="Cómo se pagaron las compras del día">${L.map(([k,v])=>`<span class="cx-quien-pago${cl(k)}">${esc(pagaTxt(k))} <b>${fmt(v)}</b></span>`).join('')}</div>
-  ${u.plataActiva(f)?'':'<p class="cm-expl cm-expl-p">Aquí se cuentan las entregas. Cuando empiece la plata de los tres, también las demás compras.</p>'}`;
-}
-function medios(D){
-  const L=[['Efectivo','comprasEfectivo'],['SINPE','comprasSinpe'],['Tarjeta','comprasTarjeta'],['Uber','comprasUber'],['A crédito','comprasCredito']].filter(([,k])=>Math.round(num(D.manual[k])));
-  return L.length?`<p class="cm-medios"><span>En qué se pagó:</span> ${L.map(([t,k])=>`<b>${t}</b> ${fmt(D.manual[k])}`).join(' · ')}</p>`:'';
-}
-
-/* ----- bloque: del mercado ----- */
+/* ----- lo de cada proveedor del mercado: sus avisos (solo lo de Los Ángeles) ----- */
 const esDelCierre=(id,cid)=>/^[cgr]:/.test(id)&&id.slice(2).startsWith(cid+':');
 function avisosProv(a){
   if(!a)return'';
@@ -264,53 +249,7 @@ function avisosProv(a){
   if(a.cambios.length)h+=caja(a.cambios.map(x=>`${esc(x.t)} ${x.sube?'subió':'bajó'} ${x.pct} % (antes ${fmt(x.antes)})`).join(' · ')+'.','info');
   return h;
 }
-function cuadreHTML(c){
-  const q=cuadreCierre(c);
-  if(q.estado==='sin')return`<p class="cm-cuadre info"><b>La plata del viaje</b>No se anotó cuánta plata se llevaron, así que no se puede revisar si cuadra.</p>`;
-  const base=`Llevó ${fmt(q.llevo)} · pagó ${fmt(q.pagado)} en efectivo · tenía que volver con ${fmt(q.debe)}`;
-  let fin,cl;
-  if(q.estado==='espera'){fin='todavía no anotaron cuánto volvió';cl='ojo';}
-  else if(q.estado==='cuadra'){fin=`volvió con ${fmt(q.regreso)} · cuadra`;cl='bien';}
-  else if(q.estado==='falta'){fin=`volvió con ${fmt(q.regreso)} · faltaron ${fmt(-q.dif)}`;cl='mal';}
-  else{fin=`volvió con ${fmt(q.regreso)} · sobraron ${fmt(q.dif)}`;cl='ojo';}
-  return`<p class="cm-cuadre ${cl}"><b>La plata del viaje <i>(las dos tiendas juntas)</i></b>${base} · ${fin}</p>`;
-}
-function cardCierre(c,P,f,hayVarios){
-  const lineas=P.mer.filter(r=>esDelCierre(r.id,c.id)),cuentan=lineas.filter(r=>!(r.fuera||r.tapado)),tot=sumar(cuentan,r=>r.monto);
-  const todoFuera=lineas.length>0&&lineas.every(r=>r.fuera);
-  const an=analizarCierre(c);
-  const prov=r=>{
-    const art=u.tarjetaRenglon(r,'com');
-    if(!/^c:/.test(r.id))return art;
-    const extra=avisosProv(an[r.titulo])+tiraFactura(r.id,r.fuera||r.tapado);
-    return`<div class="cm-prov">${art}${extra?`<div class="cm-extra">${extra}</div>`:''}</div>`;
-  };
-  // un proveedor sin ningún monto para esta tienda pero con productos sin precio: que no se pierda el aviso
-  const sueltos=(c.provs||[]).filter(p=>!lineas.some(r=>r.id==='c:'+c.id+':'+p.prov)&&an[p.prov]&&(an[p.prov].sinPrecio.length||an[p.prov].noLlego.length)).map(p=>`<div class="cm-prov"><article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('camion',20)}</span><span class="cx-renglon-t"><b>${esc(p.prov)}</b><small>Todavía sin monto para esta tienda</small></span><span class="cx-renglon-m"><b>${fmt(0)}</b></span></div></article><div class="cm-extra">${avisosProv(an[p.prov])}</div></div>`).join('');
-  return`<section class="cm-cierre" data-cierre="${esc(c.id)}">
-    <header class="cm-cierre-h"><span class="cx-ico" aria-hidden="true">${ic('camion',20)}</span>
-      <div class="cm-cierre-t"><b>Cierre de compras de las ${esc(hora(c.inicio)||'—')}</b><small>${c.firma?'Compró '+esc(c.firma)+' · ':''}lo de Los Ángeles</small></div>
-      <b class="cm-cierre-m${todoFuera?' off':''}">${todoFuera?'<s>'+fmt(sumar(lineas,r=>r.monto))+'</s>':fmt(tot)}</b></header>
-    ${cuadreHTML(c)}
-    ${todoFuera?caja('Este cierre no se está contando.','ojo'):''}
-    ${hayVarios?`<button type="button" class="cx-enlace cm-cierre-x" data-cx="cm-cierre-fuera" data-id="${esc(c.id)}">${todoFuera?'Volver a contar este cierre':'No contar este cierre'}</button>`:''}
-    ${lineas.length||sueltos?`<div class="cx-lista cm-provs">${lineas.map(prov).join('')}${sueltos}</div>`:'<p class="cx-nota">Este cierre no trae compras para Los Ángeles.</p>'}
-  </section>`;
-}
-function bMercado(f,P){
-  const cierres=(PU&&PU.cierresDia?PU.cierresDia(f,TIENDA)||[]:[]).slice().sort((a,b)=>num(a.inicio)-num(b.inicio));
-  if(!cierres.length&&!P.mer.length)return'';
-  const usados=new Set();
-  cierres.forEach(c=>P.mer.forEach(r=>{if(esDelCierre(r.id,c.id))usados.add(r.id);}));
-  const restos=P.mer.filter(r=>!usados.has(r.id));
-  return`<h2 class="cx-h2">Del mercado <span>${col(P.mercado)}</span></h2>
-  <p class="cm-expl">Llega solo del Cierre de compras de Inventario. Es lo que le tocó a Los Ángeles: cada proveedor, con sus productos y su factura.</p>
-  ${cierres.length>1?caja(`<b>Hay ${cierres.length} cierres de compras este día.</b> Si es la misma compra, dejá uno sin contar.`,'ojo cm-dup'):''}
-  ${cierres.map(c=>cardCierre(c,P,f,cierres.length>1)).join('')}
-  ${restos.length?`<div class="cx-lista">${restos.map(r=>u.tarjetaRenglon(r,'com')).join('')}</div>`:''}`;
-}
-
-/* ----- bloque: entregas en la tienda ----- */
+/* ----- una entrega en la tienda: su tarjeta (quién pagó, productos, factura, pagar) ----- */
 function cardEntrega(x){
   const e=x.e,abierta=E.abiertos.has('e:'+e.id),n=(e.items||[]).length,apagada=!x.cuenta;
   const meta=[hora(e.at),n?`${n} producto${n===1?'':'s'}`:'Solo el total',e.recibio?'la recibió '+e.recibio:''].filter(Boolean).join(' · ');
@@ -329,51 +268,181 @@ function cardEntrega(x){
       ${sal}
     </div></div>`;
 }
-function bEntregas(f,P){
-  return`<h2 class="cx-h2">Entregas en la tienda <span>${col(P.entregas)}</span></h2>
-  <p class="cm-expl">Lo que un proveedor deja en la tienda, ya no en el mercado. Se anota aquí con su factura y quién lo pagó.</p>
-  <div class="cx-lista">${P.ents.length?P.ents.map(cardEntrega).join(''):vacioEnt(f)}</div>`;
-}
-const vacioEnt=f=>u.vacio(f>hoyISO()?'Este día todavía no llega.':'Ninguna entrega este día. Cuando un proveedor traiga algo a la tienda, tocá «Recibir una entrega».');
+/* ----- la pantalla (rediseño 2026-11-29: el dueño pidió «máxima sencillez y una súper simple observación para tomar
+   decisiones») -----
+   Arriba: cuánto se compró y si es más o menos que un día normal, con la semana en barritas. Después, lo que hay que
+   revisar (cada cosa en una línea, lo grave primero). Después, a quién se le compró (de mayor a menor) y quién lo pagó.
+   El detalle de cada proveedor (productos, factura, quién pagó, corregir, pagar) se abre tocándolo. Las cuentas no
+   cambian: las filas suman exacto lo que suma el motor. */
+const CAMPO_NOM={comprasEfectivo:'Compra en efectivo',comprasSinpe:'Compra por SINPE',comprasTarjeta:'Compra con tarjeta',comprasUber:'Uber',comprasCredito:'Compra a crédito'};
+const claveProv=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ')||'-';
+const cierresDe=f=>(PU&&PU.cierresDia?PU.cierresDia(f,TIENDA)||[]:[]).slice().sort((a,b)=>num(a.inicio)-num(b.inicio));
+const yLista=L=>L.length<2?(L[0]||''):L.slice(0,-1).join(', ')+' y '+L[L.length-1];
+const capital=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+const enMil=v=>v>=1000?Math.round(v/1000)+' mil':v>0?String(Math.round(v)):'';
+const qU=(q,un)=>qTxt(q)+(un?' '+un:'');
 
-/* ----- bloque: otras compras (anotadas a mano) ----- */
-function bOtras(f,P){
-  const hay=P.man.length||P.otrosAuto.length||P.hojaCred||Math.abs(P.viejas)>=1;
-  if(!hay)return'';
-  return`<h2 class="cx-h2">Otras compras <span>${col(P.otras+P.viejas)}</span></h2>
-  <p class="cm-expl">Lo que se anotó a mano, con quién lo pagó y su foto.</p>
-  <div class="cx-lista">${P.man.concat(P.otrosAuto).map(r=>u.tarjetaRenglon(r,'com')).join('')}
-    ${P.hojaCred?`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('hoja',20)}</span><span class="cx-renglon-t"><b>Anotado en la hoja (a crédito)</b><small>Se cambia en Más → Hoja completa</small></span><span class="cx-renglon-m"><b>${fmt(P.hojaCred)}</b></span></div></article>`:''}
-    ${Math.abs(P.viejas)>=1?`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('hoja',20)}</span><span class="cx-renglon-t"><b>Registros viejos</b><small>Se cambian en Más → Hoja completa</small></span><span class="cx-renglon-m"><b>${fmt(P.viejas)}</b></span></div></article>`:''}
-  </div>`;
+// Cada proveedor (o cada compra suelta) del día con lo que se le compró y lo que hay que saber de él.
+function quienes(f,P,cierres){
+  const m=new Map();
+  const g=nombre=>{const k=claveProv(nombre);let x=m.get(k);if(!x){x={k,nombre:String(nombre||'').trim()||'Sin nombre',monto:0,fuera:0,lineas:[],ents:[],noLlego:[],sinPrecio:[],cambios:[],sinFactura:0,debe:null,nota:''};m.set(k,x);}return x;};
+  P.mer.forEach(r=>{const x=g(r.titulo);x.lineas.push(r);if(r.fuera||r.tapado)x.fuera+=r.monto;else{x.monto+=r.monto;if(/^c:/.test(r.id)&&!facturaDe(r.id).tiene)x.sinFactura++;}});
+  P.ents.forEach(o=>{
+    const e=o.e,x=g(e.prov);x.ents.push(o);
+    if(!o.cuenta){x.fuera+=ent(e.total);return;}
+    x.monto+=ent(e.total);if(!e.foto)x.sinFactura++;
+    if(e.pago==='credito'){const s=saldoDe(e);if(s>0){const d=e.vence?diasEntre(hoyISO(),e.vence):null;x.debe={saldo:(x.debe?x.debe.saldo:0)+s,dias:x.debe&&x.debe.dias!=null&&(d==null||x.debe.dias<d)?x.debe.dias:d};}}
+  });
+  P.man.concat(P.otrosAuto).forEach(r=>{const x=g(r.tipo==='auto'?r.titulo:(r.nota||CAMPO_NOM[r.campo]||'Otra compra'));x.lineas.push(r);if(r.tipo==='auto'&&(r.fuera||r.tapado))x.fuera+=r.monto;else x.monto+=r.monto;});
+  if(P.hojaCred){const x=g('Anotado en la hoja (a crédito)');x.monto+=P.hojaCred;x.nota='Se cambia en Más → Hoja completa.';}
+  if(Math.abs(P.viejas)>=1){const x=g('Registros viejos');x.monto+=P.viejas;x.nota='Se cambian en Más → Hoja completa.';}
+  // lo que dice cada Cierre de compras de cada proveedor (solo la parte de Los Ángeles)
+  cierres.forEach(c=>{const an=analizarCierre(c);Object.keys(an).forEach(p=>{
+    const a=an[p];if(!a.noLlego.length&&!a.sinPrecio.length&&!a.cambios.length)return;
+    if(!m.has(claveProv(p))&&!a.noLlego.length&&!a.sinPrecio.length)return;   // un proveedor sin nada para esta tienda solo sale si algo falta
+    const x=g(p);x.noLlego.push(...a.noLlego);x.sinPrecio.push(...a.sinPrecio);x.cambios.push(...a.cambios);
+    if(!x.lineas.length&&!x.ents.length&&!x.nota)x.nota='Todavía sin monto para esta tienda.';
+  });});
+  return[...m.values()].sort((a,b)=>b.monto-a.monto||a.nombre.localeCompare(b.nombre,'es'));
 }
+window.Compras.quienes=f=>{const D=clComputeWeek(clMonday(f)).perDay.find(x=>x.date===f),P=partes(f,D);return quienes(f,P,cierresDe(f));};
 
-/* ----- bloque: por pagar (resumen) ----- */
-function bPorPagar(){
+// Lo que hay que revisar del día: una línea cada cosa, lo grave primero.
+//   cl: mal (rojo) · ojo (amarillo) · bien (verde, una buena noticia) · info (gris)
+function paraRevisar(f,G,cierres){
+  const out=[];
+  cierres.forEach(c=>{
+    const q=cuadreCierre(c),quien=c.firma?` · compró ${c.firma}`:'';
+    if(q.estado==='falta')out.push({cl:'mal',ic:'efectivo',t:`Faltaron ${fmt(-q.dif)} de la plata del viaje`,d:`Llevó ${fmt(q.llevo)}, pagó ${fmt(q.pagado)} y volvió con ${fmt(q.regreso)}${quien}`});
+    else if(q.estado==='sobra')out.push({cl:'ojo',ic:'efectivo',t:`Sobraron ${fmt(q.dif)} de la plata del viaje`,d:`Llevó ${fmt(q.llevo)}, pagó ${fmt(q.pagado)} y volvió con ${fmt(q.regreso)}${quien}`});
+    else if(q.estado==='espera')out.push({cl:'ojo',ic:'efectivo',t:'Falta anotar con cuánto volvió la plata del viaje',d:`Tenía que volver con ${fmt(q.debe)}${quien}`});
+  });
+  if(f===hoyISO())porPagar().filter(x=>x.dias!=null&&x.dias<=0).forEach(x=>out.push({cl:'mal',ic:'reloj',t:`Pagarle ${fmt(x.saldo)} a ${x.prov}`,d:capital(textoVence(x.dias)),b:{cx:'cm-pagar',id:x.id,t:'Pagar'}}));
+  if(cierres.length>1)out.push({cl:'ojo',ic:'camion',t:`${cierres.length} cierres de compras el mismo día`,d:'Si es la misma compra, dejá uno sin contar.',b:{cx:'cm-dup',t:E.abiertos.has('cm:dup')?'Listo':'Revisar'},dup:true});
+  G.forEach(x=>{
+    if(x.sinPrecio.length)out.push({cl:'ojo',ic:'precio',t:`${yLista(x.sinPrecio)} sin precio`,d:`${x.nombre} · vale ₡0 hasta que le pongan el precio en el Cierre de compras`,k:x.k});
+    if(x.noLlego.length){
+      const n=x.noLlego,uno=n[0];
+      out.push({cl:'ojo',ic:'canasta',t:n.length===1?(uno.llego>0?`${uno.t}: llegó ${qU(uno.llego,uno.u)} de ${qU(uno.pidio,uno.u)}`:`${uno.t} no llegó`):`No llegó completo: ${yLista(n.map(y=>y.t))}`,
+        d:`${x.nombre}${n.length===1&&!(uno.llego>0)?` · pidieron ${qU(uno.pidio,uno.u)}`:''}`,k:x.k});
+    }
+    x.cambios.forEach(c=>out.push({cl:c.sube?'ojo':'bien',ic:c.sube?'subir':'bajar',t:`${c.t} ${c.sube?'subió':'bajó'} ${c.pct} %`,d:`${x.nombre}${c.antes?' · antes '+fmt(c.antes):''}`,k:x.k}));
+  });
+  const sf=G.filter(x=>x.sinFactura>0),nf=sf.reduce((t,x)=>t+x.sinFactura,0);
+  if(nf)out.push({cl:'info',ic:'recibo',t:nf===1?'Falta 1 foto de factura':`Faltan ${nf} fotos de factura`,d:yLista(sf.map(x=>x.nombre)),k:sf.length===1?sf[0].k:null});
+  const orden={mal:0,ojo:1,bien:2,info:3};
+  return out.map((r,i)=>({...r,i})).sort((a,b)=>orden[a.cl]-orden[b.cl]||a.i-b.i);
+}
+window.Compras.paraRevisar=f=>{const D=clComputeWeek(clMonday(f)).perDay.find(x=>x.date===f),P=partes(f,D),C=cierresDe(f);return paraRevisar(f,quienes(f,P,C),C);};
+
+// Lo que se compra en un día normal: el promedio de los días con compras de las 4 semanas de antes (sin este día).
+function loNormal(f){
+  const desde=clDateAdd(f,-28),vals=[];
+  for(let L=clMonday(desde);L<=f;L=clDateAdd(L,7))clComputeWeek(L).perDay.forEach(d=>{if(d.date>=desde&&d.date<f){const v=num(d.comprasTotal);if(v>0)vals.push(v);}});
+  return vals.length>=3?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):null;
+}
+window.Compras.loNormal=loNormal;
+
+/* ----- piezas de la pantalla ----- */
+function comparaHTML(t,normal){
+  if(normal==null||!t)return'';
+  const dif=t-normal,pct=Math.round(Math.abs(dif)/normal*100);
+  if(pct<10)return`<span class="cm-vs igual">${ic('listo',16)}<span>Como un día normal (${fmt(normal)})</span></span>`;
+  return`<span class="cm-vs ${dif>0?'mas':'menos'}">${ic(dif>0?'subir':'bajar',16)}<span>${fmt(Math.abs(dif))} ${dif>0?'más':'menos'} que un día normal (${fmt(normal)})</span></span>`;
+}
+function semanaBarras(f){
+  const W=u.semana(),h=hoyISO(),vs=W.perDay.map(d=>Math.round(num(d.comprasTotal))),max=Math.max(1,...vs),tot=vs.reduce((a,b)=>a+b,0);
+  return`<section class="cm-sem" aria-label="Lo comprado cada día de la semana">
+    <div class="cm-sem-c">${W.perDay.map((d,i)=>{const v=vs[i],alto=v>0?Math.max(5,Math.round(v/max*100)):0;
+      return`<button type="button" class="cm-sem-d${d.date===f?' on':''}${d.date>h?' futuro':''}" data-cx="dia" data-d="${d.date}" aria-pressed="${d.date===f}" aria-label="${esc(u.diaLargo(d.date))}: ${fmt(v)}"><em>${enMil(v)}</em><span class="cm-sem-b"><i style="height:${alto}%"></i></span><small>${esc(d.dayName.slice(0,1))}</small></button>`;}).join('')}</div>
+    <p class="cm-sem-t"><span>Semana ${clWeekNumber(W.inicio)}</span><b>${fmt(tot)}</b></p>
+  </section>`;
+}
+function filaRevisar(r,cierres,P){
+  const cuerpo=`<span class="cm-rev-i" aria-hidden="true">${ic(r.ic,20)}</span><span class="cm-rev-t"><b>${esc(r.t)}</b>${r.d?`<small>${esc(r.d)}</small>`:''}</span>`;
+  if(r.b)return`<li class="cm-rev-x ${r.cl}"><div class="cm-rev-f">${cuerpo}<button type="button" class="cm-rev-btn" data-cx="${r.b.cx}"${r.b.id?` data-id="${esc(r.b.id)}"`:''}>${esc(r.b.t)}</button></div>${r.dup&&E.abiertos.has('cm:dup')?dupHTML(cierres,P):''}</li>`;
+  if(r.k)return`<li class="cm-rev-x ${r.cl}"><button type="button" class="cm-rev-f" data-cx="cm-prov" data-k="${esc(r.k)}" data-ir="1">${cuerpo}<span class="cm-rev-ir" aria-hidden="true">${ic('siguiente',18)}</span></button></li>`;
+  return`<li class="cm-rev-x ${r.cl}"><div class="cm-rev-f">${cuerpo}</div></li>`;
+}
+// se ven las 4 más importantes; el resto con «Ver N más»
+const REV_VER=4;
+function revisarHTML(R,cierres,P){
+  if(!R.length)return`<div class="cm-ok">${ic('listo',22)}<span><b>Todo en orden</b><small>Nada raro en las compras de este día.</small></span></div>`;
+  const todo=E.abiertos.has('cm:rev')||R.length<=REV_VER+1,V=todo?R:R.slice(0,REV_VER);
+  return`<h2 class="cx-h2">Para revisar <span>${R.length}</span></h2><ul class="cm-rev">${V.map(r=>filaRevisar(r,cierres,P)).join('')}</ul>
+  ${R.length>REV_VER+1?`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cm-rev">${todo?'Ver menos':`Ver ${R.length-REV_VER} más`}</button>`:''}`;
+}
+// dos (o más) cierres el mismo día: cada uno con su botón de no contarlo
+function dupHTML(cierres,P){
+  return`<div class="cm-dup">${cierres.map(c=>{const L=P.mer.filter(r=>esDelCierre(r.id,c.id)),fu=L.length>0&&L.every(r=>r.fuera),t=sumar(L,r=>r.monto);
+    return`<div class="cm-dup-f${fu?' off':''}"><span class="cm-rev-t"><b>Cierre de las ${esc(hora(c.inicio)||'—')}</b><small>${c.firma?'Compró '+esc(c.firma)+' · ':''}${fu?'no se cuenta':fmt(t)}</small></span><button type="button" class="cx-segundo" data-cx="cm-cierre-fuera" data-id="${esc(c.id)}">${fu?'Volver a contar':'No contar'}</button></div>`;}).join('')}</div>`;
+}
+function marcasDe(x){
+  const L=[];
+  if(x.debe)L.push(`<span class="cx-marca ${x.debe.dias!=null&&x.debe.dias<0?'mal':'ojo'}">Se debe</span>`);
+  if(!x.monto&&x.fuera)L.push('<span class="cx-marca">No se cuenta</span>');
+  return L.join('');
+}
+function detalleQuien(x){
+  const av=(x.noLlego.length||x.sinPrecio.length||x.cambios.length)?avisosProv(x):'';
+  let h='',puesto=!av;
+  x.lineas.forEach(r=>{
+    const art=u.tarjetaRenglon(r,'com');
+    if(!/^c:/.test(r.id)){h+=art;return;}
+    const extra=(puesto?'':av)+tiraFactura(r.id,r.fuera||r.tapado);puesto=true;
+    h+=`<div class="cm-prov">${art}${extra?`<div class="cm-extra">${extra}</div>`:''}</div>`;
+  });
+  if(!puesto)h=`<div class="cm-extra cm-solo">${av}</div>`+h;   // un proveedor con avisos pero sin monto para esta tienda
+  x.ents.forEach(o=>{h+=cardEntrega(o);});
+  if(x.nota)h+=`<p class="cx-nota">${esc(x.nota)}</p>`;
+  return h;
+}
+function filaQuien(x,max){
+  const ab=E.abiertos.has('cmp:'+x.k),pct=x.monto>0?Math.max(3,Math.round(x.monto/max*100)):0,mk=marcasDe(x);
+  return`<article class="cm-q${ab?' open':''}" data-q="${esc(x.k)}">
+    <button type="button" class="cm-q-b" data-cx="cm-prov" data-k="${esc(x.k)}" aria-expanded="${ab}">
+      <span class="cm-q-t"><b>${esc(x.nombre)}</b>${mk?`<span class="cm-q-mk">${mk}</span>`:''}</span>
+      <b class="cm-q-m">${x.monto||!x.fuera?fmt(x.monto):'<s>'+fmt(x.fuera)+'</s>'}</b>
+      <span class="cm-q-v" aria-hidden="true">${ic('bajar',18)}</span>
+      <span class="cm-q-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+    </button>
+    ${ab?`<div class="cm-q-d">${detalleQuien(x)}</div>`:''}
+  </article>`;
+}
+function quienPago(f,P,D){
+  const q={};
+  if(u.plataActiva(f)&&PL)PL.compras(f).forEach(c=>{q[c.pago]=(q[c.pago]||0)+c.monto;});
+  else P.ents.forEach(x=>{if(x.cuenta)q[x.e.pago]=(q[x.e.pago]||0)+ent(x.e.total);});
+  const ord=['caja','bolsa','jefes','roger','joseph','credito'],pos=k=>{const i=ord.indexOf(k);return i<0?ord.length-1:i;};
+  const L=Object.entries(q).filter(x=>Math.round(x[1])).sort((a,b)=>pos(a[0])-pos(b[0]));
+  if(!L.length)return'';
+  const cl=k=>k==='caja'?'caja':k==='bolsa'?'bolsa':k==='credito'?'debe':'socio';
+  const med=[['Efectivo','comprasEfectivo'],['SINPE','comprasSinpe'],['Tarjeta','comprasTarjeta'],['Uber','comprasUber'],['A crédito','comprasCredito']].filter(([,k])=>Math.round(num(D.manual[k])));
+  return`<h2 class="cx-h2">¿Quién lo pagó?</h2>
+  <section class="cm-pg">
+    <div class="cm-pg-bar" aria-hidden="true">${L.map(([k,v])=>`<i class="${cl(k)}" style="flex:${Math.round(v)}"></i>`).join('')}</div>
+    <ul class="cm-pg-l">${L.map(([k,v])=>`<li class="${cl(k)}"><i aria-hidden="true"></i><span>${esc(pagaTxt(k))}${k!=='caja'&&k!=='bolsa'&&k!=='credito'&&u.plataActiva(f)?' <small>(la bolsa se lo devuelve)</small>':''}</span><b>${fmt(v)}</b></li>`).join('')}</ul>
+    ${med.length?`<p class="cm-pg-m">${med.map(([t,k])=>`${t} ${fmt(D.manual[k])}`).join(' · ')}</p>`:''}
+    ${u.plataActiva(f)?'':'<p class="cm-pg-m">Por ahora aquí solo cuentan las entregas.</p>'}
+  </section>`;
+}
+function deudasHTML(){
   const L=porPagar();if(!L.length)return'';
   const t=L.reduce((s,x)=>s+x.saldo,0),p=L[0],venc=L.some(x=>x.vencida);
   return`<h2 class="cx-h2">Por pagar <span>${col(t)}</span></h2>
-  <p class="cm-expl">Compras que ya llegaron y todavía no se han pagado. Contaron como compra el día que llegaron: pagarlas solo mueve plata.</p>
   <button type="button" class="cx-fila cm-deudas${venc?' vencida':''}" data-cx="cm-deudas"><span class="cx-ico" aria-hidden="true">${ic('reloj',20)}</span><span class="cx-fila-t"><b>${L.length===1?'Una cuenta por pagar':L.length+' cuentas por pagar'}</b><small>La próxima: ${esc(p.prov)}, ${esc(textoVence(p.dias))}</small></span><b>${fmt(t)}</b>${ic('siguiente',20)}</button>`;
 }
-
-/* ----- la pantalla ----- */
 function vCompras(){
-  const D=u.dia(),W=u.semana(),f=D.date,L=u.renglones(f,'com'),P=partes(f,D,L);
-  const sem=sumar(W.perDay,d=>d.comprasTotal);
-  const hayAlgo=P.mer.length||P.ents.length||P.man.length||P.otrosAuto.length||P.hojaCred||Math.abs(P.viejas)>=1||(PU&&PU.cierresDia&&PU.cierresDia(f,TIENDA).length);
-  return u.barra()+u.tiraDias()+u.cabeza(u.diaLargo(f),'Compras',col(D.comprasTotal),`Semana: <b>${col(sem)}</b> · incluye lo que se debe`,'com')+`
-  ${pastillas(f,P)}
-  ${medios(D)}
-  ${u.ranuraDe('compras:arriba')}
-  ${hayAlgo?'':u.vacio('Ninguna compra este día. Las del Cierre de compras llegan solas; las que traen los proveedores se anotan con «Recibir una entrega»; las demás, con la foto de la factura y quién la pagó.')}
-  ${bMercado(f,P)}
-  ${bEntregas(f,P)}
-  ${bOtras(f,P)}
-  ${bPorPagar()}
-  ${u.ranuraDe('compras:abajo')}
+  const D=u.dia(),f=D.date,L=u.renglones(f,'com'),P=partes(f,D,L),cierres=cierresDe(f),G=quienes(f,P,cierres);
+  const futuro=f>hoyISO(),R=futuro?[]:paraRevisar(f,G,cierres),t=Math.round(num(D.comprasTotal));
+  const hay=G.length>0||cierres.length>0,max=Math.max(1,...G.map(x=>x.monto));
+  const cab=u.barra()+u.tiraDias()+u.cabeza(u.diaLargo(f),'Compras',col(D.comprasTotal),comparaHTML(t,loNormal(f)),'com');
+  const vacio=hay?'':u.vacio(futuro?'Este día todavía no llega.':'Ninguna compra este día. Las del Cierre de compras llegan solas; las que traen los proveedores se anotan con «Recibir una entrega».');
+  const lista=G.length?`<h2 class="cx-h2">¿A quién se le compró? <span>${G.length}</span></h2><div class="cm-qs">${G.map(x=>filaQuien(x,max)).join('')}</div>`:'';
+  const pie=`${u.ranuraDe('compras:abajo')}
   <button type="button" class="cx-segundo ancho" data-cx="cm-otra">${ic('mas',18)} Anotar otra compra</button>
   <div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="cm-recibir"><span>Recibir una entrega</span>${u.flecha('mas')}</button></div>`;
+  return cab+semanaBarras(f)+u.ranuraDe('compras:arriba')+vacio+(hay?revisarHTML(R,cierres,P):'')+lista+quienPago(f,P,D)+deudasHTML()+pie;
 }
 u.vista('compras',vCompras);
 
@@ -406,7 +475,8 @@ u.vista('compras-pagar',vPagar);
 /* ----- el cuadro del Inicio y lo que falta ----- */
 u.cuadro({id:'compras',orden:30,vista:'compras',tono:'com',icono:'camion',nombre:'Compras',dato:(D)=>{
   const L=porPagar(),t=L.reduce((s,x)=>s+x.saldo,0),venc=L.some(x=>x.vencida);
-  return{num:col(D.comprasTotal),sub:'comprado '+u.cuando(D.date)+(t?` · debés ${fmt(t)}`:''),clase:venc?'alerta':''};
+  let n=0;try{n=D.date>hoyISO()?0:window.Compras.paraRevisar(D.date).filter(r=>r.cl==='mal'||r.cl==='ojo').length;}catch(e){}
+  return{num:col(D.comprasTotal),sub:'comprado '+u.cuando(D.date)+(n?` · ${n} para revisar`:'')+(t?` · debés ${fmt(t)}`:''),clase:venc?'alerta':''};
 }});
 u.pendiente(D=>{
   const h=hoyISO();if(D.date!==h)return[];
@@ -701,6 +771,16 @@ u.acciones({
   'cm-pagar':d=>{const e=entregaPor(d.id);if(e)abonar({entrega:e});},
   'cm-abono':d=>{const m=(data.plata||[]).find(x=>x&&x.id===d.id);if(m)abonar({abono:m});},
   'cm-deudas':()=>u.ir('compras-pagar'),
+  // tocar un proveedor abre su detalle (con los productos ya a la vista); desde «Para revisar» lo abre y lo trae
+  'cm-prov':d=>{
+    const f=E.dia,x=window.Compras.quienes(f).find(q=>q.k===d.k);if(!x)return;
+    const k='cmp:'+x.k,abre=d.ir?true:!E.abiertos.has(k),ids=x.lineas.filter(r=>r.tipo==='auto').map(r=>r.id);
+    if(abre){E.abiertos.add(k);ids.forEach(i=>E.abiertos.add(i));}else{E.abiertos.delete(k);ids.forEach(i=>E.abiertos.delete(i));}
+    u.pintar();
+    if(d.ir)requestAnimationFrame(()=>{const el=document.querySelector(`.cm-q[data-q="${CSS.escape(x.k)}"]`);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});});
+  },
+  'cm-dup':()=>{E.abiertos.has('cm:dup')?E.abiertos.delete('cm:dup'):E.abiertos.add('cm:dup');u.pintar();},
+  'cm-rev':()=>{E.abiertos.has('cm:rev')?E.abiertos.delete('cm:rev'):E.abiertos.add('cm:rev');u.pintar();},
   'cm-cierre-fuera':async d=>{
     const f=E.dia;if(!(await permiso(f)))return;
     const ids=u.renglones(f,'com').filter(r=>r.tipo==='auto'&&esDelCierre(r.id,d.id)).map(r=>r.id);

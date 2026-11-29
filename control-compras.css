@@ -3,42 +3,12 @@
    aquí solo lo nuevo, con el prefijo cm-. */
 .cx[data-vista="compras-pagar"]{--t:var(--cx-com);--ts:var(--cx-com-s)}
 
-/* una línea que explica cada bloque */
-.cm-expl{margin:-4px 2px 12px;font:500 14px/1.45 var(--ar-f-ui);color:var(--ar-tinta-2)}
-.cm-expl-p{margin:-6px 2px 12px;font-size:13px;color:var(--ar-tinta-3)}
-.cm-medios{margin:0 2px 14px;font:500 14px/1.5 var(--ar-f-ui);color:var(--ar-tinta-2)}
-.cm-medios span{color:var(--ar-tinta-3)}
-.cm-medios b{font-weight:800;color:var(--ar-tinta);margin-left:4px}
-.cx-quien-pago.cm-caja{background:var(--cx-caja-s);color:var(--cx-caja)}
-.cx-quien-pago.cm-debe{background:var(--ar-ambar100);color:var(--ar-ambar700)}
-
 /* avisos dentro de un proveedor o de un cierre */
 .cm-aviso{margin:0;padding:10px 12px;border-radius:var(--ar-r-md);font:500 14px/1.45 var(--ar-f-ui);color:var(--ar-tinta-2);background:var(--ar-hundido)}
 .cm-aviso b{font-weight:800}
 .cm-aviso.ojo{background:var(--ar-ambar50);border:1px solid var(--ar-ambar300);color:var(--ar-ambar700)}
 .cm-aviso.info{background:var(--ar-azul50);border:1px solid var(--ar-azul100);color:var(--ar-azul700)}
 .cm-aviso.mal{background:var(--ar-rojo50);border:1px solid var(--ar-rojo100);color:var(--ar-rojo700)}
-.cm-dup{margin:0 0 12px}
-
-/* un Cierre de compras: tarjeta resumen y, debajo, sus proveedores */
-.cm-cierre{margin-bottom:18px}
-.cm-cierre-h{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--ar-r-lg) var(--ar-r-lg) 0 0;background:var(--ar-sup);border:1px solid rgba(20,26,22,.06);border-bottom:0;box-shadow:var(--ar-s1)}
-.cm-cierre-t{flex:1;min-width:0}
-.cm-cierre-t b{display:block;font:800 16px/1.3 var(--ar-f-ui)}
-.cm-cierre-t small{display:block;font:500 13.5px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
-.cm-cierre-m{font:800 19px/1.2 var(--ar-f-ui);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--t)}
-.cm-cierre-m.off{color:var(--ar-tinta-3)}
-.cm-cuadre{margin:0;padding:10px 16px 12px;background:var(--ar-sup);border:1px solid rgba(20,26,22,.06);border-top:1px dashed var(--ar-borde-2);font:500 14px/1.5 var(--ar-f-ui);color:var(--ar-tinta-2);box-shadow:var(--ar-s1)}
-.cm-cuadre b{display:block;margin-bottom:2px;font:800 13px/1.3 var(--ar-f-ui);text-transform:uppercase;letter-spacing:.04em}
-.cm-cuadre b i{font-style:normal;font-weight:600;text-transform:none;letter-spacing:0}
-.cm-cuadre.bien{background:var(--ar-v50);border-color:var(--ar-v200);color:var(--ar-v800)}
-.cm-cuadre.mal{background:var(--ar-rojo50);border-color:var(--ar-rojo100);color:var(--ar-rojo700)}
-.cm-cuadre.ojo{background:var(--ar-ambar50);border-color:var(--ar-ambar300);color:var(--ar-ambar700)}
-.cm-cuadre.info{background:var(--ar-azul50);border-color:var(--ar-azul100);color:var(--ar-azul700)}
-.cm-cierre>.cm-aviso{border-radius:0}
-.cm-cierre-x{margin:4px 0 0 6px}
-.cm-provs{margin-top:10px}
-.cm-cierre>.cx-nota{margin-top:10px}
 
 /* un proveedor (o una entrega): su tarjeta y, pegado debajo, lo que se le avisa y su factura */
 .cm-prov{display:grid;gap:0}
@@ -127,3 +97,81 @@
 @media (max-width:359px){.cm-p-3{grid-template-columns:1fr 1fr}.cm-p-3 .cm-f:last-child{grid-column:1/-1}}
 
 .cm-fact-hoja .cx-nota{margin:8px 2px 14px}
+
+/* ── 2026-11-29 · Compras para decidir de un vistazo: comparación, semana en barritas, «Para revisar»,
+   a quién se le compró y quién lo pagó. Solo tokens de aramo-ui.css (sirven en claro y en oscuro). ── */
+.cx[data-vista="compras"] .cx-cab-pie{margin-top:10px}
+.cm-vs{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:var(--ar-r-full);font:700 13.5px/1.3 var(--ar-f-ui)}
+.cm-vs .ic{flex:none}
+.cm-vs.mas{background:var(--ar-ambar100);color:var(--ar-ambar700)}
+.cm-vs.menos{background:var(--ar-v100);color:var(--ar-v800)}
+.cm-vs.igual{background:var(--ar-hundido);color:var(--ar-tinta-2)}
+
+/* la semana en barritas (tocar una lleva a ese día) */
+.cm-sem{margin:2px 0 4px;padding:14px 12px 12px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1)}
+.cm-sem-c{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;height:118px}
+.cm-sem-d{display:grid;grid-template-rows:auto 1fr auto;gap:5px;height:100%;min-width:0;padding:0;border:0;background:none;cursor:pointer;color:var(--ar-tinta-3);font:inherit;-webkit-tap-highlight-color:transparent}
+.cm-sem-d em{font:700 10.5px/1 var(--ar-f-ui);font-style:normal;white-space:nowrap;color:var(--ar-tinta-3);min-height:11px}
+.cm-sem-b{display:flex;align-items:flex-end;height:100%;border-radius:9px;background:var(--ar-hundido);overflow:hidden}
+.cm-sem-b i{display:block;width:100%;border-radius:9px;background:var(--ar-o200)}
+.cm-sem-d small{font:800 12px/1 var(--ar-f-ui)}
+.cm-sem-d.on .cm-sem-b i{background:var(--cx-com)}
+.cm-sem-d.on em,.cm-sem-d.on small{color:var(--cx-com)}
+.cm-sem-d.futuro{opacity:.4}
+.cm-sem-d:focus-visible{outline:none}.cm-sem-d:focus-visible .cm-sem-b{box-shadow:var(--ar-foco)}
+.cm-sem-t{display:flex;justify-content:space-between;align-items:baseline;margin:12px 2px 0;font:600 13.5px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cm-sem-t b{font:800 15px/1 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+
+/* lo que hay que revisar: una línea cada cosa, con su color a la izquierda */
+.cm-rev{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cm-rev-x{--c:var(--ar-n400);border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);overflow:hidden;position:relative}
+.cm-rev-x::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--c)}
+.cm-rev-x.mal{--c:var(--ar-rojo600)}.cm-rev-x.ojo{--c:var(--ar-ambar700)}.cm-rev-x.bien{--c:var(--ar-v600)}
+.cm-rev-f{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 12px 10px 16px;border:0;background:none;text-align:left;color:inherit;font:inherit}
+button.cm-rev-f{cursor:pointer}
+.cm-rev-i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:color-mix(in srgb,var(--c) 13%,transparent);color:var(--c)}
+.cm-rev-t{flex:1;min-width:0;display:grid;gap:3px}
+.cm-rev-t b{font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+.cm-rev-t small{font:500 13px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cm-rev-ir{flex:none;color:var(--ar-tinta-3)}
+.cx .cm-rev-btn{flex:none;min-height:42px;padding:0 18px;border-radius:var(--ar-r-full);border:0;background:var(--c);color:#fff;font:800 14px/1 var(--ar-f-ui);cursor:pointer}
+.cm-dup{display:grid;gap:8px;padding:0 12px 12px 16px}
+.cm-dup-f{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--ar-r-md,12px);background:var(--ar-sup-2)}
+.cm-dup-f.off .cm-rev-t b{text-decoration:line-through;color:var(--ar-tinta-3)}
+.cm-dup-f .cx-segundo{flex:none;min-height:40px;padding:0 14px}
+.cm-ok{display:flex;align-items:center;gap:12px;margin:18px 0 0;padding:14px 16px;border-radius:var(--ar-r-lg);background:var(--ar-v100);color:var(--ar-v800)}
+.cm-ok span{display:grid;gap:2px}.cm-ok b{font:800 15.5px/1.25 var(--ar-f-ui)}.cm-ok small{font:500 13px/1.35 var(--ar-f-ui)}
+
+/* a quién se le compró: de mayor a menor, con su barrita; tocarlo abre el detalle */
+.cm-qs{display:grid;gap:8px}
+.cm-q{border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);overflow:hidden}
+.cm-q-b{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 10px;width:100%;min-height:58px;padding:12px 12px 12px 16px;border:0;background:none;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.cm-q-t{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.cm-q-t>b{font:700 16px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+.cm-q-mk{display:flex;flex-wrap:wrap;gap:4px}
+.cm-q-mk .cx-marca{min-height:22px;padding:0 8px;font-size:11.5px}
+.cm-q-m{font:800 16.5px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums;color:var(--ar-tinta)}
+.cm-q-m s{color:var(--ar-tinta-3)}
+.cm-q-v{display:grid;color:var(--ar-tinta-3);transition:transform .2s}
+.cm-q.open .cm-q-v{transform:rotate(180deg)}
+.cm-q-bar{grid-column:1/-1;height:7px;border-radius:var(--ar-r-full);background:var(--ar-hundido);overflow:hidden}
+.cm-q-bar i{display:block;height:100%;border-radius:inherit;background:var(--cx-com)}
+.cm-q-d{display:grid;gap:10px;padding:2px 12px 14px;border-top:1px dashed var(--ar-borde-2)}
+.cm-q-d>.cm-aviso:first-child{margin-top:12px}
+.cm-q-d .cx-renglon,.cm-q-d .cm-prov>.cx-renglon{box-shadow:none}
+.cm-q-d .cm-extra.cm-solo{margin-top:12px;border-top:1px solid rgba(20,26,22,.06);border-radius:var(--ar-r-lg)}
+
+/* quién lo pagó: una barra partida y la lista */
+.cm-pg{padding:14px 14px 12px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1)}
+.cm-pg .caja{--c:var(--cx-caja)}.cm-pg .bolsa{--c:var(--cx-bol)}.cm-pg .socio{--c:var(--ar-o500)}.cm-pg .debe{--c:var(--ar-ambar700)}
+.cm-pg-bar{display:flex;gap:3px;height:14px;border-radius:var(--ar-r-full);overflow:hidden}
+.cm-pg-bar i{display:block;min-width:8px;background:var(--c)}
+.cm-pg-l{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:9px}
+.cm-pg-l li{display:flex;align-items:center;gap:10px;font:600 14.5px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+.cm-pg-l li>i{flex:none;width:12px;height:12px;border-radius:4px;background:var(--c)}
+.cm-pg-l li span{flex:1;min-width:0}
+.cm-pg-l li small{font-weight:500;color:var(--ar-tinta-3)}
+.cm-pg-l li b{font-weight:800;font-variant-numeric:tabular-nums}
+.cm-pg-m{margin:10px 0 0;font:500 13px/1.45 var(--ar-f-ui);color:var(--ar-tinta-3)}
+
+.cx .cm-rev-mas{display:block;margin:10px auto 0;min-height:44px}
