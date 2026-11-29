@@ -374,9 +374,13 @@ function dupHTML(cierres,P){
   return`<div class="cm-dup">${cierres.map(c=>{const L=P.mer.filter(r=>esDelCierre(r.id,c.id)),fu=L.length>0&&L.every(r=>r.fuera),t=sumar(L,r=>r.monto);
     return`<div class="cm-dup-f${fu?' off':''}"><span class="cm-rev-t"><b>Cierre de las ${esc(hora(c.inicio)||'—')}</b><small>${c.firma?'Compró '+esc(c.firma)+' · ':''}${fu?'no se cuenta':fmt(t)}</small></span><button type="button" class="cx-segundo" data-cx="cm-cierre-fuera" data-id="${esc(c.id)}">${fu?'Volver a contar':'No contar'}</button></div>`;}).join('')}</div>`;
 }
+// Al lado del nombre, lo que todavía falta de ese proveedor (dueño, 2026-11-29: «los que aún estén pendientes deben
+// salir con algún tipo de notificación al lado, para saber que esos son los que hacen falta»).
 function marcasDe(x){
   const L=[];
-  if(x.debe)L.push(`<span class="cx-marca ${x.debe.dias!=null&&x.debe.dias<0?'mal':'ojo'}">Se debe</span>`);
+  if(x.debe)L.push(`<span class="cx-marca ${x.debe.dias!=null&&x.debe.dias<0?'mal':'ojo'}">${ic('reloj',13)}Se debe</span>`);
+  if(x.sinPrecio.length)L.push(`<span class="cx-marca ojo">${ic('precio',13)}Sin precio</span>`);
+  if(x.sinFactura)L.push(`<span class="cx-marca ojo cm-mk-f">${ic('camara',13)}${x.sinFactura===1?'Falta factura':`Faltan ${x.sinFactura} facturas`}</span>`);
   if(!x.monto&&x.fuera)L.push('<span class="cx-marca">No se cuenta</span>');
   return L.join('');
 }
