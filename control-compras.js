@@ -1,6 +1,6 @@
 // control-compras.js — el módulo Compras del Control total (2026-11-28; pantalla rediseñada el 2026-11-29 para decidir
 // de un vistazo: cuánto vs un día normal, la semana, «Para revisar», a quién se le compró y quién lo pagó).
-//   · Lo que llega del Cierre de compras de Inventario, completo: quién compró, el cuadre de la plata del viaje, lo que
+//   · Lo que llega del Cierre de compras de Inventario (la parte de Los Ángeles): quién compró, lo que
 //     no llegó, lo que quedó sin precio, los precios que cambiaron, y la foto de cada factura con su resumen.
 //   · Las entregas en la tienda (un proveedor que trae la mercadería): con sus productos, quién las pagó, la factura
 //     y, si se deben, cuándo vencen (cuentas por pagar con sus abonos).
@@ -93,7 +93,8 @@ function analizarCierre(c){
   });
   return out;
 }
-// El cuadre de la plata del viaje (es del viaje entero, las dos tiendas juntas)
+// El cuadre de la plata del viaje (es del viaje entero, las dos tiendas juntas). Cuenta pura: la pantalla del Control
+// NO lo muestra (es solo de «Ambos», regla del dueño del 2026-11-29).
 function cuadreCierre(c){
   if(c.llevo==null)return{estado:'sin'};
   const llevo=ent(c.llevo),pagado=c.porPago&&c.porPago.efectivo!=null?ent(c.porPago.efectivo):llevo-ent(c.debe),debe=c.debe!=null?ent(c.debe):llevo-pagado;
@@ -311,12 +312,8 @@ window.Compras.quienes=f=>{const D=clComputeWeek(clMonday(f)).perDay.find(x=>x.d
 //   cl: mal (rojo) · ojo (amarillo) · bien (verde, una buena noticia) · info (gris)
 function paraRevisar(f,G,cierres){
   const out=[];
-  cierres.forEach(c=>{
-    const q=cuadreCierre(c),quien=c.firma?` · compró ${c.firma}`:'';
-    if(q.estado==='falta')out.push({cl:'mal',ic:'efectivo',t:`Faltaron ${fmt(-q.dif)} de la plata del viaje`,d:`Llevó ${fmt(q.llevo)}, pagó ${fmt(q.pagado)} y volvió con ${fmt(q.regreso)}${quien}`});
-    else if(q.estado==='sobra')out.push({cl:'ojo',ic:'efectivo',t:`Sobraron ${fmt(q.dif)} de la plata del viaje`,d:`Llevó ${fmt(q.llevo)}, pagó ${fmt(q.pagado)} y volvió con ${fmt(q.regreso)}${quien}`});
-    else if(q.estado==='espera')out.push({cl:'ojo',ic:'efectivo',t:'Falta anotar con cuánto volvió la plata del viaje',d:`Tenía que volver con ${fmt(q.debe)}${quien}`});
-  });
+  // La plata del viaje (lo que se llevó y lo que volvió) es de las dos tiendas juntas: es SOLO de «Ambos» (el Cierre de
+  // compras de Inventario). Regla del dueño (2026-11-29): no sale ni en Moravia ni en Los Ángeles, así que aquí no va.
   if(f===hoyISO())porPagar().filter(x=>x.dias!=null&&x.dias<=0).forEach(x=>out.push({cl:'mal',ic:'reloj',t:`Pagarle ${fmt(x.saldo)} a ${x.prov}`,d:capital(textoVence(x.dias)),b:{cx:'cm-pagar',id:x.id,t:'Pagar'}}));
   if(cierres.length>1)out.push({cl:'ojo',ic:'camion',t:`${cierres.length} cierres de compras el mismo día`,d:'Si es la misma compra, dejá uno sin contar.',b:{cx:'cm-dup',t:E.abiertos.has('cm:dup')?'Listo':'Revisar'},dup:true});
   G.forEach(x=>{

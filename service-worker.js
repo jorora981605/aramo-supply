@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aramo-shell-v101-compras-centrada';
+const CACHE_NAME = 'aramo-shell-v102-viaje-solo-ambos';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.

@@ -28,3 +28,9 @@ Estas reglas las pidió el dueño varias veces. Valen para cualquier asistente (
 - Siempre se parte de `origin/main` actualizado. No se publican copias viejas de archivos que otra sesión ya cambió: se juntan los cambios, no se pisan.
 - En cada publicación se sube el número de versión del service worker (`CACHE_NAME`).
 - Nunca se publican `.rediseno/`, `DISENO-FABLE/`, `.sql`, `.md` ni `abrir-local.*`; `compilar.mjs` ya los deja fuera.
+
+## 5. La plata del viaje es solo de «Ambos»
+
+- Lo que se llevó, lo que se pagó en efectivo y con cuánto volvió (el cuadre de la plata del Cierre de compras) es de las dos tiendas juntas.
+- Sale solamente en «Ambos»: la ventana del Cierre de compras, los cierres guardados y el PDF de «Ambos».
+- No sale ni en Moravia ni en Los Ángeles: ni en el Control (`control-compras.js`, «Para revisar»), ni en los PDF «Solo Moravia» / «Solo LASR».
