@@ -707,7 +707,7 @@ function xpSheetSetSide(side,val){
 function xpSheetClick(e){
   const b=e.target.closest('[data-xs]');if(!b||!XP.sheet)return;
   const st=XP.sheet,act=b.dataset.xs,side=b.dataset.side;
-  if(act==='close'||act==='done'){xpClose('xpSheet');return;}
+  if(act==='close'||act==='done'){const b=XP.desdeBusq;XP.desdeBusq=false;xpClose('xpSheet');if(b)xpVolverAlBuscador();return;}
   // Teclado: tocar 3 y luego 4 arma 34. El primer toque reemplaza lo que había.
   if(act==='key'){
     const k=b.dataset.k,buf=st.buf||(st.buf={});
@@ -2755,7 +2755,13 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const menu=$(
 // La altura del menú de abajo: las fichas se abren encima de él, así siempre se puede tocar.
 function xpNavAltura(){const n=document.querySelector('.nav-bottom');if(n)document.documentElement.style.setProperty('--navh',n.offsetHeight+'px');}
 xpNavAltura();addEventListener('resize',xpNavAltura);
-$('pvResults')?.addEventListener('click',e=>{const o=e.target.closest('.pv-offer');if(o)xpOpenSheet(o.dataset.prov,o.dataset.pid);});
+$('pvResults')?.addEventListener('click',e=>{const o=e.target.closest('.pv-offer');if(o){XP.desdeBusq=true;xpOpenSheet(o.dataset.prov,o.dataset.pid);}});
+// Después de elegir un producto buscado: el buscador vuelve arriba, listo para el siguiente (lo escrito queda marcado)
+function xpVolverAlBuscador(){
+  const i=$('pvSearch');if(!i||!document.getElementById('view-proveedores')?.classList.contains('active'))return;
+  const sc=i.closest('.scroll');if(sc)sc.scrollTo({top:0,behavior:'smooth'});window.scrollTo({top:0,behavior:'smooth'});   // la lista se desplaza dentro de .scroll
+  setTimeout(()=>{try{i.focus({preventScroll:true});i.select();}catch(e){}},60);
+}
 let _st=0;
 $('pvSearch')?.addEventListener('input',()=>{clearTimeout(_st);_st=setTimeout(xpSearchRun,220);});
 $('pvSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(_st);xpSearchRun();e.target.blur();}});

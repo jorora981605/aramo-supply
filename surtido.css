@@ -31,6 +31,12 @@
   #view-proveedores .pv-wrap.sx-buscando #pvSum{grid-column:1/3}
 }
 
+/* (dueño, 2026-11-28) El buscador va SIEMPRE arriba y de lado a lado, también con resultados (antes los resultados lo
+   empujaban para abajo) y queda pegado arriba al bajar por la lista, para usarlo rápido. */
+#view-proveedores .pv-wrap{grid-template-columns:minmax(0,1fr)!important}
+#view-proveedores .pv-wrap>.pv-search,#view-proveedores .pv-wrap.sx-buscando>.pv-search,#view-proveedores .pv-wrap.sx-sin-reset>.pv-search{grid-area:auto!important;grid-column:1/-1!important;grid-row:1!important;
+  position:sticky;top:0;z-index:21;width:100%}   /* la lista se desplaza dentro de .scroll (debajo de la barra de arriba) */
+
 /* Tarjetitas de arriba */
 #view-proveedores .sx-mini,#view-proveedores .pv-search{min-height:60px;margin:0;border-radius:18px;font-family:var(--sx-f)}
 .pv-sum.sx-mini{display:flex;align-items:center;gap:10px;width:100%;padding:10px 10px 10px 13px;border:0;background:var(--sx-card);box-shadow:inset 0 0 0 1px var(--sx-linea),0 6px 18px -12px rgba(16,40,28,.3);color:var(--t);text-align:left;cursor:pointer}
