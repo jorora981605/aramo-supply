@@ -189,6 +189,7 @@ async function initDB() {
     stock             REAL DEFAULT 0,
     stock_minimo      REAL DEFAULT 0,
     unidad            TEXT DEFAULT 'unidad',
+    precios_unidad    TEXT DEFAULT '{}',
     tasa_impuesto     REAL DEFAULT 0,
     categoria_id      INTEGER REFERENCES categorias(id),
     activo            INTEGER DEFAULT 1,
@@ -358,6 +359,7 @@ async function initDB() {
 
   // Migración — emoji por producto
   try { db.run('ALTER TABLE productos ADD COLUMN emoji TEXT DEFAULT ""'); } catch(e) {}
+  try { db.run("ALTER TABLE productos ADD COLUMN precios_unidad TEXT DEFAULT '{}'"); } catch(e) {}
 
   // Migraciones — producto genérico / CABYS por línea
   try { db.run('ALTER TABLE venta_items ADD COLUMN cabys_codigo      TEXT    DEFAULT ""'); } catch(e) {}
@@ -555,9 +557,9 @@ ipcMain.handle('productos:obtener', (_, id) =>
 
 ipcMain.handle('productos:crear', (_, d) => {
   const r = prepare(`
-    INSERT INTO productos (codigo,nombre,descripcion,precio,costo,stock,stock_minimo,unidad,tasa_impuesto,categoria_id,codigo_cabys,emoji)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-  `).run([d.codigo||'', d.nombre, d.descripcion||'', d.precio, d.costo||0, d.stock||0, d.stock_minimo||0, d.unidad, d.tasa_impuesto||0, d.categoria_id||null, d.codigo_cabys||'', d.emoji||'']);
+    INSERT INTO productos (codigo,nombre,descripcion,precio,costo,stock,stock_minimo,unidad,precios_unidad,tasa_impuesto,categoria_id,codigo_cabys,emoji)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).run([d.codigo||'', d.nombre, d.descripcion||'', d.precio, d.costo||0, d.stock||0, d.stock_minimo||0, d.unidad, d.precios_unidad||'{}', d.tasa_impuesto||0, d.categoria_id||null, d.codigo_cabys||'', d.emoji||'']);
   return { id: r.lastInsertRowid, ...d };
 });
 
@@ -569,6 +571,9 @@ ipcMain.handle('productos:actualizar', (_, id, d) => {
       fecha_modificacion=datetime('now','localtime')
     WHERE id=?
   `).run([d.codigo||'', d.nombre, d.descripcion||'', d.precio, d.costo||0, d.stock||0, d.stock_minimo||0, d.unidad, d.tasa_impuesto||0, d.categoria_id||null, d.codigo_cabys||'', d.emoji||'', id]);
+  if (Object.prototype.hasOwnProperty.call(d || {}, 'precios_unidad')) {
+    prepare('UPDATE productos SET precios_unidad=? WHERE id=?').run([d.precios_unidad || '{}', id]);
+  }
   return { id, ...d };
 });
 

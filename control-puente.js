@@ -206,19 +206,19 @@ async function _cargarNube(){
   let cambio=!P.cargado;const antes=[P.sinTabla,P.sinPos,P.reinicio].join('|');
   try{
     const desde=diaDe(Date.now()-70*864e5);
-    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_cierres_compras?select=id,datos&fecha=gte.${desde}&order=fecha.desc&limit=400`,{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}});
+    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_cierres_compras?select=id,datos&fecha=gte.${desde}&order=fecha.desc&limit=400`,{cache:'no-store',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Cache-Control':'no-cache'}});
     if(r.ok){const tx=await r.text();if(tx!==P._txN){P._txN=tx;cambio=true;const filas=JSON.parse(tx);P.nube=(filas||[]).map(f=>f.datos).filter(Boolean);}P.sinTabla=false;}
     else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinTabla=true;}
   }catch(e){/* sin internet: sigue con lo de este aparato */}
   const H={headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}};
   try{   // el resumen de cada día del POS de esta tienda
     const desde=diaDe(Date.now()-70*864e5);
-    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=fecha,datos&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,H);
+    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=fecha,datos&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
     if(r.ok){const tx=await r.text();if(tx!==P._txP){P._txP=tx;cambio=true;const filas=JSON.parse(tx);P.pos=new Map((filas||[]).filter(f=>f&&f.datos).map(f=>[P.tienda+'|'+f.fecha,f.datos]));}P.sinPos=false;}
     else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinPos=true;}
   }catch(e){}
   try{   // la marca de "dejar todo en cero"
-    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_reinicio?select=at&id=eq.general`,H);
+    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_reinicio?select=at&id=eq.general`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
     if(r.ok){const f=await r.json();P.reinicio=(f&&f[0]&&f[0].at)||null;}
   }catch(e){}
   if([P.sinTabla,P.sinPos,P.reinicio].join('|')!==antes)cambio=true;

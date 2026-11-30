@@ -234,6 +234,13 @@ html[data-theme="dark"] .cb-body{
 .cb-cant-n{margin:0;font:700 26px/1.1 var(--ar-f-display);overflow-wrap:anywhere}
 .cb-precio{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:var(--ar-r-full);background:var(--ar-sup);box-shadow:var(--ar-s1);font:700 14.5px/1 var(--ar-f-ui);color:var(--ar-tinta-2);font-variant-numeric:tabular-nums}
 .cb-precio em{font-style:normal;color:var(--cb-o)}
+.cb-cant-panel{flex:none;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(132px,.75fr);gap:10px;align-items:stretch}
+.cb-cant-field{min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:8px;border:0;border-radius:22px;background:var(--ar-sup);box-shadow:var(--ar-s2);color:var(--ar-tinta-2);text-align:center}
+.cb-cant-field>small{font:800 11px/1 var(--ar-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+.cb-cant-field .cb-visor{width:100%;min-height:104px;max-height:none;padding:4px 8px;background:transparent;box-shadow:none}
+.cb-cant-field.cb-precio{align-items:center;cursor:pointer}
+.cb-cant-field.cb-precio>b{font:800 20px/1.15 var(--ar-f-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cb-cant-field.cb-precio b i{font-style:normal;font-size:.72em;color:var(--ar-tinta-3)}
 .cb-visor{flex:1 1 auto;min-height:104px;max-height:250px;display:grid;align-content:center;justify-items:center;gap:8px;padding:10px 16px;border-radius:26px;background:var(--ar-sup);box-shadow:var(--ar-s2);text-align:center}
 .cb-visor.ch{flex:none;min-height:96px}
 .cb-visor-n{display:flex;align-items:baseline;justify-content:center;gap:8px;max-width:100%;font:800 clamp(50px,17vw,76px)/1 var(--ar-f-ui);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
@@ -331,13 +338,14 @@ html[data-theme="dark"] .cb-body{
 .cb-op b{font:700 16.5px/1.2 var(--ar-f-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cb-op.on{background:var(--cb-am-s);border-color:var(--cb-am-b)}
 .cb-op.on b,.cb-op.on>.ic:first-child{color:var(--cb-am)}
-.cb-metodos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cb-metodos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .cb-metodo{display:grid;justify-items:center;gap:8px;padding:14px 4px 12px;border-radius:20px;background:var(--ar-sup);box-shadow:var(--ar-s1);border:2px solid transparent;transition:transform .12s var(--ar-ease),background .15s,border-color .15s}
 .cb-metodo b{font:800 15.5px/1 var(--ar-f-ui)}
 .cb-metodo.efectivo{--m:var(--cb-v);--ms:var(--cb-v-s);--mb:var(--cb-v-b)}
 .cb-metodo.sinpe{--m:var(--cb-o);--ms:var(--cb-o-s);--mb:var(--cb-o-b)}
 .cb-metodo.tarjeta{--m:var(--cb-a);--ms:var(--cb-a-s);--mb:var(--cb-a-b)}
 .cb-metodo.fiado{--m:var(--cb-am);--ms:var(--cb-am-s);--mb:var(--cb-am-b)}
+.cb-metodo.desecho{--m:#9b3c22;--ms:#fff0e9;--mb:#e9b39f}
 .cb-metodo b{font-size:14.5px}
 .cb-metodo .ic{color:var(--m)}
 .cb-metodo.on{background:var(--ms);border-color:var(--mb);color:var(--m)}
@@ -455,6 +463,7 @@ html[data-theme="dark"] .cb-body{
 /* las notas de precios de la compu no tapan el botón de cobrar en el teléfono */
 .cb-body .pw-notas{display:none!important}
 @media (max-height:700px){.cb-uni{min-height:42px;font-size:15px}.cb-boton{min-height:92px}}
+@media (max-width:430px){.cb-metodos{grid-template-columns:repeat(3,minmax(0,1fr))}.cb-cant-panel{grid-template-columns:minmax(0,1fr) minmax(116px,.82fr)}.cb-cant-field .cb-visor{min-height:88px}}
 .cb-anadir{width:100%;justify-content:center;min-height:48px}
 .cb-fiado-falta{display:grid;gap:6px;padding:14px;border-radius:18px;background:var(--cb-o-s);border:2px solid var(--cb-o-b);color:var(--ar-tinta)}
 .cb-fiado-falta b{font:800 16px/1.2 var(--ar-f-ui);color:var(--cb-o)}

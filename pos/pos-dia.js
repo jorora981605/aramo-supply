@@ -32,7 +32,7 @@ const horaDe=s=>String(s||'').slice(11,16);
 const isoCR=s=>s?String(s).slice(0,10)+'T'+(String(s).slice(11,19)||'00:00:00')+'-06:00':null;   // Costa Rica no tiene horario de verano
 const numeroCorto=n=>String(n||'').replace(/^.*-/,'');
 
-let ctx=null,pend=new Set(),ver=new Map(),tEspera=0,tMax=0,enviando=false,falloRed=0,tReintento=0;
+let ctx=null,pend=new Set(),ver=new Map(),tEspera=0,tMax=0,enviando=false,falloRed=0,tReintento=0,ultimoEnvio=0,ultimoError='';
 
 // ── Departamento de cada producto (dueño, 2026-11-29: «las ventas según el departamento del producto: bodega y verdurería») ──
 // Manda la categoría del producto en el POS: Bodega, Despensa, Abarrotes, Bebidas, Lácteos, Granos, Especias… → bodega;
@@ -291,10 +291,10 @@ async function enviar(){
   try{
     const filas=fechas.map(f=>{const d=calcular(POS,tienda,f);guardarLocal(d);return{tienda,fecha:f,datos:d,updated_at:new Date().toISOString()};});
     await post(filas);
-    fechas.forEach(f=>{if(ver.get(f)===v0.get(f))pend.delete(f);});guardarEspera();falloRed=0;   // lo que cambió mientras se mandaba sigue pendiente
+    fechas.forEach(f=>{if(ver.get(f)===v0.get(f))pend.delete(f);});guardarEspera();falloRed=0;ultimoEnvio=Date.now();ultimoError='';LS.del('aramo_pos_dia_error_'+tienda);   // lo que cambió mientras se mandaba sigue pendiente
     return true;
   }catch(e){
-    falloRed++;clearTimeout(tReintento);tReintento=setTimeout(()=>enviar(),Math.min(300000,15000*falloRed));   // sin internet o sin tabla: se reintenta
+    falloRed++;ultimoError=String(e&&e.message||e||'Error de red');LS.set('aramo_pos_dia_error_'+tienda,{at:new Date().toISOString(),error:ultimoError,intentos:falloRed});clearTimeout(tReintento);tReintento=setTimeout(()=>enviar(),Math.min(300000,15000*falloRed));   // sin internet o sin tabla: se reintenta
     return false;
   }finally{enviando=false;if(pend.size&&!falloRed){clearTimeout(tEspera);tEspera=setTimeout(()=>enviar(),ESPERA);}}
 }
@@ -398,6 +398,6 @@ function iniciar(o){
   pend=new Set(LS.get(claveEspera(),[]));
   window.addEventListener('online',()=>{if(pend.size){falloRed=0;enviar();}});
 }
-return{iniciar,cambio,alIniciar,vaciar,enviar,calcular,detalle,partir,firma,departamento,esClienteDesechos,destinosConfig,nombreDestino,hoyCR,fechasConDatos,reiniciarDatos,limpiarLocal,publicarFechas,costoCarrito,clientesFiado,
+return{iniciar,cambio,alIniciar,vaciar,enviar,estado:()=>({pendientes:[...pend],ultimoEnvio,ultimoError,falloRed}),calcular,detalle,partir,firma,departamento,esClienteDesechos,destinosConfig,nombreDestino,hoyCR,fechasConDatos,reiniciarDatos,limpiarLocal,publicarFechas,costoCarrito,clientesFiado,
   get pendientes(){return[...pend];}};
 })();

@@ -58,7 +58,7 @@ window.POSWEB={
     const fn=HANDLERS[c];
     if(!fn)throw new Error('Esta función no está disponible en la web: '+c);
     const result=await fn({sender:null},...a);
-    if(ESCRIBE.has(c)&&window.PosDia){try{window.PosDia.cambio(c,a,result);}catch(e){console.warn('[pos] resumen del día',e);}}
+    if(ESCRIBE.has(c)&&window.PosDia){try{window.PosDia.cambio(c,a,result);const p=window.PosDia.enviar&&window.PosDia.enviar();if(p&&p.catch)p.catch(e=>console.warn('[pos] publicar resumen',e));}catch(e){console.warn('[pos] resumen del día',e);}}
     if(c==='ventas:crear'||c==='ventas:anular'||c==='ventas:devolver_item'||c==='fiados:abonar'||c==='fiados:anular_pago'){
       const fecha=result?.fecha?String(result.fecha).slice(0,10):posFechaISO();
       setTimeout(()=>{posPublicarResumen(fecha);},0);
@@ -354,7 +354,12 @@ async function posPublicarResumen(fecha){
   try{localStorage.setItem(POS_CIERRE_KEY+SUC,JSON.stringify(resumen));}catch(e){}
   if(!supa||!CLAVE)return resumen;
   try{await rpc('pos_publicar_cierre',{p_suc:SUC,p_clave:CLAVE,p_fecha:fecha,p_resumen:resumen});}
-  catch(e){if(!faltaNube(e))console.warn('[pos] no se publicó el resumen diario',e);}
+  catch(e){
+    // Algunas instalaciones todavía no tienen la tabla/RPC histórico. El Control lee
+    // `aramo_pos_dia`, así que se publica ahí como respaldo y no se pierde la venta.
+    try{const r=await fetch(SUPA_URL+'/rest/v1/aramo_pos_dia?on_conflict=tienda,fecha',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{tienda:SUC,fecha,datos:resumen,updated_at:new Date().toISOString()}])});if(!r.ok)throw new Error('nube '+r.status);}
+    catch(e2){if(!faltaNube(e))console.warn('[pos] no se publicó el resumen diario',e2);}
+  }
   return resumen;
 }
 async function guardarLocal(){
@@ -492,6 +497,7 @@ async function colaProcesar(){
     if(!ok)return; // se intenta otra vez en la próxima vuelta (no se repite: quedó en pos_cola_hecho)
     for(const h of hechos){try{await rpc('pos_cola_listo',{p_suc:SUC,p_clave:CLAVE,p_disp:DISP,p_id:h.id,p_estado:h.estado,p_res:h.res??null});}catch{}}
     fechas.forEach(fe=>posPublicarResumen(fe));
+    try{const p=window.PosDia&&window.PosDia.enviar&&window.PosDia.enviar();if(p&&p.catch)p.catch(e=>console.warn('[pos] publicar fila',e));}catch(e){}
     emitirCambio('cola');
   }catch(e){console.warn('[pos] fila de la caja',e);}
   finally{COLA.procesando=false;}

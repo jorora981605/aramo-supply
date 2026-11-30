@@ -118,7 +118,7 @@ function pagaronHTML(f,fp){
   if(!fp.length)return'';
   return`<h2 class="cx-h2">Pagaron fiados ${cuando(f)} <span>${fmt(sumar(fp,x=>x.monto))}</span></h2>
   <p class="cx-nota arriba">Es plata de ventas de otros días: entra ${cuando(f)}, pero no es venta nueva (ya se contó el día que se fió).</p>
-  <div class="cx-lista">${fp.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.cliente||'Cliente')}</b><small>${x.metodo==='efectivo'?'En efectivo: entró al cajón':x.metodo==='sinpe'?'Por SINPE':'Con tarjeta'}${x.h?' · '+esc(x.h):''}</small></span><span class="cx-renglon-m"><span class="cx-marca bien">Pagó</span><b>${fmt(x.monto)}</b></span></div></article>`).join('')}</div>`;
+  <div class="cx-lista">${fp.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.cliente||'Cliente')}</b><small>${x.metodo==='efectivo'?'En efectivo: entró al cajón':x.metodo==='sinpe'?'Por SINPE':'Con tarjeta'}${x.h?' · '+esc(x.h):''}${x.cajero?' · recibió '+esc(x.cajero):''}</small></span><span class="cx-renglon-m"><span class="cx-marca bien">Pagó</span><b>${fmt(x.monto)}</b></span></div></article>`).join('')}</div>`;
 }
 
 // (2026-11-30) el dueño: «toda la información debería salir en el Control… no debería ir al POS para verla» y «que el
