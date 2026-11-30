@@ -17,15 +17,75 @@ const diaDe=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'-'+dos(d
 const leer=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d;}catch(e){return d;}};
 const avisar=()=>{P.v++;P.memo.clear();try{window.dispatchEvent(new Event('aramo-puente'));}catch(e){}};
 
+// El POS actual publica `ventas` como una lista de tiquetes. El Control
+// historicamente leia un resumen agrupado. Normalizamos ambos formatos aqui,
+// una sola vez, para que el dato llegue igual al Inicio, Ventas y Finanzas.
+const nPOS=v=>{const n=Number(v);return Number.isFinite(n)?n:0;};
+const cortoPOS=v=>String(v||'').replace(/^.*-/,'');
+const horaPOS=v=>{const s=String(v||''),m=s.match(/(?:T|\s)(\d{1,2}:\d{2})/);return m?m[1]:/^\d{1,2}:\d{2}/.test(s)?s.slice(0,5):'';};
+function normalizarPOS(raw,fecha){
+  if(!raw||typeof raw!=='object')return raw;
+  const p={...raw,fecha:raw.fecha||fecha},rows=Array.isArray(raw.ventas)?raw.ventas:null;
+  if(rows){
+    const esDesecho=v=>String(v&&v.estado||'').toLowerCase()==='desecho'||String(v&& (v.metodo||v.metodo_pago)||'').toLowerCase()==='desecho';
+    const completadas=rows.filter(v=>String(v&&v.estado||'').toLowerCase()==='completada'&&!esDesecho(v));
+    const activas=completadas;
+    const sumaCampo=key=>rows.reduce((t,v)=>t+nPOS(v&&v[key]),0);
+    const sumaFiado=rows.reduce((t,v)=>t+(String(v&& (v.metodo||v.metodo_pago)||'').toLowerCase()==='fiado'?nPOS(v&&v.total):0),0);
+    const ventas={
+      efectivo:nPOS(raw.efectivo)||sumaCampo('efectivo'),
+      sinpe:nPOS(raw.sinpe)||sumaCampo('sinpe'),
+      tarjeta:nPOS(raw.tarjeta)||sumaCampo('tarjeta'),
+      fiado:nPOS(raw.fiado)||sumaFiado,
+      otros:nPOS(raw.otros),
+      total:nPOS(raw.total)||completadas.reduce((t,v)=>t+nPOS(v&&v.total),0),
+      n:nPOS(raw.n)||completadas.length,
+    };
+    if(!ventas.otros)ventas.otros=Math.max(0,ventas.total-ventas.efectivo-ventas.sinpe-ventas.tarjeta-ventas.fiado);
+    p.ventas=ventas;
+    p.tiquetes=Array.isArray(raw.tiquetes)&&raw.tiquetes.length?raw.tiquetes:activas.map(v=>{
+      const m=String(v&& (v.metodo||v.metodo_pago)||'').toLowerCase()||'efectivo',t=nPOS(v&&v.total),ef=nPOS(v&&v.efectivo),sp=nPOS(v&&v.sinpe),ta=nPOS(v&&v.tarjeta);
+      const q={n:cortoPOS(v&& (v.numero||v.n)),h:horaPOS(v&& (v.fecha||v.h)),t,m,c:String(v&& (v.cajero||v.usuario)||''),caja:v&& (v.caja_id??v.caja??null),ef};
+      const d=nPOS(v&& (v.descuento??v.descuento_total));if(d)q.d=d;
+      if(m==='mixto'||ef+sp+ta>0&&Math.abs(ef+sp+ta-t)>0.01)q.p={efectivo:ef,sinpe:sp,tarjeta:ta};
+      if(v&&v.sinpe_destino)q.sa=String(v.sinpe_destino);
+      if(v&&v.cliente_nombre)q.cl=String(v.cliente_nombre).slice(0,60);
+      if(v&&v.origen_id)q.o=String(v.origen_id);
+      return q;
+    });
+    p.descuentos=nPOS(raw.descuentos)||completadas.reduce((t,v)=>t+nPOS(v&& (v.descuento??v.descuento_total)),0);
+    p.desechos=nPOS(raw.desechos)||rows.filter(esDesecho).reduce((t,v)=>t+nPOS(v&&v.total),0);
+    if(!raw.anuladas||typeof raw.anuladas!=='object'){
+      const anuladas=rows.filter(v=>String(v&&v.estado||'').toLowerCase()==='anulada'&&!esDesecho(v));
+      p.anuladas={n:anuladas.length,total:anuladas.reduce((t,v)=>t+nPOS(v&&v.total),0)};
+    }
+    if(Array.isArray(raw.departamentos)){
+      const total=ventas.total,esVerd=d=>/verd|frut|hortal|vegetal/i.test(String(d&&d.nombre||''));
+      const declarado=nPOS(raw.bodega);
+      const bodega=declarado||raw.departamentos.filter(d=>!esVerd(d)).reduce((t,d)=>t+nPOS(d&&d.total),0);
+      const verdureria=Math.max(0,total-bodega);
+      const parte=(v,totalDep)=>total>0?Math.round(v*totalDep/total):0;
+      const b={total:bodega,n:0},vv={total:verdureria,n:ventas.n};
+      ['efectivo','sinpe','tarjeta','fiado','otros'].forEach(k=>{b[k]=parte(ventas[k],bodega);vv[k]=ventas[k]-b[k];});
+      p.departamentos={verduleria:vv,bodega:b};
+    }
+  }else if(raw.ventas&&typeof raw.ventas==='object'){
+    p.ventas={...raw.ventas};['efectivo','sinpe','tarjeta','fiado','otros','total','n'].forEach(k=>{p.ventas[k]=nPOS(p.ventas[k]);});
+  }
+  if(Array.isArray(p.fiados))p.fiados=p.fiados.map(f=>({...f,t:nPOS(f&& (f.t??f.monto)),n:f&& (f.n||f.numero)||'',h:f&& (f.h||horaPOS(f.fecha))||'',c:f&& (f.c||f.cajero)||'',tel:f&& (f.tel||f.telefono)||''})).filter(f=>f.t>0);
+  if(Array.isArray(p.fiadoPagos))p.fiadoPagos=p.fiadoPagos.map(f=>({...f,t:nPOS(f&& (f.t??f.monto)),m:String(f&& (f.m||f.metodo)||'').toLowerCase(),h:f&& (f.h||horaPOS(f.fecha))||'',cliente:f&& (f.cliente||f.cliente_nombre)||'',c:f&& (f.c||f.usuario||f.cajero)||''})).filter(f=>f.t>0);
+  return p;
+}
+
 // Actualización en vivo del resumen del POS. Supabase Realtime es el camino
 // rápido; el sondeo corto de abajo queda como respaldo si el proyecto todavía
 // no tiene aramo_pos_dia agregado a la publicación realtime.
 function tomarFilaPOS(row,notificar=true){
   if(!row||row.tienda!==P.tienda||!row.fecha||!row.datos)return false;
-  const k=P.tienda+'|'+row.fecha,old=P.pos.get(k),at=String(row.updated_at||row.datos.at||'');
+  const k=P.tienda+'|'+row.fecha,old=P.pos.get(k),raw=normalizarPOS(row.datos,row.fecha),at=String(row.updated_at||raw.at||'');
   const oldAt=String(old&&((old.updated_at)||old.at)||'');
   if(old&&at&&oldAt&&Date.parse(at)<Date.parse(oldAt))return false;
-  const datos={...row.datos,at:row.datos.at||at,updated_at:at};P.pos.set(k,datos);
+  const datos={...raw,at:raw.at||at,updated_at:at};P.pos.set(k,datos);
   try{
     const local=leer('aramo_pos_dia',{}),prev=local[k],prevAt=String(prev&&((prev.updated_at)||prev.at)||'');
     if(!prev||!at||!prevAt||Date.parse(at)>=Date.parse(prevAt)){local[k]=datos;localStorage.setItem('aramo_pos_dia',JSON.stringify(local));}
@@ -118,7 +178,7 @@ const efDe=t=>t&&t.ef!=null?(+t.ef||0):(t&&t.m==='efectivo'?(+t.t||0):0);
 const parteDe=(t,mt)=>!t?0:mt==='efectivo'?efDe(t):t.m===mt?(+t.t||0):(t.m==='mixto'&&t.p?(+t.p[mt]||0):0);
 function posDia(fecha,tienda){
   tienda=tienda||P.tienda;const k=tienda+'|'+fecha;
-  const loc=(leer('aramo_pos_dia',{})||{})[k]||null,nub=P.pos.get(k)||null;
+  const loc0=(leer('aramo_pos_dia',{})||{})[k]||null,nub0=P.pos.get(k)||null,loc=normalizarPOS(loc0,fecha),nub=normalizarPOS(nub0,fecha);
   if(loc&&nub)return(Date.parse(loc.at)||0)>=(Date.parse(nub.at)||0)?loc:nub;
   return loc||nub;
 }
@@ -246,7 +306,7 @@ async function _cargarNube(){
   const H={headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}};
   try{   // el resumen de cada día del POS de esta tienda
     const desde=diaDe(Date.now()-70*864e5);
-    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=fecha,datos&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
+    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=fecha,datos,updated_at&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
     if(r.ok){const tx=await r.text();if(tx!==P._txP){P._txP=tx;cambio=true;const filas=JSON.parse(tx)||[];(filas||[]).filter(f=>f&&f.datos).forEach(f=>tomarFilaPOS(f,false));}P.sinPos=false;}
     else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinPos=true;}
   }catch(e){}
@@ -265,8 +325,9 @@ function pintarAviso(){
   const partes=[r.cierres?`${r.cierres} cierre${r.cierres===1?'':'s'} de compras`:'',r.cobros?`${r.cobros} cobro${r.cobros===1?'':'s'} de Pedidos`:''].filter(Boolean);
   el.hidden=false;
   el.innerHTML=`<b>Conectado con ARAMO.</b> ${partes.length?'De los últimos 30 días '+(r.cierres+r.cobros===1?'llegó solo ':'llegaron solos ')+partes.join(' y ')+'. Se ven en las casillas moradas.':'Cuando haya un Cierre de compras o un cobro de Pedidos, sus montos llegan solos a esta hoja.'} Si escribís un número a mano, manda el tuyo.${r.sinTabla?' <span class="ctl-falta">Las compras hechas en otro teléfono todavía no llegan: falta un pegado en Supabase.</span>':''}`;
-  const badge=document.createElement('span');badge.className='ctl-live';badge.textContent=r.tiempoReal?'EN VIVO':'AUTO · 3 s';badge.style.cssText='display:inline-block;margin-left:8px;font-size:11px;font-weight:800;letter-spacing:.04em;color:#1b704b';el.prepend(badge);
-  el.classList.toggle('ctl-en-vivo',!!r.tiempoReal);
+  const vivo=!!P.realtime;
+  const badge=document.createElement('span');badge.className='ctl-live';badge.textContent=vivo?'EN VIVO':'AUTO · 3 s';badge.style.cssText='display:inline-block;margin-left:8px;font-size:11px;font-weight:800;letter-spacing:.04em;color:#1b704b';el.prepend(badge);
+  el.classList.toggle('ctl-en-vivo',vivo);
 }
 function empezar(tienda){
   P.tienda=tienda;

@@ -48,8 +48,8 @@ window.Ventas={paraRevisar:f=>paraRevisar(f,posDe(f),u.fiadosPendientes().filter
 
 /* ----- piezas ----- */
 function posHTML(f,ps){
-  // (2026-11-30) lo del POS se trae solo cada minuto; este botón lo trae ya (una venta del POS celular sale al momento)
-  const traer=f===u.hoy()&&PU&&PU.cargarNube?`<p class="cv-traer"><button type="button" class="cx-enlace" data-cx="cv-traer">${ic('nube',15)}<span>Traer lo último del POS</span></button><small>${PU.traido&&PU.traido()?'Revisado a las '+hora(PU.traido())+' · ':''}se revisa solo cada minuto</small></p>`:'';
+  // El puente sondea cada 3 segundos y Realtime lo despierta al instante.
+  const traer=f===u.hoy()&&PU&&PU.cargarNube?`<p class="cv-traer"><button type="button" class="cx-enlace" data-cx="cv-traer">${ic('nube',15)}<span>Traer lo último del POS</span></button><small>${PU.traido&&PU.traido()?'Revisado a las '+hora(PU.traido())+' · ':''}se revisa cada 3 segundos</small></p>`:'';
   if(ps){
     const q=cuadraPos(ps);
     return`<p class="cx-pos cv-pos ${q.calza?'bien':'mal'}">${ic(q.calza?'listo':'alerta',16)}<span>${q.calza?'Llegó solo del POS y cuadra':'El POS no cuadra'} · ${ps.n} tiquete${ps.n===1?'':'s'}</span></p>`+traer;

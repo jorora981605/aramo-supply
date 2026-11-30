@@ -429,10 +429,10 @@ function borrarRenglon(f,r,esRetiro){
 /* ---------- piezas ---------- */
 function barra(){
   const q=quien();
-  const esFinanzas=E.vista==='finanzas';
-  const regreso=esFinanzas
-    ? `<button type="button" class="cx-pastilla cx-volver-control" data-cx="ir" data-v="inicio" aria-label="Volver al Control">${ic('atras',20)}<span>Volver al Control</span></button>`
-    : `<a class="cx-pastilla" href="APP.html" aria-label="Volver al Inicio de ARAMO">${ic('inicio',20)}<span>Inicio</span></a>`;
+  const enMenu=E.vista==='inicio',aCompras=E.vista==='compras-pagar';
+  const regreso=enMenu
+    ? `<a class="cx-pastilla cx-volver-menu" href="APP.html" aria-label="Regresar al men&#250; principal">${ic('inicio',20)}<span>Regresar al men&#250; principal</span></a>`
+    : `<button type="button" class="cx-pastilla cx-volver-control" data-cx="ir" data-v="${aCompras?'compras':'inicio'}" aria-label="${aCompras?'Volver a Compras':'Volver al Control'}">${ic('atras',20)}<span>${aCompras?'Volver a Compras':'Volver al Control'}</span></button>`;
   return `<header class="cx-barra">
   ${regreso}
   <div class="cx-quien"><b>Control</b><small>${esc(TIENDA_NOMBRE)}</small></div>
@@ -461,7 +461,6 @@ function tiraDias(conSemana){
   </div>`;
 }
 const cabeza=(sobre,titulo,cifra,pie,tono)=>`<div class="cx-cab">
-  <button type="button" class="cx-pastilla" data-cx="ir" data-v="inicio">${ic('atras',20)}<span>Volver</span></button>
   <p class="cx-sobre">${sobre}</p>
   <h1 class="cx-tit">${titulo}</h1>
   ${cifra!=null?`<p class="cx-cifra cx-t-${tono||''}">${cifra}</p>`:''}
@@ -1413,7 +1412,7 @@ window.addEventListener('aramo-puente',()=>{try{revisarReinicio();}catch(e){cons
 function vMas(){
   const fila=(p,icn,t,d)=>`<button type="button" class="cx-fila" data-cx="hoja" data-p="${p}"><span class="cx-ico" aria-hidden="true">${ic(icn,20)}</span><span class="cx-fila-t"><b>${t}</b><small>${d}</small></span>${ic('siguiente',20)}</button>`;
   let copia=null;try{copia=JSON.parse(localStorage.getItem(LSB));}catch(e){}
-  return barra()+`<div class="cx-cab"><button type="button" class="cx-pastilla" data-cx="ir" data-v="inicio">${ic('atras',20)}<span>Volver</span></button><p class="cx-sobre">${esc(TIENDA_NOMBRE)}</p><h1 class="cx-tit">Más</h1></div>
+  return barra()+`<div class="cx-cab"><p class="cx-sobre">${esc(TIENDA_NOMBRE)}</p><h1 class="cx-tit">Más</h1></div>
   <div class="cx-lista">
     ${fila('staff','clientes','Personal','Quién trabaja y cuánto cobra por hora')}
     ${fila('schedule','reloj','Horarios','Los turnos de cada día: de ahí salen la caja y los salarios')}
