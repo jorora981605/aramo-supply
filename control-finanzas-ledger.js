@@ -163,11 +163,14 @@
     const lines=pu&&pu.lineas?pu.lineas(date,tiendaActual)||[]:[];
     const posResponsables=pu&&pu.tiquetes?[...new Set((pu.tiquetes(date,tiendaActual)||[]).map(t=>String(t&&t.c||'').trim()).filter(Boolean))].join(', '):'';
     const now=new Date().toISOString();
-    const methods=[['efectivo','cash'],['sinpe','sinpe'],['tarjeta','card'],['fiado','fiado'],['otros','otros']];
+    // El POS usa los nombres de pago completos; la hoja histórica usa
+    // `cash`/`card`. Mantener ambos nombres explícitos evita que efectivo y
+    // tarjeta se pierdan al sincronizar el resumen diario.
+    const methods=[['efectivo','efectivo','cash'],['sinpe','sinpe','sinpe'],['tarjeta','tarjeta','card'],['fiado','fiado','fiado'],['otros','otros','otros']];
     if(pos&&pos.ventas){
-      methods.forEach(([method,key])=>{
-        const amount=number(pos.ventas[key]);if(!amount)return;
-        const manual=number(raw[key]);
+      methods.forEach(([method,posKey,rawKey])=>{
+        const amount=number(pos.ventas[posKey]);if(!amount)return;
+        const manual=number(raw[rawKey]);
         upsertAuto({fecha:date,tipo:'venta',cuenta:'ventas',monto:amount,metodo:method,origen:'POS',origenId:'pos|'+date+'|venta|'+method,responsable:posResponsables||'POS',justificacion:'Resumen diario publicado por POS',affectsResult:true,affectsCash:method!=='fiado',metadata:{tiquetes:pos.n||0,at:pos.at||''}},'pos|'+date+'|venta|'+method,manual>0);
       });
       if(number(pos.descuentos))upsertAuto({fecha:date,tipo:'descuento',cuenta:'descuentos',monto:-number(pos.descuentos),origen:'POS',origenId:'pos|'+date+'|descuentos',justificacion:'Descuentos informados por POS',affectsResult:true,affectsCash:false},'pos|'+date+'|descuentos');
