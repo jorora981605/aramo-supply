@@ -769,17 +769,29 @@ function sinpeHtml(P){
     <button type="button" class="cb-dest-b mas" data-a="destino-nuevo">${ic('mas',18)}<b>Otra persona</b></button></div>
     ${!ds.length&&!propio?'<p class="cb-nota">Todavía no hay nadie registrado para recibir SINPE. Tocá <b>Otra persona</b> y anotá a quién se lo hicieron: queda en la venta.</p>':''}</div>`;
 }
+function costoUnitarioDesecho(i){
+  const m=S.pago&&S.pago.desechoCostos||{};
+  if(i&&Object.prototype.hasOwnProperty.call(m,i.id))return Math.max(0,+m[i.id]||0);
+  const p=i&&i.pid&&S.porId.get(i.pid);
+  return Math.max(0,+(p&&p.costo)||0);
+}
 function costoDe(t){
-  return (t&&t.items||[]).reduce((s,i)=>{
-    const p=i.pid&&S.porId.get(i.pid);const costo=+(p&&p.costo)||0;
-    return s+Math.round(costo*(+i.q||0)*100)/100;
-  },0);
+  return (t&&t.items||[]).reduce((s,i)=>s+Math.round(costoUnitarioDesecho(i)*(+i.q||0)*100)/100,0);
+}
+async function guardarCostoDesecho(p,n){
+  if(!p||!p.id)throw new Error('Este producto no está ligado al inventario');
+  const f=await window.db.productos.obtener(p.id);if(!f)throw new Error('producto');
+  let precios=f.precios_unidad;
+  if(typeof precios==='string'){try{precios=JSON.parse(precios||'{}');}catch{precios={};}}
+  precios=precios&&typeof precios==='object'?{...precios}:{};
+  await window.db.productos.actualizar(p.id,{codigo:f.codigo,nombre:f.nombre,descripcion:f.descripcion,precio:f.precio,costo:n,stock:f.stock,stock_minimo:f.stock_minimo,unidad:f.unidad,tasa_impuesto:f.tasa_impuesto,categoria_id:f.categoria_id,codigo_cabys:f.codigo_cabys,emoji:f.emoji,precios_unidad:JSON.stringify(precios)});
+  p.costo=n;window.POSWEB.subir();
 }
 function pintarPago(){
   const P=S.pago,t=tk(),T=totalDe(t),me=D.getElementById('cbMetodos'),pa=D.getElementById('cbPanel');if(!P||!me||!pa)return;
   const costo=costoDe(t);
   me.innerHTML=['efectivo','sinpe','tarjeta','fiado','desecho'].map(k=>`<button type="button" class="cb-metodo ${k}${P.metodo===k&&!P.parte?' on':''}" data-a="metodo" data-k="${k}" aria-pressed="${P.metodo===k&&!P.parte}">${ic(METODOS[k].i,26)}<b>${METODOS[k].n}</b></button>`).join('');
-  const listo=D.getElementById('cbPagar');if(listo){const s=listo.querySelector('span');if(s)s.textContent=P.metodo==='desecho'?'Anotar desecho':'Listo, cobrado';}
+  const listo=D.getElementById('cbPagar');if(listo){const s=listo.querySelector('span');if(s)s.textContent=P.desechoGuardando?'Guardando costo…':P.metodo==='desecho'?'Anotar desecho':'Listo, cobrado';listo.disabled=!!P.desechoGuardando;}
   let h='';
   if(P.parte){
     const resto=T.total-P.parte.efectivo;
@@ -790,7 +802,13 @@ function pintarPago(){
       ${v?`<div class="cb-vuelto"><small>Vuelto</small><b>${col(v)}</b></div>`:''}`;
   }else if(P.metodo==='sinpe')h=sinpeHtml(P);
   else if(P.metodo==='fiado')h=fiadoPanel(tk(),T);
-  else if(P.metodo==='desecho')h=`<div class="cb-desecho"><h3 class="cb-h3">Se anota como desecho</h3><p class="cb-nota">No es una venta ni entra plata a la caja. Baja el inventario al costo de los productos.</p><div class="cb-vuelto gr"><small>Costo que se registra</small><b>${col(costo)}</b></div>${costo<=0?'<p class="cb-nota cb-mal-t">Falta el costo de uno o más productos. Ponelo en Inventario antes de anotarlo.</p>':''}</div>`;
+  else if(P.metodo==='desecho'){
+    const filas=(t.items||[]).map(i=>{
+      const p=i.pid&&S.porId.get(i.pid),cu=costoUnitarioDesecho(i),puedeCambiar=!!(p&&p.id);
+      return `<div class="cb-desecho-linea"><span class="cb-desecho-linea-t"><b>${esc(i.n)}</b><small>${num(i.q)} ${esc(uniPal(i.u,i.q))} · costo de inventario</small></span>${puedeCambiar?`<button type="button" class="cb-desecho-costo${cu>0?'':' falta'}" data-a="desecho-costo" data-id="${esc(i.id)}"><small>${cu>0?'Cambiar':'Poner costo'}</small>${cu>0?col(cu):'Falta'}</button>`:`<span class="cb-desecho-costo falta"><small>Sin inventario</small>Falta</span>`}</div>`;
+    }).join('');
+    h=`<div class="cb-desecho"><h3 class="cb-h3">Se anota como desecho</h3><p class="cb-nota">No es una venta ni entra plata a la caja. Revisá el costo de cada producto; si lo cambiás, queda actualizado en Inventario y en este POS.</p><div class="cb-desecho-lista">${filas}</div><div class="cb-desecho-total"><small>Costo que se registra</small><b>${col(costo)}</b></div>${costo<=0?'<p class="cb-nota cb-mal-t">Falta el costo de uno o más productos. Tocá «Poner costo» antes de anotarlo.</p>':''}</div>`;
+  }
   else h=`<p class="cb-nota">Pasá la tarjeta en el datáfono por <b>${col(T.total)}</b> y después tocá «Listo, cobrado».</p>`;
   pa.innerHTML=h;
 }
@@ -894,6 +912,7 @@ async function pedirCaja(){
 }
 async function pagar(){
   const t=tk(),T=totalDe(t),P=S.pago,esDesecho=P&&P.metodo==='desecho',costo=esDesecho?costoDe(t):0,registroTotal=esDesecho?costo:T.total;if(!T.n||!P||S.pagando)return;
+  if(esDesecho&&P.desechoGuardando){aviso('Esperá a que se guarde el costo en Inventario');return;}
   if(esDesecho&&!(costo>0)){aviso('Falta el costo de uno o más productos. Ponelo en Inventario antes de anotarlo.',5000);return;}
   if(t.pedido){S.pagando=true;const ok=await pedidoLibre(t).finally(()=>{S.pagando=false;});if(!ok){if(estadoPedido(t)){pila.length=1;pintar('atras');}return;}
     const st=cotEstado(t);if(st==='mandar'||st==='esperando'){pila.length=1;pintar('atras');return ACC[st==='mandar'?'cot-mandar':'cot-espera']();}}
@@ -1335,6 +1354,15 @@ const ACC={
   async retomar(){const t=tk();if(!t.pedido)return;await N.cambiar(t.pedido.id,x=>{x.enCaja=marcaCaja();},'tienda','Volvió al ARAMO POS celular para cobrarlo').catch(()=>null);repintarVenta();aviso('El pedido volvió a este teléfono');},
   async descuento(b){if(vista()==='ventas'){await cargarDescuentos(b&&b.dataset&&b.dataset.d||hoyISO());ir('descuentos');return;}await hacerDescuento();pintar();},
   metodo(b){const P=S.pago;if(!P)return;P.metodo=b.dataset.k;P.parte=null;pintarPago();},
+  async 'desecho-costo'(b){
+    const P=S.pago,t=tk(),i=t.items.find(x=>String(x.id)===String(b.dataset.id)),p=i&&i.pid&&S.porId.get(i.pid);if(!P||!i||!p)return;
+    const n=await pedirMonto({titulo:`Costo de ${i.n}`,sub:`Por ${uni(i.u).por} · queda en Inventario`,inicial:costoUnitarioDesecho(i),ok:'Guardar costo'});
+    if(n===undefined||n===null||!(n>0)||!S.pago)return;
+    const m=P.desechoCostos||(P.desechoCostos={});m[i.id]=n;P.desechoGuardando=true;pintarPago();
+    try{await guardarCostoDesecho(p,n);aviso(`${i.n}: costo actualizado en Inventario`);}
+    catch(e){delete m[i.id];if(!errorCaja(e))aviso('No se pudo actualizar el costo',5000);}
+    finally{P.desechoGuardando=false;pintarPago();}
+  },
   billete(b){S.pago.recibido=+b.dataset.n||0;pintarPago();},
   async 'otro-monto'(){const T=totalDe(tk()),n=await pedirMonto({titulo:'¿Con cuánto paga?',sub:`La cuenta es de ${col(T.total)}`});if(n===undefined||!S.pago)return;if(n<T.total){aviso('Eso no alcanza para '+col(T.total));return;}S.pago.recibido=n;pintarPago();},
   destino(b){S.pago.destino=b.dataset.l;pintarPago();},

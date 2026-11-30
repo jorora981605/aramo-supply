@@ -237,7 +237,9 @@ html[data-theme="dark"] .cb-body{
 .cb-cant-panel{flex:none;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(132px,.75fr);gap:10px;align-items:stretch}
 .cb-cant-field{min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:8px;border:0;border-radius:22px;background:var(--ar-sup);box-shadow:var(--ar-s2);color:var(--ar-tinta-2);text-align:center}
 .cb-cant-field>small{font:800 11px/1 var(--ar-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
-.cb-cant-field .cb-visor{width:100%;min-height:104px;max-height:none;padding:4px 8px;background:transparent;box-shadow:none}
+.cb-cant-field .cb-visor{width:100%;min-height:110px;max-height:none;padding:4px 8px;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.cb-cant-field .cb-visor-n{width:100%;flex:none;line-height:1}
+.cb-cant-field .cb-visor-s{width:100%;flex:none;min-height:0;line-height:1.2}
 .cb-cant-field.cb-precio{align-items:center;cursor:pointer}
 .cb-cant-field.cb-precio>b{font:800 20px/1.15 var(--ar-f-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .cb-cant-field.cb-precio b i{font-style:normal;font-size:.72em;color:var(--ar-tinta-3)}
@@ -357,6 +359,18 @@ html[data-theme="dark"] .cb-body{
 .cb-vuelto b{font:800 34px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
 .cb-vuelto.gr{flex-direction:column;align-items:center;gap:10px;width:100%;padding:20px;margin-top:16px}
 .cb-vuelto.gr b{font-size:54px}
+.cb-desecho{display:grid;gap:10px}
+.cb-desecho-lista{display:grid;gap:8px;margin-top:4px}
+.cb-desecho-linea{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:16px;background:var(--ar-sup);box-shadow:var(--ar-s1);text-align:left}
+.cb-desecho-linea-t{display:grid;gap:2px;flex:1;min-width:0}
+.cb-desecho-linea-t b{font:800 15px/1.2 var(--ar-f-ui);overflow-wrap:anywhere}
+.cb-desecho-linea-t small{font:600 12.5px/1.2 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.cb-desecho-costo{flex:none;display:grid;gap:2px;justify-items:end;min-width:106px;padding:7px 9px;border-radius:12px;background:var(--cb-am-s);color:var(--cb-am);font:800 14px/1.1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+.cb-desecho-costo small{font:700 10px/1 var(--ar-f-ui);letter-spacing:.04em;text-transform:uppercase;color:inherit}
+.cb-desecho-costo.falta{background:var(--cb-o-s);color:var(--cb-o);border:1.5px solid var(--cb-o-b)}
+.cb-desecho-total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:13px 16px;border-radius:18px;background:var(--cb-am-s);border:1.5px solid var(--cb-am-b);color:var(--cb-am)}
+.cb-desecho-total small{font:800 12px/1.2 var(--ar-f-ui);letter-spacing:.08em;text-transform:uppercase}
+.cb-desecho-total b{font:800 26px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
 .cb-dest{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:14px}
 .cb-sinpe .cb-h3+.cb-dest{margin-top:0}
 .cb-dest-b{display:grid;gap:5px;padding:14px 16px;border-radius:18px;background:var(--ar-sup);box-shadow:var(--ar-s1);border:2px solid transparent;text-align:left}
@@ -463,7 +477,7 @@ html[data-theme="dark"] .cb-body{
 /* las notas de precios de la compu no tapan el botón de cobrar en el teléfono */
 .cb-body .pw-notas{display:none!important}
 @media (max-height:700px){.cb-uni{min-height:42px;font-size:15px}.cb-boton{min-height:92px}}
-@media (max-width:430px){.cb-metodos{grid-template-columns:repeat(3,minmax(0,1fr))}.cb-cant-panel{grid-template-columns:minmax(0,1fr) minmax(116px,.82fr)}.cb-cant-field .cb-visor{min-height:88px}}
+@media (max-width:430px){.cb-metodos{grid-template-columns:repeat(3,minmax(0,1fr))}.cb-cant-panel{grid-template-columns:minmax(0,1fr) minmax(116px,.82fr)}.cb-cant-field .cb-visor{min-height:96px}.cb-desecho-costo{min-width:96px;padding-inline:7px}}
 .cb-anadir{width:100%;justify-content:center;min-height:48px}
 .cb-fiado-falta{display:grid;gap:6px;padding:14px;border-radius:18px;background:var(--cb-o-s);border:2px solid var(--cb-o-b);color:var(--ar-tinta)}
 .cb-fiado-falta b{font:800 16px/1.2 var(--ar-f-ui);color:var(--cb-o)}
