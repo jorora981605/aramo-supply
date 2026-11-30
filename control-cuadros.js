@@ -172,8 +172,8 @@ function renglones(f,grupo){
   clAutoLineas(f).forEach(l=>{if(es.has(l.campo))out.push({tipo:'auto',id:l.id,campo:l.campo,monto:num(l.monto),titulo:l.titulo,origen:l.origen,firma:l.firma,items:l.items||[],at:l.hora,fuera:!!fuera[l.id],tapado:num(raw[l.campo])!==0,pos:/^p:/.test(l.id),fijo:l.pago||(l.campo==='comprasCredito'?'credito':undefined),foto:!!l.foto,fotoId:l.fotoId||'',abre:l.abre||''});});
   (data.movs||[]).forEach(m=>{if(m&&m.date===f&&es.has(m.campo))out.push({tipo:'mov',id:m.id,campo:m.campo,monto:num(m.monto),nota:m.nota||'',foto:!!m.foto,at:m.at,pago:m.pago});});
   if(grupo==='ing'){
-    clReceivablesFor(f).forEach(r=>out.push({tipo:'fiado',id:r.id,campo:'fiado',monto:num(r.amount),nota:r.concept||'',foto:!!r.foto,cobrado:!!r.collected,vence:r.dueDate||'',at:r.at||0}));
-    clAutoFiados(f).forEach(r=>out.push({tipo:'fiadoPos',id:r.id,campo:'fiado',monto:num(r.amount),nota:r.concept||'Cliente',cobrado:fiadoPagado(r.id),abonado:(fiadosPos()[r.id]||{}).abonado||0,solo:!(data.fiadoCobrado||{})[r.id]&&fiadoPagado(r.id),at:0}));
+    clReceivablesFor(f).forEach(r=>out.push({tipo:'fiado',id:r.id,campo:'fiado',monto:num(r.amount),nota:r.concept||'',foto:!!r.foto,cobrado:!!r.collected,vence:r.dueDate||'',fiadoPor:r.fiadoPor||r.por||'',recibio:r.recibio||'',at:r.at||0}));
+    clAutoFiados(f).forEach(r=>{const e=fiadosPos()[r.id]||{};out.push({tipo:'fiadoPos',id:r.id,campo:'fiado',monto:num(r.amount),nota:r.concept||'Cliente',cobrado:fiadoPagado(r.id),abonado:e.abonado||0,recibio:e.recibio||'',responsable:r.responsable||r.vendedor||r.cajero||'',solo:!(data.fiadoCobrado||{})[r.id]&&fiadoPagado(r.id),at:0});});
   }
   return out;
 }
@@ -183,13 +183,13 @@ const valorDe=(d,k)=>k==='fiado'?d.cuentasPorCobrarTotal:num(d.manual[k]);
 let _fia=null;
 function fiadosPos(){
   if(_fia)return _fia;
-  const o={},fuera=data.autoFuera||{},clave=n=>String(n||'').trim().toLowerCase().replace(/\s+/g,' '),pagado={};
-  if(PU&&PU.fiadoPagosTodos)PU.fiadoPagosTodos(TIENDA).forEach(x=>{const k=clave(x.cliente);pagado[k]=(pagado[k]||0)+num(x.monto);});
+  const o={},fuera=data.autoFuera||{},clave=n=>String(n||'').trim().toLowerCase().replace(/\s+/g,' '),pagado={},recibido={};
+  if(PU&&PU.fiadoPagosTodos)PU.fiadoPagosTodos(TIENDA).forEach(x=>{const k=clave(x.cliente);pagado[k]=(pagado[k]||0)+num(x.monto);if(x.recibio||x.cajero)recibido[k]=x.recibio||x.cajero;});
   if(PU&&PU.fiadosTodos)PU.fiadosTodos(TIENDA).forEach(r=>{       // vienen del más viejo al más nuevo
     if(fuera[r.id])return;
     const k=clave(r.concept),total=num(r.amount),usa=Math.min(total,pagado[k]||0);
     if(usa>0)pagado[k]-=usa;
-    o[r.id]={debe:total-usa,abonado:usa};
+    o[r.id]={debe:total-usa,abonado:usa,recibio:recibido[k]||''};
   });
   return(_fia=o);
 }
@@ -203,7 +203,7 @@ function quitarRenglon(f,r){
 function ponerRenglon(f,r){
   if(r.campo==='fiado'){
     data.closureReceivables=data.closureReceivables||{};
-    data.closureReceivables[f]=[...clReceivablesFor(f),{id:r.id,concept:r.nota||'Cliente',amount:num(r.monto),dueDate:r.vence||'',collected:!!r.cobrado,foto:!!r.foto,at:r.at||new Date().toISOString()}];
+    data.closureReceivables[f]=[...clReceivablesFor(f),{id:r.id,concept:r.nota||'Cliente',amount:num(r.monto),dueDate:r.vence||'',collected:!!r.cobrado,fiadoPor:r.fiadoPor||r.por||'',recibio:r.recibio||'',foto:!!r.foto,at:r.at||new Date().toISOString()}];
   }else{
     const m={id:r.id,date:f,campo:r.campo,monto:num(r.monto),nota:r.nota||'',foto:!!r.foto,at:r.at||new Date().toISOString()};
     if(r.pago)m.pago=r.pago;
@@ -728,7 +728,8 @@ function tarjetaRenglon(r,grupo){
   const c=campoDe(r.campo),abierta=E.abiertos.has(r.id),esFiado=r.tipo==='fiado'||r.tipo==='fiadoPos';
   const marca=r.tipo==='auto'?`<span class="cx-marca auto">${r.pos?'Del POS':'Llegó solo'}</span>`:r.tipo==='hoja'?'<span class="cx-marca">De la hoja</span>':esFiado?`<span class="cx-marca ${r.cobrado?'bien':'ojo'}">${r.cobrado?'Ya pagó':'Debe'}</span>`:'';
   const titulo=r.tipo==='auto'?r.titulo:r.tipo==='hoja'?r.titulo:(r.nota||c.t);
-  const meta=[r.tipo==='mov'&&!r.nota?'':c.t,r.tipo==='auto'?r.origen:'',r.tipo==='fiadoPos'?'Del POS':'',r.tipo==='fiadoPos'&&r.abonado&&!r.cobrado?'ya abonó '+fmt(r.abonado):'',hora(r.at),r.firma?'compró '+r.firma:''].filter(Boolean).join(' · ')||'Sin mensaje';
+  const fiadoPor=r.responsable||r.fiadoPor||r.vendedor||r.cajero||'',recibio=r.recibio||((data.fiadoComo||{})[r.id]||{}).recibio||((data.fiadoComo||{})[r.id]||{}).por||'';
+  const meta=[r.tipo==='mov'&&!r.nota?'':c.t,r.tipo==='auto'?r.origen:'',r.tipo==='fiadoPos'?'Del POS':'',fiadoPor?'Fiado por '+fiadoPor:'',r.tipo==='fiadoPos'&&r.abonado&&!r.cobrado?'ya abonó '+fmt(r.abonado):'',r.cobrado&&recibio?'Recibió '+recibio:'',hora(r.at),r.firma?'compró '+r.firma:''].filter(Boolean).join(' · ')||'Sin mensaje';
   const apagada=r.tipo==='auto'&&(r.fuera||r.tapado);
   const detalle=r.tipo==='auto'&&abierta?`<div class="cx-detalle">
       ${r.items.length?`<table><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Monto</th></tr></thead><tbody>${r.items.map(i=>`<tr><td>${esc(i.t)}</td><td>${(Math.round(i.q*100)/100).toLocaleString('es-CR')}${i.u?' '+esc(i.u):''}</td><td>${fmt(i.precio)}</td><td>${fmt(i.monto)}</td></tr>`).join('')}</tbody></table>`:`<p>${r.pos?'Es la suma de las ventas del POS con esta forma de pago. Cada tiquete se ve en el POS.':'Este renglón llegó sin lista de productos.'}</p>`}
@@ -747,7 +748,7 @@ function tarjetaRenglon(r,grupo){
     ${r.tipo==='fiadoPos'?`<div class="cx-renglon-b">${cuerpo}</div>`:`<button type="button" class="cx-renglon-b" data-cx="renglon" data-g="${grupo}" data-id="${esc(r.id)}" ${r.tipo==='auto'?`aria-expanded="${abierta}"`:''}>${cuerpo}</button>`}
     ${r.foto?miniFoto(r.id):''}
     ${pago}
-    ${esFiado&&r.solo?'<p class="cx-nota cx-cobro-solo">El POS anotó que ya lo pagó.</p>':esFiado?`<button type="button" class="cx-enlace cx-cobro" data-cx="fiado-cobro" data-id="${esc(r.id)}" data-f="${D.date}">${r.cobrado?'Marcar que todavía debe':'Marcar que ya pagó'}</button>`:''}
+    ${esFiado&&r.solo?`<p class="cx-nota cx-cobro-solo">El POS anotó que ya lo pagó.${recibio?' Recibió '+esc(recibio)+'.':''}</p>`:esFiado?`<button type="button" class="cx-enlace cx-cobro" data-cx="fiado-cobro" data-id="${esc(r.id)}" data-f="${D.date}">${r.cobrado?'Marcar que todavía debe':'Marcar que ya pagó'}</button>`:''}
     ${detalle}
   </article>`;
 }
@@ -795,11 +796,11 @@ function vGrupo(grupo){
     ${Math.abs(viejas)>=1?`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('hoja',20)}</span><span class="cx-renglon-t"><b>Registros viejos</b><small>Se cambian en Más → Hoja completa</small></span><span class="cx-renglon-m"><b>${fmt(viejas)}</b></span></div></article>`:''}
   </div>
   ${deben.length?`<h2 class="cx-h2">Te deben de otros días <span>${fmt(sumar(deben,x=>x.amount))}</span></h2>
-  <div class="cx-lista">${deben.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.concept||'Cliente')}</b><small>Fiado el ${diaCorto(x.date)} de ${mes(x.date)}${x.dueDate?' · paga el '+diaCorto(x.dueDate):''}${x.abonado?` · ya abonó ${fmt(x.abonado)} de ${fmt(x.original)}`:''}</small></span><span class="cx-renglon-m"><b>${fmt(x.amount)}</b></span></div>
+  <div class="cx-lista">${deben.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.concept||'Cliente')}</b><small>Fiado el ${diaCorto(x.date)} de ${mes(x.date)}${x.fiadoPor||x.responsable||x.vendedor||x.cajero?' · por '+esc(x.fiadoPor||x.responsable||x.vendedor||x.cajero):''}${x.dueDate?' · paga el '+diaCorto(x.dueDate):''}${x.abonado?` · ya abonó ${fmt(x.abonado)} de ${fmt(x.original)}`:''}</small></span><span class="cx-renglon-m"><b>${fmt(x.amount)}</b></span></div>
       <button type="button" class="cx-enlace cx-cobro" data-cx="fiado-cobro" data-id="${esc(x.id)}" data-f="${x.date}">Marcar que ya pagó</button></article>`).join('')}</div>`:''}
   ${fp.length?`<h2 class="cx-h2">Pagaron fiados ${cuando(D.date)} <span>${fmt(sumar(fp,x=>x.monto))}</span></h2>
   <p class="cx-nota arriba">Es plata de ventas de otros días: entra ${cuando(D.date)}, pero no es venta nueva (ya se contó el día que se fió).</p>
-  <div class="cx-lista">${fp.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.cliente||'Cliente')}</b><small>${x.metodo==='efectivo'?'En efectivo: entró al cajón':x.metodo==='sinpe'?'Por SINPE':'Con tarjeta'}${x.h?' · '+esc(x.h):''}</small></span><span class="cx-renglon-m"><span class="cx-marca bien">Pagó</span><b>${fmt(x.monto)}</b></span></div></article>`).join('')}</div>`:''}
+  <div class="cx-lista">${fp.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.cliente||'Cliente')}</b><small>${x.metodo==='efectivo'?'En efectivo: entró al cajón':x.metodo==='sinpe'?'Por SINPE':'Con tarjeta'}${x.h?' · '+esc(x.h):''}${x.recibio||x.cajero?' · recibió '+esc(x.recibio||x.cajero):''}</small></span><span class="cx-renglon-m"><span class="cx-marca bien">Pagó</span><b>${fmt(x.monto)}</b></span></div></article>`).join('')}</div>`:''}
   ${ranura((esIng?'ingresos':'compras')+':abajo')}
   ${soloPos?'':`<div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="anotar" data-g="${grupo}"><span>${esIng?'Anotar un ingreso a mano':'Anotar una compra'}</span>${flecha('mas')}</button></div>`}`;
 }
@@ -819,8 +820,9 @@ async function fiadoCobro(d,comoDado){
   quitarEf();
   const t=new Date();
   if(como==='efectivo'&&monto>0){const h=hoy(),fe=data.fiadoEfectivo=data.fiadoEfectivo||{};
-    (fe[h]=fe[h]||[]).push({id:d.id,monto:Math.round(monto),cliente,time:String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),at:t.toISOString()});}
-  (data.fiadoComo=data.fiadoComo||{})[d.id]={como,monto:Math.round(monto),cliente,f:d.f,at:t.toISOString(),por:(quien()||{}).n||''};
+    (fe[h]=fe[h]||[]).push({id:d.id,monto:Math.round(monto),cliente,recibio:(quien()||{}).n||'',time:String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),at:t.toISOString()});}
+  const q=(quien()||{}).n||'',prev=pos?(PU&&PU.fiadosTodos?PU.fiadosTodos(TIENDA).find(r=>r.id===d.id):null):item;
+  (data.fiadoComo=data.fiadoComo||{})[d.id]={como,monto:Math.round(monto),cliente,f:d.f,at:t.toISOString(),por:q,recibio:q,responsable:prev&&(prev.responsable||prev.fiadoPor||prev.vendedor||prev.cajero)||''};
   if(pos){data.fiadoCobrado=data.fiadoCobrado||{};data.fiadoCobrado[d.id]=t.toISOString();save();return true;}
   clReceivableToggleCollected(d.f,d.id);return true;
 }

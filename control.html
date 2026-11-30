@@ -1387,7 +1387,7 @@
 <script src="aramo-nube.js?v=20261020-circuito-6"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0"></script>
 <script src="catalogo-aramo.js?v=20261128-total1"></script>
-<script src="control-puente.js?v=20261130-live-1s"></script>
+<script src="control-puente.js?v=20261130-fiados2"></script>
 <script>
 // ARAMO: un Control por tienda. La tienda sale de ?suc=, o de la que se eligió al entrar a ARAMO.
 const TIENDA='angeles'; // por ahora el Control es solo de Los Ángeles (LASR)
@@ -5269,7 +5269,8 @@ function clReceivablesFor(date){
 }
 function clReceivableAdd(date){
   data.closureReceivables=data.closureReceivables||{};
-  const item={id:uid(),concept:'Cliente nuevo',amount:0,dueDate:'',collected:false};
+  const actual=window.CX&&typeof CX.quien==='function'?CX.quien():null;
+  const item={id:uid(),concept:'Cliente nuevo',amount:0,dueDate:'',collected:false,fiadoPor:actual&&actual.n||'',recibio:''};
   data.closureReceivables[date]=[...clReceivablesFor(date),item];
   save();
   return item;
@@ -5282,7 +5283,10 @@ function clReceivableSetField(date,id,field,value){
 }
 function clReceivableToggleCollected(date,id){
   const item=clReceivablesFor(date).find(r=>r.id===id);
-  clReceivableSetField(date,id,'collected',!(item&&item.collected));
+  const next=!(item&&item.collected),actual=window.CX&&typeof CX.quien==='function'?CX.quien():null;
+  data.closureReceivables=data.closureReceivables||{};
+  data.closureReceivables[date]=clReceivablesFor(date).map(r=>r.id===id?{...r,collected:next,recibio:next?(actual&&actual.n||r.recibio||''):'',cobradoAt:next?new Date().toISOString():''}:r);
+  save();
 }
 // Cambia el día de venta al que pertenece (y por lo tanto, qué día suma
 // el ingreso), conservando el resto de sus datos.
@@ -5357,7 +5361,7 @@ function clRenderReceivables(){
     const dayLabel=`${esc(r.dayName.slice(0,3))} ${r.date.slice(8,10)}/${r.date.slice(5,7)}`;
     return `<details class="receivable-card${r.collected?' paid':''}" ${isOpen?'open':''} ontoggle="if(this.open)clOpenReceivableId='${r.id}'">
       <summary class="receivable-summary">
-        <h4>${esc(r.concept)}<small>${dayLabel} · ${r.collected?'Cobrado':'Pendiente'}${r.dueDate?' · vence '+esc(r.dueDate.slice(8,10))+'/'+esc(r.dueDate.slice(5,7)):''}</small></h4>
+        <h4>${esc(r.concept)}<small>${dayLabel} · ${r.collected?'Cobrado':'Pendiente'}${r.fiadoPor?' · fiado por '+esc(r.fiadoPor):''}${r.collected&&r.recibio?' · recibió '+esc(r.recibio):''}${r.dueDate?' · vence '+esc(r.dueDate.slice(8,10))+'/'+esc(r.dueDate.slice(5,7)):''}</small></h4>
         <b class="receivable-amount">${fmt(r.amount)}</b>
         <span class="payable-chevron">+</span>
       </summary>
@@ -5367,6 +5371,8 @@ function clRenderReceivables(){
           <div class="payable-field"><label>Monto</label><input type="number" value="${num(r.amount)}" onchange="clReceivableSetField('${r.date}','${r.id}','amount',this.value)"></div>
           <div class="payable-field"><label>Día de venta</label><input type="date" value="${esc(r.date)}" onchange="clReceivableSetDate('${r.date}','${r.id}',this.value)"></div>
           <div class="payable-field"><label>Debería pagar</label><input type="date" value="${esc(r.dueDate||'')}" onchange="clReceivableSetField('${r.date}','${r.id}','dueDate',this.value)"></div>
+          <div class="payable-field"><label>Quién dio el fiado</label><input value="${esc(r.fiadoPor||'')}" placeholder="Persona responsable" onchange="clReceivableSetField('${r.date}','${r.id}','fiadoPor',this.value)"></div>
+          <div class="payable-field"><label>Quién recibió el pago</label><input value="${esc(r.recibio||'')}" placeholder="Se llena al marcar cobrado" onchange="clReceivableSetField('${r.date}','${r.id}','recibio',this.value)"></div>
         </div>
         <label class="receivable-collected"><input type="checkbox" ${r.collected?'checked':''} onchange="clReceivableToggleCollected('${r.date}','${r.id}')"> Ya se cobró</label>
         <div style="text-align:center;margin-top:8px"><button class="payable-delete" onclick="clReceivableRemove('${r.date}','${r.id}')">Eliminar cuenta</button></div>
@@ -5758,9 +5764,9 @@ if(window.AramoPuente)window.AramoPuente.empezar(TIENDA);
 <script src="control-productos.js?v=20261130-fiados"></script>
 <script src="control-cierre.js?v=20261129-revision"></script>
 <script src="control-ventas.js?v=20261130-live2"></script>
-<script src="control-fiados.js?v=20261130-fiados"></script>
+<script src="control-fiados.js?v=20261130-fiados2"></script>
 <script src="control-finanzas-ledger.js?v=20261130-live-sales2"></script>
 <script src="control-finanzas.js?v=20261130-live2"></script>
-<script src="control-cuadros.js?v=20261130-nav2"></script>
+<script src="control-cuadros.js?v=20261130-nav3"></script>
 </body>
 </html>

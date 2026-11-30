@@ -25,7 +25,7 @@ function grupos(){
   try{if(PU&&PU.fiadosTodos)PU.fiadosTodos(TIENDA).forEach(r=>extra.set(r.id,r));}catch(e){}
   const m=new Map();
   u.fiadosPendientes().forEach(x=>{
-    const e=extra.get(x.id)||{},y={...x,tel:x.tel||e.tel||'',cajero:x.cajero||e.cajero||''},k=clave(y.concept)||'cliente';
+    const e=extra.get(x.id)||{},y={...x,tel:x.tel||e.tel||'',cajero:x.cajero||e.cajero||'',responsable:x.responsable||x.fiadoPor||x.vendedor||e.responsable||e.vendedor||e.cajero||''},k=clave(y.concept)||'cliente';
     const g=m.get(k)||{k,n:String(y.concept||'Cliente').trim()||'Cliente',tel:'',L:[],total:0,desde:y.date};
     g.L.push(y);g.total+=num(y.amount);if(!g.tel&&y.tel)g.tel=y.tel;if(y.date<g.desde)g.desde=y.date;m.set(k,g);
   });
@@ -36,9 +36,9 @@ function pagados(){
   const out=[],hace=clDateAdd(u.hoy(),-45);
   Object.entries(data.fiadoComo||{}).forEach(([id,x])=>{
     if(!x)return;const f=String(x.at||'').slice(0,10)||x.f||'';if(f<hace)return;
-    out.push({id,cliente:x.cliente||'Cliente',monto:num(x.monto),como:x.como,f,h:x.at?hora(x.at):'',por:x.por||'',aqui:true,fid:x.f||f});
+    out.push({id,cliente:x.cliente||'Cliente',monto:num(x.monto),como:x.como,f,h:x.at?hora(x.at):'',por:x.recibio||x.por||'',aqui:true,fid:x.f||f});
   });
-  try{if(PU&&PU.fiadoPagosTodos)PU.fiadoPagosTodos(TIENDA).forEach(p=>{if(p.date>=hace)out.push({cliente:p.cliente||'Cliente',monto:num(p.monto),como:p.metodo,f:p.date,h:p.h||'',por:p.cajero||'',aqui:false});});}catch(e){}
+  try{if(PU&&PU.fiadoPagosTodos)PU.fiadoPagosTodos(TIENDA).forEach(p=>{if(p.date>=hace)out.push({cliente:p.cliente||'Cliente',monto:num(p.monto),como:p.metodo,f:p.date,h:p.h||'',por:p.recibio||p.cajero||'',aqui:false});});}catch(e){}
   return out.sort((a,b)=>(b.f+(b.h||'')).localeCompare(a.f+(a.h||'')));
 }
 const diaTxt=f=>`${diaCorto(f)} de ${mes(f)}`;
@@ -50,7 +50,7 @@ function tarjeta(g){
     <header class="cf-cab"><span class="cf-av" aria-hidden="true">${esc(g.n.slice(0,1).toUpperCase())}</span>
       <span class="cf-q"><b>${esc(g.n)}</b><small>${g.tel?telTxt(g.tel):'<em>Sin número</em>'} · ${g.L.length} fiado${varios?'s':''} · desde el ${diaTxt(g.desde)}</small></span>
       <strong class="cf-m">${fmt(g.total)}</strong></header>
-    <ul class="cf-fiados">${g.L.map(x=>`<li><span>${diaTxt(x.date)}${x.n?' · factura '+esc(x.n):''}${x.cajero?' · fió '+esc(x.cajero):''}${x.abonado?` · ya abonó ${fmt(x.abonado)}`:''}${x.dueDate&&x.dueDate<u.hoy()?' · <em>atrasado</em>':''}</span><b>${fmt(x.amount)}</b>${varios?`<button type="button" class="cx-enlace" data-cx="fiado-cobro" data-id="${esc(x.id)}" data-f="${x.date}">Pagó este</button>`:''}</li>`).join('')}</ul>
+    <ul class="cf-fiados">${g.L.map(x=>`<li><span>${diaTxt(x.date)}${x.n?' · factura '+esc(x.n):''}${x.responsable||x.fiadoPor||x.cajero?' · fiado por '+esc(x.responsable||x.fiadoPor||x.cajero):''}${x.abonado?` · ya abonó ${fmt(x.abonado)}`:''}${x.dueDate&&x.dueDate<u.hoy()?' · <em>atrasado</em>':''}</span><b>${fmt(x.amount)}</b>${varios?`<button type="button" class="cx-enlace" data-cx="fiado-cobro" data-id="${esc(x.id)}" data-f="${x.date}">Pagó este</button>`:''}</li>`).join('')}</ul>
     <div class="cf-acc"><button type="button" class="cx-accion cf-todo" data-cx="cf-todo" data-k="${esc(g.k)}"><span>Ya pagó${varios?' todo':''} · ${fmt(g.total)}</span>${ic('listo',18)}</button>
       ${wa?`<a class="cx-segundo cf-wa" href="${wa}" target="_blank" rel="noopener">${ic('mensaje',18)} Recordarle por WhatsApp</a>`:''}</div>
   </article>`;

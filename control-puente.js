@@ -45,7 +45,8 @@ function normalizarPOS(raw,fecha){
     p.ventas=ventas;
     p.tiquetes=Array.isArray(raw.tiquetes)&&raw.tiquetes.length?raw.tiquetes:activas.map(v=>{
       const m=String(v&& (v.metodo||v.metodo_pago)||'').toLowerCase()||'efectivo',t=nPOS(v&&v.total),ef=nPOS(v&&v.efectivo),sp=nPOS(v&&v.sinpe),ta=nPOS(v&&v.tarjeta);
-      const q={n:cortoPOS(v&& (v.numero||v.n)),h:horaPOS(v&& (v.fecha||v.h)),t,m,c:String(v&& (v.cajero||v.usuario)||''),caja:v&& (v.caja_id??v.caja??null),ef};
+      const responsable=String(v&& (v.vendedor||v.cajero||v.usuario)||'');
+      const q={n:cortoPOS(v&& (v.numero||v.n)),h:horaPOS(v&& (v.fecha||v.h)),t,m,c:responsable,responsable,vendedor:String(v&& (v.vendedor||responsable)||''),caja:v&& (v.caja_id??v.caja??null),ef};
       const d=nPOS(v&& (v.descuento??v.descuento_total));if(d)q.d=d;
       if(m==='mixto'||ef+sp+ta>0&&Math.abs(ef+sp+ta-t)>0.01)q.p={efectivo:ef,sinpe:sp,tarjeta:ta};
       if(v&&v.sinpe_destino)q.sa=String(v.sinpe_destino);
@@ -53,6 +54,7 @@ function normalizarPOS(raw,fecha){
       if(v&&v.origen_id)q.o=String(v.origen_id);
       return q;
     });
+    if(!Array.isArray(p.fiados))p.fiados=activas.filter(v=>String(v&& (v.metodo||v.metodo_pago)||'').toLowerCase()==='fiado').map(v=>{const responsable=String(v&& (v.vendedor||v.cajero||v.usuario)||'');return {n:cortoPOS(v&& (v.numero||v.n)),h:horaPOS(v&& (v.fecha||v.h)),cliente:v&& (v.cliente_nombre||''),t:nPOS(v&&v.total),c:responsable,responsable,vendedor:String(v&& (v.vendedor||responsable)||''),tel:v&& (v.cliente_tel||'')};});
     p.descuentos=nPOS(raw.descuentos)||completadas.reduce((t,v)=>t+nPOS(v&& (v.descuento??v.descuento_total)),0);
     p.desechos=nPOS(raw.desechos)||rows.filter(esDesecho).reduce((t,v)=>t+nPOS(v&&v.total),0);
     if(!raw.anuladas||typeof raw.anuladas!=='object'){
@@ -72,8 +74,8 @@ function normalizarPOS(raw,fecha){
   }else if(raw.ventas&&typeof raw.ventas==='object'){
     p.ventas={...raw.ventas};['efectivo','sinpe','tarjeta','fiado','otros','total','n'].forEach(k=>{p.ventas[k]=nPOS(p.ventas[k]);});
   }
-  if(Array.isArray(p.fiados))p.fiados=p.fiados.map(f=>({...f,t:nPOS(f&& (f.t??f.monto)),n:f&& (f.n||f.numero)||'',h:f&& (f.h||horaPOS(f.fecha))||'',c:f&& (f.c||f.cajero)||'',tel:f&& (f.tel||f.telefono)||''})).filter(f=>f.t>0);
-  if(Array.isArray(p.fiadoPagos))p.fiadoPagos=p.fiadoPagos.map(f=>({...f,t:nPOS(f&& (f.t??f.monto)),m:String(f&& (f.m||f.metodo)||'').toLowerCase(),h:f&& (f.h||horaPOS(f.fecha))||'',cliente:f&& (f.cliente||f.cliente_nombre)||'',c:f&& (f.c||f.usuario||f.cajero)||''})).filter(f=>f.t>0);
+  if(Array.isArray(p.fiados))p.fiados=p.fiados.map(f=>{const responsable=f&& (f.responsable||f.vendedor||f.c||f.cajero)||'';return {...f,t:nPOS(f&& (f.t??f.monto)),n:f&& (f.n||f.numero)||'',h:f&& (f.h||horaPOS(f.fecha))||'',c:f&& (f.c||f.cajero)||responsable,responsable,vendedor:f&& (f.vendedor||responsable)||'',tel:f&& (f.tel||f.telefono)||''};}).filter(f=>f.t>0);
+  if(Array.isArray(p.fiadoPagos))p.fiadoPagos=p.fiadoPagos.map(f=>{const recibio=f&& (f.recibio||f.usuario||f.c||f.cajero)||'';return {...f,t:nPOS(f&& (f.t??f.monto)),m:String(f&& (f.m||f.metodo)||'').toLowerCase(),h:f&& (f.h||horaPOS(f.fecha))||'',cliente:f&& (f.cliente||f.cliente_nombre)||'',c:f&& (f.c||f.usuario||f.cajero)||recibio,recibio};}).filter(f=>f.t>0);
   return p;
 }
 
@@ -213,11 +215,11 @@ function cajaMovs(fecha,tienda){
 // los pagos de fiado que el POS recibió ese día (no son ventas: es plata de ventas de otros días)
 function fiadoPagos(fecha,tienda){
   const p=posDia(fecha,tienda);if(!p||!Array.isArray(p.fiadoPagos))return[];
-  return p.fiadoPagos.filter(x=>x&&(+x.t||0)>0).map(x=>({h:x.h||'',cliente:x.cliente||'',monto:+x.t,metodo:String(x.m||'').toLowerCase(),cajero:x.c||'',caja:x.caja??null}));
+  return p.fiadoPagos.filter(x=>x&&(+x.t||0)>0).map(x=>({h:x.h||'',cliente:x.cliente||'',monto:+x.t,metodo:String(x.m||'').toLowerCase(),cajero:x.c||'',recibio:x.recibio||x.c||'',caja:x.caja??null}));
 }
 function fiados(fecha,tienda){
   const p=posDia(fecha,tienda);if(!p||!Array.isArray(p.fiados))return[];
-  return p.fiados.filter(f=>f&&(+f.t||0)>0).map(f=>({id:'pf:'+fecha+':'+(f.n||f.cliente||''),concept:f.cliente||'Cliente',amount:+f.t,hora:f.h||'',n:f.n||'',date:fecha,tel:f.tel||'',cajero:f.c||''}));
+  return p.fiados.filter(f=>f&&(+f.t||0)>0).map(f=>({id:'pf:'+fecha+':'+(f.n||f.cliente||''),concept:f.cliente||'Cliente',amount:+f.t,hora:f.h||'',n:f.n||'',date:fecha,tel:f.tel||'',cajero:f.c||'',responsable:f.responsable||f.vendedor||f.c||'',vendedor:f.vendedor||f.responsable||f.c||''}));
 }
 // (2026-11-30) las facturas de un día tal como las manda el POS: {n,h,t,m,c (quién vendió),cl (cliente),it:[{n,q,u,s}],d,sa,…}
 function tiquetes(fecha,tienda){const p=posDia(fecha,tienda);return p&&Array.isArray(p.tiquetes)?p.tiquetes:[];}

@@ -104,7 +104,7 @@
     // fuentes que realmente cambiaron.
     try{if(!Finanzas.estado().sync.lastAt){const h=typeof clDateISO==='function'?clDateISO(new Date()):new Date().toISOString().slice(0,10);Finanzas.sincronizar({desde:Finanzas.dayAdd(h,-30),hasta:h,actor:'sistema'});}}catch(e){console.error('Finanzas: sincronización inicial',e);}
     u.vista('finanzas',dashboard);
-    u.cuadro({id:'finanzas',orden:10,tono:'fin',icono:'grafico',nombre:'Finanzas',dato:d=>{const s=Finanzas.daySummary(d.date);return{num:money(s.resultCents),sub:s.reconciliation.status==='cuadra'?'cierre diario exacto':'requiere revisión',clase:s.resultCents<0?'alerta':''};}});
+    u.cuadro({id:'finanzas',orden:93,tono:'fin',icono:'grafico',nombre:'Finanzas',dato:d=>{const s=Finanzas.daySummary(d.date);return{num:money(s.resultCents),sub:s.reconciliation.status==='cuadra'?'cierre diario exacto':'requiere revisión',clase:s.resultCents<0?'alerta':''};}});
     u.acciones({'finanzas-sync':sync,'finanzas-close-day':closeDay,'finanzas-close-week':closeWeek,'finanzas-bank-import':importBank,'finanzas-export':exportBook});
     window.addEventListener('aramo-finanzas',()=>{try{if(window.CX&&CX.pintar)CX.pintar();}catch(e){}});
     // El puente recibe el resumen del POS por Realtime o por su sondeo de respaldo.

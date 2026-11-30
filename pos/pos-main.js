@@ -751,8 +751,8 @@ ipcMain.handle('fiados:anular_pago', (_, id, d) => {
 ipcMain.handle('fiados:del_dia', (_, fecha) => {
   const todo = fiadosTodo(), ventas = [], pagos = [];
   todo.forEach(c => {
-    c.ventas.forEach(v => { if (String(v.fecha).slice(0, 10) === fecha) ventas.push({ id: v.id, numero: v.numero, fecha: v.fecha, cliente: c.cliente, tel: c.tel, monto: +v.total || 0, abonado: Math.round(v.abonado || 0), pagada: !!v.pagada, cajero: v.cajero || '' }); });
-    c.pagos.forEach(p => { if (String(p.fecha).slice(0, 10) === fecha) pagos.push({ id: p.id, fecha: p.fecha, cliente: c.cliente, monto: +p.monto || 0, metodo: p.metodo, usuario: p.usuario || '' }); });
+    c.ventas.forEach(v => { if (String(v.fecha).slice(0, 10) === fecha) ventas.push({ id: v.id, numero: v.numero, fecha: v.fecha, cliente: c.cliente, tel: c.tel, monto: +v.total || 0, abonado: Math.round(v.abonado || 0), pagada: !!v.pagada, cajero: v.cajero || '', vendedor: v.vendedor || v.cajero || '', responsable: v.vendedor || v.cajero || '' }); });
+    c.pagos.forEach(p => { if (String(p.fecha).slice(0, 10) === fecha) pagos.push({ id: p.id, fecha: p.fecha, cliente: c.cliente, monto: +p.monto || 0, metodo: p.metodo, usuario: p.usuario || '', recibio: p.usuario || '' }); });
   });
   const suma = m => pagos.filter(p => p.metodo === m).reduce((t, p) => t + p.monto, 0);
   return { fiado: ventas.reduce((t, v) => t + v.monto, 0), ventas, pagos, cobrado: { efectivo: suma('efectivo'), sinpe: suma('sinpe'), tarjeta: suma('tarjeta'), total: pagos.reduce((t, p) => t + p.monto, 0) } };

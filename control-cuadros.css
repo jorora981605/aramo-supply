@@ -54,12 +54,12 @@ html.cx-on body{background:var(--ar-fondo);margin:0}
 /* ── Semana y días ── */
 .cx-semana{margin:4px 0 16px}
 /* la semana y la fecha, en el puro centro; las flechas a los lados */
-.cx-sem{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:8px;margin-bottom:12px}
-.cx-sem-t{display:grid;justify-items:center;gap:2px;min-width:0;text-align:center}
+.cx-sem{display:grid;grid-template-columns:40px max-content 40px;justify-content:center;align-items:center;gap:2px;margin-bottom:12px}
+.cx-sem-t{display:grid;justify-items:center;gap:2px;min-width:0;text-align:center;white-space:nowrap}
 .cx-sem-t b{display:block;font:800 19px/1.2 var(--ar-f-ui);letter-spacing:-.01em}
 .cx-sem-t .cx-fecha{display:block;font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
 .cx-sem-t .cx-fecha::first-letter{text-transform:uppercase}
-.cx .cx-flecha{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--ar-sup);box-shadow:var(--ar-s1)}
+.cx .cx-flecha{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--ar-sup);box-shadow:none;color:var(--ar-v700)}
 .cx .cx-hoy{display:inline-flex;align-items:center;min-height:32px;margin-top:4px;padding:0 14px;border-radius:var(--ar-r-full);background:var(--ar-tinta);color:#fff;font:700 12.5px/1 var(--ar-f-ui);text-align:center}
 .cx-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .cx .cx-dia{display:grid;justify-items:center;gap:2px;min-height:64px;padding:8px 0 6px;border-radius:16px;background:rgba(255,255,255,.7);
@@ -432,9 +432,9 @@ html[data-app="control"] .cx-monto input,html[data-app="control"] .cx-monto inpu
 .cx-volver-control:hover{background:var(--ar-sup-2)}
 /* semana, fecha y el botón de la ganancia de la semana */
 .cx-semana{margin:2px 0 12px}
-.cx-sem{margin-bottom:8px}
+.cx-sem{margin-bottom:8px;grid-template-columns:36px max-content 36px;gap:1px}
 .cx-sem-t b{font-size:18px}
-.cx .cx-flecha{width:44px;height:44px}
+.cx .cx-flecha{width:36px;height:36px;border-radius:10px}
 .cx-sem-b{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-bottom:10px}
 .cx .cx-hoy{margin-top:0;min-height:36px}
 .cx .cx-sem-gan{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 10px 0 14px;border-radius:var(--ar-r-full);background:var(--ar-sup);

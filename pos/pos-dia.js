@@ -105,7 +105,7 @@ function calcular(POS,tienda,fecha){
       if(v.cliente_nombre)tq.cl=String(v.cliente_nombre).slice(0,60);                                                          // (2026-11-30) el cliente de la factura
       tqDe.set(v.id,tq);                                                                                      // vino de un cobro del Mostrador (el Control no lo suma dos veces)                                                                     // a quién se le hizo el SINPE (solo el nombre; campo opcional)
       d.tiquetes.push(tq);
-      if(m==='fiado'){const fi={n:numeroCorto(v.numero),h:horaDe(v.fecha),cliente:v.cliente_nombre||'',t,c:v.cajero||''};
+      if(m==='fiado'){const fi={n:numeroCorto(v.numero),h:horaDe(v.fecha),cliente:v.cliente_nombre||'',t,c:v.cajero||'',responsable:v.vendedor||v.cajero||'',vendedor:v.vendedor||v.cajero||''};
         const tel=String(v.cliente_tel||'').replace(/\D/g,'').slice(-8);if(tel.length===8)fi.tel=tel;d.fiados.push(fi);}   // con su número y quién fió
     }else if(v.estado==='anulada'&&v.metodo_pago!=='desecho'){d.anuladas.n++;d.anuladas.total+=rd(v.total);}
     else if(v.estado==='desecho')d.desechos+=rd(v.total);
@@ -127,7 +127,7 @@ function calcular(POS,tienda,fecha){
   // Pagos de fiado de ese día (POS celular, tabla fiado_pagos). No son venta nueva: es plata que entra de algo fiado antes.
   try{
     POS.prepare(`SELECT id,cliente,monto,metodo,fecha,usuario,caja_id FROM fiado_pagos WHERE estado = 'ok' AND substr(fecha,1,10) = ? ORDER BY fecha,id`).all([fecha])
-      .forEach(p=>{(d.fiadoPagos=d.fiadoPagos||[]).push({h:horaDe(p.fecha),cliente:p.cliente||'',t:rd(p.monto),m:p.metodo||'efectivo',c:p.usuario||'',caja:p.caja_id});});
+      .forEach(p=>{(d.fiadoPagos=d.fiadoPagos||[]).push({h:horaDe(p.fecha),cliente:p.cliente||'',t:rd(p.monto),m:p.metodo||'efectivo',c:p.usuario||'',recibio:p.usuario||'',caja:p.caja_id});});
   }catch(e){}
   // 2026-11-28 · Control total: lo vendido y lo desechado, producto por producto (claves nuevas; las de arriba no cambian)
   try{
