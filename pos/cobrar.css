@@ -129,6 +129,15 @@ html[data-theme="dark"] .cb-body{
 .cb-fiado-n{text-align:right}
 .cb-fiado-n b{font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cb-fiado-n.tot b{font-size:21px}
+.cb-fiado-quien{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:11px 13px;border:1.5px solid var(--cb-am-b);border-radius:16px;background:var(--cb-am-s);color:var(--cb-am)}
+.cb-fiado-quien.falta{border-color:var(--cb-o-b);background:var(--cb-o-s);color:var(--cb-o)}
+.cb-fiado-quien-t{display:flex;align-items:center;gap:9px;min-width:0}
+.cb-fiado-quien-t>svg{flex:0 0 auto}
+.cb-fiado-quien-t>span{display:grid;gap:2px;min-width:0}
+.cb-fiado-quien small{display:block;font:700 11px/1.2 var(--ar-f-ui);letter-spacing:.04em;text-transform:uppercase;opacity:.82}
+.cb-fiado-quien b{display:block;font:800 15px/1.2 var(--ar-f-ui);overflow-wrap:anywhere}
+.cb-fiado-quien-b{flex:0 0 auto;padding:8px 11px;border:0;border-radius:999px;background:var(--cb-am);color:#fff;font:800 13px/1 var(--ar-f-ui);cursor:pointer}
+.cb-fiado-quien.falta .cb-fiado-quien-b{background:var(--cb-o)}
 
 /* resultados de la búsqueda */
 .cb-fila:active,.cb-item:active,.cb-quien:active,.cb-metodo:active,.cb-op:active,.cb-dia:active{transform:scale(.97)}

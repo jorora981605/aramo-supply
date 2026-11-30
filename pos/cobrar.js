@@ -801,7 +801,7 @@ function pintarPago(){
     h=`<h3 class="cb-h3">¿Con cuánto paga?</h3><div class="cb-billetes"><button type="button" class="cb-billete${!P.recibido?' on':''}" data-a="billete" data-n="0">Exacto</button>${bs.map(b=>`<button type="button" class="cb-billete${P.recibido===b?' on':''}" data-a="billete" data-n="${b}">${col(b)}</button>`).join('')}<button type="button" class="cb-billete${P.recibido&&!bs.includes(P.recibido)?' on':''}" data-a="otro-monto">${P.recibido&&!bs.includes(P.recibido)?col(P.recibido):'Otro'}</button></div>
       ${v?`<div class="cb-vuelto"><small>Vuelto</small><b>${col(v)}</b></div>`:''}`;
   }else if(P.metodo==='sinpe')h=sinpeHtml(P);
-  else if(P.metodo==='fiado')h=fiadoPanel(tk(),T);
+  else if(P.metodo==='fiado')h=responsableFiadoHtml()+fiadoPanel(tk(),T);
   else if(P.metodo==='desecho'){
     const filas=(t.items||[]).map(i=>{
       const p=i.pid&&S.porId.get(i.pid),cu=costoUnitarioDesecho(i),puedeCambiar=!!(p&&p.id);
@@ -918,6 +918,7 @@ async function pagar(){
     const st=cotEstado(t);if(st==='mandar'||st==='esperando'){pila.length=1;pintar('atras');return ACC[st==='mandar'?'cot-mandar':'cot-espera']();}}
   if(!esDesecho&&(P.parte?P.parte.otro==='sinpe':P.metodo==='sinpe')&&!P.destino){aviso('Falta a quién le hicieron el SINPE');destinoNuevo();return;}
   if(P.metodo==='fiado'&&!P.parte&&!esDesechosN(t.n)&&(!t.n||!t.tel)){aviso('Para fiar hacen falta el nombre y el número del cliente');await ponerCliente({fiado:true});pintar();return;}
+  if(P.metodo==='fiado'&&!P.parte&&!responsableFiado()){aviso('Elegí quién es responsable de este fiado');await seleccionarResponsableFiado();return;}
   let d={metodo_pago:P.metodo,monto_recibido:registroTotal,cambio:0,pago_efectivo:0,pago_tarjeta:0,pago_sinpe:0,sinpe_destino:''};
   if(P.parte){const resto=T.total-P.parte.efectivo;d.metodo_pago='mixto';d.monto_recibido=P.parte.efectivo;d.pago_efectivo=P.parte.efectivo;if(P.parte.otro==='sinpe'){d.pago_sinpe=resto;d.sinpe_destino=P.destino;}else d.pago_tarjeta=resto;}
   else if(P.metodo==='efectivo'){const rec=P.recibido>T.total?P.recibido:T.total;d.monto_recibido=rec;d.cambio=rec-T.total;d.pago_efectivo=T.total;}
@@ -926,7 +927,7 @@ async function pagar(){
   else if(P.metodo==='desecho'){d.monto_recibido=0;}
   else d.pago_tarjeta=T.total;
   const notas=[t.pedido?`Pedido web ${t.pedido.ref} · ${SUCS[S.suc]||''}`:'',t.tel?'Tel '+telTxt(t.tel):''].filter(Boolean).join(' · ');
-  const datos={subtotal:esDesecho?registroTotal:T.bruto,descuento_total:esDesecho?0:Math.max(0,T.bruto-T.total),impuesto:0,total:registroTotal,...d,desc_global_pct:esDesecho?0:T.pct,desc_global_monto:esDesecho?0:T.rebajo,cliente_nombre:t.n||'',cliente_tel:t.tel||'',notas,vendedor:vendedorN(),
+  const datos={subtotal:esDesecho?registroTotal:T.bruto,descuento_total:esDesecho?0:Math.max(0,T.bruto-T.total),impuesto:0,total:registroTotal,...d,desc_global_pct:esDesecho?0:T.pct,desc_global_monto:esDesecho?0:T.rebajo,cliente_nombre:t.n||'',cliente_tel:t.tel||'',notas,vendedor:P.metodo==='fiado'&&!P.parte?(responsableFiado()||vendedorN()):vendedorN(),
     items:t.items.map(i=>({producto_id:i.pid||null,nombre:i.n,precio_unitario:i.pu,cantidad:i.q,unidad:i.u,tasa_impuesto:i.ti||0,descuento:Math.max(0,Math.round(i.pu*i.q)-i.sub),subtotal:i.sub,
       promocion_id:i.promo_id||null,promocion_descripcion:i.promo_txt||'',desc_manual_pct:0,cabys_codigo:i.cabys||'',producto_generico:i.gen?1:0,departamento:i.dep||''}))};
   S.pagando=true;const b=D.getElementById('cbPagar');if(b)b.disabled=true;
@@ -1070,6 +1071,32 @@ async function fijarVendedor(c){
   try{S.cajero=await window.db.cajeros.porNombre(c.nombre)||c;}catch{S.cajero=c;}
 }
 const vendedorN=()=>vendeValido()?S.vende.n:(S.caja&&S.caja.usuario)||'';
+
+// Un fiado tiene un responsable explícito. Normalmente es quien ya se identificó
+// al entrar a vender, pero se puede cambiar desde el mismo panel antes de cobrar.
+function responsableFiado(){
+  const P=S.pago;
+  return P&&P.fiadoVendedor?String(P.fiadoVendedor):vendeValido()?S.vende.n:'';
+}
+function responsableFiadoHtml(){
+  const n=responsableFiado();
+  return `<div class="cb-fiado-quien${n?'':' falta'}"><span class="cb-fiado-quien-t">${ic('clientes',18)}<span><small>Responsable del fiado</small><b>${n?esc(n):'Seleccionar usuario'}</b></span></span><button type="button" class="cb-fiado-quien-b" data-a="fiado-quien">${n?'Cambiar':'Elegir'}</button></div>`;
+}
+async function seleccionarResponsableFiado(){
+  const P=S.pago,L=S.cajeros||[];
+  if(!P)return;
+  if(!S.caja){aviso('Abrí la caja antes de anotar un fiado');return;}
+  if(!L.length){aviso('No hay usuarios activos para asignar el fiado');return;}
+  const c=await preguntar({titulo:'¿Quién hace este fiado?',texto:'Elegí al usuario responsable. Su nombre queda guardado en la venta.',lista:true,opciones:L.map(x=>({n:x.nombre,v:x}))});
+  if(!c||!S.pago)return;
+  const ok=await pedirPin({titulo:`PIN de ${c.nombre}`,sub:'El responsable confirma este fiado con su PIN.',verificar:async pin=>{const r=await window.db.cajeros.verificarPin(c.id,pin);return r===true||r&&r.ok?r:null;}});
+  if(!ok||!S.pago)return;
+  await fijarVendedor(c);
+  S.pago.fiadoVendedor=c.nombre;
+  guardar();
+  pintarPago();
+  aviso(`Fiado asignado a ${c.nombre}`);
+}
 
 // 6 · Facturas (ventas) por día: ver, enviar, devolver un producto y anular, como en el POS computadora
 const ultimosDias=()=>Array.from({length:7},(_,i)=>{const f=new Date();f.setDate(f.getDate()-i);return{d:hoyISO(f),f,i};});
@@ -1380,7 +1407,7 @@ const ACC={
   pedidos(){if(window.PosPedidos)window.PosPedidos.abrir();},
   'ped-abrir'(b){if(window.PosPedidos)window.PosPedidos.abrir(b.dataset.id);},
   async 'fiado-ver'(b){if(await verFiado(b.dataset.k))ir('fiadoCli');},
-  'fiado-pagar':pagarFiado,
+  'fiado-pagar':pagarFiado,'fiado-quien':seleccionarResponsableFiado,
   bascula:conectarBascula,'fiado-recordar':recordarFiado,
   'fiado-pago'(b){verPagoFiado(+b.dataset.id);},
   quien(b){const c=S.cajeros.find(x=>x.id===+b.dataset.id);if(!c)return;S.apert.cajero=c;S.apert.paso='pin';S.apert.pin='';pintar('adelante');},

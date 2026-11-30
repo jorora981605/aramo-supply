@@ -701,7 +701,7 @@ function sumarFiado(v, cajaId) {
 function conFiado(filas) { return filas.map(f => sumarFiado(f, f.id)); }
 // Todos los clientes con fiado: lo que se llevó, lo que ha pagado y lo que debe (los pagos cubren primero lo más viejo)
 function fiadosTodo() {
-  const ventas = prepare(`SELECT v.id, v.numero, v.fecha, v.total, v.cliente_nombre, v.cliente_tel, v.notas, c.usuario AS cajero
+  const ventas = prepare(`SELECT v.id, v.numero, v.fecha, v.total, v.cliente_nombre, v.cliente_tel, v.notas, v.vendedor, COALESCE(NULLIF(v.vendedor,''), c.usuario) AS cajero
       FROM ventas v LEFT JOIN cajas c ON c.id = v.caja_id
       WHERE v.metodo_pago = 'fiado' AND v.estado = 'completada' ORDER BY v.fecha, v.id`).all();
   const pagos = prepare(`SELECT * FROM fiado_pagos WHERE estado = 'ok' ORDER BY fecha, id`).all();
