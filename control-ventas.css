@@ -42,3 +42,60 @@
 .cv-dep.cero .cv-dep-m{color:var(--ar-tinta-3)}
 .cv-juntas{margin:2px 2px 8px;font:700 13px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
 .cv-sin-dep{margin:-2px 2px 10px}
+
+/* (2026-11-30) quién vendió y las facturas del día */
+.cv-quien{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 6px}
+.cv-qv{display:grid;gap:3px;padding:12px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);min-width:0}
+.cv-qv b{font:800 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta);overflow-wrap:anywhere}
+.cv-qv strong{font:700 20px/1.1 var(--ar-f-display);color:var(--cx-ing);font-variant-numeric:tabular-nums}
+.cv-qv small{font:600 12.5px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cv-qv i{display:block;height:4px;border-radius:var(--ar-r-full);background:var(--ar-hundido);overflow:hidden}
+.cv-qv i s{display:block;height:100%;background:var(--cx-ing);text-decoration:none}
+.cx .cv-resp{text-align:center;margin:4px 0 14px}
+.cv-facs{display:grid;gap:8px}
+.cv-fac{border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);overflow:hidden}
+.cx .cv-fac-b{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:10px 12px;text-align:left}
+.cv-fac-h{flex:none;min-width:44px;font:700 13px/1 var(--ar-f-ui);color:var(--ar-tinta-3);font-variant-numeric:tabular-nums}
+.cv-fac-t{flex:1;min-width:0;display:grid;gap:2px}
+.cv-fac-t b{font:700 15px/1.25 var(--ar-f-ui);color:var(--ar-tinta);overflow-wrap:anywhere}
+.cv-fac-t small{font:500 12.5px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cv-fac-m{flex:none;font:800 15px/1 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cv-fac.open .cm-q-v{transform:rotate(180deg)}
+.cv-fac-d{padding:0 12px 12px 66px}
+.cv-fac-d ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cv-fac-d li{display:flex;justify-content:space-between;gap:10px;font:600 13.5px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cv-fac-d li b{color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cv-fac-x{margin:8px 0 0;font:600 12.5px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+@media (max-width:420px){.cv-fac-d{padding-left:12px}}
+
+/* (2026-11-30) Fiados: todos en un solo lugar (control-fiados.js) */
+.cx[data-vista="fiados"]{--t:var(--cx-ing);--ts:var(--cx-ing-s);--tono:var(--cx-ing);--tono-s:var(--ar-v200)}
+.cx[data-vista="fiados"] .cx-cab{text-align:center}
+.cx[data-vista="fiados"] .cx-cab .cx-pastilla{display:flex;width:max-content;margin-right:auto}
+.cx[data-vista="fiados"] .cx-cab .cx-sobre{justify-content:center}
+.cx[data-vista="fiados"] .cx-cab-pie{margin-top:10px}
+.cf-lista{display:grid;gap:12px}
+.cf-cli{display:grid;gap:10px;padding:14px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);border-left:4px solid var(--cx-ing)}
+.cf-cli.viejo{border-left-color:var(--ar-o600)}
+.cf-cab{display:flex;align-items:center;gap:12px;min-width:0}
+.cf-av{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--cx-ing-s);color:var(--cx-ing);font:800 17px/1 var(--ar-f-ui)}
+.cf-q{flex:1;min-width:0;display:grid;gap:2px}
+.cf-q b{font:800 16px/1.2 var(--ar-f-ui);color:var(--ar-tinta);overflow-wrap:anywhere}
+.cf-q small{font:500 12.5px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cf-q em,.cf-fiados em{font-style:normal;color:var(--ar-o800);font-weight:700}
+.cf-m{flex:none;font:700 20px/1 var(--ar-f-display);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cf-fiados{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cf-fiados li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;padding-top:6px;border-top:1px dashed var(--ar-borde);font:600 13px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cf-fiados li b{color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cf-fiados li .cx-enlace{grid-column:1/-1;justify-self:start}
+.cf-acc{display:grid;gap:8px}
+.cx .cf-todo{width:100%}
+.cx .cf-wa{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.cf-pagos{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cf-pag{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:12px 14px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde)}
+.cf-pag-t{display:grid;gap:2px;min-width:0}
+.cf-pag-t b{font:700 15px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+.cf-pag-t small{font:500 12.5px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cf-pag>b{font:800 15px/1 var(--ar-f-ui);color:var(--ar-v700);font-variant-numeric:tabular-nums}
+.cf-pag .cx-enlace{grid-column:1/-1;justify-self:start}
+.cx .cf-regla{text-align:center;margin-top:16px}

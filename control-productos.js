@@ -89,8 +89,12 @@ function cuentas(E){
       const vistas={};let sumaC=0;
       d.desechosDet.forEach(x=>{
         const k0=d.f+':'+x.n+':'+x.id,nv=vistas[k0]=(vistas[k0]||0)+1,k=nv>1?k0+':'+nv:k0;sumaC+=r0(x.c);
-        lista.push({k,f:d.f,h:x.h||'',id:canon(x.id,x.nom),nom:x.nom||'',u:x.u||'',q:n0(x.q),cu:n0(x.cu),costo:r0(x.c),motivo:(E.motivos||{})[k]||'',origen:'pos',cajero:x.cajero||'',num:x.n,
-          dep:x.dep||'',cliente:!!x.cliente});   // (2026-11-29) el departamento y si se cobró al cliente «Desechos»
+        // (2026-11-30) lo botado vale lo que COSTÓ (el costo del POS, que se pone al día con las facturas de compra). Si el
+        // POS no tenía costo, el de la última compra de ese producto en la misma unidad; nunca el precio de venta.
+        let costo=r0(x.c),cu=n0(x.cu),est='';
+        if(costo<=0&&n0(x.q)>0&&typeof ultimoCosto==='function'){const uc=ultimoCosto(x.id,x.nom,x.u);if(uc&&!uc.otraUnidad&&n0(uc.cu)>0){cu=n0(uc.cu);costo=Math.round(n0(x.q)*cu);est=uc.origen||'compras';}}
+        lista.push({k,f:d.f,h:x.h||'',id:canon(x.id,x.nom),nom:x.nom||'',u:x.u||'',q:n0(x.q),cu,costo,motivo:(E.motivos||{})[k]||'',origen:'pos',cajero:x.cajero||'',num:x.n,
+          dep:x.dep||'',cliente:!!x.cliente,estimado:est});   // (2026-11-29) el departamento y si se cobró al cliente «Desechos»
       });
       const falta=r0(d.desechosPOS)-sumaC;
       if(falta>0){const k=d.f+':sd:sd';lista.push({k,f:d.f,h:'',id:'sd',nom:'Desechos del POS (sin detalle)',u:'',q:0,cu:0,costo:falta,motivo:(E.motivos||{})[k]||'',origen:'pos',cajero:'',num:''});}
@@ -572,7 +576,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
 
   /* ── Desechos (rediseño 2026-11-29: centrado y para decidir: cuánto se bota, de qué, por qué y cuándo) ── */
   const MOT_CL={podrido:'m-podrido',maltrato:'m-maltrato',limpieza:'m-limpieza',regalo:'m-regalo',peso:'m-peso',otro:'m-otro','':'m-sin'};
-  const origenTxt=x=>x.origen==='mano'?'anotado aquí':x.cliente?'cobrado a «Desechos» en el POS':'del POS';
+  const origenTxt=x=>(x.origen==='mano'?'anotado aquí':x.cliente?'cobrado a «Desechos» en el POS':'del POS')+(x.estimado?' · sin costo en el POS: vale lo de la última compra':'');
   function filaDesecho(x){
     return `<article class="cx-renglon cp-des"><button type="button" class="cx-renglon-b" data-cx="cp-des" data-k="${esc(x.k)}">
       <span class="cx-ico" aria-hidden="true">${ic('borrar',20)}</span>

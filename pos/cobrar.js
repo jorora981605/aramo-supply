@@ -239,11 +239,13 @@ function leerEstado(){
   const era=S.est.k;S.est={k,d};
   if(vista()==='abrir'&&(era==='lee')!==(k==='lee')&&hojaEl.hidden)pintar();else pintarEstado();
   if(vista()==='venta'&&(era==='lee')!==(k==='lee'))pintarDock();
+  // (2026-11-30) con la caja en la compu (cobra junto con ella) o recién pasada a este teléfono: primero, quién vende
+  if(k!=='lee'&&S.caja&&!vendeValido()&&vista()==='venta'&&hojaEl.hidden&&!S.q&&!S.pagando&&!(tk().items||[]).length){pedirVendedor();pintar();}
 }
 const EST={ok:['En vivo','Todo guardado en la nube'],sube:['Guardando','Subiendo a la nube…'],off:['Sin internet','Queda guardado aquí y sube al volver'],lee:['Solo mirando','La caja está en otro aparato'],comp:['En vivo','Cobra junto con la caja']};
 function pintarEstado(){
   const el=D.getElementById('cbEstado');
-  if(el){const k=S.est.k||'ok';el.className='cb-estado '+(k==='comp'?'ok':k);el.innerHTML=`<b>${esc(SUCS[S.suc]||'ARAMO')}</b><span><i></i>${EST[k][0]}${k==='comp'?' · con '+esc(S.est.d||'la compu'):''}</span>`;el.title=k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1];}
+  if(el){const k=S.est.k||'ok';el.className='cb-estado '+(k==='comp'?'ok':k);el.innerHTML=`<b>${esc(SUCS[S.suc]||'ARAMO')}${vendeValido()?' · vende '+esc(S.vende.n):''}</b><span><i></i>${EST[k][0]}${k==='comp'?' · con '+esc(S.est.d||'la compu'):''}</span>`;el.title=k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1];}
   const al=D.getElementById('cbAlerta');
   if(al)al.innerHTML=S.est.k==='lee'?`<div class="cb-alerta"><div><b>La caja está en ${esc(S.est.d||'otro aparato')}</b><small>Aquí ves todo al día. Para cobrar desde este teléfono, pasala para acá.</small></div><button type="button" class="cb-alerta-b" data-a="tomar">Cobrar aquí</button></div>`:'';
   const n=D.getElementById('cbListoNube');
@@ -277,9 +279,10 @@ V.venta=()=>barra({izq:`<button type="button" class="cb-pastilla" data-a="salir"
 DESPUES.venta=()=>{pintarPedidos();pintarCuentas();pintarRes();pintarDock();};
 function pintarCuentas(){
   const el=D.getElementById('cbCuentas');if(!el)return;
-  if(S.tk.length<2&&!tk().items.length){el.innerHTML='';return;}
+  // (2026-11-30) con una sola cuenta vacía, solo el botón; con más, cada cuenta (factura) con su nombre y el botón al final
+  if(S.tk.length<2&&!tk().items.length&&!tk().n&&!tk().pedido){el.innerHTML=`<button type="button" class="cb-cta mas cb-anadir" data-a="cta-nueva">${ic('mas',16)}<span>Añadir factura</span></button>`;return;}
   el.innerHTML=S.tk.map(t=>{const T=totalDe(t);return `<button type="button" class="cb-cta${t.id===S.act?' on':''}" data-a="cta" data-id="${t.id}">${t.pedido?ic('canasta',16):''}<b>${esc(nombreTk(t))}</b>${T.n?`<span>${col(T.total)}</span>`:''}${t.id===S.act?ic('editar',14):''}</button>`;}).join('')+
-    (S.tk.length<6?`<button type="button" class="cb-cta mas" data-a="cta-nueva">${ic('mas',16)}<span>Otra cuenta</span></button>`:'');
+    (S.tk.length<6?`<button type="button" class="cb-cta mas" data-a="cta-nueva">${ic('mas',16)}<span>Añadir factura</span></button>`:'');
 }
 function hoyHtml(grande){
   const h=S.hoy||{n:0,total:0};
@@ -843,13 +846,17 @@ async function hacerDescuento(){
   t.desc={tipo:res.tipo,valor:res.valor};guardar();
 }
 // Cliente: el nombre sale en la factura y con el teléfono se le envía por WhatsApp
+const esDesechosN=n=>/^desechos?$/.test(norm(n));
 async function ponerCliente(o){
   o=o||{};const t=tk();
-  const p=abrirHoja(`<h2 class="cb-hoja-t">${o.nueva?'Cuenta nueva':'Cliente'}</h2><p class="cb-hoja-s">${o.nueva?'¿De quién es? Así no se confunden las cuentas.':'El nombre sale en la factura. Con el teléfono se la enviás por WhatsApp.'}</p>
+  const p=abrirHoja(`<h2 class="cb-hoja-t">${o.nueva?'Factura nueva':o.fiado?'¿A quién se le fía?':'Cliente'}</h2><p class="cb-hoja-s">${o.nueva?'¿De quién es? Así no se confunden las facturas.':o.fiado?'Al fiado siempre van el nombre y el número.':'El nombre sale en la factura. Con el teléfono se la enviás por WhatsApp.'}</p>
     <label class="cb-etq">Nombre<input class="cb-campo" id="cbCliN" type="text" maxlength="40" value="${esc(t.n||'')}" placeholder="${esc('Cliente '+t.k)}" autocomplete="off" enterkeyhint="next"></label>
-    <label class="cb-etq">Teléfono (opcional)<input class="cb-campo" id="cbCliT" type="tel" inputmode="numeric" maxlength="14" value="${esc(telTxt(t.tel))}" placeholder="8888-8888" autocomplete="off" enterkeyhint="done"></label>
+    <label class="cb-etq">${o.fiado?'Número (obligatorio para fiar)':'Teléfono (opcional)'}<input class="cb-campo" id="cbCliT" type="tel" inputmode="numeric" maxlength="14" value="${esc(telTxt(t.tel))}" placeholder="8888-8888" autocomplete="off" enterkeyhint="done"></label>
     <button type="button" class="cb-principal" data-h="ok"><span>Listo</span></button>${o.nueva?'<button type="button" class="cb-segundo" data-h="sin"><span>Seguir sin nombre</span></button>':''}`,{
-    click(a){if(a==='sin')return cerrarHoja();if(a!=='ok')return;const tel=hojaEl.querySelector('#cbCliT').value.trim();if(tel&&!telLimpio(tel)){aviso('El teléfono lleva 8 números');hojaEl.querySelector('#cbCliT').focus();return;}cerrarHoja({n:hojaEl.querySelector('#cbCliN').value.trim().slice(0,40),tel:telLimpio(tel)});}});
+    click(a){if(a==='sin')return cerrarHoja();if(a!=='ok')return;const tel=hojaEl.querySelector('#cbCliT').value.trim(),nn=hojaEl.querySelector('#cbCliN').value.trim();
+      if(o.fiado&&!nn){aviso('Para fiar hace falta el nombre');hojaEl.querySelector('#cbCliN').focus();return;}
+      if(o.fiado&&!esDesechosN(nn)&&!telLimpio(tel)){aviso('Para fiar hace falta el número (8 dígitos)');hojaEl.querySelector('#cbCliT').focus();return;}
+      if(tel&&!telLimpio(tel)){aviso('El teléfono lleva 8 números');hojaEl.querySelector('#cbCliT').focus();return;}cerrarHoja({n:hojaEl.querySelector('#cbCliN').value.trim().slice(0,40),tel:telLimpio(tel)});}});
   const nom=hojaEl.querySelector('#cbCliN');if(nom){nom.focus();nom.select();nom.addEventListener('keydown',e=>{if(e.key==='Enter')hojaEl.querySelector('[data-h="ok"]').click();});}
   const r=await p;
   if(!r)return;t.n=r.n;t.tel=r.tel;guardar();
@@ -866,7 +873,7 @@ async function pagar(){
   if(t.pedido){S.pagando=true;const ok=await pedidoLibre(t).finally(()=>{S.pagando=false;});if(!ok){if(estadoPedido(t)){pila.length=1;pintar('atras');}return;}
     const st=cotEstado(t);if(st==='mandar'||st==='esperando'){pila.length=1;pintar('atras');return ACC[st==='mandar'?'cot-mandar':'cot-espera']();}}
   if((P.parte?P.parte.otro==='sinpe':P.metodo==='sinpe')&&!P.destino){aviso('Falta a quién le hicieron el SINPE');destinoNuevo();return;}
-  if(P.metodo==='fiado'&&!P.parte&&!t.n){aviso('Para fiar hace falta el nombre del cliente');await ponerCliente();pintar();return;}
+  if(P.metodo==='fiado'&&!P.parte&&!esDesechosN(t.n)&&(!t.n||!t.tel)){aviso('Para fiar hacen falta el nombre y el número del cliente');await ponerCliente({fiado:true});pintar();return;}
   let d={metodo_pago:P.metodo,monto_recibido:T.total,cambio:0,pago_efectivo:0,pago_tarjeta:0,pago_sinpe:0,sinpe_destino:''};
   if(P.parte){const resto=T.total-P.parte.efectivo;d.metodo_pago='mixto';d.monto_recibido=P.parte.efectivo;d.pago_efectivo=P.parte.efectivo;if(P.parte.otro==='sinpe'){d.pago_sinpe=resto;d.sinpe_destino=P.destino;}else d.pago_tarjeta=resto;}
   else if(P.metodo==='efectivo'){const rec=P.recibido>T.total?P.recibido:T.total;d.monto_recibido=rec;d.cambio=rec-T.total;d.pago_efectivo=T.total;}
@@ -874,7 +881,7 @@ async function pagar(){
   else if(P.metodo==='fiado'){d.monto_recibido=0;}
   else d.pago_tarjeta=T.total;
   const notas=[t.pedido?`Pedido web ${t.pedido.ref} · ${SUCS[S.suc]||''}`:'',t.tel?'Tel '+telTxt(t.tel):''].filter(Boolean).join(' · ');
-  const datos={subtotal:T.bruto,descuento_total:Math.max(0,T.bruto-T.total),impuesto:0,total:T.total,...d,desc_global_pct:T.pct,desc_global_monto:T.rebajo,cliente_nombre:t.n||'',cliente_tel:t.tel||'',notas,
+  const datos={subtotal:T.bruto,descuento_total:Math.max(0,T.bruto-T.total),impuesto:0,total:T.total,...d,desc_global_pct:T.pct,desc_global_monto:T.rebajo,cliente_nombre:t.n||'',cliente_tel:t.tel||'',notas,vendedor:vendedorN(),
     items:t.items.map(i=>({producto_id:i.pid||null,nombre:i.n,precio_unitario:i.pu,cantidad:i.q,unidad:i.u,tasa_impuesto:i.ti||0,descuento:Math.max(0,Math.round(i.pu*i.q)-i.sub),subtotal:i.sub,
       promocion_id:i.promo_id||null,promocion_descripcion:i.promo_txt||'',desc_manual_pct:0,cabys_codigo:i.cabys||'',producto_generico:i.gen?1:0,departamento:i.dep||''}))};
   S.pagando=true;const b=D.getElementById('cbPagar');if(b)b.disabled=true;
@@ -925,6 +932,7 @@ function facturaTxt(v){
   L.push(`*${S.cfg.empresa_nombre||'ARAMO Frutas y Verduras'}*`,[SUCS[S.suc],S.cfg.empresa_telefono?'Tel. '+S.cfg.empresa_telefono:''].filter(Boolean).join(' · '),
     `Factura ${v.numero||''} · ${new Date(String(v.fecha||'').replace(' ','T')||Date.now()).toLocaleString('es-CR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit'})}`);
   if(v.cliente_nombre)L.push('Cliente: '+v.cliente_nombre);
+  if(v.vendedor)L.push('Le atendió: '+v.vendedor);
   if(v.estado==='anulada')L.push('*** ANULADA ***');
   L.push('');
   for(const i of v.items||[])L.push(`${cantTxt(i.cantidad,i.unidad)} ${i.nombre}  ${col(i.subtotal)}${dev.has(i.nombre)?' (devuelto)':''}`);
@@ -966,9 +974,9 @@ V.abrir=()=>{
   const a=S.apert;
   const izq=a.paso==='quien'||(a.paso==='pin'&&S.cajeros.length<2)?`<button type="button" class="cb-pastilla" data-a="salir">${ic('inicio',20)}<span>Inicio</span></button>`:bVolver('Volver');
   if(S.est.k==='lee')return barra({izq})+`<div class="cb-cuerpo"><p class="cb-sobre">${saludo()}</p><h1 class="cb-h1">La caja está en ${esc(S.est.d||'otro aparato')}</h1><p class="cb-vacio">Para cobrar desde este teléfono, pasala para acá. El otro aparato queda solo mirando.</p></div><footer class="cb-dock"><button type="button" class="cb-principal" data-a="tomar"><span>Cobrar en este teléfono</span><i>${ic('flecha',20)}</i></button></footer>`;
-  if(a.paso==='quien')return barra({izq})+`<div class="cb-cuerpo"><p class="cb-sobre">${saludo()}</p><h1 class="cb-h1">¿Quién cobra hoy?</h1>
+  if(a.paso==='quien')return barra({izq})+`<div class="cb-cuerpo"><p class="cb-sobre">${saludo()}</p><h1 class="cb-h1">${a.solo==='vende'?'¿Quién vende en este teléfono?':'¿Quién cobra hoy?'}</h1>${a.solo==='vende'?'<p class="cb-sub">Cada venta queda con tu nombre: sos quien responde por ella.</p>':''}
     <div class="cb-quienes">${S.cajeros.map(c=>`<button type="button" class="cb-quien" data-a="quien" data-id="${c.id}"><span class="cb-avatar" style="--c:${colorDe(c.color)}">${inicial(c.nombre)}</span><b>${esc(c.nombre)}</b><small>${c.rol==='administrador'?'Administrador':'Cajero'}</small></button>`).join('')}</div></div>`;
-  if(a.paso==='pin')return barra({izq})+`<div class="cb-cant"><div class="cb-cant-p"><span class="cb-avatar gr" style="--c:${colorDe(a.cajero.color)}">${inicial(a.cajero.nombre)}</span><div class="cb-cant-pt"><h1 class="cb-cant-n">Hola, ${esc(a.cajero.nombre)}</h1><p class="cb-sub" id="cbPinS">Poné tu PIN para abrir la caja</p></div></div>
+  if(a.paso==='pin')return barra({izq})+`<div class="cb-cant"><div class="cb-cant-p"><span class="cb-avatar gr" style="--c:${colorDe(a.cajero.color)}">${inicial(a.cajero.nombre)}</span><div class="cb-cant-pt"><h1 class="cb-cant-n">Hola, ${esc(a.cajero.nombre)}</h1><p class="cb-sub" id="cbPinS">${a.solo==='vende'?'Poné tu PIN para empezar a vender':'Poné tu PIN para abrir la caja'}</p></div></div>
     <div class="cb-pin gr" id="cbPin">${[0,1,2,3].map(i=>`<i class="${i<a.pin.length?'on':''}"></i>`).join('')}</div><div class="cb-teclas">${teclado({coma:false})}</div></div>`;
   return barra({izq})+`<div class="cb-cant"><div class="cb-cant-pt solo"><h1 class="cb-cant-n">¿Con cuánto sencillo empieza la caja?</h1><p class="cb-sub">Lo que hay en el cajón antes de la primera venta</p></div>
     <div class="cb-visor" id="cbVisor"><div class="cb-visor-n"><small>₡</small><span>${(+a.raw||0).toLocaleString('es-CR')}</span></div><div class="cb-visor-s">Turno de ${esc(a.cajero.nombre)}</div></div>
@@ -984,7 +992,8 @@ async function teclaAbrir(k){
     const d=D.getElementById('cbPin');if(d){d.classList.remove('mal');d.innerHTML=[0,1,2,3].map(i=>`<i class="${i<a.pin.length?'on':''}"></i>`).join('');}
     if(a.pin.length===4){
       a.ocupado=true;let ok=false;try{ok=await window.db.cajeros.verificarPin(a.cajero.id,a.pin);}catch{}a.ocupado=false;
-      if(ok){a.paso='monto';a.raw=String(LS.get('aramo_cobrar_sencillo_'+S.suc,'')||'');a.fresco=!!a.raw;pintar('adelante');}
+      if(ok&&a.solo==='vende'){await fijarVendedor(a.cajero);S.apert=null;pila.length=1;pila[0]='venta';pintar('adelante');aviso(`Listo, ${a.cajero.nombre}: las ventas de este teléfono quedan a tu nombre`);if(S.pedidoUrl)setTimeout(abrirPedidoUrl,300);}
+      else if(ok){a.paso='monto';a.raw=String(LS.get('aramo_cobrar_sencillo_'+S.suc,'')||'');a.fresco=!!a.raw;pintar('adelante');}
       else{a.pin='';vib(60);const d2=D.getElementById('cbPin');if(d2){d2.innerHTML=[0,1,2,3].map(()=>'<i></i>').join('');d2.classList.add('mal');}const s=D.getElementById('cbPinS');if(s)s.textContent='Ese PIN no es. Probá otra vez.';}
     }
   }else if(a.paso==='monto'){
@@ -999,11 +1008,23 @@ async function abrirCaja(){
     S.caja=await window.db.caja.abrir({usuario:a.cajero.nombre,monto_apertura:+a.raw||0,notas_apertura:'',denominaciones:[]});
     LS.set('aramo_cobrar_sencillo_'+S.suc,a.raw||'');
     S.cajero=await window.db.cajeros.porNombre(S.caja.usuario);S.descMax=await window.db.caja.descuentoMax()??100;
+    await fijarVendedor(a.cajero);   // quien abre la caja es quien vende en este teléfono
     S.apert=null;window.POSWEB.subir();pila.length=1;pila[0]='venta';pintar('adelante');aviso(`Caja abierta. ¡A cobrar, ${S.caja.usuario}!`);
     if(S.pedidoUrl)setTimeout(abrirPedidoUrl,300);
   }catch(e){a.ocupado=false;if(!errorCaja(e))aviso('No se pudo abrir la caja');}
 }
 function pedirApertura(){S.apert={paso:S.cajeros.length>1?'quien':'pin',cajero:S.cajeros[0]||null,pin:'',raw:''};pila.length=1;pila[0]='abrir';}
+// (2026-11-30, dueño: «que el usuario que lo vendió se identifique, porque ese es el responsable») cada teléfono dice quién
+// vende, con su PIN, una vez por día y por caja; cada venta queda con su nombre (ventas.vendedor) y así llega al Control.
+const LS_VENDE=()=>'aramo_cobrar_vende_'+(S.suc||'');
+function vendeValido(){const v=S.vende;return !!(v&&v.n&&S.caja&&v.caja===S.caja.id&&v.dia===hoyISO());}
+function pedirVendedor(){const L=S.cajeros||[];S.apert={paso:L.length>1?'quien':'pin',cajero:L.find(c=>S.vende&&c.id===S.vende.id)||L[0]||null,pin:'',raw:'',solo:'vende'};pila.length=1;pila[0]='abrir';}
+async function fijarVendedor(c){
+  if(!c||!S.caja)return;
+  S.vende={id:c.id,n:c.nombre,caja:S.caja.id,dia:hoyISO()};LS.set(LS_VENDE(),S.vende);
+  try{S.cajero=await window.db.cajeros.porNombre(c.nombre)||c;}catch{S.cajero=c;}
+}
+const vendedorN=()=>vendeValido()?S.vende.n:(S.caja&&S.caja.usuario)||'';
 
 // 6 · Facturas (ventas) por día: ver, enviar, devolver un producto y anular, como en el POS computadora
 const ultimosDias=()=>Array.from({length:7},(_,i)=>{const f=new Date();f.setDate(f.getDate()-i);return{d:hoyISO(f),f,i};});
@@ -1106,6 +1127,7 @@ async function abrirMas(){
     ${BA&&BA.soportada()?`<button type="button" data-h="bascula">${ic('balanza',22)}<span><b>Báscula</b><small>${BA.estado().estado==='lista'?'Conectada · el peso entra solo':'Conectarla para no digitar el peso'}</small></span></button>`:''}
     <button type="button" data-h="fiados">${ic('libro',22)}<span><b>Fiados</b><small>Quién debe, cuánto, y recibir pagos</small></span></button>
     <button type="button" data-h="descuentos">${ic('precio',22)}<span><b>Descuentos</b><small>Cuánto se rebajó cada día y en cuáles ventas</small></span></button>
+    ${S.caja?`<button type="button" data-h="vende">${ic('clientes',22)}<span><b>Quién vende</b><small>${vendeValido()?`Ahora: ${esc(S.vende.n)} · tocá para cambiar`:'Nadie todavía'}</small></span></button>`:''}
     <button type="button" data-h="caja">${ic('caja',22)}<span><b>La caja</b><small>${S.caja?`Turno de ${esc(S.caja.usuario||'')} · contar y cerrar`:'Sin abrir'}</small></span></button>
     <button type="button" data-h="suelto">${ic('mas',22)}<span><b>Producto suelto</b><small>Cobrar algo que no está en la lista</small></span></button>
     <button type="button" data-h="completo">${ic('pantalla',22)}<span><b>ARAMO POS computadora</b><small>Inventario, reportes, cajeros y ajustes</small></span></button>
@@ -1116,13 +1138,15 @@ async function abrirMas(){
   if(r==='bascula')menuBascula();
   if(r==='caja'){if(!S.caja)return;S.resumen=await window.db.caja.resumen(S.caja.id);ir('caja');}
   if(r==='suelto')productoSuelto();
+  if(r==='vende'){pedirVendedor();pintar('adelante');}
   if(r==='completo'){guardar();location.href='index.html?suc='+encodeURIComponent(S.suc);}
   if(r==='nube'){const pill=D.getElementById('pwPill');if(pill)setTimeout(()=>pill.click(),30);}
 }
 
 // 7 · Fiado: se fía al cobrar; aquí se ve quién debe y se reciben los pagos (entran a la caja de hoy)
 function fiadoPanel(t,T){
-  if(!t.n)return `<div class="cb-nota"><b>¿A quién se le fía?</b><br>Hace falta el nombre (y si se puede, el teléfono para recordarle).</div><button type="button" class="cb-segundo" data-a="cliente" style="margin-top:10px">${ic('clientes',18)}<span>Poner el cliente</span></button>`;
+  // (2026-11-30, regla del dueño) al fiado van SIEMPRE nombre y número (menos el cliente «Desechos», que es lo que se bota)
+  if(!esDesechosN(t.n)&&(!t.n||!t.tel))return `<div class="cb-fiado-falta"><b>¿A quién se le fía? Hacen falta nombre y número</b><small>Así se sabe a quién cobrarle y se le puede escribir por WhatsApp.</small><button type="button" class="cb-segundo" data-a="cliente-fiado">${ic('clientes',18)}<span>${t.n?'Poner el número de '+esc(t.n):'Poner nombre y número'}</span></button></div>`;
   const deb=S.debeDe&&S.debeDe.k===t.n+'|'+t.tel?S.debeDe.v:null;
   if(deb===null){S.debeDe={k:t.n+'|'+t.tel,v:null};window.db.fiados.debe(t.n,t.tel).then(v=>{S.debeDe={k:t.n+'|'+t.tel,v:+v||0};if(vista()==='cobrar'&&S.pago&&S.pago.metodo==='fiado')pintarPago();}).catch(()=>{});}
   return `<div class="cb-fiado"><div><small>Se le anota a</small><b>${esc(t.n)}${t.tel?' · '+telTxt(t.tel):''}</b></div>
@@ -1166,7 +1190,7 @@ async function pagarFiado(){
   let destino='';
   if(metodo==='sinpe'){const ds=destinos();if(ds.length>1){destino=await preguntar({titulo:'¿A quién le hicieron el SINPE?',lista:true,opciones:ds.map(x=>({n:x.label,v:x.label}))});if(!destino)return;}else destino=(ds[0]||{}).label||'';}
   try{
-    const r=await window.db.fiados.abonar({cliente:c.cliente,tel:c.tel,monto:n,metodo,sinpe_destino:destino,usuario:S.caja&&S.caja.usuario||''});
+    const r=await window.db.fiados.abonar({cliente:c.cliente,tel:c.tel,monto:n,metodo,sinpe_destino:destino,usuario:vendedorN()});
     if(!r||r.ok===false)throw new Error(r&&r.error||'pago');
     window.POSWEB.subir();vib([18,60,30]);
     const ahora=r.pendiente?Math.max(0,c.debe-n):+r.debe||0;
@@ -1264,7 +1288,8 @@ const ACC={
   voz:escuchar,
   prod(b){const p=S.porId.get(+b.dataset.id);if(p)elegir(p);},
   async cta(b){if(b.dataset.id===S.act){await ponerCliente();repintarVenta();return;}S.act=b.dataset.id;guardar();repintarVenta();},
-  async 'cta-nueva'(){cuentaNueva();guardar();repintarVenta();await ponerCliente({nueva:true});repintarVenta();const i=D.getElementById('cbQ');if(i)i.focus();},
+  async 'cta-nueva'(){const t=tk();if(!(t.items.length||t.n||t.pedido)){await ponerCliente({nueva:true});repintarVenta();const i=D.getElementById('cbQ');if(i)i.focus();return;}   // la vacía se aprovecha
+    cuentaNueva();guardar();repintarVenta();await ponerCliente({nueva:true});repintarVenta();const i=D.getElementById('cbQ');if(i)i.focus();},
   'cant-ok':listoCant,
   precio(){cambiarPrecio(false);},
   async modo(b){const c=S.cant,k=b.dataset.k;if(!c)return;
@@ -1280,6 +1305,7 @@ const ACC={
     if(t.pedido&&!estadoPedido(t))soltarPedido(t,'Se quitó del ARAMO POS celular: volvió a Pedidos');
     S.tk=S.tk.filter(x=>x!==t);if(!S.tk.length)cuentaNueva();S.act=S.tk[0].id;guardar();pila.length=1;pintar();},
   async cliente(){await ponerCliente();pintar();},
+  async 'cliente-fiado'(){await ponerCliente({fiado:true});pintar();},
   async retomar(){const t=tk();if(!t.pedido)return;await N.cambiar(t.pedido.id,x=>{x.enCaja=marcaCaja();},'tienda','Volvió al ARAMO POS celular para cobrarlo').catch(()=>null);repintarVenta();aviso('El pedido volvió a este teléfono');},
   async descuento(b){if(vista()==='ventas'){await cargarDescuentos(b&&b.dataset&&b.dataset.d||hoyISO());ir('descuentos');return;}await hacerDescuento();pintar();},
   metodo(b){const P=S.pago;if(!P)return;P.metodo=b.dataset.k;P.parte=null;pintarPago();},
@@ -1360,6 +1386,8 @@ async function cargar(){
   S.caja=caja;S.promos=(promos||[]).filter(x=>x.activo);S.cfg=cfg||{};S.descMax=dmax??100;S.cajeros=cajeros||[];
   S.top=new Map((top||[]).filter(x=>x.producto_id).map(x=>[x.producto_id,+x.num_ventas||0]));
   S.cajero=caja?await db.cajeros.porNombre(caja.usuario):null;
+  S.vende=LS.get(LS_VENDE(),null);
+  if(vendeValido()){try{S.cajero=await db.cajeros.porNombre(S.vende.n)||S.cajero;}catch{}}
 }
 async function refrescar(){
   if(!S.suc||Date.now()-(S.fresco||0)<20000)return;S.fresco=Date.now();
@@ -1379,7 +1407,9 @@ async function alDia(){
     await Promise.all([cargarProductos(),cargarHoy()]);
     const c=await window.db.caja.actual();
     if(!c&&S.caja&&!S.pagando){S.caja=null;S.cajero=null;if(vista()==='venta'&&hojaEl.hidden){pedirApertura();pintar();}return;}
-    if(c&&(!S.caja||S.caja.id!==c.id)){S.caja=c;S.cajero=await window.db.cajeros.porNombre(c.usuario);if(vista()==='abrir'){pila.length=1;pila[0]='venta';pintar();return;}}
+    if(c&&(!S.caja||S.caja.id!==c.id)){S.caja=c;S.cajero=await window.db.cajeros.porNombre(c.usuario);
+      if(!vendeValido()){if(hojaEl.hidden&&(vista()==='venta'||vista()==='abrir')){pedirVendedor();pintar();}return;}
+      if(vista()==='abrir'){pila.length=1;pila[0]='venta';pintar();return;}}
     if(!hojaEl.hidden)return;
     if(vista()==='venta'&&!S.q)repintarVenta();
     else if(vista()==='ventas'){await cargarVentas();pintar();}
@@ -1423,6 +1453,7 @@ function callarAvisoViejo(){try{const pt=D.getElementById('pwToast');if(!pt)retu
     await cargar();
     leerEstado();setInterval(leerEstado,700);
     if(!S.caja)pedirApertura();
+    else if(!vendeValido()&&S.est.k!=='lee')pedirVendedor();
     pintar();despierto();
     if(BA&&BA.recordada())BA.reconectarSola().catch(()=>{});
     if(N){ // los pedidos de La Feria, en vivo (los mismos que ve el Mostrador)

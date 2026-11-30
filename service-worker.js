@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aramo-shell-v108-pos-celular-unidades-y-control-al-minuto';
+const CACHE_NAME = 'aramo-shell-v109-fiados-facturas-y-quien-vende';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.

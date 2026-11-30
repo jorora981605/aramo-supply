@@ -391,6 +391,8 @@ async function initDB() {
   // Migración — el costo del producto en el momento de la venta (Control total: cuánto costó lo que se vendió, aunque el costo cambie después)
   try { db.run('ALTER TABLE venta_items ADD COLUMN costo_unitario REAL DEFAULT NULL'); } catch(e) {}
 
+  // Migración (2026-11-30) — quién vendió (el que se identificó con su PIN en el POS celular): es el responsable de esa venta
+  try { db.run("ALTER TABLE ventas ADD COLUMN vendedor TEXT DEFAULT ''"); } catch(e) {}
   // Migración (2026-11-30) — el departamento de un producto suelto (Verdurería o Bodega), escogido al cobrarlo en el POS celular
   try { db.run("ALTER TABLE venta_items ADD COLUMN departamento TEXT DEFAULT ''"); } catch(e) {}
 
@@ -877,6 +879,9 @@ function prepararVenta(data) {
   if (data.metodo_pago === 'fiado') {
     const nombre = String(data.cliente_nombre || '').trim().slice(0, 60);
     if (!nombre) throw new Error('Falta el nombre del cliente para anotar el fiado.');
+    // (2026-11-30, regla del dueño) al fiado van SIEMPRE nombre y número; el cliente «Desechos» no es un fiado de verdad
+    const esDesechos = /^desechos?$/.test(nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    if (!esDesechos && String(data.cliente_tel || '').replace(/\D/g, '').slice(-8).length !== 8) throw new Error('Falta el número del cliente (8 dígitos) para anotar el fiado.');
     return { ...data, cliente_nombre: nombre, monto_recibido: 0, cambio: 0, pago_efectivo: 0, pago_tarjeta: 0, pago_sinpe: 0, sinpe_destino: '' };
   }
   if (data.metodo_pago === 'desecho') {
@@ -927,8 +932,8 @@ ipcMain.handle('ventas:crear', (_, data) => {
       INSERT INTO ventas
         (numero,subtotal,descuento_total,impuesto,total,metodo_pago,monto_recibido,cambio,
          caja_id,cliente_nombre,cliente_cedula,cliente_tel,notas,pago_efectivo,pago_tarjeta,pago_sinpe,
-         desc_global_pct,desc_global_monto,sinpe_destino,origen_id)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         desc_global_pct,desc_global_monto,sinpe_destino,origen_id,vendedor)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run([
       numero, data.subtotal, data.descuento_total||0, data.impuesto||0, data.total,
       data.metodo_pago||'efectivo', data.monto_recibido||0, data.cambio||0,
@@ -937,6 +942,7 @@ ipcMain.handle('ventas:crear', (_, data) => {
       data.desc_global_pct||0, data.desc_global_monto||0,
       ((data.pago_sinpe||0) > 0 && data.sinpe_destino) ? String(data.sinpe_destino).slice(0, 80) : null,
       data.origen_id ? String(data.origen_id).slice(0, 120) : null,
+      String(data.vendedor || '').trim().slice(0, 60),
     ]);
 
     const ventaId = r.lastInsertRowid;

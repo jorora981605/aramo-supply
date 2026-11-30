@@ -800,6 +800,27 @@ function vGrupo(grupo){
   ${ranura((esIng?'ingresos':'compras')+':abajo')}
   ${soloPos?'':`<div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="anotar" data-g="${grupo}"><span>${esIng?'Anotar un ingreso a mano':'Anotar una compra'}</span>${flecha('mas')}</button></div>`}`;
 }
+// Un fiado que pagaron (o «Todavía debe», si ya estaba pagado). Se pregunta cómo pagó, salvo que venga dicho (comoDado:
+// «Ya pagó todo» de un cliente con varios fiados pregunta una sola vez). Queda en data.fiadoComo con su forma de pago,
+// el monto, el día y quién lo marcó (la lista «Ya pagaron» de Fiados). Devuelve true si se marcó.
+async function fiadoCobro(d,comoDado){
+  const quitarEf=()=>{const fe=data.fiadoEfectivo||{};Object.keys(fe).forEach(f=>{fe[f]=(fe[f]||[]).filter(x=>x.id!==d.id);if(!fe[f].length)delete fe[f];});};
+  const pos=/^pf:/.test(d.id),ya=pos?!!(data.fiadoCobrado||{})[d.id]:!!(clReceivablesFor(d.f).find(r=>r.id===d.id)||{}).collected;
+  if(ya){   // «Todavía debe»: se deshace, también lo que entró al cajón
+    quitarEf();if(data.fiadoComo)delete data.fiadoComo[d.id];if(pos){delete data.fiadoCobrado[d.id];save();return false;}clReceivableToggleCollected(d.f,d.id);return false;}
+  const item=pos?(PU&&PU.fiadosTodos?PU.fiadosTodos(TIENDA).find(r=>r.id===d.id):null):clReceivablesFor(d.f).find(r=>r.id===d.id);
+  const monto=pos?((fiadosPos()[d.id]||{}).debe??num(item&&item.amount)):num(item&&item.amount),cliente=(item&&item.concept)||'';
+  const como=comoDado||await AramoUI.elegir({titulo:`¿Cómo pagó ${cliente||'el cliente'}?`,texto:`${fmt(monto)} del fiado del ${diaCorto(d.f)}`,
+    opciones:[{v:'efectivo',t:'En efectivo',sub:'Entró al cajón hoy: sube lo que debe haber (no es venta nueva)'},{v:'sinpe',t:'Por SINPE',sub:'No toca el cajón'},{v:'tarjeta',t:'Con tarjeta',sub:'No toca el cajón'}]});
+  if(!como)return false;
+  quitarEf();
+  const t=new Date();
+  if(como==='efectivo'&&monto>0){const h=hoy(),fe=data.fiadoEfectivo=data.fiadoEfectivo||{};
+    (fe[h]=fe[h]||[]).push({id:d.id,monto:Math.round(monto),cliente,time:String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),at:t.toISOString()});}
+  (data.fiadoComo=data.fiadoComo||{})[d.id]={como,monto:Math.round(monto),cliente,f:d.f,at:t.toISOString(),por:(quien()||{}).n||''};
+  if(pos){data.fiadoCobrado=data.fiadoCobrado||{};data.fiadoCobrado[d.id]=t.toISOString();save();return true;}
+  clReceivableToggleCollected(d.f,d.id);return true;
+}
 function fiadosPendientes(){
   const out=[],cob=data.fiadoCobrado||{},fuera=data.autoFuera||{};
   Object.entries(data.closureReceivables||{}).forEach(([f,L])=>(L||[]).forEach(r=>{if(!r.collected&&num(r.amount)>0)out.push({...r,date:f});}));
@@ -1359,7 +1380,7 @@ const LSR='aramo_reinicio_visto_control_'+TIENDA,LSB='aramo_control_antes_del_re
 function dejarEnCero(marca){
   try{localStorage.setItem(LSB,JSON.stringify({at:new Date().toISOString(),marca,data:JSON.parse(JSON.stringify(data)),cierres:localStorage.getItem(CLOSURES_KEY)}));}
   catch(e){aviso('No se pudo guardar la copia de antes, así que el Control NO se borró.',{tipo:'error',ms:10000});return false;}
-  ['closureDaily','closureReceivables','autoFuera','pagoDe','cajaEntregas','cajaConteos','cajaRevisado','faltantesPagados','fiadoCobrado','closureInvoices'].forEach(k=>{data[k]={};});
+  ['closureDaily','closureReceivables','autoFuera','pagoDe','cajaEntregas','cajaConteos','cajaRevisado','faltantesPagados','fiadoCobrado','fiadoComo','closureInvoices'].forEach(k=>{data[k]={};});
   ['movs','plata','cajaCambios','closurePayables','daily','expenses'].forEach(k=>{if(k in data||k==='movs'||k==='plata')data[k]=[];});
   data.closureJosephRebate={amount:0,mode:'weekly-even',enabled:false};
   if(data.socios){data.socios.activo=false;data.socios.repartidas={};delete data.socios.deuda;}
@@ -1451,22 +1472,7 @@ const ACC={
   },
   'cb-todos':()=>{E.abiertos.has('cb:todos')?E.abiertos.delete('cb:todos'):E.abiertos.add('cb:todos');pintar();},
   'auto-fuera':d=>{data.autoFuera=data.autoFuera||{};if(data.autoFuera[d.id])delete data.autoFuera[d.id];else data.autoFuera[d.id]=1;save();},
-  'fiado-cobro':async d=>{
-    const quitarEf=()=>{const fe=data.fiadoEfectivo||{};Object.keys(fe).forEach(f=>{fe[f]=(fe[f]||[]).filter(x=>x.id!==d.id);if(!fe[f].length)delete fe[f];});};
-    const pos=/^pf:/.test(d.id),ya=pos?!!(data.fiadoCobrado||{})[d.id]:!!(clReceivablesFor(d.f).find(r=>r.id===d.id)||{}).collected;
-    if(ya){   // «Todavía debe»: se deshace, también lo que entró al cajón
-      quitarEf();if(pos){delete data.fiadoCobrado[d.id];return save();}return clReceivableToggleCollected(d.f,d.id);}
-    const item=pos?(PU&&PU.fiadosTodos?PU.fiadosTodos(TIENDA).find(r=>r.id===d.id):null):clReceivablesFor(d.f).find(r=>r.id===d.id);
-    const monto=pos?((fiadosPos()[d.id]||{}).debe??num(item&&item.amount)):num(item&&item.amount),cliente=(item&&item.concept)||'';
-    const como=await AramoUI.elegir({titulo:`¿Cómo pagó ${cliente||'el cliente'}?`,texto:`${fmt(monto)} del fiado del ${diaCorto(d.f)}`,
-      opciones:[{v:'efectivo',t:'En efectivo',sub:'Entró al cajón hoy: sube lo que debe haber (no es venta nueva)'},{v:'sinpe',t:'Por SINPE',sub:'No toca el cajón'},{v:'tarjeta',t:'Con tarjeta',sub:'No toca el cajón'}]});
-    if(!como)return;
-    quitarEf();
-    if(como==='efectivo'&&monto>0){const h=hoy(),t=new Date(),fe=data.fiadoEfectivo=data.fiadoEfectivo||{};
-      (fe[h]=fe[h]||[]).push({id:d.id,monto:Math.round(monto),cliente,time:String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),at:t.toISOString()});}
-    if(pos){data.fiadoCobrado=data.fiadoCobrado||{};data.fiadoCobrado[d.id]=new Date().toISOString();return save();}
-    clReceivableToggleCollected(d.f,d.id);
-  },
+  'fiado-cobro':d=>fiadoCobro(d),
   foto:d=>verFoto(d.id),
   retiro:d=>{const r=clCajaRetiros(D.date).find(x=>x.id===d.id);if(r)anotar({renglon:{id:r.id,campo:'retiro',monto:num(r.amount),nota:r.concept,foto:!!r.foto,tipo:'retiro'}});},
   'retiro-nuevo':()=>anotar({}),
@@ -1541,7 +1547,7 @@ const API={
   // ventanitas
   ventana,pedirMonto,campoMonto,atarMonto,leerMonto,chips,escogido,fotoHTML,atarFoto,boton,fallo,anotar,contar,
   // datos
-  Fotos,quien,esSocio,plataActiva,vividos,enCurso,renglones,fiadosPendientes,cuentasCaja,estadoCaja,
+  Fotos,quien,esSocio,plataActiva,vividos,enCurso,renglones,fiadosPendientes,fiadoCobro,cuentasCaja,estadoCaja,
   estado:E,semana:()=>W,dia:()=>D,
   // moverse
   pintar,ir,recordar,

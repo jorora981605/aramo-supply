@@ -455,3 +455,8 @@ html[data-theme="dark"] .cb-body{
 /* las notas de precios de la compu no tapan el botón de cobrar en el teléfono */
 .cb-body .pw-notas{display:none!important}
 @media (max-height:700px){.cb-uni{min-height:42px;font-size:15px}.cb-boton{min-height:92px}}
+.cb-anadir{width:100%;justify-content:center;min-height:48px}
+.cb-fiado-falta{display:grid;gap:6px;padding:14px;border-radius:18px;background:var(--cb-o-s);border:2px solid var(--cb-o-b);color:var(--ar-tinta)}
+.cb-fiado-falta b{font:800 16px/1.2 var(--ar-f-ui);color:var(--cb-o)}
+.cb-fiado-falta small{font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cb-fiado-falta .cb-segundo{margin-top:4px}

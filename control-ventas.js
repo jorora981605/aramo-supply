@@ -111,13 +111,51 @@ function debenHTML(deben){
   return`<h2 class="cx-h2">Te deben de otros días <span>${fmt(sumar(deben,x=>x.amount))}</span></h2>
   <div class="cx-lista cv-deben">${V.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.concept||'Cliente')}</b><small>Fiado el ${diaCorto(x.date)} de ${mes(x.date)}${x.dueDate?' · paga el '+diaCorto(x.dueDate):''}${x.abonado?` · ya abonó ${fmt(x.abonado)} de ${fmt(x.original)}`:''}</small></span><span class="cx-renglon-m">${x.dueDate&&x.dueDate<u.hoy()?'<span class="cx-marca ojo">Atrasado</span>':''}<b>${fmt(x.amount)}</b></span></div>
     <button type="button" class="cx-enlace cx-cobro" data-cx="fiado-cobro" data-id="${esc(x.id)}" data-f="${x.date}">Marcar que ya pagó</button></article>`).join('')}</div>
-  ${deben.length>VER+1?`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cv-deben">${todo?'Ver menos':`Ver ${deben.length-VER} más`}</button>`:''}`;
+  ${deben.length>VER+1?`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cv-deben">${todo?'Ver menos':`Ver ${deben.length-VER} más`}</button>`:''}
+  <button type="button" class="cm-ir" data-cx="ir" data-v="fiados"><span class="cm-ir-i" aria-hidden="true">${ic('libro',20)}</span><span class="cm-ir-t"><b>Todos los fiados</b><small>Quién debe, su número, quién fió y quién ya pagó y cómo</small></span><span aria-hidden="true">${ic('siguiente',18)}</span></button>`;
 }
 function pagaronHTML(f,fp){
   if(!fp.length)return'';
   return`<h2 class="cx-h2">Pagaron fiados ${cuando(f)} <span>${fmt(sumar(fp,x=>x.monto))}</span></h2>
   <p class="cx-nota arriba">Es plata de ventas de otros días: entra ${cuando(f)}, pero no es venta nueva (ya se contó el día que se fió).</p>
   <div class="cx-lista">${fp.map(x=>`<article class="cx-renglon"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span><span class="cx-renglon-t"><b>${esc(x.cliente||'Cliente')}</b><small>${x.metodo==='efectivo'?'En efectivo: entró al cajón':x.metodo==='sinpe'?'Por SINPE':'Con tarjeta'}${x.h?' · '+esc(x.h):''}</small></span><span class="cx-renglon-m"><span class="cx-marca bien">Pagó</span><b>${fmt(x.monto)}</b></span></div></article>`).join('')}</div>`;
+}
+
+// (2026-11-30) el dueño: «toda la información debería salir en el Control… no debería ir al POS para verla» y «que el
+// usuario que lo vendió se identifique, porque ese es el responsable». Quién vendió cuánto, y cada factura con su detalle.
+const METN={efectivo:'Efectivo',sinpe:'SINPE',tarjeta:'Tarjeta',fiado:'Fiado',mixto:'En dos partes',otros:'Otro'};
+const cantF=(q,u)=>{const n=(+q||0).toLocaleString('es-CR',{maximumFractionDigits:3}),k=String(u||'').toLowerCase();
+  return k==='kg'?n+' kg':k==='caja'?n+(+q===1?' caja':' cajas'):k==='litro'?n+' L':n+' ×';};
+const FAC_VER=5;
+// una línea de la factura: [índice en productos, cantidad, cobrado] · [nombre, cantidad, unidad, cobrado] · {n,q,u,s}
+function linea(x,P){
+  if(Array.isArray(x)){if(typeof x[0]==='number'){const p=P[x[0]]||{};return{n:p.n||'Producto',u:p.u||'',q:x[1],s:x[2]};}return{n:x[0],q:x[1],u:x[2],s:x[3]};}
+  return x||{};
+}
+function factura(t,P){
+  const k='cvf:'+(t.n||'')+':'+(t.h||''),ab=E.abiertos.has(k),it=(Array.isArray(t.it)?t.it:[]).map(x=>linea(x,P||[]));
+  return`<article class="cv-fac${ab?' open':''}">
+    <button type="button" class="cv-fac-b" data-cx="cv-f" data-k="${esc(k)}" aria-expanded="${ab}">
+      <span class="cv-fac-h">${esc(t.h||'')}</span>
+      <span class="cv-fac-t"><b>${t.cl?esc(t.cl):'Factura '+esc(t.n||'')}</b><small>${t.cl?'Factura '+esc(t.n||'')+' · ':''}${esc(METN[t.m]||t.m||'')}${t.c?' · vendió '+esc(t.c):''}</small></span>
+      <b class="cv-fac-m">${fmt(t.t)}</b><span class="cm-q-v" aria-hidden="true">${ic('bajar',16)}</span>
+    </button>
+    ${ab?`<div class="cv-fac-d">${it.length?`<ul>${it.map(i=>`<li><span>${esc(cantF(i.q,i.u))} ${esc(i.n)}</span><b>${fmt(i.s)}</b></li>`).join('')}</ul>`:'<p class="cx-nota">El detalle de esta factura sale cuando el POS se actualice a la versión nueva.</p>'}
+      ${num(t.d)?`<p class="cv-fac-x">Descuento: −${fmt(t.d)}</p>`:''}${t.sa?`<p class="cv-fac-x">SINPE a ${esc(t.sa)}</p>`:''}${t.p?`<p class="cv-fac-x">${['efectivo','sinpe','tarjeta'].filter(x=>num(t.p[x])).map(x=>METN[x]+' '+fmt(t.p[x])).join(' + ')}</p>`:''}</div>`:''}
+  </article>`;
+}
+function facturasHTML(f){
+  const T=PU&&PU.tiquetes?PU.tiquetes(f,TIENDA)||[]:[];if(!T.length)return'';
+  const pd=PU&&PU.posDia?PU.posDia(f,TIENDA):null,PP=pd&&Array.isArray(pd.productos)?pd.productos:[];
+  const pv=new Map();T.forEach(t=>{const k=String(t.c||'').trim()||'Sin nombre';const x=pv.get(k)||{n:k,t:0,q:0};x.t+=num(t.t);x.q++;pv.set(k,x);});
+  const V=[...pv.values()].sort((a,b)=>b.t-a.t),tot=sumar(V,x=>x.t)||1;
+  const ab=E.abiertos.has('cv:fac'),L=[...T].reverse(),ver=ab||L.length<=FAC_VER+1?L:L.slice(0,FAC_VER);
+  return`<h2 class="cx-h2">¿Quién vendió?</h2>
+  <div class="cv-quien">${V.map(x=>`<div class="cv-qv"><b>${esc(x.n)}</b><strong>${fmt(x.t)}</strong><small>${x.q} factura${x.q===1?'':'s'} · ${Math.round(x.t/tot*100)} %</small><i aria-hidden="true"><s style="width:${Math.max(4,Math.round(x.t/tot*100))}%"></s></i></div>`).join('')}</div>
+  <p class="cx-nota cv-resp">Cada quien responde por lo que vendió: en el POS celular cada uno entra con su PIN.</p>
+  <h2 class="cx-h2">Las facturas ${cuando(f)} <span>${T.length}</span></h2>
+  <div class="cv-facs">${ver.map(t=>factura(t,PP)).join('')}</div>
+  ${L.length>FAC_VER+1?`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cv-fac">${ab?'Ver menos':`Ver las ${L.length}`}</button>`:''}`;
 }
 
 /* ----- la pantalla ----- */
@@ -133,6 +171,7 @@ function vVentas(){
   ${u.ranuraDe('ingresos:arriba')}
   ${R.length&&pz?pz.revisarHTML(R):''}
   ${metodosHTML(D,ps,soloPos,L)}
+  ${facturasHTML(f)}
   ${R.length||num(D.ventas)?`<button type="button" class="cm-ir" data-cx="ir" data-v="productos"><span class="cm-ir-i" aria-hidden="true">${ic('canasta',20)}</span><span class="cm-ir-t"><b>¿Qué dejó cada producto?</b><small>Lo vendido, menos lo que costó, lo botado y su parte de los gastos</small></span><span aria-hidden="true">${ic('siguiente',18)}</span></button>`:''}
   ${debenHTML(deben)}
   ${pagaronHTML(f,fp)}
@@ -150,6 +189,8 @@ u.cuadro({id:'ingresos',orden:20,vista:'ingresos',tono:'ing',icono:'efectivo',no
 u.acciones({
   'cv-m':d=>{const k='cvm:'+d.k;E.abiertos.has(k)?E.abiertos.delete(k):E.abiertos.add(k);u.pintar();},
   'cv-deben':()=>{E.abiertos.has('cv:deben')?E.abiertos.delete('cv:deben'):E.abiertos.add('cv:deben');u.pintar();},
+  'cv-fac':()=>{E.abiertos.has('cv:fac')?E.abiertos.delete('cv:fac'):E.abiertos.add('cv:fac');u.pintar();},
+  'cv-f':d=>{E.abiertos.has(d.k)?E.abiertos.delete(d.k):E.abiertos.add(d.k);u.pintar();},
   'cv-traer':async()=>{
     const t=document.querySelector('[data-cx="cv-traer"] span');if(t)t.textContent='Trayendo…';
     let cambio=false;try{cambio=await PU.cargarNube();}catch(e){}

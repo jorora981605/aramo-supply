@@ -81,9 +81,12 @@ function nombreDestino(label,lista){
 }
 function calcular(POS,tienda,fecha){
   const lista=destinosConfig(POS);
-  const vs=POS.prepare(`SELECT v.id,v.numero,v.fecha,v.total,v.descuento_total,v.metodo_pago,v.estado,v.cliente_nombre,v.caja_id,
-      v.pago_tarjeta,v.pago_sinpe,v.sinpe_destino,v.origen_id,c.usuario AS cajero
-    FROM ventas v LEFT JOIN cajas c ON c.id = v.caja_id WHERE substr(v.fecha,1,10) = ? ORDER BY v.fecha, v.id`).all([fecha]);
+  // (2026-11-30) quién vendió: el vendedor que se identificó (POS celular); si no, el dueño de la caja. Y el teléfono del cliente.
+  const sel=x=>`SELECT v.id,v.numero,v.fecha,v.total,v.descuento_total,v.metodo_pago,v.estado,v.cliente_nombre,v.caja_id,
+      v.pago_tarjeta,v.pago_sinpe,v.sinpe_destino,v.origen_id,${x?"v.cliente_tel,COALESCE(NULLIF(v.vendedor,''),c.usuario) AS cajero":'c.usuario AS cajero'}
+    FROM ventas v LEFT JOIN cajas c ON c.id = v.caja_id WHERE substr(v.fecha,1,10) = ? ORDER BY v.fecha, v.id`;
+  let vs;try{vs=POS.prepare(sel(true)).all([fecha]);}catch(e){vs=POS.prepare(sel(false)).all([fecha]);}   // base vieja: sin esas columnas
+  const tqDe=new Map();
   const d={v:1,tienda,fecha,at:new Date().toISOString(),
     ventas:{efectivo:0,sinpe:0,tarjeta:0,fiado:0,otros:0,total:0,n:0},descuentos:0,anuladas:{n:0,total:0},desechos:0,tiquetes:[],fiados:[],cajas:[]};
   vs.forEach(v=>{
@@ -95,9 +98,12 @@ function calcular(POS,tienda,fecha){
       const tq={n:numeroCorto(v.numero),h:horaDe(v.fecha),t,m:m||'efectivo',d:ds,c:v.cajero||'',caja:v.caja_id,ef:p.efectivo};   // ef = lo que entró en efectivo
       if(m==='mixto')tq.p={efectivo:p.efectivo,sinpe:p.sinpe,tarjeta:p.tarjeta};                                                  // y el reparto del pago mixto
       if(p.sinpe>0)tq.sa=nombreDestino(v.sinpe_destino,lista);
-      if(v.origen_id)tq.o=String(v.origen_id);                                                                                      // vino de un cobro del Mostrador (el Control no lo suma dos veces)                                                                     // a quién se le hizo el SINPE (solo el nombre; campo opcional)
+      if(v.origen_id)tq.o=String(v.origen_id);
+      if(v.cliente_nombre)tq.cl=String(v.cliente_nombre).slice(0,60);                                                          // (2026-11-30) el cliente de la factura
+      tqDe.set(v.id,tq);                                                                                      // vino de un cobro del Mostrador (el Control no lo suma dos veces)                                                                     // a quién se le hizo el SINPE (solo el nombre; campo opcional)
       d.tiquetes.push(tq);
-      if(m==='fiado')d.fiados.push({n:numeroCorto(v.numero),h:horaDe(v.fecha),cliente:v.cliente_nombre||'',t});
+      if(m==='fiado'){const fi={n:numeroCorto(v.numero),h:horaDe(v.fecha),cliente:v.cliente_nombre||'',t,c:v.cajero||''};
+        const tel=String(v.cliente_tel||'').replace(/\D/g,'').slice(-8);if(tel.length===8)fi.tel=tel;d.fiados.push(fi);}   // con su número y quién fió
     }else if(v.estado==='anulada'&&v.metodo_pago!=='desecho'){d.anuladas.n++;d.anuladas.total+=rd(v.total);}
     else if(v.estado==='desecho')d.desechos+=rd(v.total);
   });
@@ -123,6 +129,8 @@ function calcular(POS,tienda,fecha){
   // 2026-11-28 · Control total: lo vendido y lo desechado, producto por producto (claves nuevas; las de arriba no cambian)
   try{
     const x=detalle(POS,fecha,vs);d.productos=x.productos;d.desechosDet=x.desechosDet;d.iva=x.iva;d.departamentos=x.departamentos;
+    // (2026-11-30) cada factura con lo que se llevó: así se ve en el Control sin ir al POS (lo cobrado de cada línea, antes del descuento general)
+    (x.lineas||new Map()).forEach((L,id)=>{const tq=tqDe.get(id);if(tq&&L.length)tq.it=L.slice(0,40);});
     if(x.desechosCliente)d.desechos+=x.desechosCliente;      // lo cobrado a «Desechos», al costo
   }
   catch(e){console.warn('[pos] detalle por producto',e);d.productos=[];d.desechosDet=[];d.iva=0;}
@@ -187,7 +195,7 @@ function detalle(POS,fecha,vs){
   try{filas('SELECT id,notas,impuesto FROM ventas WHERE substr(fecha,1,10) = ?').forEach(x=>extra.set(x.id,x));}catch(e){}
   const porVenta=new Map();
   its.forEach(i=>{if(!porVenta.has(i.venta_id))porVenta.set(i.venta_id,[]);porVenta.get(i.venta_id).push(i);});
-  const grupos=new Map(),desechosDet=[];let iva=0,desechosCliente=0;
+  const grupos=new Map(),desechosDet=[],lineas=new Map();let iva=0,desechosCliente=0;
   // lo de cada departamento por forma de pago: cada tiquete se reparte según lo que llevó de cada uno (colones enteros)
   const MET=['efectivo','sinpe','tarjeta','fiado','otros'],vacioDep=()=>({efectivo:0,sinpe:0,tarjeta:0,fiado:0,otros:0,total:0,n:0});
   const deps={verduleria:vacioDep(),bodega:vacioDep()};
@@ -216,6 +224,7 @@ function detalle(POS,fecha,vs){
       const L=sinDevueltos(todos,ex.notas);
       if(!L.length){if(T>0){agregar(grupos,{id:'sd',n:'Sin detalle',u:'',q:0,t:T,d:0,c:0,sc:true});sumarDep(v,T,0);}return;}
       const t=repartir(T,L.map(i=>Math.max(0,+i.subtotal||0)));
+      lineas.set(v.id,L.map(i=>({k:idProducto(i)+'|'+(i.unidad||''),n:i.nombre||'',q:Math.round((+i.cantidad||0)*1000)/1000,u:i.unidad||'',s:rd(i.subtotal)})));
       let tb=0;
       L.forEach((i,k)=>{
         const q=+i.cantidad||0,cu=i.costo_mom==null?0:+i.costo_mom,sc=!(cu>0),dep=depDe(i);
@@ -233,7 +242,10 @@ function detalle(POS,fecha,vs){
   });
   const productos=[...grupos.values()].map(g=>{const o={id:g.id,n:g.n,u:g.u,q:Math.round(g.q*1000)/1000,t:g.t,d:g.d,c:rd(g.c)};if(g.sc)o.sc=1;if(g.dep==='bodega')o.dep='bodega';return o;})
     .sort((a,b)=>b.t-a.t||(a.id<b.id?-1:1));
-  return{productos,desechosDet,iva,departamentos:deps,desechosCliente};
+  // cada línea de factura, corta: [índice en productos, cantidad, lo cobrado]; si no está en productos, [nombre, cantidad, unidad, lo cobrado]
+  const idx=new Map(productos.map((p,j)=>[p.id+'|'+p.u,j])),lin=new Map();
+  lineas.forEach((L,id)=>lin.set(id,L.map(x=>{const j=idx.get(x.k);return j!=null?[j,x.q,x.s]:[x.n,x.q,x.u,x.s];})));
+  return{productos,desechosDet,iva,departamentos:deps,desechosCliente,lineas:lin};
 }
 const firma=d=>{const {at,...r}=d||{};return JSON.stringify(r);};
 const vacio=d=>!d.ventas.n&&!d.anuladas.n&&!d.desechos&&!d.cajas.length;
@@ -374,6 +386,12 @@ function clientesFiado(n){
 }
 window.posCostoCarrito=items=>costoCarrito(items);
 window.posFiadoClientes=()=>clientesFiado(6);
+// (2026-11-30) el número del último fiado de ese cliente: al escogerlo de un toque se llena también su número
+window.posFiadoTel=nombre=>{
+  if(!ctx)return '';
+  try{const r=ctx.POS().prepare(`SELECT cliente_tel AS t FROM ventas WHERE metodo_pago = 'fiado' AND lower(TRIM(cliente_nombre)) = lower(TRIM(?)) AND COALESCE(cliente_tel,'') <> '' ORDER BY fecha DESC, id DESC LIMIT 1`).get([String(nombre||'')]);
+    const t=String(r&&r.t||'').replace(/\D/g,'').slice(-8);return t.length===8?t.slice(0,4)+'-'+t.slice(4):'';}catch(e){return '';}
+};
 
 function iniciar(o){
   ctx=o;

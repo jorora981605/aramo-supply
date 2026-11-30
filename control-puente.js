@@ -115,8 +115,10 @@ function fiadoPagos(fecha,tienda){
 }
 function fiados(fecha,tienda){
   const p=posDia(fecha,tienda);if(!p||!Array.isArray(p.fiados))return[];
-  return p.fiados.filter(f=>f&&(+f.t||0)>0).map(f=>({id:'pf:'+fecha+':'+(f.n||f.cliente||''),concept:f.cliente||'Cliente',amount:+f.t,hora:f.h||'',n:f.n||'',date:fecha}));
+  return p.fiados.filter(f=>f&&(+f.t||0)>0).map(f=>({id:'pf:'+fecha+':'+(f.n||f.cliente||''),concept:f.cliente||'Cliente',amount:+f.t,hora:f.h||'',n:f.n||'',date:fecha,tel:f.tel||'',cajero:f.c||''}));
 }
+// (2026-11-30) las facturas de un día tal como las manda el POS: {n,h,t,m,c (quién vendió),cl (cliente),it:[{n,q,u,s}],d,sa,…}
+function tiquetes(fecha,tienda){const p=posDia(fecha,tienda);return p&&Array.isArray(p.tiquetes)?p.tiquetes:[];}
 // los fiados del POS de los últimos días (para "te deben")
 function fiadosTodos(tienda){
   tienda=tienda||P.tienda;const fechas=new Set();
@@ -245,5 +247,5 @@ function empezar(tienda){
   setInterval(()=>{if(!document.hidden)cargarNube();},60e3);
   cargarNube();pintarAviso();
 }
-window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,traido:()=>P.traido||0,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
+window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,tiquetes,traido:()=>P.traido||0,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
 })();
