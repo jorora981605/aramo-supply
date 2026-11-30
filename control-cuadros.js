@@ -1022,7 +1022,7 @@ function vBolsa(){
       <p><b>${esc(p.q)}.</b> ${esc(p.d)}</p>
       <button type="button" class="cx-accion" data-cx="${p.a}" data-de="${p.de||''}" data-para="${p.para}" data-m="${p.monto}"><span>${esc(p.b)}</span>${flecha('ok')}</button>
     </article>`;
-  return barra()+tiraDias()+cabeza('La plata del negocio','Bolsa',col(st.bolsa),`Debe haber en la bolsa hoy${st.reserva?` · de eso, <b>${fmt(st.reserva)}</b> está apartado para gastos fijos`:''}`,'bol')+`
+  return barra()+tiraDias()+cabeza('La plata del negocio','Bolsa',col(st.bolsa),`Debe haber en la bolsa hoy${st.reserva?` · de eso, <b>${fmt(st.reserva)}</b> está apartado para pagar`:''}`,'bol')+`
   ${pend.length?`<h2 class="cx-h2">Para quedar en cero</h2><div class="cx-lista">${pend.map(arreglo).join('')}</div>`
     :`<section class="cx-calma"><span aria-hidden="true">${ic('listo',22)}</span><div><b>Nadie le debe a nadie</b><small>Cada uno tiene puesta su parte: 20/40/40.</small></div></section>`}
   <h2 class="cx-h2">Cada uno <span>${fmt(st.F)} entre los tres</span></h2>
@@ -1176,7 +1176,7 @@ function vFijos(){
   </div>
   <p class="cx-nota">Lo mensual se reparte entre los 30,44 días del mes y se cobra los 7 días. Tocá un gasto para cambiar su monto: cambia también en las semanas pasadas.</p>
   ${act?`<h2 class="cx-h2">Pagos de ${fecha(E.dia).toLocaleDateString('es-CR',{month:'long'})} <span>${fmt(sumar(pagos,m=>m.monto))}</span></h2>
-  <p class="cx-nota arriba">Apartado en la bolsa para gastos: <b>${fmt(st.reserva)}</b>. Cada lunes, al repartir, se aparta lo de la semana.</p>
+  <p class="cx-nota arriba">Apartado en la bolsa para pagar: <b>${fmt(st.reserva)}</b>. Cada lunes, al repartir, los gastos fijos salen solos de la bolsa y los salarios quedan apartados hasta pagarlos.</p>
   <div class="cx-lista">${pagos.length?pagos.map(m=>`<article class="cx-renglon"><button type="button" class="cx-renglon-b" data-cx="gasto" data-id="${esc(m.id)}"><span class="cx-ico" aria-hidden="true">${ic('recibo',20)}</span>
       <span class="cx-renglon-t"><b>${esc(gastoT(m.concepto))}${m.nota?' · '+esc(m.nota):''}</b><small>${esc(diaCorto(m.f))} · ${m.de==='bolsa'?'Pagó la bolsa':`Pagó ${esc(N(m.de))}: la bolsa se lo devuelve`}</small></span>
       <span class="cx-renglon-m"><b>${fmt(m.monto)}</b></span></button>${m.foto?miniFoto(m.id):''}</article>`).join(''):vacio('Ningún pago anotado este mes. Cuando se pague el alquiler, la luz o un salario, se anota aquí con quién puso la plata y la foto del recibo.')}</div>
@@ -1270,7 +1270,7 @@ function vAdminPlata(c){
     ${paso(1,'Reponer la bolsa',p.reponer,'Lo que se compró vuelve a la bolsa, con la plata de las ventas.')}
     ${p.antes?paso('1b','A Roger, compras de antes del arranque',p.antes,`Las del ${diaCorto(W.inicio)} al ${diaCorto(clDateAdd(c.desde,-1))} las pagó él, como antes.`):''}
     ${devolver.length?devolver.map(id=>paso(2,`Devolverle ${aQ(id)}`,p.devolver[id],'Lo que pagó de su bolsillo.')).join(''):paso(2,'Devolver lo de bolsillo',0,'Nadie pagó de su bolsillo.','cero')}
-    ${paso(3,'Apartar gastos fijos y salarios',p.apartar,'Queda en la bolsa para pagar el alquiler, la luz y los salarios.')}
+    ${paso(3,'Gastos fijos y salarios',p.apartar,p.solos?`Los gastos fijos (${fmt(p.solos)}) salen solos de la bolsa, como ya pagados. ${p.apartar-p.solos?`Los salarios (${fmt(p.apartar-p.solos)}) quedan apartados hasta pagarlos.`:''}`:'Queda en la bolsa para pagar el alquiler, la luz y los salarios.')}
     ${p.ahorro?paso('3b','Ahorro de los tres',p.ahorro,`A nombre de los tres: Jefes ${fmt(p.ahorroPartes.jefes)} · Roger ${fmt(p.ahorroPartes.roger)} · Joseph ${fmt(p.ahorroPartes.joseph)}.`):''}
     ${paso(4,'Ganancia para repartir',p.ganancia,'Jefes 20 % · Roger 40 % · Joseph 40 %','fin')}
   </section>

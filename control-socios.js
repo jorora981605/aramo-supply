@@ -34,6 +34,12 @@ const cero=()=>({jefes:0,roger:0,joseph:0});
 const hoy=()=>clDateISO(new Date());
 
 function cfg(){const s=data.socios;return s&&s.activo&&s.desde?s:null;}
+// 2026-11-29 · los gastos fijos salen solos de la bolsa (dueño: «son constantes, ya se pagan solos: que se descuente solo»).
+// Desde el reparto de la semana que empieza este lunes: al repartir, la parte de los gastos fijos de lo apartado sale de
+// la bolsa como ya pagada (movimiento "repone" con `solos`). Un pago de un gasto fijo anotado desde entonces no se cobra
+// dos veces: si lo pagó la bolsa no cambia nada; si lo pagó alguien de su bolsillo, la bolsa se lo devuelve y queda igual.
+const FIJOS_SOLOS='2026-11-23';
+const fijoSolo=m=>m&&m.t==='gasto'&&m.f>=FIJOS_SOLOS&&m.concepto!=='salario'&&!esSuelto(m);
 const activoEn=f=>{const c=cfg();return !!c&&!!f&&f>=c.desde;};
 
 // mientras se pinta una pantalla, las cuentas se hacen una sola vez
@@ -108,7 +114,8 @@ function estado(hasta){
         if(m.t==='pone'){if(m.de in puso)puso[m.de]+=v;if(m.a!=='caja')entra+=v;}
         else if(m.t==='paso'){if(m.de in puso)puso[m.de]+=v;if(m.a in puso)puso[m.a]-=v;}
         else if(m.t==='devuelve'){if(m.a in devuelto)devuelto[m.a]+=v;sale+=v;}
-        else if(m.t==='repone'){entra+=v;if(m.para==='fijos')apartado+=v;}
+        else if(m.t==='repone'){entra+=v;if(m.para==='fijos'){apartado+=v;const so=Math.min(v,ent(m.solos));if(so>0){sale+=so;pagado+=so;}}}   // los gastos fijos salen solos
+        else if(fijoSolo(m)){if(m.de in bolsillo){bolsillo[m.de]+=v;entra+=v;}}   // ya salió solo: de bolsillo, la bolsa se lo devuelve y queda igual
         else if(m.t==='gasto'){   // un gasto pagado: con la bolsa, de bolsillo, o con la caja (ahí no toca la bolsa)
           if(m.de!=='caja'){if(!(nuevoEn(m.f)&&esSuelto(m)))pagado+=v;if(m.de in bolsillo)bolsillo[m.de]+=v;else sale+=v;}
         }
@@ -168,6 +175,8 @@ function plan(L,dias){
   const st=estado(ult),ganancia=dias.reduce((t,d)=>t+d.ganancia,0),fijos=dias.reduce((t,d)=>t+d.fixedTotal+d.salarioTotal,0);
   // el ahorro es un gasto fijo más (sale antes de la ganancia), pero la plata es de los tres: 20/40/40
   const ahorro=ent(num((data.settings||{}).savings)/7*dias.length),ahorroPartes=partes(ahorro),apartar=Math.max(0,ent(fijos)-ahorro+ent(ajuste)-cajaFijo);
+  // de lo apartado, lo que es de los gastos fijos (sin los salarios) sale solo de la bolsa desde FIJOS_SOLOS
+  const salarios=ent(dias.reduce((t,d)=>t+num(d.salarioTotal),0)),solos=L>=FIJOS_SOLOS?Math.max(0,Math.min(apartar,apartar-salarios)):0;
   const rp=reparto(dias),final=redondear({jefes:rp.jefes,roger:rp.roger,joseph:rp.joseph}),ajustes=[];
   // lunes en cero: lo que alguien todavía deba se arregla con su parte de la ganancia (sin dejarla en negativo)
   st.arreglos.forEach(a=>{
@@ -175,7 +184,7 @@ function plan(L,dias){
     if(v>0){final[a.de]-=v;final[a.para]+=v;}
     ajustes.push({...a,monto:v,falta:a.monto-v});
   });
-  return{L,fin:clDateAdd(L,6),reponer:ent(reponer),antes:ent(antes),devolver:st.debeBolsa,fijos,apartar,ahorro,ahorroPartes,ganancia,rp,final,ajustes,st,hecho:(c.repartidas||{})[L]||null};
+  return{L,fin:clDateAdd(L,6),reponer:ent(reponer),antes:ent(antes),devolver:st.debeBolsa,fijos,apartar,solos,salarios,ahorro,ahorroPartes,ganancia,rp,final,ajustes,st,hecho:(c.repartidas||{})[L]||null};
 }
 // El ahorro que ya se apartó en los lunes repartidos, y de quién es (20/40/40)
 function ahorroGuardado(){
@@ -189,11 +198,11 @@ function repartir(L){
   const W=clComputeWeek(L),p=plan(L,W.perDay),f=clDateAdd(L,7),at=new Date().toISOString(),sem=L,n=clWeekNumber(L);
   data.plata=(data.plata||[]).filter(m=>m.sem!==L);
   if(p.reponer>0)data.plata.push({id:uid(),f,t:'repone',de:'ventas',a:'bolsa',para:'compras',monto:p.reponer,nota:'Lo que se compró en la semana '+n,sem,at});
-  if(p.apartar>0)data.plata.push({id:uid(),f,t:'repone',de:'ventas',a:'bolsa',para:'fijos',monto:p.apartar,nota:'Gastos fijos y salarios de la semana '+n,sem,at});
+  if(p.apartar>0){const m={id:uid(),f,t:'repone',de:'ventas',a:'bolsa',para:'fijos',monto:p.apartar,nota:'Gastos fijos y salarios de la semana '+n,sem,at};if(p.solos>0)m.solos=p.solos;data.plata.push(m);}
   IDS.forEach(id=>{const v=p.devolver[id];if(v>0)data.plata.push({id:uid(),f,t:'devuelve',de:'bolsa',a:id,monto:v,nota:'Lo que pagó de su bolsillo',sem,at});});
   p.ajustes.forEach(a=>{if(a.monto>0)data.plata.push({id:uid(),f,t:'paso',de:a.de,a:a.para,monto:a.monto,como:'ganancia',nota:'Con su parte de la ganancia de la semana '+n,sem,at});});
   c.repartidas=c.repartidas||{};
-  c.repartidas[L]={at,ganancia:ent(p.ganancia),reponer:p.reponer,apartar:p.apartar,antes:p.antes,final:p.final,ahorro:p.ahorro,ahorroPartes:p.ahorroPartes};
+  c.repartidas[L]={at,ganancia:ent(p.ganancia),reponer:p.reponer,apartar:p.apartar,solos:p.solos||0,antes:p.antes,final:p.final,ahorro:p.ahorro,ahorroPartes:p.ahorroPartes};
   save();
   return p;
 }
