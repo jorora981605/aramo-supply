@@ -354,12 +354,10 @@ async function posPublicarResumen(fecha){
   try{localStorage.setItem(POS_CIERRE_KEY+SUC,JSON.stringify(resumen));}catch(e){}
   if(!supa||!CLAVE)return resumen;
   try{await rpc('pos_publicar_cierre',{p_suc:SUC,p_clave:CLAVE,p_fecha:fecha,p_resumen:resumen});}
-  catch(e){
-    // Algunas instalaciones todavía no tienen la tabla/RPC histórico. El Control lee
-    // `aramo_pos_dia`, así que se publica ahí como respaldo y no se pierde la venta.
-    try{const r=await fetch(SUPA_URL+'/rest/v1/aramo_pos_dia?on_conflict=tienda,fecha',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{tienda:SUC,fecha,datos:resumen,updated_at:new Date().toISOString()}])});if(!r.ok)throw new Error('nube '+r.status);}
-    catch(e2){if(!faltaNube(e))console.warn('[pos] no se publicó el resumen diario',e2);}
-  }
+  catch(e){if(!faltaNube(e))console.warn('[pos] no se publicó el resumen diario',e);}
+  // (2026-11-30) Este resumen NUNCA se escribe en `aramo_pos_dia`: esa fila es solo de pos-dia.js (PosDia.enviar), con la
+  // forma que lee el Control. Escribir aquí esta otra forma (ventas en lista) pisaba la fila segundos después de cada venta
+  // y el Control dejaba de ver lo vendido.
   return resumen;
 }
 async function guardarLocal(){
