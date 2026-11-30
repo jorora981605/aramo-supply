@@ -25,8 +25,12 @@ const hora=s=>{try{const d=new Date(/T/.test(String(s))?s:String(s).replace(' ',
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
 const raizDe=t=>t.length>3?t.replace(/(es|s)$/,''):t;
 const SUCS={moravia:'Moravia',angeles:'Los Ángeles'};
-const UNI={kg:{c:'kg',l:'el kilo',por:'por kilo',dec:true},litro:{c:'L',l:'el litro',por:'por litro',dec:true},unidad:{c:'unid.',l:'c/u',por:'cada uno',dec:false}};
-const uni=u=>UNI[u]||{c:u||'unid.',l:'c/u',por:'cada uno',dec:false};
+const UNI={kg:{c:'kg',l:'el kilo',por:'por kilo',dec:true,n:'Kilos'},litro:{c:'L',l:'el litro',por:'por litro',dec:true,n:'Litros'},
+  unidad:{c:'unid.',l:'c/u',por:'cada uno',dec:false,n:'Unidades'},caja:{c:'caja',l:'la caja',por:'por caja',dec:false,n:'Cajas'}};
+const uni=u=>UNI[u]||{c:u||'unid.',l:'c/u',por:'cada uno',dec:false,n:u||'Unidades'};
+// cómo se vende, con un toque (2026-11-30): unidades, kilos o cajas (y litros si el producto es así)
+const UNIS=['unidad','kg','caja'];
+const uniPal=(u,q)=>u==='caja'?(q===1?'caja':'cajas'):u==='unidad'?(q===1?'unidad':'unidades'):uni(u).c;
 const METODOS={efectivo:{n:'Efectivo',i:'efectivo'},sinpe:{n:'SINPE',i:'sinpe'},tarjeta:{n:'Tarjeta',i:'tarjeta'},fiado:{n:'Fiado',i:'libro'},mixto:{n:'En dos partes',i:'efectivo'}};
 // teléfono de Costa Rica: 8 números (con o sin 506)
 const telLimpio=t=>{const d=String(t||'').replace(/\D/g,'').replace(/^506(?=\d{8}$)/,'');return d.length===8?d:'';};
@@ -112,8 +116,8 @@ function recuperar(){
   if(!S.tk.length)cuentaNueva();
   if(!S.tk.some(t=>t.id===S.act))S.act=S.tk[0].id;
 }
-const lineaTxt=i=>uni(i.u).dec?`${num(i.q)} ${uni(i.u).c} × ${col(i.pc)}`:`${num(i.q)} × ${col(i.pc)}`;
-const cantTxt=(q,u)=>uni(u).dec?`${num(q)} ${uni(u).c}`:`${num(q)} ×`;
+const lineaTxt=i=>uni(i.u).dec?`${num(i.q)} ${uni(i.u).c} × ${col(i.pc)}`:i.u==='caja'?`${num(i.q)} ${uniPal('caja',+i.q)} × ${col(i.pc)}`:`${num(i.q)} × ${col(i.pc)}`;
+const cantTxt=(q,u)=>uni(u).dec?`${num(q)} ${uni(u).c}`:u==='caja'?`${num(q)} ${uniPal('caja',+q)}`:`${num(q)} ×`;
 
 // ── Buscar ──
 function lev(a,b,max){
@@ -205,6 +209,12 @@ function pedirTexto(o){
   const i=hojaEl.querySelector('#cbTxt');i.focus();i.select();i.addEventListener('keydown',e=>{if(e.key==='Enter')cerrarHoja(i.value.trim());});
   return p;
 }
+// Botones grandes, uno al lado del otro (cómo se vende, de qué departamento): un toque y listo
+function elegirBotones(o){
+  return abrirHoja(`<h2 class="cb-hoja-t">${esc(o.titulo)}</h2>${o.texto?`<p class="cb-hoja-s">${esc(o.texto)}</p>`:''}
+    <div class="cb-botones c${o.opciones.length}">${o.opciones.map((x,i)=>`<button type="button" class="cb-boton" data-h="op" data-i="${i}" data-v="${esc(x.v)}">${x.e?`<i aria-hidden="true">${x.e}</i>`:''}<span>${esc(x.n)}</span></button>`).join('')}</div>`,
+    {click(a,el){if(a==='op')cerrarHoja(o.opciones[+el.dataset.i].v);}});
+}
 function preguntar(o){
   return abrirHoja(`<h2 class="cb-hoja-t">${esc(o.titulo)}</h2>${o.texto?`<p class="cb-hoja-s">${esc(o.texto)}</p>`:''}
     <div class="cb-hoja-bot">${o.opciones.map((x,i)=>`<button type="button" class="${i===0&&!o.lista?'cb-principal':'cb-segundo'}${x.mal?' cb-mal':''}" data-h="op" data-i="${i}"><span>${esc(x.n)}</span></button>`).join('')}</div>`,
@@ -273,8 +283,9 @@ function pintarCuentas(){
 }
 function hoyHtml(grande){
   const h=S.hoy||{n:0,total:0};
-  if(grande)return `<button type="button" class="cb-hero cb-hero--b" data-a="ventas"><span class="cb-hero-quien quieto">Hoy en ${esc(SUCS[S.suc]||'')}</span><span class="cb-hero-n">${col(h.total)}</span>
-    <span class="cb-hero-s">${h.n?`${h.n} ${h.n===1?'venta':'ventas'}${h.desc?` · descuentos ${col(h.desc)}`:''} · ver todas`:'Todavía no hay ventas hoy'}</span><span class="cb-hero-ir">${ic('siguiente',20)}</span></button>`;
+  // (2026-11-30) pequeñito: lo que más se usa es «Pedidos» y «¿Qué producto?»
+  if(grande)return h.n?`<button type="button" class="cb-hoy cb-hoy--dia" data-a="ventas">${ic('grafico',18)}<span>Hoy en ${esc(SUCS[S.suc]||'')}: <b>${h.n}</b> ${h.n===1?'venta':'ventas'} · <b>${col(h.total)}</b></span>${ic('siguiente',16)}</button>`
+    :`<p class="cb-hoy-0">Todavía no hay ventas hoy</p>`;
   return h.n?`<button type="button" class="cb-hoy" data-a="ventas">${ic('grafico',18)}<span>Hoy van <b>${h.n}</b> ${h.n===1?'venta':'ventas'} · <b>${col(h.total)}</b></span>${ic('siguiente',16)}</button>`:'';
 }
 function pintarRes(){
@@ -289,7 +300,7 @@ function pintarRes(){
   }
   const t=tk(),T=totalDe(t);
   if(!T.n){
-    el.innerHTML=(t.pedido||t.n?cabeceraCuenta(t,T):'')+hoyHtml(true)+`<p class="cb-guia">Tocá <b>¿Qué producto?</b>, escribí el nombre y poné la cantidad. Todo queda guardado solo en el ARAMO POS.</p>`;
+    el.innerHTML=(t.pedido||t.n?cabeceraCuenta(t,T):'')+hoyHtml(true);
     return;
   }
   const rec=S.recien;S.recien=null;
@@ -496,24 +507,43 @@ async function cerrarPedido(t,v,d){
 
 // 2 · ¿Cuánto? (solo el número, grande)
 function abrirCant(p,it){
-  const pr=it?null:precioDe(p),dec=uni(p.unidad).dec;
-  S.cant={p,it:it||null,raw:it?String(it.q).replace('.',','):(dec?'':'1'),fresco:!!it||!dec,modo:'peso',g:null,
+  const pr=it?null:precioDe(p),u0=it&&it.u||p.unidad||'unidad',dec=uni(u0).dec;
+  const c=S.cant={p,it:it||null,u:u0,raw:it?String(it.q).replace('.',','):(dec?'':'1'),fresco:!!it||!dec,modo:'peso',g:null,
     pu:it?it.pu:+p.precio||0,pf:it?it.pf:pr.pf,pc:it?it.pc:pr.pf,promo_id:it?it.promo_id:pr.id,promo_txt:it?it.promo_txt:pr.txt};
+  // el precio de cada unidad: el del producto es el de su unidad; los de las otras se ponen una vez y quedan recordados
+  c.precios={[u0]:precioDeC(c)};
+  if(u0!==p.unidad&&p.unidad){const q=precioDe(p);if(q.pf>0)c.precios[p.unidad]={pu:+p.precio||0,pf:q.pf,pc:q.pf,promo_id:q.id,promo_txt:q.txt};}
   ir('cantidad');
-  if(!(S.cant.pc>0))cambiarPrecio(true);
+  // (2026-11-30) sin precio ya no se pregunta de primero: se escoge la unidad, la cantidad, y al tocar «Listo» se pone el precio
+}
+const precioDeC=c=>({pu:c.pu,pf:c.pf,pc:c.pc,promo_id:c.promo_id,promo_txt:c.promo_txt});
+// precios de un producto en otra unidad (la caja de aguacate…), recordados en este aparato
+const LS_OTRAS=()=>'aramo_cobrar_otras_u_'+(S.suc||'');
+const claveOtra=(p,u)=>(p.id?'p'+p.id:'g:'+(p._n||norm(p.nombre)))+'|'+u;
+function precioOtra(p,u){try{return +((LS.get(LS_OTRAS(),{})||{})[claveOtra(p,u)]||0);}catch{return 0;}}
+function recordarOtra(p,u,n){try{const m=LS.get(LS_OTRAS(),{})||{};m[claveOtra(p,u)]=n;LS.set(LS_OTRAS(),m);}catch{}}
+function cambiarUnidad(k){
+  const c=S.cant;if(!c||!k||k===c.u)return;
+  c.precios[c.u]=precioDeC(c);
+  let pr=c.precios[k];
+  if(!pr){const m=precioOtra(c.p,k);if(m>0)pr={pu:m,pf:m,pc:m,promo_id:null,promo_txt:''};}
+  Object.assign(c,pr||{pu:0,pf:0,pc:0,promo_id:null,promo_txt:''});
+  const dec=uni(k).dec;c.u=k;c.modo='peso';c.g=null;c.raw=dec?'':'1';c.fresco=!dec;c.manual=false;c.desdeBascula=false;
+  vib(10);pintarCant();pintarBascula();aplicarBascula();
 }
 function calc(c){
-  const n=parseFloat(String(c.raw||'').replace(',','.'))||0,u=c.p.unidad;
-  if(c.modo==='plata'){const sub=Math.round(n),q=c.pc>0?Math.round(sub/c.pc*10000)/10000:0;return{n,q,sub,g:false,ok:q>0&&sub>0};}
+  const n=parseFloat(String(c.raw||'').replace(',','.'))||0,u=c.u||c.p.unidad;
+  if(c.modo==='plata'){const sub=Math.round(n),q=c.pc>0?Math.round(sub/c.pc*10000)/10000:0;return{n,q,sub,g:false,ok:q>0&&sub>0,okQ:q>0&&sub>0};}
   const g=u==='kg'&&(c.g===true||(c.g===null&&!String(c.raw).includes(',')&&n>=50));
-  const q=Math.round((g?n/1000:n)*1000)/1000;
-  return{n,q,sub:Math.round(c.pc*q),g,ok:q>0&&q<=9999&&c.pc>0};
+  const q=Math.round((g?n/1000:n)*1000)/1000,okQ=q>0&&q<=9999;
+  return{n,q,sub:Math.round(c.pc*q),g,ok:okQ&&c.pc>0,okQ};
 }
 V.cantidad=()=>{
   const c=S.cant,p=c.p;
   return barra({izq:bVolver('Volver'),der:c.it?`<button type="button" class="cb-pastilla cb-mal" data-a="quitar">${ic('borrar',18)}<span>Quitar</span></button>`:''})+
   `<div class="cb-cant">
     <div class="cb-cant-p">${plato(p,'gr')}<div class="cb-cant-pt"><h1 class="cb-cant-n">${esc(p.nombre)}</h1><button type="button" class="cb-precio" data-a="precio" id="cbPrecio"></button></div></div>
+    <div class="cb-unis" id="cbUnis" role="group" aria-label="Cómo se vende"></div>
     <div class="cb-visor" id="cbVisor"></div>
     <div id="cbBascula"></div>
     <div class="cb-modos" id="cbModos"></div>
@@ -523,24 +553,29 @@ V.cantidad=()=>{
 };
 DESPUES.cantidad=()=>{pintarCant();pintarBascula();aplicarBascula();};
 function pintarCant(){
-  const c=S.cant;if(!c)return;const p=c.p,u=uni(p.unidad),r=calc(c),v=D.getElementById('cbVisor');if(!v)return;
+  const c=S.cant;if(!c)return;const p=c.p,u=uni(c.u),r=calc(c),v=D.getElementById('cbVisor');if(!v)return;
   const pre=D.getElementById('cbPrecio');
-  if(pre)pre.innerHTML=c.pc>0?`${col(c.pc)} <i>${u.l}</i>${c.promo_txt?` <em>${esc(c.promo_txt)}</em>`:''}${ic('editar',14)}`:`Poner el precio ${ic('editar',14)}`;
+  if(pre){pre.innerHTML=c.pc>0?`${col(c.pc)} <i>${u.l}</i>${c.promo_txt?` <em>${esc(c.promo_txt)}</em>`:''}${ic('editar',14)}`:`Poner el precio ${u.por} ${ic('editar',14)}`;pre.classList.toggle('falta',!(c.pc>0));}
+  const us=D.getElementById('cbUnis');
+  if(us){const l=UNIS.includes(c.u)?UNIS:UNIS.concat(c.u);
+    us.innerHTML=l.map(k=>`<button type="button" class="cb-uni${k===c.u?' on':''}" data-a="unidad" data-k="${k}" aria-pressed="${k===c.u}">${esc(uni(k).n)}</button>`).join('');}
   const vacio=!c.raw,txt=c.raw?(c.modo==='plata'?(+c.raw||0).toLocaleString('es-CR'):c.raw.replace(/^(\d+)/,m=>(+m).toLocaleString('es-CR'))):'0';
-  const uTxt=c.modo==='plata'?'':r.g?'g':p.unidad==='unidad'?(r.n===1?'unidad':'unidades'):u.c;
+  const uTxt=c.modo==='plata'?'':r.g?'g':u.dec?u.c:uniPal(c.u,r.n);
   const abajo=c.modo==='plata'?(r.ok?`${num(r.q)} ${u.c}`:`¿Cuánta plata quiere llevar?`)
-    :r.ok?`<b>${col(r.sub)}</b>${r.g?`<i>${num(r.q)} kg</i>`:''}`:(u.dec?'Poné lo que marca la pesa':'¿Cuántos lleva?');
+    :r.ok?`<b>${col(r.sub)}</b>${r.g?`<i>${num(r.q)} kg</i>`:''}`:r.okQ&&!(c.pc>0)?'Tocá «Listo» y poné el precio'
+    :(u.dec?'Poné lo que marca la pesa':c.u==='caja'?'¿Cuántas cajas lleva?':'¿Cuántos lleva?');
   v.className='cb-visor'+(vacio?' vacio':'')+(c.fresco&&!vacio?' fresco':'')+(c.desdeBascula?' bascula':'');
   v.innerHTML=`<div class="cb-visor-n">${c.modo==='plata'?'<small>₡</small>':''}<span>${esc(txt)}</span>${uTxt?`<small>${uTxt}</small>`:''}</div><div class="cb-visor-s">${abajo}</div>`;
   const m=D.getElementById('cbModos');
   if(m){
-    const ops=p.unidad==='kg'?[['kg','Kilos'],['g','Gramos'],['plata','Por plata']]:u.dec?[['kg',u.c==='L'?'Litros':'Cantidad'],['plata','Por plata']]:[];
-    const on=c.modo==='plata'?'plata':r.g?'g':'kg';
+    // en kilos: gramos o «por plata» (otra vez el mismo botón vuelve a kilos)
+    const ops=c.u==='kg'?[['g','Gramos'],['plata','Por plata']]:u.dec?[['plata','Por plata']]:[];
+    const on=c.modo==='plata'?'plata':r.g?'g':'';
     m.innerHTML=ops.map(([k,n])=>`<button type="button" class="cb-modo${k===on?' on':''}" data-a="modo" data-k="${k}">${n}</button>`).join('');
     m.hidden=!ops.length;
   }
   const com=D.querySelector('#cbTeclas [data-k=","]');if(com)com.disabled=c.modo==='plata';
-  const ok=D.getElementById('cbCantOk');if(ok)ok.disabled=!r.ok;
+  const ok=D.getElementById('cbCantOk');if(ok)ok.disabled=c.modo==='plata'?!r.ok:!r.okQ;
 }
 function teclaCant(k){
   const c=S.cant;if(!c)return;
@@ -557,35 +592,49 @@ function teclaCant(k){
   c.raw=r;pintarCant();
 }
 async function cambiarPrecio(obligado){
-  const c=S.cant;if(!c)return;const p=c.p,u=uni(p.unidad);
-  if(!obligado&&!puede('editar_precios_carrito')){aviso('Solo un administrador puede cambiar el precio');return;}
+  const c=S.cant;if(!c)return false;const p=c.p,u=uni(c.u),propia=c.u===p.unidad;
+  // poner un precio que falta lo puede cualquiera; cambiar uno que ya está, solo quien tiene permiso
+  if(!obligado&&c.pc>0&&!puede('editar_precios_carrito')){aviso('Solo un administrador puede cambiar el precio');return false;}
   const n=await pedirMonto({titulo:c.pc>0?'¿A cómo está hoy?':`¿A cómo está ${p.nombre}?`,sub:`Colones ${u.por}`,inicial:c.pc>0?c.pc:0,ok:'Listo'});
-  if(!S.cant||S.cant!==c)return;
-  if(!n){if(!(c.pc>0))volver();return;}
-  let fijo=!(p.precio>0)&&!!p.id;
-  if(!fijo&&p.id&&n!==p.precio)fijo=await preguntar({titulo:`${p.nombre} a ${col(n)} ${u.l}`,texto:'¿Queda así de ahora en adelante o es solo para esta venta?',opciones:[{n:'Solo esta venta',v:false},{n:'Dejar este precio',v:true}]});
-  if(!S.cant||S.cant!==c)return;
+  if(!S.cant||S.cant!==c)return false;
+  if(!n)return false;
+  let fijo=false;
+  if(propia){
+    fijo=!(p.precio>0)&&!!p.id;
+    if(!fijo&&p.id&&n!==p.precio)fijo=await preguntar({titulo:`${p.nombre} a ${col(n)} ${u.l}`,texto:'¿Queda así de ahora en adelante o es solo para esta venta?',opciones:[{n:'Solo esta venta',v:false},{n:'Dejar este precio',v:true}]});
+  }else if(p.id&&!(+p.precio>0)){
+    // el producto no tenía precio en ninguna unidad: puede quedar vendiéndose así de una vez
+    fijo=await preguntar({titulo:`${p.nombre} a ${col(n)} ${u.l}`,texto:`¿Se vende por ${u.n.toLowerCase()} de ahora en adelante?`,opciones:[{n:`Sí, por ${u.n.toLowerCase()}`,v:'u'},{n:'Solo esta venta',v:false}]});
+  }
+  if(!S.cant||S.cant!==c)return false;
   if(fijo){
-    try{await guardarPrecio(p,n);c.pu=n;c.promo_id=null;c.promo_txt='';aviso(`${p.nombre}: precio guardado en el POS`);}
+    try{await guardarPrecio(p,n,fijo==='u'?c.u:null);c.pu=n;c.promo_id=null;c.promo_txt='';aviso(`${p.nombre}: precio guardado en el POS`);}
     catch(e){if(!errorCaja(e))aviso('No se pudo guardar el precio');}
   }
+  if(!propia&&fijo!=='u'){recordarOtra(p,c.u,n);c.pu=n;c.promo_id=null;c.promo_txt='';}
   c.pc=c.pf=n;if(n>c.pu)c.pu=n;
+  c.precios[c.u]=precioDeC(c);
   pintarCant();
+  return true;
 }
-async function guardarPrecio(p,n){
+async function guardarPrecio(p,n,u){
   const f=await window.db.productos.obtener(p.id);if(!f)throw new Error('producto');
-  await window.db.productos.actualizar(p.id,{codigo:f.codigo,nombre:f.nombre,descripcion:f.descripcion,precio:n,costo:f.costo,stock:f.stock,stock_minimo:f.stock_minimo,unidad:f.unidad,tasa_impuesto:f.tasa_impuesto,categoria_id:f.categoria_id,codigo_cabys:f.codigo_cabys,emoji:f.emoji});
-  p.precio=n;window.POSWEB.subir();
+  await window.db.productos.actualizar(p.id,{codigo:f.codigo,nombre:f.nombre,descripcion:f.descripcion,precio:n,costo:f.costo,stock:f.stock,stock_minimo:f.stock_minimo,unidad:u||f.unidad,tasa_impuesto:f.tasa_impuesto,categoria_id:f.categoria_id,codigo_cabys:f.codigo_cabys,emoji:f.emoji});
+  p.precio=n;if(u)p.unidad=u;window.POSWEB.subir();
 }
-function listoCant(){
-  const c=S.cant;if(!c)return;const r=calc(c);if(!r.ok)return vib(30);
+async function listoCant(){
+  const c=S.cant;if(!c)return;let r=calc(c);
+  // sin precio: se pone ahora (después de la unidad y la cantidad)
+  if(!(c.pc>0)&&c.modo!=='plata'&&r.okQ){const puesto=await cambiarPrecio(true);if(!puesto||S.cant!==c)return;r=calc(c);}
+  if(!r.ok)return vib(30);
   const t=tk(),p=c.p;let it=c.it;
-  if(it)Object.assign(it,{q:r.q,sub:r.sub,pc:c.pc,pf:c.pf,pu:c.pu});
+  if(it)Object.assign(it,{q:r.q,sub:r.sub,pc:c.pc,pf:c.pf,pu:c.pu,u:c.u,promo_id:c.promo_id,promo_txt:c.promo_txt});
   else{
-    const igual=!uni(p.unidad).dec&&p.id?t.items.find(i=>i.pid===p.id&&i.pc===c.pc&&!i.gen):null;
+    const igual=!uni(c.u).dec&&p.id?t.items.find(i=>i.pid===p.id&&i.pc===c.pc&&(i.u||p.unidad)===c.u&&!i.gen):null;
     if(igual){igual.q=Math.round((igual.q+r.q)*1000)/1000;igual.sub=Math.round(igual.pc*igual.q);it=igual;t.items=t.items.filter(x=>x!==it).concat(it);}
     else{
-      it={id:idNuevo(),pid:p.id||null,n:p.nombre,e:p._e,f:p._f,col:p._col,u:p.unidad,ti:+p.tasa_impuesto||0,pu:c.pu,pf:c.pf,pc:c.pc,q:r.q,sub:r.sub,promo_id:c.promo_id,promo_txt:c.promo_txt,gen:p.gen?1:0,cabys:p.codigo_cabys||''};
+      it={id:idNuevo(),pid:p.id||null,n:p.nombre,e:p._e,f:p._f,col:p._col,u:c.u,ti:+p.tasa_impuesto||0,pu:c.pu,pf:c.pf,pc:c.pc,q:r.q,sub:r.sub,promo_id:c.promo_id,promo_txt:c.promo_txt,gen:p.gen?1:0,cabys:p.codigo_cabys||''};
+      if(p.gen&&p.dep)it.dep=p.dep;   // producto suelto: el departamento que se escogió
       t.items.push(it);
     }
   }
@@ -600,16 +649,19 @@ async function productoSuelto(){
   const n0=S.q.trim();
   const n=await pedirTexto({titulo:'Producto suelto',sub:'Algo que no está en la lista. ¿Cómo se llama?',valor:n0,pista:'Ej. Bolsa de hielo',ok:'Seguir'});
   if(!n)return;
-  const porKilo=await preguntar({titulo:`¿Cómo se vende ${n}?`,opciones:[{n:'Por unidad',v:false},{n:'Por kilo',v:true}]});
-  if(porKilo===undefined)return;
-  const pr=await pedirMonto({titulo:`¿A cómo está ${n}?`,sub:porKilo?'Colones por kilo':'Colones cada uno',ok:'Seguir'});
+  const u=await elegirBotones({titulo:`¿Cómo se vende ${n}?`,opciones:[{n:'Unidades',v:'unidad',e:'🔢'},{n:'Kilos',v:'kg',e:'⚖️'},{n:'Cajas',v:'caja',e:'📦'}]});
+  if(!u)return;
+  // de qué departamento es: así sale en «¿Cómo se vendió?» del Control (Verdurería o Bodega)
+  const dep=await elegirBotones({titulo:`¿De qué departamento es ${n}?`,opciones:[{n:'Verdurería',v:'verduleria',e:'🥬'},{n:'Bodega',v:'bodega',e:'🥫'}]});
+  if(!dep)return;
+  const pr=await pedirMonto({titulo:`¿A cómo está ${n}?`,sub:'Colones '+uni(u).por,ok:'Seguir'});
   if(!pr)return;
-  abrirCant(preparar({id:null,nombre:n,precio:pr,unidad:porKilo?'kg':'unidad',tasa_impuesto:0,gen:1,categoria_color:'#9E9E9E'}),null);
+  abrirCant(preparar({id:null,nombre:n,precio:pr,unidad:u,tasa_impuesto:0,gen:1,dep,categoria_color:'#9E9E9E'}),null);
 }
 
 // La báscula: el peso entra solo al visor cuando se queda quieta (si nadie escribió a mano)
 const BA=window.Bascula||null;
-const usaBascula=()=>!!(BA&&BA.soportada()&&S.cant&&S.cant.p.unidad==='kg'&&S.cant.modo!=='plata');
+const usaBascula=()=>!!(BA&&BA.soportada()&&S.cant&&S.cant.u==='kg'&&S.cant.modo!=='plata');
 function pintarBascula(){
   const el=D.getElementById('cbBascula');if(!el)return;
   if(!usaBascula()){el.innerHTML='';return;}
@@ -824,7 +876,7 @@ async function pagar(){
   const notas=[t.pedido?`Pedido web ${t.pedido.ref} · ${SUCS[S.suc]||''}`:'',t.tel?'Tel '+telTxt(t.tel):''].filter(Boolean).join(' · ');
   const datos={subtotal:T.bruto,descuento_total:Math.max(0,T.bruto-T.total),impuesto:0,total:T.total,...d,desc_global_pct:T.pct,desc_global_monto:T.rebajo,cliente_nombre:t.n||'',cliente_tel:t.tel||'',notas,
     items:t.items.map(i=>({producto_id:i.pid||null,nombre:i.n,precio_unitario:i.pu,cantidad:i.q,unidad:i.u,tasa_impuesto:i.ti||0,descuento:Math.max(0,Math.round(i.pu*i.q)-i.sub),subtotal:i.sub,
-      promocion_id:i.promo_id||null,promocion_descripcion:i.promo_txt||'',desc_manual_pct:0,cabys_codigo:i.cabys||'',producto_generico:i.gen?1:0}))};
+      promocion_id:i.promo_id||null,promocion_descripcion:i.promo_txt||'',desc_manual_pct:0,cabys_codigo:i.cabys||'',producto_generico:i.gen?1:0,departamento:i.dep||''}))};
   S.pagando=true;const b=D.getElementById('cbPagar');if(b)b.disabled=true;
   try{
     let antes=0;if(d.metodo_pago==='fiado'){try{antes=+(await window.db.fiados.debe(t.n,t.tel))||0;}catch{}}
@@ -1215,9 +1267,15 @@ const ACC={
   async 'cta-nueva'(){cuentaNueva();guardar();repintarVenta();await ponerCliente({nueva:true});repintarVenta();const i=D.getElementById('cbQ');if(i)i.focus();},
   'cant-ok':listoCant,
   precio(){cambiarPrecio(false);},
-  modo(b){const c=S.cant,k=b.dataset.k;if(!c)return;if(k==='plata'){if(c.modo!=='plata'){c.modo='plata';c.raw='';c.fresco=false;}}else{if(c.modo==='plata'){c.modo='peso';c.raw='';}c.g=k==='g';}pintarCant();},
+  async modo(b){const c=S.cant,k=b.dataset.k;if(!c)return;
+    if(k==='plata'){
+      if(c.modo==='plata'){c.modo='peso';c.raw='';}   // otra vez: vuelve a kilos
+      else{if(!(c.pc>0)){const ok=await cambiarPrecio(true);if(!ok||S.cant!==c)return;}c.modo='plata';c.raw='';c.fresco=false;}
+    }else{const era=c.modo!=='plata'&&calc(c).g;if(c.modo==='plata'){c.modo='peso';c.raw='';}c.g=!era;}
+    pintarCant();},
+  unidad(b){cambiarUnidad(b.dataset.k);},
   quitar(){const c=S.cant;if(!c||!c.it)return;const t=tk(),it=c.it;t.items=t.items.filter(x=>x!==it);guardar();S.cant=null;volver();aviso(it.n+' quitado de la cuenta');},
-  item(b){const it=tk().items.find(i=>i.id===b.dataset.id);if(!it)return;const p=S.porId.get(it.pid)||preparar({id:null,nombre:it.n,precio:it.pu,unidad:it.u,gen:it.gen,categoria_color:it.col,emoji:it.e});abrirCant(p,it);},
+  item(b){const it=tk().items.find(i=>i.id===b.dataset.id);if(!it)return;const p=S.porId.get(it.pid)||preparar({id:null,nombre:it.n,precio:it.pu,unidad:it.u,gen:it.gen,dep:it.dep||'',categoria_color:it.col,emoji:it.e});abrirCant(p,it);},
   async vaciar(){const t=tk();const si=await preguntar({titulo:`¿Vaciar la cuenta de ${nombreTk(t)}?`,texto:t.pedido?(estadoPedido(t)?'Se quita de este teléfono.':'Se quita de aquí y el pedido vuelve al Mostrador, sin cobrar.'):'Se quitan todos los productos de esta cuenta.',opciones:[{n:t.pedido?'Sí, quitarla':'Sí, vaciar',v:true,mal:true},{n:'No',v:false}]});if(!si)return;
     if(t.pedido&&!estadoPedido(t))soltarPedido(t,'Se quitó del ARAMO POS celular: volvió a Pedidos');
     S.tk=S.tk.filter(x=>x!==t);if(!S.tk.length)cuentaNueva();S.act=S.tk[0].id;guardar();pila.length=1;pintar();},
@@ -1310,6 +1368,8 @@ async function refrescar(){
     if(vista()==='venta'&&hojaEl.hidden&&!S.q)repintarVenta();}catch{}
 }
 
+// pos-precios.js pone un precio que llegó de Inventario o del cierre: la lista de aquí se vuelve a leer
+window.posRecargarProductos=()=>{cargarProductos().then(()=>{if(vista()==='venta'&&hojaEl.hidden&&!S.q)repintarVenta();}).catch(()=>{});};
 // La copia del POS se puso al día por detrás (otro aparato cobró, o se hizo algo de la fila): se vuelve a leer
 let tNueva=0;
 window.addEventListener('pos-base-nueva',()=>{clearTimeout(tNueva);tNueva=setTimeout(alDia,200);});

@@ -391,6 +391,9 @@ async function initDB() {
   // Migración — el costo del producto en el momento de la venta (Control total: cuánto costó lo que se vendió, aunque el costo cambie después)
   try { db.run('ALTER TABLE venta_items ADD COLUMN costo_unitario REAL DEFAULT NULL'); } catch(e) {}
 
+  // Migración (2026-11-30) — el departamento de un producto suelto (Verdurería o Bodega), escogido al cobrarlo en el POS celular
+  try { db.run("ALTER TABLE venta_items ADD COLUMN departamento TEXT DEFAULT ''"); } catch(e) {}
+
   // Admin por defecto si no existe ningún administrador
   const adminCnt = prepare(`SELECT COUNT(*) AS n FROM cajeros WHERE rol = 'administrador'`).get();
   if (!adminCnt || adminCnt.n === 0) {
@@ -893,6 +896,13 @@ function prepararVenta(data) {
 
 // El costo que tiene el producto AHORA: queda guardado en la línea de la venta, así el costo de lo vendido no cambia
 // si el costo sube o baja después. Sin producto o sin costo puesto: NULL (el resumen del día lo marca «falta el costo»).
+// ¿La línea se vende en la misma unidad que el producto? (la caja de aguacate de un aguacate que se vende por unidad: no)
+const _unidadPar = u => { const x = String(u || '').trim().toLowerCase(); return x === 'kilo' || x === 'kilos' ? 'kg' : x === 'unidades' || x === 'unid.' || x === 'u' ? 'unidad' : x === 'cajas' ? 'caja' : x; };
+function mismaUnidad(item) {
+  if (!item.producto_id || !item.unidad) return true;
+  const p = prepare('SELECT unidad FROM productos WHERE id = ?').get([item.producto_id]);
+  return !p || !p.unidad || _unidadPar(p.unidad) === _unidadPar(item.unidad);
+}
 function costoDelMomento(productoId) {
   if (!productoId) return null;
   const p = prepare('SELECT costo FROM productos WHERE id = ?').get([productoId]);
@@ -937,8 +947,8 @@ ipcMain.handle('ventas:crear', (_, data) => {
         INSERT INTO venta_items
           (venta_id,producto_id,nombre,precio_unitario,cantidad,unidad,tasa_impuesto,
            descuento,subtotal,promocion_id,promocion_descripcion,desc_manual_pct,
-           cabys_codigo,producto_generico,costo_unitario)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           cabys_codigo,producto_generico,costo_unitario,departamento)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       `).run([
         ventaId, item.producto_id || null, item.nombre, item.precio_unitario,
         item.cantidad, item.unidad, item.tasa_impuesto||0,
@@ -947,10 +957,11 @@ ipcMain.handle('ventas:crear', (_, data) => {
         item.desc_manual_pct||0,
         item.cabys_codigo||'',
         item.producto_generico ? 1 : 0,
-        costoDelMomento(item.producto_id),
+        mismaUnidad(item) ? costoDelMomento(item.producto_id) : null,   // en otra unidad el costo no se sabe: queda «falta el costo»
+        item.departamento === 'bodega' || item.departamento === 'verduleria' ? item.departamento : '',
       ]);
-      // Solo descontar stock si es producto del inventario
-      if (item.producto_id) {
+      // Solo descontar stock si es producto del inventario (y en su misma unidad: 2 cajas no son 2 unidades)
+      if (item.producto_id && mismaUnidad(item)) {
         const stockAnterior = prepare('SELECT stock FROM productos WHERE id = ?').get([item.producto_id])?.stock || 0;
         prepare('UPDATE productos SET stock = stock - ? WHERE id = ?').run([item.cantidad, item.producto_id]);
         registrarMovimiento({

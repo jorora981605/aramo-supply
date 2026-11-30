@@ -438,3 +438,20 @@ html[data-theme="dark"] .cb-body{
   .cb *,.cb-hoja *,.cb-aviso{animation:none!important;transition:none!important}
   .cb-ok path{stroke-dashoffset:0}
 }
+
+/* 2026-11-30 · cómo se vende (Unidades / Kilos / Cajas), botones grandes, lo vendido hoy pequeñito */
+.cb-unis{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.cb-uni{min-height:50px;padding:0 6px;border-radius:14px;background:var(--ar-sup);box-shadow:var(--ar-s1);border:2px solid transparent;font:800 16px/1 var(--ar-f-ui);color:var(--ar-tinta-2);text-align:center}
+.cb-uni.on{background:var(--cb-v-s);border-color:var(--cb-v-b);color:var(--cb-v)}
+.cb-precio.falta{background:var(--cb-o-s);color:var(--cb-o);box-shadow:0 0 0 2px var(--cb-o-b)}
+.cb-botones{display:grid;gap:10px;margin-top:4px}
+.cb-botones.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cb-botones.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cb-boton{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:112px;padding:10px 6px;border-radius:20px;background:var(--ar-sup);box-shadow:var(--ar-s1);border:2px solid var(--ar-linea,rgba(0,0,0,.08));font:800 17px/1.1 var(--ar-f-ui);color:var(--ar-tinta);text-align:center}
+.cb-boton i{font-style:normal;font-size:36px;line-height:1}
+.cb-boton:active{background:var(--cb-v-s);border-color:var(--cb-v-b)}
+.cb-hoy--dia{min-height:46px;margin-top:14px;font-size:14px}
+.cb-hoy-0{margin:14px 6px 0;text-align:center;font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
+/* las notas de precios de la compu no tapan el botón de cobrar en el teléfono */
+.cb-body .pw-notas{display:none!important}
+@media (max-height:700px){.cb-uni{min-height:42px;font-size:15px}.cb-boton{min-height:92px}}

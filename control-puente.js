@@ -197,25 +197,32 @@ function resumen(tienda){
   let nv=0;try{nv=(window.AramoNube?.lista()||[]).filter(o=>o.cobro&&!o.cobro.porPOS&&!o.prueba&&o.sucursal===tienda&&Date.parse(o.cobro.fecha)>hace&&!yaEnPOS(o,diaDe(o.cobro.fecha),tienda)).length;}catch(e){}
   return{cierres:nc,cobros:nv,sinTabla:P.sinTabla,cargado:P.cargado};
 }
-async function cargarNube(){
+// (2026-11-30) una sola carga a la vez; solo se avisa (y se redibuja el Control) si de verdad llegó algo nuevo
+let _cargando=null;
+function cargarNube(){if(_cargando)return _cargando;_cargando=_cargarNube().finally(()=>{_cargando=null;});return _cargando;}
+async function _cargarNube(){
+  let cambio=!P.cargado;const antes=[P.sinTabla,P.sinPos,P.reinicio].join('|');
   try{
     const desde=diaDe(Date.now()-70*864e5);
     const r=await fetch(`${SUPA_URL}/rest/v1/aramo_cierres_compras?select=id,datos&fecha=gte.${desde}&order=fecha.desc&limit=400`,{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}});
-    if(r.ok){const filas=await r.json();P.nube=(filas||[]).map(f=>f.datos).filter(Boolean);P.sinTabla=false;}
+    if(r.ok){const tx=await r.text();if(tx!==P._txN){P._txN=tx;cambio=true;const filas=JSON.parse(tx);P.nube=(filas||[]).map(f=>f.datos).filter(Boolean);}P.sinTabla=false;}
     else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinTabla=true;}
   }catch(e){/* sin internet: sigue con lo de este aparato */}
   const H={headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}};
   try{   // el resumen de cada día del POS de esta tienda
     const desde=diaDe(Date.now()-70*864e5);
     const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=fecha,datos&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,H);
-    if(r.ok){const filas=await r.json();P.pos=new Map((filas||[]).filter(f=>f&&f.datos).map(f=>[P.tienda+'|'+f.fecha,f.datos]));P.sinPos=false;}
+    if(r.ok){const tx=await r.text();if(tx!==P._txP){P._txP=tx;cambio=true;const filas=JSON.parse(tx);P.pos=new Map((filas||[]).filter(f=>f&&f.datos).map(f=>[P.tienda+'|'+f.fecha,f.datos]));}P.sinPos=false;}
     else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinPos=true;}
   }catch(e){}
   try{   // la marca de "dejar todo en cero"
     const r=await fetch(`${SUPA_URL}/rest/v1/aramo_reinicio?select=at&id=eq.general`,H);
     if(r.ok){const f=await r.json();P.reinicio=(f&&f[0]&&f[0].at)||null;}
   }catch(e){}
-  P.cargado=true;avisar();
+  if([P.sinTabla,P.sinPos,P.reinicio].join('|')!==antes)cambio=true;
+  P.cargado=true;P.traido=Date.now();
+  if(cambio)avisar();
+  return cambio;
 }
 function pintarAviso(){
   const el=document.getElementById('ctlPuente');if(!el)return;
@@ -229,9 +236,14 @@ function empezar(tienda){
   try{const N=window.AramoNube;if(N){N.on&&N.on(()=>avisar());N.conectar&&N.conectar();}}catch(e){}
   window.addEventListener('storage',e=>{if(e.key==='aramo_cierres'||e.key==='aramo_pos_dia')avisar();});
   window.addEventListener('aramo-puente',pintarAviso);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)cargarNube();});
-  setInterval(cargarNube,5*60e3);
+  // lo del POS llega solo: cada minuto (con la pantalla a la vista), al volver a la ventana o a la pestaña y al volver el internet
+  const ya=()=>{if(!document.hidden&&Date.now()-(P.traido||0)>8000)cargarNube();};
+  document.addEventListener('visibilitychange',ya);
+  window.addEventListener('focus',ya);
+  window.addEventListener('online',()=>cargarNube());
+  window.addEventListener('pageshow',e=>{if(e.persisted)cargarNube();});
+  setInterval(()=>{if(!document.hidden)cargarNube();},60e3);
   cargarNube();pintarAviso();
 }
-window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
+window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,traido:()=>P.traido||0,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
 })();

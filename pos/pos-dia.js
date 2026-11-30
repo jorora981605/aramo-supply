@@ -151,6 +151,8 @@ function sinDevueltos(items,notas){
   return items.filter(i=>!quitar.has(i.iid));
 }
 // El mismo id que usa el catálogo de ARAMO; sin catálogo, 'p'+id del producto; un producto suelto («Envío Uber») no tiene id: 'g:'+nombre
+// el departamento de una línea: el que se escogió al cobrarla (producto suelto); si no, la categoría y el nombre
+const depDe=i=>i&&(i.dep_vi==='bodega'||i.dep_vi==='verduleria')?i.dep_vi:departamento(i&&i.nombre,i&&i.categoria);
 const idProducto=it=>{
   if(it.producto_id){const c=String(it.catalogo_id||'').trim();return c||('p'+it.producto_id);}
   return 'g:'+String(it.nombre||'').trim().toLowerCase();
@@ -164,15 +166,19 @@ function agregar(m,x){
 function detalle(POS,fecha,vs){
   const filas=sql=>POS.prepare(sql).all([fecha]);
   const base=`SELECT vi.id AS iid, vi.venta_id, vi.producto_id, vi.nombre, vi.cantidad, vi.unidad, vi.precio_unitario, vi.subtotal,
-      p.catalogo_id, %COSTO% AS costo_mom %CAT%
+      p.catalogo_id, %COSTO% AS costo_mom %DEP% %CAT%
     FROM venta_items vi JOIN ventas v ON v.id = vi.venta_id LEFT JOIN productos p ON p.id = vi.producto_id %JOIN%
     WHERE substr(v.fecha,1,10) = ? AND v.estado IN ('completada','desecho') ORDER BY vi.venta_id, vi.id`;
   // el costo del momento (venta_items.costo_unitario; en las ventas viejas, el costo que tiene hoy el producto) y la
   // categoría (para el departamento). Si la base es vieja y algo no está, se pide sin eso.
   const conCat=b=>b.replace('%CAT%',', ca.nombre AS categoria').replace('%JOIN%','LEFT JOIN categorias ca ON ca.id = p.categoria_id');
   const sinCat=b=>b.replace('%CAT%','').replace('%JOIN%','');
+  // (2026-11-30) el departamento escogido para un producto suelto (venta_items.departamento); en una base vieja no está
+  const conDep=b=>b.replace('%DEP%',', vi.departamento AS dep_vi'),sinDep=b=>b.replace('%DEP%','');
+  // sin costo guardado en la línea, el costo de hoy del producto; pero no si la línea va en otra unidad (una caja de un producto por unidad)
+  const cu1=base.replace('%COSTO%',"CASE WHEN vi.costo_unitario IS NOT NULL THEN vi.costo_unitario WHEN lower(COALESCE(vi.unidad,'')) <> '' AND lower(COALESCE(p.unidad,'')) <> '' AND lower(vi.unidad) <> lower(p.unidad) THEN NULL ELSE p.costo END");
   let its=null;
-  for(const q of [conCat(base.replace('%COSTO%','COALESCE(vi.costo_unitario, p.costo)')),sinCat(base.replace('%COSTO%','COALESCE(vi.costo_unitario, p.costo)')),sinCat(base.replace('%COSTO%','p.costo'))]){
+  for(const q of [conCat(conDep(cu1)),conCat(sinDep(cu1)),sinCat(sinDep(cu1)),sinCat(sinDep(base.replace('%COSTO%','p.costo')))]){
     try{its=filas(q);break;}catch(e){}
   }
   if(!its)its=[];
@@ -199,7 +205,7 @@ function detalle(POS,fecha,vs){
       todos.forEach(i=>{
         // al costo del momento; si el producto no tiene costo, vale ₡0 y queda marcado (sc) para que se corrija (no se usa el precio de venta)
         const q=+i.cantidad||0,cu=i.costo_mom!=null&&+i.costo_mom>0?+i.costo_mom:0,c=rd(q*cu);
-        const o={n:v.numero,h:horaDe(v.fecha),id:idProducto(i),nom:i.nombre||'',u:i.unidad||'',q:Math.round(q*1000)/1000,cu:Math.round(cu*100)/100,c,cajero:v.cajero||'',dep:departamento(i.nombre,i.categoria),cliente:1};
+        const o={n:v.numero,h:horaDe(v.fecha),id:idProducto(i),nom:i.nombre||'',u:i.unidad||'',q:Math.round(q*1000)/1000,cu:Math.round(cu*100)/100,c,cajero:v.cajero||'',dep:depDe(i),cliente:1};
         if(!(cu>0))o.sc=1;desechosDet.push(o);
         desechosCliente+=c;
       });
@@ -212,7 +218,7 @@ function detalle(POS,fecha,vs){
       const t=repartir(T,L.map(i=>Math.max(0,+i.subtotal||0)));
       let tb=0;
       L.forEach((i,k)=>{
-        const q=+i.cantidad||0,cu=i.costo_mom==null?0:+i.costo_mom,sc=!(cu>0),dep=departamento(i.nombre,i.categoria);
+        const q=+i.cantidad||0,cu=i.costo_mom==null?0:+i.costo_mom,sc=!(cu>0),dep=depDe(i);
         if(dep==='bodega')tb+=t[k];
         agregar(grupos,{id:idProducto(i),n:i.nombre||'',u:i.unidad||'',q,t:t[k],d:Math.max(0,rd((+i.precio_unitario||0)*q)-t[k]),c:sc?0:q*cu,sc,dep});
       });
@@ -222,7 +228,7 @@ function detalle(POS,fecha,vs){
       const c=repartir(T,todos.map(i=>Math.max(0,+i.subtotal||0)));
       // cu = lo que costó cada unidad de lo botado (el costo repartido entre la cantidad), igual que c
       todos.forEach((i,k)=>{const q=Math.round((+i.cantidad||0)*1000)/1000;desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:idProducto(i),nom:i.nombre||'',u:i.unidad||'',q,
-        cu:q>0?Math.round(c[k]/q*100)/100:0,c:c[k],cajero:v.cajero||'',dep:departamento(i.nombre,i.categoria)});});
+        cu:q>0?Math.round(c[k]/q*100)/100:0,c:c[k],cajero:v.cajero||'',dep:depDe(i)});});
     }
   });
   const productos=[...grupos.values()].map(g=>{const o={id:g.id,n:g.n,u:g.u,q:Math.round(g.q*1000)/1000,t:g.t,d:g.d,c:rd(g.c)};if(g.sc)o.sc=1;if(g.dep==='bodega')o.dep='bodega';return o;})

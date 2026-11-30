@@ -48,13 +48,15 @@ window.Ventas={paraRevisar:f=>paraRevisar(f,posDe(f),u.fiadosPendientes().filter
 
 /* ----- piezas ----- */
 function posHTML(f,ps){
+  // (2026-11-30) lo del POS se trae solo cada minuto; este botón lo trae ya (una venta del POS celular sale al momento)
+  const traer=f===u.hoy()&&PU&&PU.cargarNube?`<p class="cv-traer"><button type="button" class="cx-enlace" data-cx="cv-traer">${ic('nube',15)}<span>Traer lo último del POS</span></button><small>${PU.traido&&PU.traido()?'Revisado a las '+hora(PU.traido())+' · ':''}se revisa solo cada minuto</small></p>`:'';
   if(ps){
     const q=cuadraPos(ps);
-    return`<p class="cx-pos cv-pos ${q.calza?'bien':'mal'}">${ic(q.calza?'listo':'alerta',16)}<span>${q.calza?'Llegó solo del POS y cuadra':'El POS no cuadra'} · ${ps.n} tiquete${ps.n===1?'':'s'}</span></p>`;
+    return`<p class="cx-pos cv-pos ${q.calza?'bien':'mal'}">${ic(q.calza?'listo':'alerta',16)}<span>${q.calza?'Llegó solo del POS y cuadra':'El POS no cuadra'} · ${ps.n} tiquete${ps.n===1?'':'s'}</span></p>`+traer;
   }
   if(f>u.hoy())return'';
   const con=PU&&PU.posConectado&&PU.posConectado(TIENDA);
-  return`<p class="cx-pos cv-pos espera">${ic('nube',16)}<span>${con?'Las ventas llegan solas del POS: de este día todavía no ha llegado nada.':'Las ventas llegan solas del POS cuando esté conectado; mientras tanto se anotan aquí.'}</span></p>`;
+  return`<p class="cx-pos cv-pos espera">${ic('nube',16)}<span>${con?'Las ventas llegan solas del POS: de este día todavía no ha llegado nada.':'Las ventas llegan solas del POS cuando esté conectado; mientras tanto se anotan aquí.'}</span></p>`+traer;
 }
 function subMetodo(m,D,ps,soloPos,n){
   if(m.k==='sinpe'&&ps&&ps.sinpePara&&Object.keys(ps.sinpePara).length)return'Le llegaron a: '+Object.entries(ps.sinpePara).map(([k,x])=>`${esc(k)} ${fmt(x)}`).join(' · ');
@@ -148,6 +150,11 @@ u.cuadro({id:'ingresos',orden:20,vista:'ingresos',tono:'ing',icono:'efectivo',no
 u.acciones({
   'cv-m':d=>{const k='cvm:'+d.k;E.abiertos.has(k)?E.abiertos.delete(k):E.abiertos.add(k);u.pintar();},
   'cv-deben':()=>{E.abiertos.has('cv:deben')?E.abiertos.delete('cv:deben'):E.abiertos.add('cv:deben');u.pintar();},
+  'cv-traer':async()=>{
+    const t=document.querySelector('[data-cx="cv-traer"] span');if(t)t.textContent='Trayendo…';
+    let cambio=false;try{cambio=await PU.cargarNube();}catch(e){}
+    if(!cambio)u.pintar();   // si llegó algo nuevo, el Control ya se redibujó solo
+  },
 });
 });
 })();
