@@ -429,8 +429,12 @@ function borrarRenglon(f,r,esRetiro){
 /* ---------- piezas ---------- */
 function barra(){
   const q=quien();
+  const esFinanzas=E.vista==='finanzas';
+  const regreso=esFinanzas
+    ? `<button type="button" class="cx-pastilla cx-volver-control" data-cx="ir" data-v="inicio" aria-label="Volver al Control">${ic('atras',20)}<span>Volver al Control</span></button>`
+    : `<a class="cx-pastilla" href="APP.html" aria-label="Volver al Inicio de ARAMO">${ic('inicio',20)}<span>Inicio</span></a>`;
   return `<header class="cx-barra">
-  <a class="cx-pastilla" href="APP.html" aria-label="Volver al Inicio de ARAMO">${ic('inicio',20)}<span>Inicio</span></a>
+  ${regreso}
   <div class="cx-quien"><b>Control</b><small>${esc(TIENDA_NOMBRE)}</small></div>
   <button type="button" class="cx-pastilla cx-quien-b" data-cx="quien" aria-label="Cambiar de persona">${ic('persona',18)}<span>${esc(q.n||'Entrar')}</span></button>
 </header>`;

@@ -427,6 +427,8 @@ html[data-app="control"] .cx-monto input,html[data-app="control"] .cx-monto inpu
 .cx .cx-quien-b{justify-self:end;max-width:100%;padding:0 12px 0 10px;background:var(--ar-tinta);color:#fff;box-shadow:none}
 .cx .cx-quien-b:hover{background:var(--ar-n800)}
 .cx-quien-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cx-volver-control{white-space:nowrap}
+.cx-volver-control:hover{background:var(--ar-sup-2)}
 /* semana, fecha y el botón de la ganancia de la semana */
 .cx-semana{margin:2px 0 12px}
 .cx-sem{margin-bottom:8px}
