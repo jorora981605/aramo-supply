@@ -197,8 +197,10 @@ function detalle(POS,fecha,vs){
       // cobrado a «Desechos»: cada línea al costo (costo × cantidad); sin costo, lo cobrado
       if(!todos.length){if(T>0){desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:'sd',nom:'Sin detalle',u:'',q:0,cu:0,c:T,cajero:v.cajero||'',dep:'verduleria'});desechosCliente+=T;}return;}
       todos.forEach(i=>{
-        const q=+i.cantidad||0,cu=i.costo_mom!=null&&+i.costo_mom>0?+i.costo_mom:(+i.precio_unitario||0),c=rd(q*cu);
-        desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:idProducto(i),nom:i.nombre||'',u:i.unidad||'',q:Math.round(q*1000)/1000,cu:Math.round(cu*100)/100,c,cajero:v.cajero||'',dep:departamento(i.nombre,i.categoria),cliente:1});
+        // al costo del momento; si el producto no tiene costo, vale ₡0 y queda marcado (sc) para que se corrija (no se usa el precio de venta)
+        const q=+i.cantidad||0,cu=i.costo_mom!=null&&+i.costo_mom>0?+i.costo_mom:0,c=rd(q*cu);
+        const o={n:v.numero,h:horaDe(v.fecha),id:idProducto(i),nom:i.nombre||'',u:i.unidad||'',q:Math.round(q*1000)/1000,cu:Math.round(cu*100)/100,c,cajero:v.cajero||'',dep:departamento(i.nombre,i.categoria),cliente:1};
+        if(!(cu>0))o.sc=1;desechosDet.push(o);
         desechosCliente+=c;
       });
       return;
@@ -218,8 +220,9 @@ function detalle(POS,fecha,vs){
     }else if(v.estado==='desecho'){
       if(!todos.length){if(T>0)desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:'sd',nom:'Sin detalle',u:'',q:0,cu:0,c:T,cajero:v.cajero||''});return;}
       const c=repartir(T,todos.map(i=>Math.max(0,+i.subtotal||0)));
-      todos.forEach((i,k)=>desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:idProducto(i),nom:i.nombre||'',u:i.unidad||'',q:Math.round((+i.cantidad||0)*1000)/1000,
-        cu:Math.round((+i.precio_unitario||0)*100)/100,c:c[k],cajero:v.cajero||'',dep:departamento(i.nombre,i.categoria)}));
+      // cu = lo que costó cada unidad de lo botado (el costo repartido entre la cantidad), igual que c
+      todos.forEach((i,k)=>{const q=Math.round((+i.cantidad||0)*1000)/1000;desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:idProducto(i),nom:i.nombre||'',u:i.unidad||'',q,
+        cu:q>0?Math.round(c[k]/q*100)/100:0,c:c[k],cajero:v.cajero||'',dep:departamento(i.nombre,i.categoria)});});
     }
   });
   const productos=[...grupos.values()].map(g=>{const o={id:g.id,n:g.n,u:g.u,q:Math.round(g.q*1000)/1000,t:g.t,d:g.d,c:rd(g.c)};if(g.sc)o.sc=1;if(g.dep==='bodega')o.dep='bodega';return o;})

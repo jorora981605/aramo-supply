@@ -539,3 +539,40 @@ html[data-app="control"] .cx-monto input,html[data-app="control"] .cx-monto inpu
   .cx .cx-cuadro{padding:12px}
 }
 @media (prefers-reduced-motion:reduce){.cx .cx-cuadro{transition:none}}
+
+/* ── 2026-11-29 · Caja y Bolsa centradas, como las demás pantallas del Control ── */
+.cx[data-vista="caja"] .cx-cab,.cx[data-vista="bolsa"] .cx-cab{text-align:center}
+.cx[data-vista="caja"] .cx-cab .cx-pastilla,.cx[data-vista="bolsa"] .cx-cab .cx-pastilla{display:flex;width:max-content;margin-right:auto}
+.cx[data-vista="caja"] .cx-cab .cx-sobre,.cx[data-vista="bolsa"] .cx-cab .cx-sobre{justify-content:center}
+.cx[data-vista="caja"] .cx-cab-pie,.cx[data-vista="bolsa"] .cx-cab-pie{margin-top:10px}
+.cb-pill{display:inline-block;padding:6px 12px;border-radius:var(--ar-r-full);background:var(--cx-bol-s);color:var(--cx-bol);font:600 13.5px/1.35 var(--ar-f-ui)}
+.cb-pill b{font-weight:800}
+
+/* la bolsa esta semana: empezó, entró, salió, queda */
+.cb-sem{margin:2px 0 14px;padding:14px 16px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1)}
+.cb-sem-f{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 10px;padding:6px 0;font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cb-sem-f b{font:800 15.5px/1.2 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cb-sem-f i{grid-column:1/-1;display:block;height:6px;border-radius:var(--ar-r-full);background:var(--ar-hundido);overflow:hidden}
+.cb-sem-f i s{display:block;height:100%;border-radius:inherit;text-decoration:none}
+.cb-sem-f.entro i s{background:var(--ar-v600)}.cb-sem-f.salio i s{background:#c8341f}
+.cb-sem-f.entro b{color:var(--ar-v700)}.cb-sem-f.salio b{color:#c8341f}
+.cb-sem-f.total{border-top:1px dashed var(--ar-borde-2);margin-top:4px;padding-top:10px}
+.cb-sem-f.total b{font-size:18px;color:var(--cx-bol)}
+.cb-sem p{margin:8px 0 0;font:500 12.5px/1.45 var(--ar-f-ui);color:var(--ar-tinta-3)}
+
+/* los tres socios, uno al lado del otro */
+.cb-socios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cb-socios .cx-socio2{display:grid;grid-template-columns:1fr;justify-items:center;gap:6px;padding:12px 8px;text-align:center}
+.cb-socios .cx-socio2 .cx-pct{width:42px;height:42px;font-size:14px}
+.cb-socios .cx-socio2-cab{display:grid;justify-items:center;gap:4px;margin:0}
+.cb-socios .cx-socio2-cab b{font-size:15px}
+.cb-socios .cx-socio2-cab .cx-marca{font-size:11px;line-height:1.25;min-height:0;padding:4px 7px;white-space:normal;text-align:center}
+.cb-socios .cx-socio2-t{min-width:0;width:100%}
+.cb-socios .cx-progreso{width:100%}
+.cb-socios .cx-socio2-t small{display:block;font-size:11.5px;line-height:1.35}
+.cb-socios .cx-progreso{margin-top:6px}
+
+/* Caja: lo que pasó por el cajón hoy, en una sola tarjeta */
+.cj-dia{margin:2px 0 14px;padding:14px 16px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1)}
+.cj-dia .cb-sem-f.total b{color:var(--cx-caja)}
+.cj-ir{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:6px}

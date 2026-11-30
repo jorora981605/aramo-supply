@@ -483,11 +483,12 @@ function anotarCambio(f,k,campo,de,a,persona){
 const cambiosDe=(f,k)=>(data.cajaCambios||[]).filter(c=>c.f===f&&c.k===k);
 const textoCambio=c=>`${c.campo==='apertura'?'Con cuánto empezó':c.campo==='recibo'?'Lo que recibió':'El conteo del cierre'}: de ${fmt(c.de)} a ${c.a==null?'sin contar':fmt(c.a)}`;
 // Quién debe plata de la caja (lo que faltó al cerrar su turno, o lo que el turno siguiente recibió de menos) y la
-// plata de más (venta en efectivo que no se anotó). Mira las últimas 5 semanas.
+// plata de más (venta en efectivo que no se anotó). Mira desde que empezaron las reglas nuevas (hasta medio año atrás).
 function cuentasCaja(){
   if(_falt)return _falt;
   const deben=[],sobras=[],h=hoy(),pag=data.faltantesPagados||{},fin=clMonday(h);
-  for(let L=clDateAdd(fin,-28);L<=fin;L=clDateAdd(L,7)){
+  const rd=(data.reglas||{}).desde,tope=clDateAdd(fin,-182);let L0=clDateAdd(fin,-28);if(rd&&rd<L0)L0=clMonday(rd<tope?tope:rd);
+  for(let L=L0;L<=fin;L=clDateAdd(L,7)){
     const Wk=L===W.inicio?W:clComputeWeek(L);
     Wk.perDay.forEach(d=>{if(d.date>h)return;const segs=d.cajaSegments||[];
       segs.forEach((s,i)=>{
@@ -498,7 +499,9 @@ function cuentasCaja(){
         if(g<0)sobras.push({id:d.date+'|'+s.key+'|t',f:d.date,quien:s.handoffFrom||'El turno anterior',monto:-g});
       });});
   }
-  deben.forEach(x=>{x.pagado=pag[x.id]||null;});
+  deben.forEach(x=>{const pg=pag[x.id]||null;
+    if(pg&&pg.monto!=null&&num(pg.monto)<x.monto){x.por+=` Ya pagó ${fmt(pg.monto)}; después se corrigió el conteo y faltan ${fmt(x.monto-num(pg.monto))}.`;x.monto=x.monto-num(pg.monto);x.pagado=null;}
+    else x.pagado=pg;});
   return _falt={deben,sobras};
 }
 // lo que un socio tiene que revisar: correcciones de la caja y plata de más
@@ -585,7 +588,7 @@ function vInicio(){
     </button>`;
   const p=pend[0],bo=PL?cuadroBolsa():null,en=entregaDe(D.date);
   const debenCaja=cuentasCaja().deben.filter(x=>!x.pagado&&(socio||x.quien===q.n));
-  const cajaNum=D.cajaEsperada?col(D.cajaEsperada-(en?num(en.monto):0)):ec.t;
+  const cajaNum=D.cajaEsperada?col(clEnCajon(D)):ec.t;
   const cajaSub=debenCaja.length?`${debenCaja[0].quien} debe ${fmt(debenCaja[0].monto)}`:D.cajaEsperada?ec.t+(en?' · sobre listo':''):cuando(D.date);
   const urgente=p?`<section class="cx-urgente" aria-label="Lo que falta">
       <p class="cx-sobre"><i aria-hidden="true"></i>Lo que falta ${cuando(D.date)}</p>
@@ -857,8 +860,28 @@ function vCaja(){
   const listaRetiros=ret.length?ret.map(r=>r.enlace?`<article class="cx-renglon resta"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('efectivo',20)}</span><span class="cx-renglon-t"><b>${esc(r.concept)}</b><small>${deDonde(r).t} · salió del cajón${r.at?' · '+esc(r.at):''}</small></span><span class="cx-renglon-m"><span class="cx-marca auto">Ya está anotado</span><b>−${fmt(r.amount)}</b></span></div>
       <button type="button" class="cx-enlace cx-cobro" data-cx="ir" data-v="${deDonde(r).v}">${deDonde(r).b}</button></article>`:`<article class="cx-renglon resta"><button type="button" class="cx-renglon-b" data-cx="retiro" data-id="${esc(r.id)}"><span class="cx-ico" aria-hidden="true">${ic('efectivo',20)}</span><span class="cx-renglon-t"><b>${esc(r.concept)}</b><small>Salió del cajón${r.at?' · '+esc(r.at):''}</small></span><span class="cx-renglon-m"><b>−${fmt(r.amount)}</b></span></button>
       ${r.foto?miniFoto(r.id):''}</article>`).join(''):'';
-  const quedo=D.cajaEsperada?D.cajaEsperada-(en?num(en.monto):0):0;
+  const quedo=D.cajaEsperada?clEnCajon(D):0;
+  // el día del cajón en una tarjeta: con cuánto empezó, lo que entró, lo que salió, lo que debe haber, el sobre y lo que queda
+  let resumen='';
+  if(socio&&todos.length){
+    const t0=(todos[0].turno||{}),ult=todos[todos.length-1],tU=ult.turno||{};
+    const fiaEf=typeof clFiadoEfectivoTotal==='function'?clFiadoEfectivoTotal(D.date):0;
+    const entroV=Math.max(0,sumar(todos,s=>s.segIn)-fiaEf),salio=sumar(todos,s=>s.segOut+s.segRetiro);
+    const f=(a,b,c)=>`<div class="cb-sem-f${c?' '+c:''}"><span>${a}</span><b>${b}</b></div>`;
+    resumen=`<section class="cj-dia" aria-label="El cajón de este día">
+      ${f('Empezó con',t0.apertura===undefined?'—':col(t0.apertura))}
+      ${f('+ Ventas en efectivo',col(entroV),'entro')}
+      ${fiaEf?f('+ Fiados que pagaron en efectivo',col(fiaEf),'entro'):''}
+      ${salio?f('− Salió del cajón',col(salio),'salio'):''}
+      ${f('Debe haber al cerrar',D.cajaEsperada?col(D.cajaEsperada):'—','total')}
+      ${tU.cierre!==undefined?f('Se contó',col(tU.cierre)):''}
+      ${en?f('− El sobre del día',col(en.monto),'salio'):''}
+      ${D.cajaEsperada?f('Queda en el cajón',col(quedo),'total'):''}
+      <div class="cj-ir"><button type="button" class="cx-enlace" data-cx="ir" data-v="ingresos">Ver las ventas</button>${toc?'<button type="button" class="cx-enlace" data-cx="ir" data-v="bolsa">Ver la bolsa</button>':''}</div>
+    </section>`;
+  }
   return barra()+tiraDias()+cabeza(diaLargo(D.date),socio?'Caja':'Mi caja',socio?(D.cajaEsperada?col(quedo):'—'):null,socio?`${en?`En el cajón, después del sobre de ${fmt(en.monto)}`:toc?(Math.round(D.cajaRetirosTotal)?`Entran las ventas · ${cuando(D.date)==='hoy'?'hoy':'ese día'} el cajón pagó ${fmt(D.cajaRetirosTotal)}`:'Solo entran ventas, no sale nada'):'Lo que debe haber en el cajón'} · <b class="cx-marca ${ec.c}">${ec.t}</b>`:(segs.length?'':'Hoy no tenés turno de caja.'),'caja')+`
+  ${resumen}
   <div class="cx-lista">${segs.map(tarjeta).join('')}</div>
   ${socio&&todos.length>1?`<p class="cx-nota">${exacto?'Las ventas en efectivo de cada turno vienen del POS, con la hora de cada tiquete.':`El efectivo vendido${toc?'':' y lo comprado en efectivo'} se reparte entre los turnos según las horas de cada uno. Es un cálculo: cuando el POS mande cada venta con su hora, sale exacto.`}</p>`:''}
   ${deben.length?`<h2 class="cx-h2">Quién debe plata <span>${fmt(sumar(deben.filter(x=>!x.pagado),x=>x.monto))}</span></h2><div class="cx-lista">
@@ -878,7 +901,7 @@ function vCaja(){
   <button type="button" class="cx-segundo ancho" data-cx="retiro-nuevo">${ic('mas',18)} Anotar un retiro</button>`}
   ${sobres.length?`<h2 class="cx-h2">Sobres de la semana <span>${fmt(sumar(sobres,x=>x.e.monto))}</span></h2><div class="cx-lista">
     ${sobres.map(x=>`<article class="cx-renglon"><button type="button" class="cx-renglon-b" data-cx="dia" data-d="${x.d.date}"><span class="cx-ico" aria-hidden="true">${ic('sobre',20)}</span><span class="cx-renglon-t"><b>${esc(x.d.dayName)} ${fecha(x.d.date).getDate()}</b><small>Lo tiene ${esc(N(x.e.quien))}</small></span><span class="cx-renglon-m"><b>${fmt(x.e.monto)}</b></span></button>${x.e.foto?miniFoto('sobre:'+x.d.date):''}</article>`).join('')}
-  </div><p class="cx-nota">Es lo vendido en efectivo. El lunes se junta con los SINPE y la tarjeta para el reparto.</p>`:''}
+  </div><p class="cx-nota">Es lo que se guardó en los sobres: lo que se vendió en efectivo y los fiados que pagaron en efectivo, menos lo que pagó el cajón. El lunes se junta con los SINPE y la tarjeta para el reparto.</p>`:''}
   ${socio?ranura('caja:abajo'):''}`;
 }
 const segDe=k=>(D.cajaSegments||[]).find(s=>s.key===k);
@@ -920,6 +943,8 @@ async function cajaCierre(k){
   if(!r)return;
   anotarCambio(D.date,k,'cierre',antes,r.monto,s.personName);guardarConteo(D.date,k,'cierre',r.den);
   clCajaSetTurno(D.date,k,'cierre',r.monto==null?'':r.monto);
+  const enS=entregaDe(D.date);
+  if(enS&&r.monto!=null&&s===ultimoTurno(D)&&num(r.monto)<num(enS.monto))aviso(`Ojo: en el cajón hay ${fmt(r.monto)} y el sobre dice ${fmt(enS.monto)}. Corregí el sobre.`,{tipo:'error',ms:9000});
   if(r.monto==null||s.esperado==null)return;
   const dif=Math.round(r.monto-s.esperado);
   aviso(dif===0?'Cuadra exacto.':dif<0?`Faltan ${fmt(-dif)}. Los debe ${s.personName}.`:`Hay ${fmt(dif)} de más: es venta que no se anotó.`,{tipo:dif<0?'error':'ok',ms:7000});
@@ -936,7 +961,7 @@ async function faltantePago(id){
   if(x.pagado){delete data.faltantesPagados[id];save();return aviso(`${x.quien} vuelve a deber ${fmt(x.monto)}.`);}
   const ok=await AramoUI.confirmar({titulo:`¿${x.quien} ya pagó ${fmt(x.monto)}?`,texto:'Esa plata no se mete al cajón: se guarda con el sobre del día. Queda anotado quién lo recibió y cuándo.',si:'Sí, ya pagó'});
   if(!ok)return;
-  data.faltantesPagados[id]={at:new Date().toISOString(),recibio:quien().n||''};save();aviso(`Anotado: ${x.quien} pagó ${fmt(x.monto)}.`);
+  data.faltantesPagados[id]={at:new Date().toISOString(),recibio:quien().n||'',monto:x.monto};save();aviso(`Anotado: ${x.quien} pagó ${fmt(x.monto)}.`);
 }
 // El sobre del día: lo vendido sale del cajón (con foto) y queda el sencillo para el turno siguiente
 function guardarSobre(){
@@ -995,13 +1020,19 @@ function vBolsa(){
   const movs=[];
   (data.plata||[]).forEach(m=>{if(m&&m.f>=L&&m.f<=fin&&m.f>=c.desde)movs.push({...m,k:'plata'});});
   st.virtual.forEach(v=>{if(v.f>=L&&v.f<=fin)movs.push({...v,k:'plata'});});
+  (data.plata||[]).forEach(m=>{if(m&&m.t==='repone'&&m.para==='fijos'&&num(m.solos)>0&&m.f>=L&&m.f<=fin&&m.f>=c.desde)movs.push({k:'solos',f:m.f,monto:Math.min(num(m.monto),num(m.solos)),at:(m.at||m.f)+'z'});});
   for(let f=L;f<=fin&&f<=h;f=clDateAdd(f,1)){if(f<c.desde)continue;
-    let b=0;PL.compras(f).forEach(x=>{if(x.pago==='bolsa')b+=x.monto;else movs.push({k:'bolsillo',f,de:x.pago,monto:x.monto,titulo:x.titulo,campo:x.campo,at:f+'T12:00'});});
+    let b=0;PL.compras(f).forEach(x=>{if(x.pago==='bolsa')b+=x.monto;
+      else if(x.pago==='caja'||x.pago==='credito')movs.push({k:x.pago,f,monto:x.monto,titulo:x.titulo,campo:x.campo,at:f+'T12:00'});   // no toca la bolsa
+      else movs.push({k:'bolsillo',f,de:x.pago,monto:x.monto,titulo:x.titulo,campo:x.campo,at:f+'T12:00'});});
     if(b)movs.push({k:'compras',f,monto:b,at:f+'T12:01'});}
   movs.sort((a,b)=>(b.f+(b.at||'')).localeCompare(a.f+(a.at||'')));
   const mov=m=>{
     let icn='bolsa',t='',sub=[],signo='',edita=false,marca='',accion='plata';
     if(m.k==='compras'){icn='camion';t='Compras pagadas con la bolsa';signo='−';}
+    else if(m.k==='caja'){icn='caja';t='Lo pagó la caja';sub.push(m.titulo||campoDe(m.campo).t);marca='<span class="cx-marca">No toca la bolsa</span>';}
+    else if(m.k==='credito'){icn='reloj';t='Se debe (a crédito)';sub.push(m.titulo||campoDe(m.campo).t);marca='<span class="cx-marca ojo">Por pagar</span>';}
+    else if(m.k==='solos'){icn='recibo';t='Gastos fijos: salieron solos';sub.push('Alquiler, luz y los demás de la semana');signo='−';marca='<span class="cx-marca auto">Automático</span>';}
     else if(m.k==='bolsillo'){icn='persona';t=`${N(m.de)} pagó de su bolsillo`;sub.push(m.titulo||campoDe(m.campo).t);marca=st.debeBolsa[m.de]>0?'<span class="cx-marca ojo">Se le devuelve</span>':'<span class="cx-marca bien">Devuelto</span>';}
     else if(m.virtual){icn='pasar';t=`${N(m.de)} adelantó lo que faltó`;sub.push('La bolsa no alcanzó');marca='<span class="cx-marca auto">Automático</span>';signo='+';}
     else if(m.t==='pone'){icn=m.a==='caja'?'caja':'bolsa';t=`${N(m.de)} puso ${m.a==='caja'?'el sencillo de la caja':'en la bolsa'}`;signo='+';edita=!m.sem;}
@@ -1009,6 +1040,7 @@ function vBolsa(){
     else if(m.t==='devuelve'){icn='bolsa';t=`La bolsa le devolvió ${aQ(m.a)}`;signo='−';edita=!m.sem;}
     else if(m.t==='repone'){icn='fecha';t=m.para==='fijos'?'Se apartó para gastos fijos y salarios':'Se repuso la bolsa con las ventas';signo='+';}
     else if(m.t==='abono'){icn='recibo';t=`Se pagó una compra que se debía${m.de==='bolsa'?' con la bolsa':m.de==='caja'?' con la caja':` · lo pagó ${N(m.de)}`}`;signo=m.de==='bolsa'?'−':'';}
+    else if(m.t==='gasto'&&PL.fijoSolo&&PL.fijoSolo(m)&&m.de==='bolsa'){icn='recibo';t=`${gastoT(m.concepto)}: ya salió solo`;sub.push('No cambia la bolsa');edita=true;accion='gasto';marca='<span class="cx-marca auto">Automático</span>';}
     else if(m.t==='gasto'){icn='recibo';t=`Se pagó ${gastoT(m.concepto).toLowerCase()}${m.de==='bolsa'?' con la bolsa':` · lo pagó ${N(m.de)}`}`;signo=m.de==='bolsa'?'−':'';edita=true;accion='gasto';
       if(m.de!=='bolsa')marca=st.debeBolsa[m.de]>0?'<span class="cx-marca ojo">Se le devuelve</span>':'<span class="cx-marca bien">Devuelto</span>';}
     if(m.como==='sinpe')sub.push('SINPE');else if(m.como==='efectivo')sub.push('Efectivo');else if(m.como==='ganancia')sub.push('Con su parte de la ganancia');
@@ -1022,13 +1054,25 @@ function vBolsa(){
       <p><b>${esc(p.q)}.</b> ${esc(p.d)}</p>
       <button type="button" class="cx-accion" data-cx="${p.a}" data-de="${p.de||''}" data-para="${p.para}" data-m="${p.monto}"><span>${esc(p.b)}</span>${flecha('ok')}</button>
     </article>`;
-  return barra()+tiraDias()+cabeza('La plata del negocio','Bolsa',col(st.bolsa),`Debe haber en la bolsa hoy${st.reserva?` · de eso, <b>${fmt(st.reserva)}</b> está apartado para pagar`:''}`,'bol')+`
+  // la semana: con cuánto empezó, lo que entró, lo que salió y con cuánto queda (de las mismas cuentas de Plata.estado)
+  const dS=st.dias.filter(d=>d.f>=L&&d.f<=fin),antesD=st.dias.filter(d=>d.f<L).pop(),ini=antesD?antesD.bolsa:0;
+  const entro=sumar(dS,d=>d.entra+d.falto),salio=sumar(dS,d=>d.sale+d.gasto),finS=dS.length?dS[dS.length-1].bolsa:ini,mx=Math.max(1,entro,salio);
+  const semanaB=dS.length?`<section class="cb-sem" aria-label="La bolsa esta semana">
+      <div class="cb-sem-f"><span>Empezó la semana con</span><b>${col(ini)}</b></div>
+      <div class="cb-sem-f entro"><span>+ Entró</span><b>${col(entro)}</b><i aria-hidden="true"><s style="width:${Math.round(entro/mx*100)}%"></s></i></div>
+      <div class="cb-sem-f salio"><span>− Salió</span><b>${col(salio)}</b><i aria-hidden="true"><s style="width:${Math.round(salio/mx*100)}%"></s></i></div>
+      <div class="cb-sem-f total"><span>${fin<h?'Terminó con':'Hoy hay'}</span><b>${col(finS)}</b></div>
+      <p>Entra lo que ponen los tres y, cada lunes, lo que reponen las ventas. Sale lo que se compra con la bolsa, los gastos (los fijos salen solos) y lo que se le devuelve a quien pagó de su bolsillo.</p>
+    </section>`:'';
+  return barra()+tiraDias()+cabeza('La plata del negocio','Bolsa',col(st.bolsa),`<span class="cb-pill">Debe haber en la bolsa hoy${Math.min(st.reserva,st.bolsa)>0?` · <b>${fmt(Math.min(st.reserva,st.bolsa))}</b> apartado para pagar salarios`:''}</span>`,'bol')+`
+  ${semanaB}
   ${pend.length?`<h2 class="cx-h2">Para quedar en cero</h2><div class="cx-lista">${pend.map(arreglo).join('')}</div>`
     :`<section class="cx-calma"><span aria-hidden="true">${ic('listo',22)}</span><div><b>Nadie le debe a nadie</b><small>Cada uno tiene puesta su parte: 20/40/40.</small></div></section>`}
   <h2 class="cx-h2">Cada uno <span>${fmt(st.F)} entre los tres</span></h2>
-  <div class="cx-lista">${PL.SOCIOS.map(socio).join('')}</div>
+  <div class="cb-socios">${PL.SOCIOS.map(socio).join('')}</div>
   <h2 class="cx-h2">Semana ${clWeekNumber(L)} <span>${movs.length} movimiento${movs.length===1?'':'s'}</span></h2>
-  <div class="cx-lista">${movs.length?movs.map(mov).join(''):vacio(fin<c.desde?'Esta semana es de antes del arranque.':'Sin movimientos esta semana.')}</div>
+  <div class="cx-lista">${movs.length?(E.abiertos.has('cb:todos')||movs.length<=7?movs:movs.slice(0,6)).map(mov).join(''):vacio(fin<c.desde?'Esta semana es de antes del arranque.':'Sin movimientos esta semana.')}</div>
+  ${movs.length>7?`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cb-todos">${E.abiertos.has('cb:todos')?'Ver menos':`Ver los ${movs.length}`}</button>`:''}
   <button type="button" class="cx-enlace cx-ajustes" data-cx="ajustes-plata">${ic('ajustes',18)} Ajustes: desde cuándo, el sencillo y quién paga qué</button>
   <div class="cx-pie" data-ui-abajo><div class="cx-pie-2">
     <button type="button" class="cx-segundo" data-cx="pague">${ic('persona',18)} Lo pagué yo</button>
@@ -1405,9 +1449,22 @@ const ACC={
     if(r.tipo==='auto'){E.abiertos.has(r.id)?E.abiertos.delete(r.id):E.abiertos.add(r.id);pintar();}
     else anotar({grupo:d.g,renglon:r});
   },
+  'cb-todos':()=>{E.abiertos.has('cb:todos')?E.abiertos.delete('cb:todos'):E.abiertos.add('cb:todos');pintar();},
   'auto-fuera':d=>{data.autoFuera=data.autoFuera||{};if(data.autoFuera[d.id])delete data.autoFuera[d.id];else data.autoFuera[d.id]=1;save();},
-  'fiado-cobro':d=>{
-    if(/^pf:/.test(d.id)){data.fiadoCobrado=data.fiadoCobrado||{};if(data.fiadoCobrado[d.id])delete data.fiadoCobrado[d.id];else data.fiadoCobrado[d.id]=new Date().toISOString();return save();}
+  'fiado-cobro':async d=>{
+    const quitarEf=()=>{const fe=data.fiadoEfectivo||{};Object.keys(fe).forEach(f=>{fe[f]=(fe[f]||[]).filter(x=>x.id!==d.id);if(!fe[f].length)delete fe[f];});};
+    const pos=/^pf:/.test(d.id),ya=pos?!!(data.fiadoCobrado||{})[d.id]:!!(clReceivablesFor(d.f).find(r=>r.id===d.id)||{}).collected;
+    if(ya){   // «Todavía debe»: se deshace, también lo que entró al cajón
+      quitarEf();if(pos){delete data.fiadoCobrado[d.id];return save();}return clReceivableToggleCollected(d.f,d.id);}
+    const item=pos?(PU&&PU.fiadosTodos?PU.fiadosTodos(TIENDA).find(r=>r.id===d.id):null):clReceivablesFor(d.f).find(r=>r.id===d.id);
+    const monto=pos?((fiadosPos()[d.id]||{}).debe??num(item&&item.amount)):num(item&&item.amount),cliente=(item&&item.concept)||'';
+    const como=await AramoUI.elegir({titulo:`¿Cómo pagó ${cliente||'el cliente'}?`,texto:`${fmt(monto)} del fiado del ${diaCorto(d.f)}`,
+      opciones:[{v:'efectivo',t:'En efectivo',sub:'Entró al cajón hoy: sube lo que debe haber (no es venta nueva)'},{v:'sinpe',t:'Por SINPE',sub:'No toca el cajón'},{v:'tarjeta',t:'Con tarjeta',sub:'No toca el cajón'}]});
+    if(!como)return;
+    quitarEf();
+    if(como==='efectivo'&&monto>0){const h=hoy(),t=new Date(),fe=data.fiadoEfectivo=data.fiadoEfectivo||{};
+      (fe[h]=fe[h]||[]).push({id:d.id,monto:Math.round(monto),cliente,time:String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),at:t.toISOString()});}
+    if(pos){data.fiadoCobrado=data.fiadoCobrado||{};data.fiadoCobrado[d.id]=new Date().toISOString();return save();}
     clReceivableToggleCollected(d.f,d.id);
   },
   foto:d=>verFoto(d.id),

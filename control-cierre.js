@@ -352,7 +352,7 @@ window.Cierres={congelado,permiso,libro,cerrado,dia:f=>(C().dias[f]||null),seman
     const en=(data.cajaEntregas||{})[f],esp=ent(D.cajaEsperada),falt=ent(D.cajaFaltante),sob=ent(D.cajaSobrante);
     if(esp||falt||sob||en){
       let sub='Es lo que debe haber, según las ventas en efectivo y lo que salió del cajón.';
-      if(en)sub=`Ya se sacó el sobre: ${fmt(en.monto)}. En el cajón quedan ${fmt(esp-num0(en.monto))} de sencillo.`;
+      if(en)sub=`Ya se sacó el sobre: ${fmt(en.monto)}. En el cajón quedan ${fmt(typeof clEnCajon==='function'?clEnCajon(D):esp-num0(en.monto))} de sencillo.`;
       let marca='';
       if(falt>0){const q=(D.cajaFaltantes||[]).map(x=>`${esc(x.personName)} ${fmt(x.amount)}`).join(' · ');
         marca=`<span class="cx-marca mal">Faltan ${fmt(falt)}${q?': los debe '+q:''}</span><small>No baja la ganancia: lo debe quien cerró ese turno.</small>`;}

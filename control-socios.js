@@ -107,15 +107,18 @@ function estado(hasta){
     (data.plata||[]).forEach(m=>{if(m&&m.f>=c.desde&&m.f<=hasta)(por[m.f]||(por[m.f]=[])).push(m);});
     const adelanta=IDS.includes(c.adelanta)?c.adelanta:'roger';
     let bolsa=0,apartado=0,pagado=0;
+    const difer={};
+    (data.plata||[]).forEach(m=>{if(!fijoSolo(m)||!(m.de in bolsillo)||m.f<c.desde||m.f>hasta)return;
+      const Lm=clMonday(m.f),dc=(c.repartidas||{})[Lm]?m.f:clDateAdd(Lm,7);if(dc<=hasta)difer[dc]=(difer[dc]||0)+ent(m.monto);});
     for(let f=c.desde;f<=hasta;f=clDateAdd(f,1)){
-      let gasto=0,entra=0,sale=0;
+      let gasto=0,entra=ent(difer[f]||0),sale=0;
       compras(f).forEach(x=>{if(x.pago==='bolsa')gasto+=x.monto;else if(x.pago in bolsillo)bolsillo[x.pago]+=x.monto;});   // la caja o a crédito: no toca la bolsa
       (por[f]||[]).forEach(m=>{const v=ent(m.monto);
         if(m.t==='pone'){if(m.de in puso)puso[m.de]+=v;if(m.a!=='caja')entra+=v;}
         else if(m.t==='paso'){if(m.de in puso)puso[m.de]+=v;if(m.a in puso)puso[m.a]-=v;}
         else if(m.t==='devuelve'){if(m.a in devuelto)devuelto[m.a]+=v;sale+=v;}
         else if(m.t==='repone'){entra+=v;if(m.para==='fijos'){apartado+=v;const so=Math.min(v,ent(m.solos));if(so>0){sale+=so;pagado+=so;}}}   // los gastos fijos salen solos
-        else if(fijoSolo(m)){if(m.de in bolsillo){bolsillo[m.de]+=v;entra+=v;}}   // ya salió solo: de bolsillo, la bolsa se lo devuelve y queda igual
+        else if(fijoSolo(m)){if(m.de in bolsillo)bolsillo[m.de]+=v;}   // ya sale solo: de bolsillo, la bolsa se lo devuelve (y queda igual: ver «difer»)
         else if(m.t==='gasto'){   // un gasto pagado: con la bolsa, de bolsillo, o con la caja (ahí no toca la bolsa)
           if(m.de!=='caja'){if(!(nuevoEn(m.f)&&esSuelto(m)))pagado+=v;if(m.de in bolsillo)bolsillo[m.de]+=v;else sale+=v;}
         }
@@ -127,7 +130,7 @@ function estado(hasta){
         falto=ent(-bolsa);puso[adelanta]+=falto;bolsa=0;
         virtual.push({id:'v:'+f,f,t:'pone',de:adelanta,a:'bolsa',monto:falto,virtual:true,at:f+'T23:59'});
       }
-      dias.push({f,gasto:ent(gasto),bolsa:ent(bolsa),falto});
+      dias.push({f,gasto:ent(gasto),bolsa:ent(bolsa),falto,entra:ent(entra),sale:ent(sale)});   // (2026-11-29) lo que entró y salió ese día
     }
     const F=IDS.reduce((t,id)=>t+ent(puso[id]),0),le=partes(F),cuentas={},debeBolsa={};
     IDS.forEach(id=>{puso[id]=ent(puso[id]);cuentas[id]=puso[id]-le[id];debeBolsa[id]=Math.max(0,ent(bolsillo[id]-devuelto[id]));});
@@ -167,24 +170,31 @@ function plan(L,dias){
   dias.forEach(d=>{if(activoEn(d.date))reponer+=compras(d.date).reduce((t,x)=>t+(FUERA.includes(x.pago)?0:x.monto),0);else antes+=d.comprasTotal;});
   // lo que la bolsa (o alguien de su bolsillo) pagó en la semana además de las compras: abonos de lo que se debía y
   // gastos sueltos. Y lo que la caja pagó de gastos fijos: eso ya no hay que apartarlo.
-  let cajaFijo=0;
+  let cajaFijo=0,cajaSal=0;
   (data.plata||[]).forEach(m=>{if(!m||m.f<L||m.f>ult||!activoEn(m.f))return;const v=ent(m.monto);
     if(m.t==='abono'){if(m.de!=='caja')reponer+=v;}
-    else if(m.t==='gasto'&&nuevoEn(m.f)){const s=esSuelto(m);if(m.de==='caja'){if(!s)cajaFijo+=v;}else if(s)reponer+=v;}});
+    else if(m.t==='gasto'&&nuevoEn(m.f)){const s=esSuelto(m);if(m.de==='caja'){if(!s){if(m.concepto==='salario')cajaSal+=v;else cajaFijo+=v;}}else if(s)reponer+=v;}});
   const ajuste=dias.reduce((t,d)=>t+num(d.gastosAjuste),0);
   const st=estado(ult),ganancia=dias.reduce((t,d)=>t+d.ganancia,0),fijos=dias.reduce((t,d)=>t+d.fixedTotal+d.salarioTotal,0);
   // el ahorro es un gasto fijo más (sale antes de la ganancia), pero la plata es de los tres: 20/40/40
-  const ahorro=ent(num((data.settings||{}).savings)/7*dias.length),ahorroPartes=partes(ahorro),apartar=Math.max(0,ent(fijos)-ahorro+ent(ajuste)-cajaFijo);
-  // de lo apartado, lo que es de los gastos fijos (sin los salarios) sale solo de la bolsa desde FIJOS_SOLOS
-  const salarios=ent(dias.reduce((t,d)=>t+num(d.salarioTotal),0)),solos=L>=FIJOS_SOLOS?Math.max(0,Math.min(apartar,apartar-salarios)):0;
+  const ahorro=ent(num((data.settings||{}).savings)/7*dias.length),ahorroPartes=partes(ahorro),apartar=Math.max(0,ent(fijos)-ahorro+ent(ajuste)-cajaFijo-cajaSal);
+  // de lo apartado, lo que es de los gastos fijos (sin los salarios que faltan por pagar) sale solo de la bolsa desde FIJOS_SOLOS
+  const salarios=ent(dias.reduce((t,d)=>t+num(d.salarioTotal),0)),salFalta=Math.max(0,salarios-cajaSal);
+  const solos=L>=FIJOS_SOLOS?Math.max(0,Math.min(apartar,apartar-salFalta)):0;
+  // lo que se devolvió o se pasó a mano después del último día de la semana (el lunes, antes de repartir) ya está hecho
+  const hasta7=clDateAdd(L,7),devolver={...st.debeBolsa},cu2={...st.cuentas};let aMano=false;
+  (data.plata||[]).forEach(m=>{if(!m||m.sem||m.f<=ult||m.f>hasta7)return;const v=ent(m.monto);
+    if(m.t==='devuelve'&&m.a in devolver){devolver[m.a]=Math.max(0,devolver[m.a]-v);aMano=true;}
+    else if(m.t==='paso'&&m.de in cu2&&m.a in cu2){cu2[m.de]+=v;cu2[m.a]-=v;aMano=true;}});
+  const arr=aMano?arreglos(cu2):st.arreglos;
   const rp=reparto(dias),final=redondear({jefes:rp.jefes,roger:rp.roger,joseph:rp.joseph}),ajustes=[];
   // lunes en cero: lo que alguien todavía deba se arregla con su parte de la ganancia (sin dejarla en negativo)
-  st.arreglos.forEach(a=>{
+  arr.forEach(a=>{
     const v=Math.max(0,Math.min(a.monto,final[a.de]));
     if(v>0){final[a.de]-=v;final[a.para]+=v;}
     ajustes.push({...a,monto:v,falta:a.monto-v});
   });
-  return{L,fin:clDateAdd(L,6),reponer:ent(reponer),antes:ent(antes),devolver:st.debeBolsa,fijos,apartar,solos,salarios,ahorro,ahorroPartes,ganancia,rp,final,ajustes,st,hecho:(c.repartidas||{})[L]||null};
+  return{L,fin:clDateAdd(L,6),reponer:ent(reponer),antes:ent(antes),devolver,fijos,apartar,solos,salarios:salFalta,ahorro,ahorroPartes,ganancia,rp,final,ajustes,st,hecho:(c.repartidas||{})[L]||null};
 }
 // El ahorro que ya se apartó en los lunes repartidos, y de quién es (20/40/40)
 function ahorroGuardado(){
@@ -223,6 +233,6 @@ function pendientes(){
   return out;
 }
 
-window.Plata={SOCIOS,IDS,PAGAN,NOMBRE,COMPRA,FUERA,cfg,activoEn,conMemo,partes,pagoDefecto,pagoDe,ponerPago,compras,
+window.Plata={SOCIOS,IDS,PAGAN,NOMBRE,COMPRA,FUERA,FIJOS_SOLOS,fijoSolo,cfg,activoEn,conMemo,partes,pagoDefecto,pagoDe,ponerPago,compras,
   estado,arreglos,reparto,redondear,plan,ahorroGuardado,repartir,deshacer,pendientes,parteDe};
 })();

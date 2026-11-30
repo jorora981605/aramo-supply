@@ -70,7 +70,7 @@ function cuentas(E){
   };
   // 1) lo vendido, tal como lo mandó el POS
   dias.forEach(d=>{(d.productos||[]).forEach(p=>{
-    const r=fila(p.id,p.n,p.u),u=p.u||'';
+    const r=fila(p.id,p.n,p.u),u=unorm(p.u)||'';
     r.qs[u]=(r.qs[u]||0)+n0(p.q);r.venta+=r0(p.t);r.desc+=r0(p.d);r.costoVend+=r0(p.c);if(p.sc)r.sc=true;
   });});
   // el mismo producto con otro nombre: el id del POS (o el del catálogo) se une por el nombre
@@ -86,11 +86,14 @@ function cuentas(E){
   const lista=[];
   dias.forEach(d=>{
     if(Array.isArray(d.desechosDet)){
+      const vistas={};let sumaC=0;
       d.desechosDet.forEach(x=>{
-        const k=d.f+':'+x.n+':'+x.id;
+        const k0=d.f+':'+x.n+':'+x.id,nv=vistas[k0]=(vistas[k0]||0)+1,k=nv>1?k0+':'+nv:k0;sumaC+=r0(x.c);
         lista.push({k,f:d.f,h:x.h||'',id:canon(x.id,x.nom),nom:x.nom||'',u:x.u||'',q:n0(x.q),cu:n0(x.cu),costo:r0(x.c),motivo:(E.motivos||{})[k]||'',origen:'pos',cajero:x.cajero||'',num:x.n,
           dep:x.dep||'',cliente:!!x.cliente});   // (2026-11-29) el departamento y si se cobró al cliente «Desechos»
       });
+      const falta=r0(d.desechosPOS)-sumaC;
+      if(falta>0){const k=d.f+':sd:sd';lista.push({k,f:d.f,h:'',id:'sd',nom:'Desechos del POS (sin detalle)',u:'',q:0,cu:0,costo:falta,motivo:(E.motivos||{})[k]||'',origen:'pos',cajero:'',num:''});}
     }else if(n0(d.desechosPOS)>0){
       const k=d.f+':sd:sd';
       lista.push({k,f:d.f,h:'',id:'sd',nom:'Desechos del POS (sin detalle)',u:'',q:0,cu:0,costo:r0(d.desechosPOS),motivo:(E.motivos||{})[k]||'',origen:'pos',cajero:'',num:''});
@@ -104,6 +107,7 @@ function cuentas(E){
     const r=fila(x.id,x.nom,x.u);r.desecho+=x.costo;r.desechoN++;
     const k=unorm(x.u);r.desechoQ[k]=(r.desechoQ[k]||0)+x.q;
   });
+  rows.forEach(r=>{const k=idF(r.n);if(!porNombre.has(k))porNombre.set(k,r.id);});   // los que solo se botaron, para unirlos con sus compras
   // 3) lo que se compró de cada producto
   const compraPor=new Map();let comprasDet=0;
   (E.compras||[]).forEach(c=>{
@@ -160,7 +164,8 @@ function cuentas(E){
     const c=E.control,fuera=r0(E.gastosFuera);
     const ventasFuera=r0(c.ventas)-tot.venta;
     conControl={ganancia:r0(c.ganancia),productos:tot.total,ventasFuera,bodega:r0(c.bodega),sobrante:r0(c.sobrante),desechosResta:r0(c.desechosResta),gastosFuera:fuera,quedo:puente.quedo};
-    conControl.suma=conControl.productos+ventasFuera+conControl.bodega+conControl.sobrante-conControl.desechosResta-conControl.quedo-fuera;
+    conControl.sinRepartir=Object.values(sinRepartir).reduce((a,b)=>a+r0(b),0);
+    conControl.suma=conControl.productos+ventasFuera+conControl.bodega+conControl.sobrante-conControl.desechosResta-conControl.quedo-fuera-conControl.sinRepartir;
     conControl.dif=conControl.ganancia-conControl.suma;                      // 0 (o unos pocos colones de redondeo)
   }
   // 10) desechos: por producto, por motivo y por día
@@ -185,7 +190,7 @@ function cuentas(E){
 }
 // Comprado, vendido y botado en cantidad. Solo si las unidades se pueden comparar (o si se sabe cuántos kg trae la caja).
 function cantidades(r,factor){
-  const comp=r.compra;if(!comp||!comp.items.length)return null;
+  const comp=r.compra;if(!comp||!comp.items.length||r.mezcla)return null;   // vendido en dos unidades: solo se compara la plata
   const uv=unorm(r.u),f=factor&&n0(factor.caja)>0?n0(factor.caja):0;
   let qc=0,hayOtra=false;
   comp.items.forEach(i=>{
@@ -205,7 +210,8 @@ function trozos(r,base){
   const x={costo:r.costoVend,desecho:r.desecho};GASTOS.forEach(g=>{x[g.k]=r.gastos[g.k]||0;});
   const claves=PARTES.map(p=>p.k).filter(k=>k!=='ganancia'),gan=v-claves.reduce((s,k)=>s+x[k],0);
   let p;
-  if(gan>=0){const t=partir(base,claves.map(k=>x[k]).concat(gan));p={};claves.forEach((k,i)=>{p[k]=t[i];});p.ganancia=t[claves.length];}
+  if(claves.some(k=>x[k]<0)){p={};claves.forEach(k=>{p[k]=Math.round(base*x[k]/v);});p.ganancia=base-claves.reduce((s,k)=>s+p[k],0);}
+  else if(gan>=0){const t=partir(base,claves.map(k=>x[k]).concat(gan));p={};claves.forEach((k,i)=>{p[k]=t[i];});p.ganancia=t[claves.length];}
   else{                                                                      // pierde: las partes pasan de lo vendido
     const S=claves.reduce((s,k)=>s+x[k],0),t=partir(Math.round(base*S/v),claves.map(k=>x[k]));p={};claves.forEach((k,i)=>{p[k]=t[i];});
     p.ganancia=base-Object.values(p).reduce((s,n)=>s+n,0);
@@ -218,7 +224,7 @@ function cascadaDe(r){
   if(r.suelto)return{id:r.id,n:r.n,suelto:true,venta:r.venta};
   if(r.sinCosto)return{id:r.id,n:r.n,sinCosto:true,venta:r.venta,q:r.q,u:r.u};
   if(!(r.venta>0))return{id:r.id,n:r.n,soloDesecho:true,desecho:r.desecho,venta:0};
-  const por1000=trozos(r,1000),precio=r.q>0?Math.round(r.venta/r.q):0;
+  const por1000=trozos(r,1000),precio=r.q>0&&!r.mezcla?Math.round(r.venta/r.q):0;
   // por unidad: el precio promedio al que se vendió, repartido de la misma forma (una unidad = lo vendido ÷ cantidad)
   let porUnidad=null;
   if(r.q>0&&precio>0){
@@ -257,7 +263,9 @@ function leer(desde,hasta,Wc){
   const fuera=data.autoFuera||{};
   if(fin>=desde)diasEntre(desde,fin).forEach(f=>{
     const D=Wde(f).perDay.find(x=>x.date===f);if(!D)return;
-    const pos=PU?PU.posDia(f,TIENDA):null,detalle=!!(pos&&Array.isArray(pos.productos));
+    // un día cuenta con detalle solo si lo vendido producto por producto suma lo que vendió el POS (si el detalle falló,
+    // ese día queda «sin detalle» y sus gastos no se les cargan a los demás productos)
+    const pos=PU?PU.posDia(f,TIENDA):null,detalle=!!(pos&&Array.isArray(pos.productos)&&Math.abs(pos.productos.reduce((t,x)=>t+n0(x.t),0)-n0(pos.ventas&&pos.ventas.total))<=1);
     const incluir=detalle||(!pos&&n0(D.ventas)<=0);
     dias.push({f,incluir,hayPOS:!!pos,productos:detalle?pos.productos:[],desechosDet:pos&&Array.isArray(pos.desechosDet)?pos.desechosDet:null,desechosPOS:pos?n0(pos.desechos):0});
     if(!incluir)problema.push({f,ventas:r0(D.ventas)});
@@ -312,9 +320,19 @@ function ultimoCosto(pid,nombre,unidad){
   cacheCosto.set(ck,out);return out;
 }
 const costoAnotado=(q,cu)=>r0(n0(q)*n0(cu));
+// A cuánto tiene que venderse cada unidad para cubrir TODO (lo que costó, lo que se botó y su parte de los gastos).
+// Los gastos se reparten según lo vendido, así que al subir el precio también sube su parte: se resuelve exacto.
+//   x − K − G·x/(Wo+x) = 0  →  x² + (Wo−K−G)·x − K·Wo = 0   (x = lo que hay que vender; K = costó + botado;
+//   G = los gastos que se reparten; Wo = lo que vendieron los demás). Precio = x ÷ cantidad vendida.
+function precioEquilibrio(R,r){
+  if(!R||!r||!(r.q>0)||r.mezcla)return null;
+  const G=Object.values(R.gastos||{}).reduce((a,b)=>a+r0(b),0),Wo=Math.max(0,R.filas.filter(y=>y.venta>0).reduce((t,y)=>t+y.venta,0)-r.venta),K=r.costoVend+r.desecho;
+  const B=Wo-K-G,x=(-B+Math.sqrt(B*B+4*K*Wo))/2;
+  return Math.ceil(Math.max(0,x)/r.q);
+}
 
 window.Productos={
-  cuentas,leer,rango,semana,cascada,cascadaDe,trozos,cantidades,ultimoCosto,costoAnotado,
+  cuentas,leer,rango,semana,cascada,cascadaDe,trozos,cantidades,ultimoCosto,costoAnotado,precioEquilibrio,
   MOTIVOS,motivoT,GASTOS,PARTES,AVISO_DESECHO,unorm,
   motivoDe:k=>(data.desechoMotivo||{})[k]||'',
   limpiar(){memo={W:null,k:'',R:null};cacheCosto.clear();}
@@ -348,7 +366,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
   // de cada ₡1 000 vendidos: partes enteras que suman exacto 1 000 (si se pierde, la ganancia sale negativa)
   function milDe(x){
     if(!(x.venta>0))return null;
-    if(x.ganancia>=0){const p=partir(1000,KS.map(k=>Math.max(0,x[k])));const o={};KS.forEach((k,i)=>{o[k]=p[i];});return o;}
+    if(x.ganancia>=0&&KS.every(k=>x[k]>=0)){const p=partir(1000,KS.map(k=>x[k]));const o={};KS.forEach((k,i)=>{o[k]=p[i];});return o;}
     const o={};KS.slice(0,3).forEach(k=>{o[k]=Math.round(x[k]/x.venta*1000);});o.ganancia=1000-o.costo-o.desecho-o.gastos;return o;
   }
   // una barra que se reparte en las cuatro partes (si se pierde, mide lo que salió y la ganancia no se dibuja)
@@ -358,8 +376,11 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
   }
   const leyenda=(x,mil)=>`<ul class="cp2-ley">${CUATRO.map(c=>`<li class="cp2-${c.k}${c.k==='ganancia'&&x.ganancia<0?' neg':''}"><i aria-hidden="true"></i><span><b>${c.t}</b><small>${c.d}</small></span>${mil?`<em>${col(mil[c.k])}</em>`:''}<strong>${col(x[c.k])}</strong></li>`).join('')}</ul>`;
   // a cuánto tiene que venderse cada unidad para cubrir todo: lo que costó, lo que se botó y su parte de los gastos
-  const minimoDe=r=>r.q>0?Math.ceil((r.costoVend+r.desecho+r.gastoTotal)/r.q):null;
-  const precioDe=r=>r.q>0?Math.round(r.venta/r.q):null;
+  // x = lo que hay que vender: x − K − G·x/(Wo+x) = 0  →  x² + (Wo−K−G)·x − K·Wo = 0   (K = costó + botado; G = los gastos
+  // que se reparten; Wo = lo que vendieron los demás). El precio sale de x ÷ lo vendido.
+  let _R=null;
+  const minimoDe=r=>_R?precioEquilibrio(_R,r):null;
+  const precioDe=r=>r.q>0&&!r.mezcla?Math.round(r.venta/r.q):null;
   const totalesDe=L=>L.reduce((t,r)=>{t.venta+=r.venta;t.costo+=r.costoVend;t.desecho+=r.desecho;t.gastos+=r.gastoTotal;return t;},{venta:0,costo:0,desecho:0,gastos:0});
   function cadaColon(R){
     const s=totalesDe(R.ranking),x=cuatroDe(s.venta,s.costo,s.desecho,s.gastos),mil=milDe(x);
@@ -402,7 +423,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     const x=cuatroDe(r.venta,r.costoVend,r.desecho,r.gastoTotal),pierde=r.margen<0,corto=!pierde&&r.ganancia<0;
     const pct=r.venta>0?Math.round(r.ganancia/r.venta*100):null,largo=Math.max(r.venta,r.costoVend+r.desecho+r.gastoTotal);
     return`<button type="button" class="cp2-fila${pierde?' pierde':corto?' corto':''}" data-cx="cp-ver" data-id="${esc(r.id)}">
-      <span class="cp2-fila-t"><b>${esc(r.n)}</b><small>${r.venta>0?`Vendido ${col(r.venta)}${r.q?' · '+cantTxt(r.q,r.u):''}`:'No se vendió: solo se botó'}${r.desecho?` · <span class="cp2-rojo">botado ${col(r.desecho)}</span>`:''}</small></span>
+      <span class="cp2-fila-t"><b>${esc(r.n)}</b><small>${r.venta>0?`Vendido ${col(r.venta)}${r.mezcla?' · en varias unidades':r.q?' · '+cantTxt(r.q,r.u):''}`:'No se vendió: solo se botó'}${r.desecho?` · <span class="cp2-rojo">botado ${col(r.desecho)}</span>`:''}</small></span>
       <span class="cp2-fila-m"><b>${col(r.ganancia)}</b><small>${pct==null?'ganancia':pct+' % de lo vendido'}</small></span>
       ${r.ganancia<0&&minimoDe(r)?`<span class="cp2-fila-min">Para cubrir todo: ${col(minimoDe(r))} por ${unSing(r.u)} · hoy ${col(precioDe(r))}</span>`:''}
       <span class="cp2-fila-b"><span style="width:${maxV>0?Math.max(6,Math.round(largo/maxV*100)):100}%">${apilada(x)}</span></span>
@@ -429,7 +450,9 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
         ${c.bodega||c.sobrante?`<div class="cx-res-f"><span>Bodega y caja de más</span><b>${col(c.bodega+c.sobrante)}</b></div>`:''}
         ${c.gastosFuera?`<div class="cx-res-f"><span>Gastos de los días sin detalle</span><b>${col(-c.gastosFuera)}</b></div>`:''}
         <div class="cx-res-f"><span>Lo que quedó en la tienda<small>Se compró y todavía no se vendió ni se botó</small></span><b>${col(-c.quedo)}</b></div>
-        ${Math.abs(c.dif)>0?`<p class="cx-nota">Diferencia de redondeo: ${col(c.dif)}.</p>`:''}
+        ${c.desechosResta?`<div class="cx-res-f"><span>Desechos de días viejos<small>De antes de las reglas nuevas: ahí sí se restaban</small></span><b>${col(-c.desechosResta)}</b></div>`:''}
+        ${c.sinRepartir?`<div class="cx-res-f"><span>Gastos de días sin ventas<small>No hubo productos entre quienes repartirlos</small></span><b>${col(-c.sinRepartir)}</b></div>`:''}
+        ${Math.abs(c.dif)>0?`<p class="cx-nota">${Math.abs(c.dif)<=5?'Diferencia de redondeo':'Diferencia que no se pudo explicar'}: ${col(c.dif)}.</p>`:''}
       </div>`:''}
     </section>`;
   }
@@ -459,7 +482,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
   /* ── Productos ── */
   const ORDEN=[['ganancia','Ganancia'],['vendido','Vendido'],['quedo','Le quedó'],['botado','Lo botado']];
   function vProductos(){
-    const Wn=u.semana(),R=semana(Wn.inicio,Wn),t=R.tot,pz=PZ();
+    const Wn=u.semana(),R=semana(Wn.inicio,Wn),t=R.tot,pz=PZ();_R=R;
     const s=totalesDe(R.ranking),prom=s.venta>0?Math.round(t.ganancia/s.venta*1000):null;
     const cab=u.barra()+u.tiraDias()+u.cabeza(`Semana ${clWeekNumber(Wn.inicio)}${u.enCurso()?' · hasta hoy':''}`,'Productos',
       R.vacio?'—':col(t.ganancia),R.vacio?'':`<span class="cp2-pill${t.ganancia<0?' neg':''}">${prom==null?'Ganancia de los productos':`De cada ${col(1000)} vendidos quedan ${col(prom)}`}</span>`,t.ganancia<0&&t.margen<=0?'mal':'pro');
@@ -487,7 +510,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
   }
   // "Cada colón de [producto]"
   function hojaProducto(id){
-    const Wn=u.semana(),R=semana(Wn.inicio,Wn),r=R.porId.get(id);if(!r)return;
+    const Wn=u.semana(),R=semana(Wn.inicio,Wn),r=R.porId.get(id);if(!r)return;_R=R;
     const c=cascadaDe(r);
     let html='';
     const filasDe=(p,base,tit,sub)=>{
@@ -508,7 +531,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     else{
       const x=cuatroDe(c.venta,c.costoVend,c.desecho,c.gastoTotal),pct=c.venta>0?Math.round(c.ganancia/c.venta*100):0;
       const caja=(t,v,cl)=>`<div class="cp2-kpi${cl?' '+cl:''}"><small>${t}</small><b>${col(v)}</b></div>`;
-      html=`<div class="cp2-hoja-res"><p class="cp2-hoja-gan${c.ganancia<0?' neg':''}"><small>Ganancia de la semana</small><b>${col(c.ganancia)}</b><span>${pct} % de lo vendido · ${cantTxt(c.q,c.u)} vendidos</span></p>
+      html=`<div class="cp2-hoja-res"><p class="cp2-hoja-gan${c.ganancia<0?' neg':''}"><small>Ganancia de la semana</small><b>${col(c.ganancia)}</b><span>${pct} % de lo vendido${r.mezcla?' · vendido en varias unidades':` · ${cantTxt(c.q,c.u)} vendidos`}</span></p>
           <div class="cp2-kpis cuatro">${caja('Vendido',c.venta)}${caja('Costó',c.costoVend)}${caja('Se botó',c.desecho,c.desecho?'ojo':'')}${caja('Gastos',c.gastoTotal)}</div>
           ${apilada(x,true)}</div>`+filasDe(c.por1000,1000,`De cada ${col(1000)} que se vendieron`,`Así se reparte cada ${col(1000)} que entraron por ${esc(r.n)}.`)
         +(c.porUnidad?filasDe(c.porUnidad,c.precio,`De cada ${esc(unSing(c.u))} a ${col(c.precio)}`,`El precio promedio al que se vendió ${esc(r.n)} esta semana.`):'')

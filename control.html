@@ -896,12 +896,12 @@
     }
   </style>
   <link rel="stylesheet" href="control.css?v=20261126-plata2">
-  <link rel="stylesheet" href="control-cuadros.css?v=20261128-total1">
-  <link rel="stylesheet" href="control-gastos.css?v=20261129-todo">
-  <link rel="stylesheet" href="control-compras.css?v=20261129-todo">
-  <link rel="stylesheet" href="control-ventas.css?v=20261129-todo">
-  <link rel="stylesheet" href="control-productos.css?v=20261129-todo">
-  <link rel="stylesheet" href="control-cierre.css?v=20261128-total1">
+  <link rel="stylesheet" href="control-cuadros.css?v=20261129-revision">
+  <link rel="stylesheet" href="control-gastos.css?v=20261129-revision">
+  <link rel="stylesheet" href="control-compras.css?v=20261129-revision">
+  <link rel="stylesheet" href="control-ventas.css?v=20261129-revision">
+  <link rel="stylesheet" href="control-productos.css?v=20261129-revision">
+  <link rel="stylesheet" href="control-cierre.css?v=20261129-revision">
 </head>
 <body>
 <div id="cx" class="cx"></div>
@@ -1386,7 +1386,7 @@
 <script src="aramo-nube.js?v=20261020-circuito-6"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0"></script>
 <script src="catalogo-aramo.js?v=20261128-total1"></script>
-<script src="control-puente.js?v=20261129-todo"></script>
+<script src="control-puente.js?v=20261129-revision"></script>
 <script>
 // ARAMO: un Control por tienda. La tienda sale de ?suc=, o de la que se eligió al entrar a ARAMO.
 const TIENDA='angeles'; // por ahora el Control es solo de Los Ángeles (LASR)
@@ -4814,13 +4814,23 @@ function clAutoDe(date){
 // sin repartir por horas) y los fiados del día.
 function clAutoCaja(date){try{const L=window.AramoPuente&&window.AramoPuente.cajaMovs?window.AramoPuente.cajaMovs(date,TIENDA):null;return L&&L.length?L:null;}catch(e){return null;}}
 function clAutoFiados(date){try{const f=data.autoFuera||{},L=window.AramoPuente&&window.AramoPuente.fiados?window.AramoPuente.fiados(date,TIENDA)||[]:[];return L.filter(x=>!f[x.id]);}catch(e){return[];}}
+// ARAMO 2026-11-29 · pagos de fiado en efectivo marcados a mano en el Control (data.fiadoEfectivo[fecha] = [{id,monto,cliente,time}])
+function clFiadoEfectivoMano(date){return((data.fiadoEfectivo||{})[date]||[]).filter(x=>x&&num(x.monto)>0);}
+// lo que entró al cajón ese día por fiados que pagaron en efectivo (a mano + lo que mandó el POS)
+function clFiadoEfectivoTotal(date){let t=clFiadoEfectivoMano(date).reduce((s,x)=>s+num(x.monto),0);
+  try{const P=window.AramoPuente;if(P&&P.fiadoPagos)P.fiadoPagos(date,TIENDA).forEach(x=>{if(x.metodo==='efectivo')t+=num(x.monto);});}catch(e){}return t;}
+// ARAMO 2026-11-29 · lo que queda en el cajón (Inicio, Caja y Cierre): lo contado al cerrar el último turno, o lo esperado
+// si todavía no se ha contado, menos el sobre del día
+function clEnCajon(D){const s=D.cajaSegments||[],u=s[s.length-1],en=(data.cajaEntregas||{})[D.date],sob=en?num(en.monto):0;
+  if(u&&u.turno&&u.turno.cierre!==undefined)return num(u.turno.cierre)-sob;return D.cajaEsperada?num(D.cajaEsperada)-sob:0;}
 function clDailyEntry(date){
   const raw=clDailyRaw(date),a=clAutoDe(date),mv=clMovIdx()[date],tx=clAutoCaja(date);
   if(!a&&!mv&&!tx)return raw;
   const out={...raw,__auto:{}};
   if(mv)CL_MOV.forEach(f=>{if(mv[f])out[f]=num(raw[f])+mv[f];});
   if(a)CL_AUTO.forEach(f=>{if(!num(raw[f])&&num(a[f])){out[f]=num(out[f])+num(a[f]);out.__auto[f]=true;}});
-  if(tx&&!(raw.cajaTransactions||[]).length&&!num(raw.cash)&&!(mv&&mv.cash))out.cajaTransactions=tx;
+  if(tx&&!(raw.cajaTransactions||[]).length&&!num(raw.cash)&&!(mv&&mv.cash))
+    out.cajaTransactions=tx.concat(clFiadoEfectivoMano(date).map(x=>({time:x.time||'23:59',amount:num(x.monto),note:'Pago de fiado'+(x.cliente?' · '+x.cliente:''),fiado:true})));
   return out;
 }
 // ARAMO 2026-11-26 · la plata de los tres (control-socios.js). Desde el día de arranque la caja no se toca: solo
@@ -5102,6 +5112,7 @@ function clCajaDaySummary(date,dayCash,dayCompras){
   const _lunesAMano=isWeekStart&&segments[0]&&clCajaTurno(date,clCajaSegmentKey(segments[0])).apertura!==undefined;
   const prevCierre=_lunesAMano?undefined:clCajaPrevDayCierre(date);
   const retirosTotal=clCajaRetirosTotal(date);
+  const comprasExacto=exact?Math.max(0,num(dayCompras)-clCajaRetiros(date).reduce((t,r)=>t+(r&&/^e:/.test(r.enlace||'')?num(r.amount):0),0)):0;
   let faltante=0,sobrante=0;
   const withShare=[];
   // ARAMO: en múltiplos de ₡5 (no hay monedas más chicas); el último turno se lleva lo que sobre del redondeo (nada se pierde)
@@ -5119,6 +5130,7 @@ function clCajaDaySummary(date,dayCash,dayCompras){
       const mine=transactions.filter(t=>{const m=timeMin(t.time);return m>=_ini&&m<_fin;});
       segIn=mine.filter(t=>num(t.amount)>0).reduce((s,t)=>s+num(t.amount),0);
       segOut=mine.filter(t=>num(t.amount)<0).reduce((s,t)=>s-num(t.amount),0);
+      if(comprasExacto){const x=_parte(comprasExacto,share,i,_yaOut);_yaOut+=x;segOut+=x;}
     }else{
       segIn=_parte(dayCash,share,i,_yaIn);_yaIn+=segIn;
       segOut=_parte(dayCompras,share,i,_yaOut);_yaOut+=segOut;
@@ -5668,10 +5680,11 @@ function clComputeWeek(start){
     // volver a escribirlos por turno. Si al cerrar un turno hay menos de
     // lo esperado, ese faltante es pérdida real y se resta de la Ganancia;
     // si hay de más, se suma.
-    const cajaDay=clCajaDaySummary(date,manual.cash,clIntocable(date)?0:manual.comprasEfectivo);
+    // (en un día con ventas exactas del POS, el efectivo de cada venta y de cada fiado pagado ya viene con su hora)
+    const cajaDay=clCajaDaySummary(date,manual.cash+clFiadoEfectivoTotal(date),clIntocable(date)?0:manual.comprasEfectivo);
     const cajaEsperada=cajaDay.cajaEsperada;
     const cajaSobrante=cajaDay.cajaSobrante;
-    const cajaFaltante=Math.max(0,cajaDay.cajaFaltante-cuentasPorCobrarTotal);
+    const cajaFaltante=Math.max(0,cajaDay.cajaFaltante);   // ARAMO 2026-11-29: antes se le restaba el fiado y escondía faltantes de verdad
     const cajaRetirosTotal=cajaDay.cajaRetirosTotal;
     // Cuentas por pagar: abonos reales del gestor nuevo + registros viejos.
     // Así ninguna semana anterior pierde datos y solo un abono confirmado
@@ -5738,12 +5751,12 @@ window.addEventListener('aramo-puente',()=>{clearTimeout(_ctlT);const ir=()=>{co
 if(window.AramoPuente)window.AramoPuente.empezar(TIENDA);
 </script>
 <script src="control-base.js?v=20261128-total1"></script>
-<script src="control-socios.js?v=20261128-total1"></script>
-<script src="control-gastos.js?v=20261129-todo"></script>
-<script src="control-compras.js?v=20261129-todo"></script>
-<script src="control-productos.js?v=20261129-todo"></script>
-<script src="control-cierre.js?v=20261128-total1"></script>
-<script src="control-ventas.js?v=20261129-todo"></script>
-<script src="control-cuadros.js?v=20261128-total1"></script>
+<script src="control-socios.js?v=20261129-revision"></script>
+<script src="control-gastos.js?v=20261129-revision"></script>
+<script src="control-compras.js?v=20261129-revision"></script>
+<script src="control-productos.js?v=20261129-revision"></script>
+<script src="control-cierre.js?v=20261129-revision"></script>
+<script src="control-ventas.js?v=20261129-revision"></script>
+<script src="control-cuadros.js?v=20261129-revision"></script>
 </body>
 </html>
