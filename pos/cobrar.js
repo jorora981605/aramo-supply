@@ -140,6 +140,9 @@ function buscar(q){
       ok=false;break;
     }
     if(!ok)continue;
+    /* Un producto que empieza por lo que se escribió debe quedar primero,
+       aunque otro tenga muchas ventas acumuladas. */
+    if(p._n.startsWith(nq))sc+=20;
     if(p._n===nq)sc+=10;
     sc+=Math.min(4,Math.log2(1+(S.top.get(p.id)||0)))-p._n.length/200; // lo que más se vende, de primero
     sale.push([sc,p]);
@@ -1434,7 +1437,21 @@ D.addEventListener('keydown',e=>{
   else if(e.key==='Enter'&&!(e.target&&e.target.tagName==='BUTTON')){const b=!hojaEl.hidden?hojaEl.querySelector('[data-h="ok"]'):raiz.querySelector('.cb-dock .cb-principal,#cbCantOk,#cbAbrirOk');if(b&&!b.disabled)b.click();}
   else if(e.key==='Escape')volver();
 });
-D.addEventListener('input',e=>{if(e.target.id!=='cbQ')return;S.q=e.target.value;S.porVoz=false;S.toque=Date.now();pintarRes();const c=D.getElementById('cbCuerpo'),b=D.getElementById('cbBusca');if(c&&b&&S.q)c.scrollTop=Math.max(0,b.offsetTop-6);});
+function anclarBusqueda(){
+  const c=D.getElementById('cbCuerpo'),b=D.getElementById('cbBusca');
+  if(!c||!b)return;
+  /* El teclado móvil puede volver a mover el scroll después del input.  Dejamos
+     el campo y el primer resultado alineados arriba en cada paso de esa animación. */
+  c.scrollTop=Math.max(0,b.offsetTop-6);
+}
+function programarAnclaBusqueda(){
+  [0,50,180,360].forEach(ms=>setTimeout(()=>{
+    const i=D.getElementById('cbQ');
+    if(i&&D.activeElement===i)anclarBusqueda();
+  },ms));
+}
+D.addEventListener('focusin',e=>{if(e.target.id==='cbQ'){anclarBusqueda();programarAnclaBusqueda();}});
+D.addEventListener('input',e=>{if(e.target.id!=='cbQ')return;S.q=e.target.value;S.porVoz=false;S.toque=Date.now();pintarRes();anclarBusqueda();programarAnclaBusqueda();});
 
 // ── Buscar hablando ──
 let rec=null;
@@ -1516,7 +1533,7 @@ setInterval(()=>quizasRecargar(false),4000);
 setInterval(()=>{if(S.est.k==='lee'&&D.visibilityState==='visible')try{window.POSWEB.latido();}catch{}},10000); // mirando: pregunta más seguido si hay algo nuevo
 
 // el alto de verdad (con el teclado del teléfono abierto, lo de abajo queda encima del teclado)
-function alto(){const v=window.visualViewport;D.documentElement.style.setProperty('--cb-alto',(v?v.height:window.innerHeight)+'px');if(v&&v.offsetTop)window.scrollTo(0,0);}
+function alto(){const v=window.visualViewport;D.documentElement.style.setProperty('--cb-alto',(v?v.height:window.innerHeight)+'px');if(v&&v.offsetTop)window.scrollTo(0,0);if(D.activeElement&&D.activeElement.id==='cbQ')programarAnclaBusqueda();}
 if(window.visualViewport){window.visualViewport.addEventListener('resize',alto);window.visualViewport.addEventListener('scroll',alto);}
 window.addEventListener('resize',alto);alto();
 

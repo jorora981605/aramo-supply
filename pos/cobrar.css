@@ -28,6 +28,7 @@ html[data-theme="dark"] .cb-body{
 .cb .ic,.cb-hoja .ic{flex:none}
 
 .cb-vista{flex:1;min-width:0;width:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;min-height:0}
+.cb-vista[data-v="cantidad"]{overflow:hidden}
 .cb-adelante{animation:cbEntra .26s var(--ar-ease) both}
 .cb-atras{animation:cbVuelve .22s var(--ar-ease) both}
 @keyframes cbEntra{from{opacity:0;transform:translateX(18px)}}
@@ -492,3 +493,27 @@ html[data-theme="dark"] .cb-body{
 .cb-fiado-falta b{font:800 16px/1.2 var(--ar-f-ui);color:var(--cb-o)}
 .cb-fiado-falta small{font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
 .cb-fiado-falta .cb-segundo{margin-top:4px}
+
+/* 2026-11-30 · POS móvil: la cantidad nunca invade la barra superior.
+   En teléfonos bajos el teclado hace crecer la pantalla; el contenido se desplaza
+   dentro de su propio panel y las tres unidades siguen siendo rápidas de tocar. */
+.cb-vista[data-v="cantidad"] .cb-cant{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;gap:7px;padding:6px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.cb-vista[data-v="cantidad"] .cb-cant-p{gap:10px;min-height:52px}
+.cb-vista[data-v="cantidad"] .cb-plato.gr{width:52px;height:52px;border-radius:16px}
+.cb-vista[data-v="cantidad"] .cb-plato.gr i{font-size:30px}
+.cb-vista[data-v="cantidad"] .cb-cant-pt{gap:3px}
+.cb-vista[data-v="cantidad"] .cb-cant-n{font-size:20px;line-height:1.05}
+.cb-vista[data-v="cantidad"] .cb-unis{gap:4px}
+.cb-vista[data-v="cantidad"] .cb-uni{min-height:42px;border-radius:12px;font-size:14px}
+.cb-vista[data-v="cantidad"] .cb-cant-panel{gap:6px}
+.cb-vista[data-v="cantidad"] .cb-cant-field{gap:3px;padding:6px;border-radius:16px}
+.cb-vista[data-v="cantidad"] .cb-cant-field .cb-visor{min-height:76px;padding:2px 4px;gap:3px}
+.cb-vista[data-v="cantidad"] .cb-cant-field .cb-visor-n{font-size:clamp(40px,12vw,58px)}
+.cb-vista[data-v="cantidad"] .cb-cant-field .cb-visor-s{font-size:13px;min-height:20px}
+.cb-vista[data-v="cantidad"] .cb-cant-field .cb-visor-s b{font-size:22px}
+.cb-vista[data-v="cantidad"] .cb-bascula{min-height:44px;padding-block:4px}
+.cb-vista[data-v="cantidad"] .cb-modos{min-height:42px}
+.cb-vista[data-v="cantidad"] .cb-modo{min-height:34px;font-size:13px}
+.cb-vista[data-v="cantidad"] .cb-teclas{gap:6px}
+.cb-vista[data-v="cantidad"] .cb-tecla{height:clamp(44px,7dvh,56px);border-radius:14px;font-size:24px}
+.cb-vista[data-v="cantidad"] .cb-principal{flex:none;min-height:54px;border-radius:16px}
