@@ -357,6 +357,9 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     return`<span class="cp2-apil${alta?' alta':''}" aria-hidden="true">${KS.map(k=>{const v=Math.max(0,x[k]);return v?`<i class="cp2-${k}" style="width:${v/base*100}%"></i>`:'';}).join('')}</span>`;
   }
   const leyenda=(x,mil)=>`<ul class="cp2-ley">${CUATRO.map(c=>`<li class="cp2-${c.k}${c.k==='ganancia'&&x.ganancia<0?' neg':''}"><i aria-hidden="true"></i><span><b>${c.t}</b><small>${c.d}</small></span>${mil?`<em>${col(mil[c.k])}</em>`:''}<strong>${col(x[c.k])}</strong></li>`).join('')}</ul>`;
+  // a cuánto tiene que venderse cada unidad para cubrir todo: lo que costó, lo que se botó y su parte de los gastos
+  const minimoDe=r=>r.q>0?Math.ceil((r.costoVend+r.desecho+r.gastoTotal)/r.q):null;
+  const precioDe=r=>r.q>0?Math.round(r.venta/r.q):null;
   const totalesDe=L=>L.reduce((t,r)=>{t.venta+=r.venta;t.costo+=r.costoVend;t.desecho+=r.desecho;t.gastos+=r.gastoTotal;return t;},{venta:0,costo:0,desecho:0,gastos:0});
   function cadaColon(R){
     const s=totalesDe(R.ranking),x=cuatroDe(s.venta,s.costo,s.desecho,s.gastos),mil=milDe(x);
@@ -379,9 +382,13 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
   function revisarProd(R){
     const out=[],t=R.tot;
     R.pierden.slice(0,4).forEach(r=>out.push(r.venta>0
-      ?{cl:'mal',ic:'alerta',t:`${r.n} pierde ${col(-r.margen)}`,d:'Se vende por menos de lo que cuesta, con lo que se bota. Revisá su precio o cuánto se compra.',b:{cx:'cp-ver',id:r.id,t:'Ver'}}
+      ?{cl:'mal',ic:'alerta',t:`${r.n} pierde ${col(-r.margen)}`,d:`Se vende por menos de lo que cuesta, con lo que se bota.${minimoDe(r)?` Para cubrir todo, cada ${unSing(r.u)} debería venderse a ${col(minimoDe(r))} (hoy ${col(precioDe(r))}).`:''}`,b:{cx:'cp-ver',id:r.id,t:'Ver'}}
       :{cl:'mal',ic:'borrar',t:`${r.n}: se botaron ${col(r.desecho)}`,d:'Y no se vendió nada esta semana: es plata que se pagó y no volvió.',b:{cx:'cp-ver',id:r.id,t:'Ver'}}));
     if(R.pierden.length>4)out.push({cl:'mal',ic:'alerta',t:`Y ${R.pierden.length-4} más pierden plata`,d:'Ordená la lista por «Ganancia»: salen de últimos.'});
+    // le queda algo, pero no alcanza para su parte de los gastos: cada producto tiene que cargar con todos
+    const cortos=R.ranking.filter(r=>r.margen>0&&r.ganancia<0&&r.q>0).sort((a,b)=>a.ganancia-b.ganancia);
+    cortos.slice(0,3).forEach(r=>out.push({cl:'ojo',ic:'precio',t:`${r.n} no cubre sus gastos (${col(r.ganancia)})`,d:`Para cubrir todo, cada ${unSing(r.u)} debería venderse a ${col(minimoDe(r))} (hoy ${col(precioDe(r))}).`,b:{cx:'cp-ver',id:r.id,t:'Ver'}}));
+    if(cortos.length>3)out.push({cl:'ojo',ic:'precio',t:`Y ${cortos.length-3} más no cubren sus gastos`,d:'Tocá cada uno en la lista para ver a cuánto debería venderse.'});
     R.desechos.avisos.slice(0,3).forEach(g=>out.push({cl:'ojo',ic:'borrar',t:`${g.n}: se bota el ${fpct(g.pct)} de lo que se compra`,d:`${col(g.costo)} de ${col(g.comprado)} · más del ${fpct(AVISO_DESECHO)}`,b:{cx:'cp-ver',id:g.id,t:'Ver'}}));
     if(t.ganancia<0&&t.margen>0)out.push({cl:'ojo',ic:'recibo',t:'Lo vendido todavía no alcanza para los gastos',d:`Los productos dejaron ${col(t.margen)} y los gastos de estos días fueron ${col(t.gastos)}. No es que pierdan: faltan ventas.`});
     if(R.faltaCosto.length)out.push({cl:'ojo',ic:'precio',t:R.faltaCosto.length===1?`${R.faltaCosto[0].n} no tiene costo`:`${R.faltaCosto.length} productos no tienen costo`,d:'Sin el costo no se sabe cuánto dejan. Se pone en el POS (Inventario).',b:{cx:'cp-faltan',t:'Ver'}});
@@ -397,6 +404,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     return`<button type="button" class="cp2-fila${pierde?' pierde':corto?' corto':''}" data-cx="cp-ver" data-id="${esc(r.id)}">
       <span class="cp2-fila-t"><b>${esc(r.n)}</b><small>${r.venta>0?`Vendido ${col(r.venta)}${r.q?' · '+cantTxt(r.q,r.u):''}`:'No se vendió: solo se botó'}${r.desecho?` · <span class="cp2-rojo">botado ${col(r.desecho)}</span>`:''}</small></span>
       <span class="cp2-fila-m"><b>${col(r.ganancia)}</b><small>${pct==null?'ganancia':pct+' % de lo vendido'}</small></span>
+      ${r.ganancia<0&&minimoDe(r)?`<span class="cp2-fila-min">Para cubrir todo: ${col(minimoDe(r))} por ${unSing(r.u)} · hoy ${col(precioDe(r))}</span>`:''}
       <span class="cp2-fila-b"><span style="width:${maxV>0?Math.max(6,Math.round(largo/maxV*100)):100}%">${apilada(x)}</span></span>
     </button>`;
   }
@@ -424,6 +432,21 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
         ${Math.abs(c.dif)>0?`<p class="cx-nota">Diferencia de redondeo: ${col(c.dif)}.</p>`:''}
       </div>`:''}
     </section>`;
+  }
+  // cada número de Productos sale de otra pantalla del Control: aquí se ve de dónde y se llega tocándolo
+  function conexion(R){
+    const p=R.puente,c=R.conControl,t=R.tot,D=R.desechos;if(!c)return'';
+    const gR=Object.values(R.gastos).reduce((a,b)=>a+b,0),gF=R.gastosFuera,s=totalesDe(R.ranking);
+    const por1000=s.venta>0?Math.round(t.gastos/t.venta*1000):0;
+    const fila=(v,ico,tit,monto,sub)=>`<button type="button" class="cp2-con" data-cx="ir" data-v="${v}"><span class="cp2-con-i" aria-hidden="true">${ic(ico,20)}</span><span class="cp2-con-t"><b>${tit}</b><small>${sub}</small></span><strong>${monto}</strong><span class="cp2-con-f" aria-hidden="true">${ic('siguiente',18)}</span></button>`;
+    return`<h2 class="cx-h2">Cómo se conecta con todo el Control</h2>
+    <div class="cp2-cons">
+      ${fila('ingresos','efectivo','Ventas',col(c.ventasFuera+t.venta),`${col(t.venta)} con detalle por producto${c.ventasFuera?` · ${col(c.ventasFuera)} sin detalle`:''}`)}
+      ${fila('compras','camion','Compras',col(p.compraste),`se vendió (a su costo) ${col(p.costo)} · se botó ${col(p.desecho)} · quedó ${col(p.quedo)}`)}
+      ${fila('gastos','recibo','Gastos',col(gR+gF),`cada producto carga con su parte según lo que vende: ${col(por1000)} de cada ${col(1000)}${gF?` · ${col(gF)} de días sin detalle`:''}`)}
+      ${fila('desechos','borrar','Desechos',col(D.total),'cada colón botado es un colón menos de ganancia de su producto')}
+      ${fila('ganancia','grafico','Ganancia de la semana',col(c.ganancia),`productos ${col(c.productos)}${R.faltaCosto.length?' (con los que no tienen costo)':''} − lo que quedó en la tienda ${col(c.quedo)}${c.ventasFuera?' + ventas sin detalle':''}${c.bodega||c.sobrante?' + bodega y caja de más':''}${c.gastosFuera?' − gastos sin detalle':''}`)}
+    </div>`;
   }
   function masBotado(R){
     const L=R.desechos.porProducto.slice(0,3);if(!L.length)return'';
@@ -455,6 +478,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     ${lista.length>12?`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cp-todos">${todos?'Ver menos':`Ver los ${lista.length}`}</button>`:''}
     ${masBotado(R)}
     ${puente2(R)}
+    ${conexion(R)}
     ${R.faltaCosto.length?`<h2 class="cx-h2 cp-ambar" id="cpFaltan">Falta el costo <span>${R.faltaCosto.length}</span></h2>
       ${abF||R.faltaCosto.length<=3?`<div class="cp2-top">${R.faltaCosto.map(x=>`<button type="button" class="cp2-top-f" data-cx="cp-ver" data-id="${esc(x.id)}"><span><b>${esc(x.n)}</b><small>Se vendió${x.q?' '+cantTxt(x.q,x.u):''} · sin costo en el POS</small></span><strong>${col(x.venta)}</strong></button>`).join('')}</div>`
         :`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cp-faltan">Ver los ${R.faltaCosto.length}</button>`}`:''}
@@ -489,6 +513,18 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
           ${apilada(x,true)}</div>`+filasDe(c.por1000,1000,`De cada ${col(1000)} que se vendieron`,`Así se reparte cada ${col(1000)} que entraron por ${esc(r.n)}.`)
         +(c.porUnidad?filasDe(c.porUnidad,c.precio,`De cada ${esc(unSing(c.u))} a ${col(c.precio)}`,`El precio promedio al que se vendió ${esc(r.n)} esta semana.`):'')
         +`<p class="cx-nota">La ganancia es lo que queda de verdad: ya descontó el costo, lo botado y la parte de los gastos que le toca según lo que se vendió.</p>`;
+    }
+    // a cuánto tiene que venderse para cubrir todo (cada producto carga con todos sus gastos)
+    const mn=!c.suelto&&!c.sinCosto&&!c.soloDesecho?minimoDe(r):null;
+    if(mn)html+=`<section class="cp-cascada cp2-equi ${c.precio>=mn?'bien':'mal'}"><h3>Para cubrir todo</h3>
+      <p>Lo que costó, lo que se botó y su parte de los gastos, entre ${cantTxt(c.q,c.u)} vendidos: cada ${unSing(c.u)} tiene que venderse a <b>${col(mn)}</b> o más.</p>
+      <div class="cx-res-f"><span>Se vendió a<small>el precio promedio de esta semana</small></span><b>${col(c.precio)}</b></div>
+      <div class="cx-res-f"><span>${c.precio>=mn?'Le sobran':'Le faltan'}<small>por ${unSing(c.u)}</small></span><b class="${c.precio>=mn?'':'cp2-rojo'}">${col(Math.abs(c.precio-mn))}</b></div></section>`;
+    // a quién se le compró y a qué precio (de Compras)
+    if(r.compra&&r.compra.items.length){
+      const pp=new Map();r.compra.items.forEach(i=>{const k=i.prov||'Sin proveedor',x=pp.get(k)||{q:{},monto:0,n:0};x.monto+=i.monto;x.n++;const k2=i.u||'';x.q[k2]=(x.q[k2]||0)+i.q;pp.set(k,x);});
+      html+=`<section class="cp-cascada"><h3>Lo que se compró</h3>${[...pp.entries()].sort((a,b)=>b[1].monto-a[1].monto).map(([prov,x])=>{const us=Object.keys(x.q).sort((a,b)=>x.q[b]-x.q[a]),q=x.q[us[0]]||0;
+        return`<div class="cx-res-f"><span>${esc(prov)}<small>${q?cantTxt(q,us[0])+' · ':''}${x.n} ${x.n===1?'vez':'veces'}${q?' · '+col(Math.round(x.monto/q))+' cada '+unSing(us[0]):''}</small></span><b>${col(x.monto)}</b></div>`;}).join('')}</section>`;
     }
     // lo que se botó de este producto esta semana
     const dg=R.desechos.porProducto.find(g=>g.id===r.id);
@@ -560,7 +596,12 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     <div class="cp2-dias">${dias.map(d=>{const ab=u.estado.abiertos.has('cpd:'+d.f)||(d.f===f&&!u.estado.abiertos.has('cpd-cerrar:'+d.f));
       return`<button type="button" class="cp2-dia${ab?' on':''}" data-cx="cp-dia" data-f="${d.f}" aria-expanded="${ab}"><span><b>${esc(u.diaBonito(d.f))}</b><small>${d.lista.length} ${d.lista.length===1?'desecho':'desechos'}</small></span><strong>${col(d.total)}</strong><span class="cm-q-v" aria-hidden="true">${ic('bajar',18)}</span></button>
       ${ab?`<div class="cx-lista cp2-dia-l">${d.lista.map(filaDesecho).join('')}</div>`:''}`;}).join('')}</div>`;
-    return cab+barras+(Rv.length&&pz?pz.revisarHTML(Rv):'')+quePor+porQue+donde+porDiaHTML+regla+pie;
+    // lo que le cuesta a la ganancia y cuánto hay que vender para reponerlo (con lo que queda de cada venta, después de su costo)
+    const sv=totalesDe(R.ranking),mb=sv.venta>0?(sv.venta-sv.costo)/sv.venta:0,reponer=mb>0?Math.round(D.total/mb):null;
+    const impacto=`<section class="cp2-impacto"><p class="cp2-impacto-t">Cada colón botado es un colón menos</p>
+      <p>Esta semana se botaron <b>${col(D.total)}</b>: eso es plata que se pagó y no volvió, y le resta lo mismo a la ganancia de los productos.${reponer?` Para reponerlo hay que vender <b>${col(reponer)}</b> más (de cada venta quedan ${Math.round(mb*100)} % después de su costo).`:''}</p>
+      <button type="button" class="cx-enlace" data-cx="ir" data-v="productos">Ver cómo le pega a cada producto</button></section>`;
+    return cab+barras+impacto+(Rv.length&&pz?pz.revisarHTML(Rv):'')+quePor+porQue+donde+porDiaHTML+regla+pie;
   }
 
   /* ── Anotar un desecho (a mano) o ponerle motivo a uno del POS ── */

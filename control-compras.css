@@ -182,3 +182,13 @@ button.cm-rev-f{cursor:pointer}
 .cm-pg-m{margin:10px 0 0;font:500 13px/1.45 var(--ar-f-ui);color:var(--ar-tinta-3)}
 
 .cx .cm-rev-mas{display:block;margin:10px auto 0;min-height:44px}
+
+/* ── 2026-11-29 · todo conectado: de una pantalla del Control a la otra (Ventas, Compras, Gastos → Productos) ── */
+.cx .cm-ir{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;margin:16px 0 4px;padding:12px 14px;border-radius:16px;
+  border:1.5px solid color-mix(in srgb,var(--cx-pro,#b0286a) 30%,transparent);background:color-mix(in srgb,var(--cx-pro,#b0286a) 6%,var(--ar-sup));
+  text-align:left;color:inherit;font:inherit;cursor:pointer;min-height:64px}
+.cm-ir-i{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--cx-pro-s,#fbe8f1);color:var(--cx-pro,#b0286a)}
+.cm-ir-t{display:grid;gap:2px;min-width:0}
+.cm-ir-t b{font:800 15px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+.cm-ir-t small{font:500 12.5px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cx .cm-ir>span:last-child{color:var(--ar-tinta-3);display:grid}

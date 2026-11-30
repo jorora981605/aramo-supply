@@ -797,6 +797,7 @@ window.Gastos={
       <div class="cg-reparto-b" aria-hidden="true">${partes.map(([k,,v])=>`<i class="cg-p-${k}" style="flex:${v}"></i>`).join('')}</div>
       <ul>${partes.map(([k,t,v])=>`<li class="cg-p-${k}"><i aria-hidden="true"></i><span>${t}</span><b>${col(v)}</b><small>${pct(v)} %</small></li>`).join('')}</ul>
     </section>`:''}
+    ${total?`<button type="button" class="cm-ir" data-cx="ir" data-v="productos"><span class="cm-ir-i" aria-hidden="true">${ic('canasta',20)}</span><span class="cm-ir-t"><b>Cada producto carga con su parte</b><small>Estos gastos se reparten entre los productos según lo que vende cada uno</small></span><span aria-hidden="true">${ic('siguiente',18)}</span></button>`:''}
     <p class="cg-nota">Los gastos fijos se cobran solos, un poquito cada día. No hay que marcarlos como pagados: tocá uno solo si cambia el monto.</p>
     <h2 class="cx-h2">Gastos fijos <span>${col(fijosSem)}</span></h2>
     <div class="cg-tejas">${ordenados.map(({g,sem})=>num(g.monto)>0?teja(icoDe(g),esc(g.n),col(sem),`${col(g.monto)} ${CADA_C[g.cada]||''}`,'g-editar',` data-k="${esc(g.id)}"`)

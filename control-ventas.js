@@ -131,6 +131,7 @@ function vVentas(){
   ${u.ranuraDe('ingresos:arriba')}
   ${R.length&&pz?pz.revisarHTML(R):''}
   ${metodosHTML(D,ps,soloPos,L)}
+  ${R.length||num(D.ventas)?`<button type="button" class="cm-ir" data-cx="ir" data-v="productos"><span class="cm-ir-i" aria-hidden="true">${ic('canasta',20)}</span><span class="cm-ir-t"><b>¿Qué dejó cada producto?</b><small>Lo vendido, menos lo que costó, lo botado y su parte de los gastos</small></span><span aria-hidden="true">${ic('siguiente',18)}</span></button>`:''}
   ${debenHTML(deben)}
   ${pagaronHTML(f,fp)}
   ${u.ranuraDe('ingresos:abajo')}

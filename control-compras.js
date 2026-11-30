@@ -447,7 +447,8 @@ function vCompras(){
   const pie=`${u.ranuraDe('compras:abajo')}
   <button type="button" class="cx-segundo ancho" data-cx="cm-otra">${ic('mas',18)} Anotar otra compra</button>
   <div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="cm-recibir"><span>Recibir una entrega</span>${u.flecha('mas')}</button></div>`;
-  return cab+semanaBarras(f)+u.ranuraDe('compras:arriba')+vacio+(hay?revisarHTML(R,cierres,P):'')+lista+quienPago(f,P,D)+deudasHTML()+pie;
+  const irProd=hay?`<button type="button" class="cm-ir" data-cx="ir" data-v="productos"><span class="cm-ir-i" aria-hidden="true">${ic('canasta',20)}</span><span class="cm-ir-t"><b>¿A dónde fue lo comprado?</b><small>Se vendió, se botó o quedó en la tienda: producto por producto</small></span><span aria-hidden="true">${ic('siguiente',18)}</span></button>`:'';
+  return cab+semanaBarras(f)+u.ranuraDe('compras:arriba')+vacio+(hay?revisarHTML(R,cierres,P):'')+lista+quienPago(f,P,D)+irProd+deudasHTML()+pie;
 }
 u.vista('compras',vCompras);
 
