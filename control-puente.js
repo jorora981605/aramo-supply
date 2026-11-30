@@ -11,11 +11,44 @@
 'use strict';
 const SUPA_URL='https://gtzkrdefkcbrjzwoehth.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0emtyZGVma2Nicmp6d29laHRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5OTUxMzMsImV4cCI6MjA5NTU3MTEzM30.S32-f2m32VR-oAQaeOLi0XjZZqlBlotJFMQxsOuQh48';   // la llave pública de siempre (la misma de APP.html y aramo-nube.js)
-const P={tienda:null,nube:[],pos:new Map(),sinTabla:false,sinPos:false,reinicio:null,cargado:false,v:0,memo:new Map()};
+const P={tienda:null,nube:[],pos:new Map(),sinTabla:false,sinPos:false,reinicio:null,cargado:false,v:0,memo:new Map(),live:null,realtime:false};
 const dos=n=>String(n).padStart(2,'0');
 const diaDe=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'-'+dos(d.getMonth()+1)+'-'+dos(d.getDate());};
 const leer=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d;}catch(e){return d;}};
 const avisar=()=>{P.v++;P.memo.clear();try{window.dispatchEvent(new Event('aramo-puente'));}catch(e){}};
+
+// Actualización en vivo del resumen del POS. Supabase Realtime es el camino
+// rápido; el sondeo corto de abajo queda como respaldo si el proyecto todavía
+// no tiene aramo_pos_dia agregado a la publicación realtime.
+function tomarFilaPOS(row,notificar=true){
+  if(!row||row.tienda!==P.tienda||!row.fecha||!row.datos)return false;
+  const k=P.tienda+'|'+row.fecha,old=P.pos.get(k),at=String(row.updated_at||row.datos.at||'');
+  const oldAt=String(old&&((old.updated_at)||old.at)||'');
+  if(old&&at&&oldAt&&Date.parse(at)<Date.parse(oldAt))return false;
+  const datos={...row.datos,at:row.datos.at||at,updated_at:at};P.pos.set(k,datos);
+  try{
+    const local=leer('aramo_pos_dia',{}),prev=local[k],prevAt=String(prev&&((prev.updated_at)||prev.at)||'');
+    if(!prev||!at||!prevAt||Date.parse(at)>=Date.parse(prevAt)){local[k]=datos;localStorage.setItem('aramo_pos_dia',JSON.stringify(local));}
+  }catch(e){}
+  if(notificar)avisar();return true;
+}
+
+let liveIntentos=0;
+function conectarPOSRealtime(){
+  if(P.live||!P.tienda)return;
+  const S=window.supabase;
+  if(!S||typeof S.createClient!=='function'){
+    if(liveIntentos++<40)setTimeout(conectarPOSRealtime,500);
+    return;
+  }
+  try{
+    const cliente=S.createClient(SUPA_URL,SUPA_KEY,{realtime:{params:{eventsPerSecond:10}}});
+    P.live=cliente.channel('control-pos-'+P.tienda).on('postgres_changes',{event:'*',schema:'public',table:'aramo_pos_dia',filter:'tienda=eq.'+P.tienda},payload=>{
+      if(payload.eventType==='DELETE'){const row=payload.old||{};if(row.fecha)P.pos.delete(P.tienda+'|'+row.fecha);avisar();return;}
+      tomarFilaPOS(payload.new);
+    }).subscribe(status=>{P.realtime=status==='SUBSCRIBED';if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){P.realtime=false;try{P.live.unsubscribe();}catch(e){}P.live=null;}});
+  }catch(e){P.live=null;P.realtime=false;}
+}
 
 // Cierres de compras terminados: los de la nube más los de este aparato, sin repetir.
 function cierres(){
@@ -214,7 +247,7 @@ async function _cargarNube(){
   try{   // el resumen de cada día del POS de esta tienda
     const desde=diaDe(Date.now()-70*864e5);
     const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=fecha,datos&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
-    if(r.ok){const tx=await r.text();if(tx!==P._txP){P._txP=tx;cambio=true;const filas=JSON.parse(tx);P.pos=new Map((filas||[]).filter(f=>f&&f.datos).map(f=>[P.tienda+'|'+f.fecha,f.datos]));}P.sinPos=false;}
+    if(r.ok){const tx=await r.text();if(tx!==P._txP){P._txP=tx;cambio=true;const filas=JSON.parse(tx)||[];(filas||[]).filter(f=>f&&f.datos).forEach(f=>tomarFilaPOS(f,false));}P.sinPos=false;}
     else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinPos=true;}
   }catch(e){}
   try{   // la marca de "dejar todo en cero"
@@ -232,20 +265,24 @@ function pintarAviso(){
   const partes=[r.cierres?`${r.cierres} cierre${r.cierres===1?'':'s'} de compras`:'',r.cobros?`${r.cobros} cobro${r.cobros===1?'':'s'} de Pedidos`:''].filter(Boolean);
   el.hidden=false;
   el.innerHTML=`<b>Conectado con ARAMO.</b> ${partes.length?'De los últimos 30 días '+(r.cierres+r.cobros===1?'llegó solo ':'llegaron solos ')+partes.join(' y ')+'. Se ven en las casillas moradas.':'Cuando haya un Cierre de compras o un cobro de Pedidos, sus montos llegan solos a esta hoja.'} Si escribís un número a mano, manda el tuyo.${r.sinTabla?' <span class="ctl-falta">Las compras hechas en otro teléfono todavía no llegan: falta un pegado en Supabase.</span>':''}`;
+  const badge=document.createElement('span');badge.className='ctl-live';badge.textContent=r.tiempoReal?'EN VIVO':'AUTO · 3 s';badge.style.cssText='display:inline-block;margin-left:8px;font-size:11px;font-weight:800;letter-spacing:.04em;color:#1b704b';el.prepend(badge);
+  el.classList.toggle('ctl-en-vivo',!!r.tiempoReal);
 }
 function empezar(tienda){
   P.tienda=tienda;
   try{const N=window.AramoNube;if(N){N.on&&N.on(()=>avisar());N.conectar&&N.conectar();}}catch(e){}
   window.addEventListener('storage',e=>{if(e.key==='aramo_cierres'||e.key==='aramo_pos_dia')avisar();});
   window.addEventListener('aramo-puente',pintarAviso);
-  // lo del POS llega solo: cada minuto (con la pantalla a la vista), al volver a la ventana o a la pestaña y al volver el internet
+  // lo del POS llega solo por Realtime; el sondeo de respaldo revisa cada 3 s
+  // mientras Control está visible, además de al volver a la ventana o al internet.
   const ya=()=>{if(!document.hidden&&Date.now()-(P.traido||0)>8000)cargarNube();};
   document.addEventListener('visibilitychange',ya);
   window.addEventListener('focus',ya);
   window.addEventListener('online',()=>cargarNube());
   window.addEventListener('pageshow',e=>{if(e.persisted)cargarNube();});
-  setInterval(()=>{if(!document.hidden)cargarNube();},60e3);
+  setInterval(()=>{if(!document.hidden)cargarNube();},3e3);
+  conectarPOSRealtime();
   cargarNube();pintarAviso();
 }
-window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,tiquetes,traido:()=>P.traido||0,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
+window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,tiquetes,traido:()=>P.traido||0,tiempoReal:()=>P.realtime,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
 })();
