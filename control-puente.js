@@ -306,7 +306,7 @@ async function _cargarNube(){
   const H={headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}};
   try{   // el resumen de cada día del POS de esta tienda
     const desde=diaDe(Date.now()-70*864e5);
-    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=fecha,datos,updated_at&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
+    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=tienda,fecha,datos,updated_at&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
     if(r.ok){const tx=await r.text();if(tx!==P._txP){P._txP=tx;cambio=true;const filas=JSON.parse(tx)||[];(filas||[]).filter(f=>f&&f.datos).forEach(f=>tomarFilaPOS(f,false));}P.sinPos=false;}
     else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinPos=true;}
   }catch(e){}
