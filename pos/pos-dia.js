@@ -16,7 +16,10 @@
    3) Ayudas para el cobro con Fiado y Desecho (costo del carrito, nombres de clientes de fiado). */
 window.PosDia=(function(){
 'use strict';
-const ESPERA=4000, ESPERA_MAX=15000, DIAS=14;
+// El resumen es el canal que usa Control para actualizar las otras pantallas.
+// La primera publicación sale enseguida y el temporizador máximo es solo un
+// respaldo de 1 s para que celular y computadora no queden desfasados.
+const ESPERA=120, ESPERA_MAX=1000, DIAS=14;
 const CLAVE_LOCAL='aramo_pos_dia';
 const LS={
   get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v;}catch(e){return d;}},

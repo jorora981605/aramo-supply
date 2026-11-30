@@ -48,8 +48,9 @@ window.Ventas={paraRevisar:f=>paraRevisar(f,posDe(f),u.fiadosPendientes().filter
 
 /* ----- piezas ----- */
 function posHTML(f,ps){
-  // El puente sondea cada 3 segundos y Realtime lo despierta al instante.
-  const traer=f===u.hoy()&&PU&&PU.cargarNube?`<p class="cv-traer"><button type="button" class="cx-enlace" data-cx="cv-traer">${ic('nube',15)}<span>Traer lo último del POS</span></button><small>${PU.traido&&PU.traido()?'Revisado a las '+hora(PU.traido())+' · ':''}se revisa cada 3 segundos</small></p>`:'';
+  // Realtime lo despierta al instante y el respaldo revisa como máximo cada
+  // 750 ms cuando la conexión en vivo no está disponible.
+  const traer=f===u.hoy()&&PU&&PU.cargarNube?`<p class="cv-traer"><button type="button" class="cx-enlace" data-cx="cv-traer">${ic('nube',15)}<span>Traer lo último del POS</span></button><small>${PU.traido&&PU.traido()?'Revisado a las '+hora(PU.traido())+' · ':''}se revisa en menos de 1 segundo</small></p>`:'';
   if(ps){
     const q=cuadraPos(ps);
     return`<p class="cx-pos cv-pos ${q.calza?'bien':'mal'}">${ic(q.calza?'listo':'alerta',16)}<span>${q.calza?'Llegó solo del POS y cuadra':'El POS no cuadra'} · ${ps.n} tiquete${ps.n===1?'':'s'}</span></p>`+traer;
@@ -193,7 +194,7 @@ u.acciones({
   'cv-f':d=>{E.abiertos.has(d.k)?E.abiertos.delete(d.k):E.abiertos.add(d.k);u.pintar();},
   'cv-traer':async()=>{
     const t=document.querySelector('[data-cx="cv-traer"] span');if(t)t.textContent='Trayendo…';
-    let cambio=false;try{cambio=await PU.cargarNube();}catch(e){}
+    let cambio=false;try{cambio=await (PU.cargarPosNube?PU.cargarPosNube():PU.cargarNube());}catch(e){}
     if(!cambio)u.pintar();   // si llegó algo nuevo, el Control ya se redibujó solo
   },
 });

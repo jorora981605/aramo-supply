@@ -90,6 +90,7 @@ function tomarFilaPOS(row,notificar=true){
     const local=leer('aramo_pos_dia',{}),prev=local[k],prevAt=String(prev&&((prev.updated_at)||prev.at)||'');
     if(!prev||!at||!prevAt||Date.parse(at)>=Date.parse(prevAt)){local[k]=datos;localStorage.setItem('aramo_pos_dia',JSON.stringify(local));}
   }catch(e){}
+  P.traido=Date.now();
   if(notificar)avisar();return true;
 }
 
@@ -106,7 +107,14 @@ function conectarPOSRealtime(){
     P.live=cliente.channel('control-pos-'+P.tienda).on('postgres_changes',{event:'*',schema:'public',table:'aramo_pos_dia',filter:'tienda=eq.'+P.tienda},payload=>{
       if(payload.eventType==='DELETE'){const row=payload.old||{};if(row.fecha)P.pos.delete(P.tienda+'|'+row.fecha);avisar();return;}
       tomarFilaPOS(payload.new);
-    }).subscribe(status=>{P.realtime=status==='SUBSCRIBED';if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){P.realtime=false;try{P.live.unsubscribe();}catch(e){}P.live=null;}});
+    }).subscribe(status=>{
+      P.realtime=status==='SUBSCRIBED';
+      avisar();
+      if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
+        P.realtime=false;try{P.live.unsubscribe();}catch(e){}P.live=null;
+        setTimeout(conectarPOSRealtime,500);
+      }
+    });
   }catch(e){P.live=null;P.realtime=false;}
 }
 
@@ -294,8 +302,26 @@ function resumen(tienda){
   return{cierres:nc,cobros:nv,sinTabla:P.sinTabla,cargado:P.cargado};
 }
 // (2026-11-30) una sola carga a la vez; solo se avisa (y se redibuja el Control) si de verdad llegó algo nuevo
-let _cargando=null;
+let _cargando=null,_cargandoPos=null;
 function cargarNube(){if(_cargando)return _cargando;_cargando=_cargarNube().finally(()=>{_cargando=null;});return _cargando;}
+function cargarPosNube(){if(_cargandoPos)return _cargandoPos;_cargandoPos=_cargarPosNube().finally(()=>{_cargandoPos=null;});return _cargandoPos;}
+async function _cargarPosNube(){
+  if(!P.tienda)return false;
+  const antes=String(P.sinPos),H={headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}};
+  let cambio=false;
+  try{
+    const desde=diaDe(Date.now()-70*864e5);
+    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=tienda,fecha,datos,updated_at&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
+    if(r.ok){
+      const tx=await r.text();
+      if(tx!==P._txP){P._txP=tx;cambio=true;const filas=JSON.parse(tx)||[];(filas||[]).filter(f=>f&&f.datos).forEach(f=>tomarFilaPOS(f,false));}
+      P.sinPos=false;P.traido=Date.now();
+    }else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinPos=true;}
+  }catch(e){}
+  if(String(P.sinPos)!==antes)cambio=true;
+  if(cambio)avisar();
+  return cambio;
+}
 async function _cargarNube(){
   let cambio=!P.cargado;const antes=[P.sinTabla,P.sinPos,P.reinicio].join('|');
   try{
@@ -305,12 +331,6 @@ async function _cargarNube(){
     else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinTabla=true;}
   }catch(e){/* sin internet: sigue con lo de este aparato */}
   const H={headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}};
-  try{   // el resumen de cada día del POS de esta tienda
-    const desde=diaDe(Date.now()-70*864e5);
-    const r=await fetch(`${SUPA_URL}/rest/v1/aramo_pos_dia?select=tienda,fecha,datos,updated_at&tienda=eq.${P.tienda}&fecha=gte.${desde}&order=fecha.desc&limit=120`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
-    if(r.ok){const tx=await r.text();if(tx!==P._txP){P._txP=tx;cambio=true;const filas=JSON.parse(tx)||[];(filas||[]).filter(f=>f&&f.datos).forEach(f=>tomarFilaPOS(f,false));}P.sinPos=false;}
-    else{const e=await r.json().catch(()=>({}));if(r.status===404||/PGRST205|42P01/.test(e.code||''))P.sinPos=true;}
-  }catch(e){}
   try{   // la marca de "dejar todo en cero"
     const r=await fetch(`${SUPA_URL}/rest/v1/aramo_reinicio?select=at&id=eq.general`,{...H,cache:'no-store',headers:{...H.headers,'Cache-Control':'no-cache'}});
     if(r.ok){const f=await r.json();P.reinicio=(f&&f[0]&&f[0].at)||null;}
@@ -327,7 +347,7 @@ function pintarAviso(){
   el.hidden=false;
   el.innerHTML=`<b>Conectado con ARAMO.</b> ${partes.length?'De los últimos 30 días '+(r.cierres+r.cobros===1?'llegó solo ':'llegaron solos ')+partes.join(' y ')+'. Se ven en las casillas moradas.':'Cuando haya un Cierre de compras o un cobro de Pedidos, sus montos llegan solos a esta hoja.'} Si escribís un número a mano, manda el tuyo.${r.sinTabla?' <span class="ctl-falta">Las compras hechas en otro teléfono todavía no llegan: falta un pegado en Supabase.</span>':''}`;
   const vivo=!!P.realtime;
-  const badge=document.createElement('span');badge.className='ctl-live';badge.textContent=vivo?'EN VIVO':'AUTO · 3 s';badge.style.cssText='display:inline-block;margin-left:8px;font-size:11px;font-weight:800;letter-spacing:.04em;color:#1b704b';el.prepend(badge);
+  const badge=document.createElement('span');badge.className='ctl-live';badge.textContent=vivo?'EN VIVO':'AUTO · <1 s';badge.style.cssText='display:inline-block;margin-left:8px;font-size:11px;font-weight:800;letter-spacing:.04em;color:#1b704b';el.prepend(badge);
   el.classList.toggle('ctl-en-vivo',vivo);
 }
 function empezar(tienda){
@@ -335,16 +355,20 @@ function empezar(tienda){
   try{const N=window.AramoNube;if(N){N.on&&N.on(()=>avisar());N.conectar&&N.conectar();}}catch(e){}
   window.addEventListener('storage',e=>{if(e.key==='aramo_cierres'||e.key==='aramo_pos_dia')avisar();});
   window.addEventListener('aramo-puente',pintarAviso);
-  // lo del POS llega solo por Realtime; el sondeo de respaldo revisa cada 3 s
+  // Lo del POS llega por Realtime; el sondeo rápido de respaldo corre
   // mientras Control está visible, además de al volver a la ventana o al internet.
-  const ya=()=>{if(!document.hidden&&Date.now()-(P.traido||0)>8000)cargarNube();};
+  let ultimoGeneral=0;
+  const ya=()=>{if(document.hidden)return;cargarPosNube();if(Date.now()-ultimoGeneral>2500){ultimoGeneral=Date.now();cargarNube();}};
   document.addEventListener('visibilitychange',ya);
   window.addEventListener('focus',ya);
-  window.addEventListener('online',()=>cargarNube());
-  window.addEventListener('pageshow',e=>{if(e.persisted)cargarNube();});
-  setInterval(()=>{if(!document.hidden)cargarNube();},3e3);
+  window.addEventListener('online',()=>{cargarPosNube();cargarNube();});
+  window.addEventListener('pageshow',e=>{if(e.persisted){cargarPosNube();cargarNube();}});
+  // Realtime normalmente llega en milisegundos. Si el navegador, la red o
+  // Supabase no mantienen el canal, este respaldo consulta como máximo cada
+  // 750 ms para que celular y computadora no queden con datos viejos.
+  setInterval(()=>{if(!document.hidden){cargarPosNube();if(Date.now()-ultimoGeneral>2500){ultimoGeneral=Date.now();cargarNube();}}},750);
   conectarPOSRealtime();
-  cargarNube();pintarAviso();
+  cargarPosNube();cargarNube();pintarAviso();
 }
-window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,tiquetes,traido:()=>P.traido||0,tiempoReal:()=>P.realtime,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
+window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,cargarPosNube,tiquetes,traido:()=>P.traido||0,tiempoReal:()=>P.realtime,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
 })();

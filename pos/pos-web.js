@@ -368,8 +368,11 @@ async function guardarLocal(){
   try{await idbPut(SUC,{bytes:POS.exportar(),version,sucio,guardado:Date.now()});}catch(e){console.warn('[pos]',e);}
 }
 function programarSubida(){
-  clearTimeout(tSubir);tSubir=setTimeout(subir,COLA.lista?400:5000);
-  if(!tMax)tMax=setTimeout(()=>{tMax=0;subir();},COLA.lista?4000:20000);
+  // La base y el resumen deben salir prácticamente juntos para que el otro
+  // aparato no vea una venta atrasada. El resumen diario además se publica
+  // directamente desde PosDia después de cada operación.
+  clearTimeout(tSubir);tSubir=setTimeout(subir,COLA.lista?250:1000);
+  if(!tMax)tMax=setTimeout(()=>{tMax=0;subir();},COLA.lista?800:1500);
 }
 async function subir(){
   clearTimeout(tSubir);clearTimeout(tMax);tMax=0;
@@ -466,7 +469,7 @@ async function colaEncargar(c,args){
     if(dueno){await colaProcesar();await dormir(150);continue;}       // la caja pasó a este aparato: lo hace él
     if(sinDueno(info)&&Date.now()-t0>1200){await tomarSolo();continue;}
     if(Date.now()-t0>45000){latidoPronto();return {pendiente:true,id};} // queda en la fila: se anota apenas haya caja
-    await dormir(800);
+    await dormir(250);
   }
 }
 // Este aparato tiene la caja: hace lo que está en la fila
@@ -488,7 +491,15 @@ async function colaProcesar(){
         if(NO_COLA.has(fl.c)||!ESCRIBE.has(fl.c)||!HANDLERS[fl.c])throw new Error('Eso solo se hace en el aparato que tiene la caja.');
         res=await HANDLERS[fl.c]({sender:null},...(Array.isArray(fl.args)?fl.args:[]));
         if(/^ventas:|^fiados:/.test(fl.c))fechas.add(res?.fecha?String(res.fecha).slice(0,10):posFechaISO());
-        if(window.PosDia){try{window.PosDia.cambio(fl.c,Array.isArray(fl.args)?fl.args:[],res);}catch(e){}}
+        if(window.PosDia){
+          try{
+            window.PosDia.cambio(fl.c,Array.isArray(fl.args)?fl.args:[],res);
+            // Publicar el resumen en paralelo con la subida de la base: el
+            // Control no tiene que esperar a que termine el respaldo grande.
+            const p=window.PosDia.enviar&&window.PosDia.enviar();
+            if(p&&p.catch)p.catch(e=>console.warn('[pos] publicar fila',e));
+          }catch(e){console.warn('[pos] resumen de fila',e);}
+        }
       }catch(e){estado='error';res={error:String(e?.message||e)};}
       POS.prepare('INSERT OR REPLACE INTO pos_cola_hecho (id,c,estado,res,disp) VALUES (?,?,?,?,?)').run([fl.id,fl.c,estado,JSON.stringify(res??null),fl.disp||'']);
       hechos.push({id:fl.id,estado,res});
@@ -547,12 +558,14 @@ async function refrescarBase(r,forzar){
 }
 let tPronto=0;
 function latidoPronto(){clearTimeout(tPronto);tPronto=setTimeout(latido,250);}
-// Cada 2 s: el que tiene la caja atiende la fila; el que no, se fija si hay algo nuevo (cada 4 s)
+// La cola compartida se revisa dos veces por segundo. Así una venta hecha en
+// el celular llega al aparato que tiene la caja y al Control en menos de 1 s
+// en condiciones normales; Realtime sigue siendo el camino inmediato.
 function colaVuelta(){
   if(muerto||!POS||!SUC)return;
   if(dueno){colaProcesar();return;}
   if(document.visibilityState!=='visible')return;
-  if(Date.now()-COLA.ultimoLatido<4000)return;
+  if(Date.now()-COLA.ultimoLatido<900)return;
   COLA.ultimoLatido=Date.now();latido();
 }
 window.POSWEB.colaProcesar=()=>colaProcesar();
@@ -722,7 +735,7 @@ async function abrir(r,local){
   if(sucio&&dueno)programarSubida();
   colaProbar().then(si=>{if(!si&&!dueno&&info?.dueno)aviso('👀 La caja de '+zona(SUC)+' está abierta en '+(info.dueno_nombre||'otro dispositivo')+'. Aquí podés mirar; para cobrar, tocá el estado y «Usar la caja aquí».');});
   setInterval(latido,LATIDO);
-  setInterval(colaVuelta,2000);
+  setInterval(colaVuelta,500);
   window.addEventListener('online',()=>{if(!supa)supa=crearSupa();latido();setTimeout(()=>revisarReinicio(false).catch(()=>{}),1500);});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){guardarLocal();subir();if(window.PosDia)window.PosDia.vaciar();}else latido();});
   window.addEventListener('pagehide',()=>{guardarLocal();subir();if(window.PosDia)window.PosDia.vaciar();});
