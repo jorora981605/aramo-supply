@@ -318,13 +318,15 @@ function cambio(cmd,args,res){
   }catch(e){}
   marcar([...f]);
 }
-// Al abrir el POS: si quedó algo pendiente, o si lo de hoy cambió respecto a la última copia, se publica
+// Al abrir el POS (o al tomar la caja): si quedó algo pendiente o si hoy tiene movimientos, se publica lo de hoy.
+// (2026-11-30) Aunque la copia local sea igual: la fila de la nube pudo quedar pisada por otro aparato o por una versión
+// vieja, y así se arregla sola. Es un solo envío al abrir.
 function alIniciar(){
   if(!activa())return;
   const POS=ctx.POS(),tienda=ctx.suc(),hoy=hoyCR(),f=new Set(LS.get(claveEspera(),[]));
   try{
     const d=calcular(POS,tienda,hoy),l=(LS.get(CLAVE_LOCAL,{}))[tienda+'|'+hoy];
-    if(l?firma(l)!==firma(d):!vacio(d))f.add(hoy);
+    if(!vacio(d)||(l&&firma(l)!==firma(d)))f.add(hoy);
   }catch(e){}
   if(f.size)marcar([...f]);
 }
