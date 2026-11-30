@@ -193,6 +193,16 @@
       });
       if(reserve)upsertAuto({fecha:date,tipo:'reserva',cuenta:'reservas',monto:-reserve,origen:'Motor de Control',origenId:'motor|'+date+'|reserva',justificacion:'Ahorro/reserva separado de la utilidad operativa',affectsResult:false,affectsCash:true},'motor|'+date+'|reserva');
     }
+    // Aportes, reembolsos y transferencias entre socios no son ventas ni
+    // gastos operativos. Se conservan en el mismo libro para que la deuda
+    // patrimonial nunca se confunda con la utilidad.
+    if(typeof data!=='undefined'&&Array.isArray(data.plata))data.plata.filter(m=>m&&m.f===date).forEach(m=>{
+      const v=number(m.monto);if(!v)return;
+      const esAporte=m.t==='pone',esDev=m.t==='devuelve',esPaso=m.t==='paso';
+      const amount=esDev?-v:esAporte?v:0;if(!amount&&!esPaso)return;
+      const source='socio|'+m.id;
+      upsertAuto({fecha:date,tipo:esAporte?'aporte_socio':esDev?'reembolso_socio':'transferencia_socio',cuenta:esAporte?'capital_socios':esDev?'obligaciones_socios':'movimientos_patrimoniales',monto:amount,metodo:m.metodo||'',origen:'Plata de socios',origenId:m.id,responsable:m.de||m.a||'',justificacion:m.nota||'Movimiento patrimonial documentado',affectsResult:false,affectsCash:esAporte||esDev,metadata:{de:m.de||'',a:m.a||'',para:m.para||''}},source);
+    });
     reconcileDay(date,d);
     return {date,at:now,movimientos:state.movements.filter(m=>m.fecha===date).length};
   }
@@ -294,6 +304,14 @@
     const matched=tx.filter(t=>state.banks.matches[t.id]);
     return {transactions:clone(tx),pending:clone(tx.filter(t=>!state.banks.matches[t.id])),matched:clone(matched),importedCents:tx.reduce((s,t)=>s+t.amountCents,0),pendingCents:tx.filter(t=>!state.banks.matches[t.id]).reduce((s,t)=>s+t.amountCents,0)};
   }
+  function partnerSummary(until){
+    try{
+      const p=window.Plata&&window.Plata.estado?window.Plata.estado(until):null;
+      if(!p)return{available:false,partners:[]};
+      const ids=['jefes','roger','joseph'];
+      return{available:true,partners:ids.map(id=>({id,n:(window.Plata.NOMBRE||{})[id]||id,adelantado:number(p.bolsillo&&p.bolsillo[id]),devuelto:number(p.devuelto&&p.devuelto[id]),pendiente:Math.max(0,number(p.bolsillo&&p.bolsillo[id])-number(p.devuelto&&p.devuelto[id])),parte:number(p.cuentas&&p.cuentas[id])}))};
+    }catch(e){return{available:false,partners:[]};}
+  }
   function matchBank(bankId,sourceId,opts){
     const tx=state.banks.transactions.find(t=>t.id===bankId);if(!tx)throw new Error('Movimiento bancario no encontrado');
     const mov=find(sourceId);if(!mov)throw new Error('Movimiento ARAMO no encontrado');
@@ -303,5 +321,5 @@
   // vuelve a pasar por cents(), porque eso inflaría cada importe 100×.
   function money(c){const n=number(c)/100;return n.toLocaleString('es-CR',{minimumFractionDigits:(Math.abs(number(c))%100?2:0),maximumFractionDigits:2});}
   function exportData(){return clone(state);}
-  window.Finanzas={version:VERSION,namespace:NS,cents,crc,money,estado:()=>clone(state),lista:list,sum,append,reverse,sincronizar:sync,syncDay,daySummary,periodSummary,reconcileDay,validationDay,validationWeek,closeDay,closeWeek,setSettings,bankTransaction,importBankCsv,bankSummary,matchBank,exportData,weekDays,monday,dayAdd,fuente:sourcePresent};
+  window.Finanzas={version:VERSION,namespace:NS,cents,crc,money,estado:()=>clone(state),lista:list,sum,append,reverse,sincronizar:sync,syncDay,daySummary,periodSummary,reconcileDay,validationDay,validationWeek,closeDay,closeWeek,setSettings,bankTransaction,importBankCsv,bankSummary,matchBank,partnerSummary,exportData,weekDays,monday,dayAdd,fuente:sourcePresent};
 })();
