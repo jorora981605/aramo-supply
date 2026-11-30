@@ -616,11 +616,11 @@ function vInicio(){
   <div class="cx-cuadros">${(()=>{
     // los cuadros de siempre; un módulo puede poner uno nuevo o cambiar uno de estos (mismo id)
     const L=[
-      {id:'caja',orden:10,html:cuadro('caja','caja','caja','Caja',cajaNum,cajaSub,debenCaja.length||ec.c==='mal'?'alerta':'')},
+      {id:'caja',orden:90,html:cuadro('caja','caja','caja','Caja',cajaNum,cajaSub,debenCaja.length||ec.c==='mal'?'alerta':'')},
       {id:'ingresos',orden:20,html:cuadro('ingresos','ing','efectivo','Ventas',col(D.ventas),'vendido '+cuando(D.date))},
       {id:'compras',orden:30,html:cuadro('compras','com','camion','Compras',col(D.comprasTotal),'comprado '+cuando(D.date))},
       {id:'fijos',orden:40,html:cuadro('fijos','fij','fecha','Gastos fijos',col(D.fixedTotal+D.salarioTotal),'por día')},
-      {id:'bolsa',orden:70,html:bo?cuadro('bolsa','bol','bolsa','Bolsa',bo.num,bo.sub,bo.clase):''},
+      {id:'bolsa',orden:92,html:bo?cuadro('bolsa','bol','bolsa','Bolsa',bo.num,bo.sub,bo.clase):''},
       {id:'admin',orden:80,html:cuadro('admin','adm','reparto','Cierre',col(sumar(vividos(),d=>d.ganancia)),'la semana y el reparto')}];
     CUADROS.forEach(c=>{
       let html='';

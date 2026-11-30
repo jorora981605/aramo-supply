@@ -733,7 +733,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
       if(x.origen==='mano'){const m=(data.desechos||[]).find(y=>y.id===x.mid);if(m)anotarDesecho(m);}else motivoPOS(x);
     },
   });
-  u.cuadro({id:'productos',orden:50,vista:'productos',tono:'pro',icono:'canasta',nombre:'Productos',
+  u.cuadro({id:'productos',orden:91,vista:'productos',tono:'pro',icono:'canasta',nombre:'Productos',
     dato:(D,W)=>{
       const R=semana(W.inicio,W);
       if(R.vacio)return{num:'Sin datos',sub:'llegan solos del POS'};
