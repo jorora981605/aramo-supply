@@ -60,7 +60,11 @@ html[data-theme="dark"] .cb-body{
 .cb-estado.lee i{background:var(--ar-azul600)}
 
 /* ── Cuerpo ── */
-.cb-cuerpo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 20px}
+.cb-cuerpo{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 20px}
+.cb-cuerpo.cb-buscando{padding-top:0}
+.cb-cuerpo.cb-buscando>#cbAlerta,.cb-cuerpo.cb-buscando>#cbPedidos,.cb-cuerpo.cb-buscando>.cb-cuentas{display:none}
+.cb-cuerpo.cb-buscando .cb-busca{margin-top:0}
+.cb-cuerpo.cb-buscando .cb-filas{margin-top:8px}
 .cb-h1{margin:10px 0 12px;font:700 32px/1.08 var(--ar-f-display);letter-spacing:-.01em}
 .cb-h2{margin:20px 0 10px;font:700 22px/1.15 var(--ar-f-display)}
 .cb-h3{margin:16px 0 8px;font:700 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2)}

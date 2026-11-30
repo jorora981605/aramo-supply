@@ -290,6 +290,11 @@ function pintarCuentas(){
 }
 function pintarRes(){
   const el=D.getElementById('cbRes');if(!el)return;
+  const cuerpo=D.getElementById('cbCuerpo');
+  /* Mientras se escribe, el teclado deja muy poco alto visible. Ocultamos
+     temporalmente las tarjetas que están antes del buscador para que la primera
+     opción siempre nazca debajo del campo, no perdida en medio del scroll. */
+  if(cuerpo)cuerpo.classList.toggle('cb-buscando',!!S.q.trim());
   const x=D.querySelector('.cb-busca-x');if(x)x.hidden=!S.q;
   if(S.q.trim()){
     const r=buscar(S.q);
@@ -1442,7 +1447,7 @@ function anclarBusqueda(){
   if(!c||!b)return;
   /* El teclado móvil puede volver a mover el scroll después del input.  Dejamos
      el campo y el primer resultado alineados arriba en cada paso de esa animación. */
-  c.scrollTop=Math.max(0,b.offsetTop-6);
+  c.scrollTop=S.q.trim()?0:Math.max(0,b.offsetTop-6);
 }
 function programarAnclaBusqueda(){
   [0,50,180,360].forEach(ms=>setTimeout(()=>{
