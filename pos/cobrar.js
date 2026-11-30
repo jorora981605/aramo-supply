@@ -245,7 +245,8 @@ function leerEstado(){
 const EST={ok:['En vivo','Todo guardado en la nube'],sube:['Guardando','Subiendo a la nube…'],off:['Sin internet','Queda guardado aquí y sube al volver'],lee:['Solo mirando','La caja está en otro aparato'],comp:['En vivo','Cobra junto con la caja']};
 function pintarEstado(){
   const el=D.getElementById('cbEstado');
-  if(el){const k=S.est.k||'ok';el.className='cb-estado '+(k==='comp'?'ok':k);el.innerHTML=`<b>${esc(SUCS[S.suc]||'ARAMO')}${vendeValido()?' · vende '+esc(S.vende.n):''}</b><span><i></i>${EST[k][0]}${k==='comp'?' · con '+esc(S.est.d||'la compu'):''}</span>`;el.title=k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1];}
+  if(el){const k=S.est.k||'ok';el.className='cb-estado '+(k==='comp'?'ok':k);const vn=vendeValido()?S.vende.n:'';   // quién vende, en la misma línea del estado (con la caja en la compu: «Con la compu»)
+    el.innerHTML=`<b>${esc(SUCS[S.suc]||'ARAMO')}</b><span><i></i>${k==='comp'&&vn?'Con la compu':EST[k][0]}${vn?' · vende '+esc(vn):k==='comp'?' · con '+esc(S.est.d||'la compu'):''}</span>`;el.title=(k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1])+(vn?' · Vende '+vn:'');}
   const al=D.getElementById('cbAlerta');
   if(al)al.innerHTML=S.est.k==='lee'?`<div class="cb-alerta"><div><b>La caja está en ${esc(S.est.d||'otro aparato')}</b><small>Aquí ves todo al día. Para cobrar desde este teléfono, pasala para acá.</small></div><button type="button" class="cb-alerta-b" data-a="tomar">Cobrar aquí</button></div>`:'';
   const n=D.getElementById('cbListoNube');
