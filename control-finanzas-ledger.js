@@ -174,6 +174,14 @@
       if(number(pos.desechos))upsertAuto({fecha:date,tipo:'merma',cuenta:'mermas',monto:-number(pos.desechos),origen:'POS',origenId:'pos|'+date+'|desechos',justificacion:'Desechos informados por POS',affectsResult:true,affectsCash:false},'pos|'+date+'|desechos');
     }
     lines.forEach(l=>{
+      // Las líneas p:* son el detalle de las ventas del POS. Se muestran en
+      // Control, pero el ingreso positivo se registra arriba desde pos.ventas;
+      // nunca deben entrar aquí como un gasto de transporte.
+      if(/^p:/.test(String(l&&l.id||''))){
+        const stale='puente|'+l.id;
+        if(find(idFor(stale)))upsertAuto({fecha:date,tipo:'venta',cuenta:'ventas',monto:0,metodo:l.campo||'',origen:'POS',origenId:l.id,justificacion:'Corrección: la venta POS se registra como ingreso',affectsResult:false,affectsCash:false},stale,true);
+        return;
+      }
       const amount=number(l.monto);if(!amount)return;
       const purchase=/^c:/.test(l.id),travel=/^g:/.test(l.id),manualField=l.campo&&number(raw[l.campo]);
       const manualPurchaseOverride=number(raw.compras)>0||number(raw.grupoInversion)>0||number(raw.comprasCredito)>0;
