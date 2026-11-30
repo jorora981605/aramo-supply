@@ -161,13 +161,14 @@
     const d=dayData(date),raw=rawFor(date),pu=window.AramoPuente||null;
     const pos=pu&&pu.pos?pu.pos(date,tiendaActual):null;
     const lines=pu&&pu.lineas?pu.lineas(date,tiendaActual)||[]:[];
+    const posResponsables=pu&&pu.tiquetes?[...new Set((pu.tiquetes(date,tiendaActual)||[]).map(t=>String(t&&t.c||'').trim()).filter(Boolean))].join(', '):'';
     const now=new Date().toISOString();
     const methods=[['efectivo','cash'],['sinpe','sinpe'],['tarjeta','card'],['fiado','fiado'],['otros','otros']];
     if(pos&&pos.ventas){
       methods.forEach(([method,key])=>{
         const amount=number(pos.ventas[key]);if(!amount)return;
         const manual=number(raw[key]);
-        upsertAuto({fecha:date,tipo:'venta',cuenta:'ventas',monto:amount,metodo:method,origen:'POS',origenId:'pos|'+date+'|venta|'+method,justificacion:'Resumen diario publicado por POS',affectsResult:true,affectsCash:method!=='fiado',metadata:{tiquetes:pos.n||0,at:pos.at||'',responsable:'POS'}},'pos|'+date+'|venta|'+method,manual>0);
+        upsertAuto({fecha:date,tipo:'venta',cuenta:'ventas',monto:amount,metodo:method,origen:'POS',origenId:'pos|'+date+'|venta|'+method,responsable:posResponsables||'POS',justificacion:'Resumen diario publicado por POS',affectsResult:true,affectsCash:method!=='fiado',metadata:{tiquetes:pos.n||0,at:pos.at||''}},'pos|'+date+'|venta|'+method,manual>0);
       });
       if(number(pos.descuentos))upsertAuto({fecha:date,tipo:'descuento',cuenta:'descuentos',monto:-number(pos.descuentos),origen:'POS',origenId:'pos|'+date+'|descuentos',justificacion:'Descuentos informados por POS',affectsResult:true,affectsCash:false},'pos|'+date+'|descuentos');
       if(number(pos.desechos))upsertAuto({fecha:date,tipo:'merma',cuenta:'mermas',monto:-number(pos.desechos),origen:'POS',origenId:'pos|'+date+'|desechos',justificacion:'Desechos informados por POS',affectsResult:true,affectsCash:false},'pos|'+date+'|desechos');
@@ -177,7 +178,7 @@
       const purchase=/^c:/.test(l.id),travel=/^g:/.test(l.id),manualField=l.campo&&number(raw[l.campo]);
       const manualPurchaseOverride=number(raw.compras)>0||number(raw.grupoInversion)>0||number(raw.comprasCredito)>0;
       const source='puente|'+l.id;
-      upsertAuto({fecha:date,tipo:purchase?'compra':'gasto',cuenta:purchase?'inventario':'transporte',monto:-amount,metodo:l.campo||'',origen:l.origen||'Cierre de compras',origenId:l.id,justificacion:(l.titulo||'Compra')+' · datos del cierre',affectsResult:true,affectsCash:!/(credito|cuenta)/i.test(String(l.pago||l.campo||'')),metadata:{proveedor:l.titulo||'',items:l.items||[],firma:l.firma||'',viaje:travel}},source,manualField>0||manualPurchaseOverride);
+      upsertAuto({fecha:date,tipo:purchase?'compra':'gasto',cuenta:purchase?'inventario':'transporte',monto:-amount,metodo:l.campo||'',origen:l.origen||'Cierre de compras',origenId:l.id,responsable:l.firma||'',justificacion:(l.titulo||'Compra')+' · datos del cierre',affectsResult:true,affectsCash:!/(credito|cuenta)/i.test(String(l.pago||l.campo||'')),metadata:{proveedor:l.titulo||'',items:l.items||[],firma:l.firma||'',viaje:travel}},source,manualField>0||manualPurchaseOverride);
     });
     // Lo escrito a mano tiene prioridad en la hoja actual. Se conserva como
     // movimiento separado; las fuentes automáticas que chocan quedan visibles
