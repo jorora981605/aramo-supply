@@ -22,3 +22,23 @@
 .cv-m.cero .cv-ico{background:var(--ar-hundido);color:var(--ar-tinta-3)}
 .cv-m .cm-q-d{padding-top:12px}
 .cx .cv-anotar{width:100%}
+
+/* (2026-11-29) Verdurería y Bodega en dos columnas */
+.cv-deps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.cv-dep{--c:var(--cx-ing);--cs:var(--cx-ing-s);display:grid;gap:8px;align-content:start;padding:14px 12px 12px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);border-top:4px solid var(--c);min-width:0}
+.cv-dep-bodega{--c:var(--ar-azul600);--cs:var(--ar-azul50)}
+.cv-dep header{display:flex;align-items:center;gap:8px;min-width:0}
+.cv-dep-i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--cs);color:var(--c)}
+.cv-dep header b{flex:1;min-width:0;font:800 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta)}
+.cv-dep-m{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 6px;margin:0;font:700 clamp(20px,5.6vw,26px)/1.1 var(--ar-f-display);color:var(--c);font-variant-numeric:tabular-nums}
+.cv-dep-m small{flex:none;padding:3px 8px;border-radius:var(--ar-r-full);background:var(--cs);color:var(--c);font:800 12px/1 var(--ar-f-ui)}
+.cv-dep ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.cv-dep li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:baseline;font:600 13px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cv-dep li b{font:800 13.5px/1.25 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cv-dep li i{grid-column:1/-1;display:block;height:4px;border-radius:var(--ar-r-full);background:var(--ar-hundido);overflow:hidden}
+.cv-dep li i s{display:block;height:100%;border-radius:inherit;background:var(--c);text-decoration:none}
+.cv-dep li.cero,.cv-dep li.cero b{color:var(--ar-tinta-3)}
+.cv-dep-n{font:600 12px/1.2 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.cv-dep.cero .cv-dep-m{color:var(--ar-tinta-3)}
+.cv-juntas{margin:2px 2px 8px;font:700 13px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cv-sin-dep{margin:-2px 2px 10px}

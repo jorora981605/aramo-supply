@@ -80,3 +80,116 @@
 
 /* el cuadro de Productos: "Falta el costo de 2" cabe entero (en el Inicio nunca se corta un texto) */
 .cx-cuadro[data-v="productos"] .cx-num b{white-space:normal;font-size:clamp(16px,4.8vw,21px);line-height:1.2;overflow-wrap:anywhere}
+
+/* ── 2026-11-29 · Productos y Desechos para decidir: centrados, cada colón en una barra, números clave y para revisar ── */
+.cx[data-vista="productos"] .cx-cab,.cx[data-vista="desechos"] .cx-cab{text-align:center}
+.cx[data-vista="productos"] .cx-cab .cx-pastilla,.cx[data-vista="desechos"] .cx-cab .cx-pastilla{display:flex;width:max-content;margin-right:auto}
+.cx[data-vista="productos"] .cx-cab .cx-sobre,.cx[data-vista="desechos"] .cx-cab .cx-sobre{justify-content:center}
+.cx[data-vista="productos"]{--tono:var(--cx-pro);--tono-s:#f3c3db}
+.cx[data-vista="desechos"]{--tono:var(--cx-des);--tono-s:#c9d2e2}
+.cp2-pill{display:inline-block;padding:6px 12px;border-radius:var(--ar-r-full);background:var(--ar-v100);color:var(--ar-v800);font:700 13.5px/1.3 var(--ar-f-ui)}
+.cp2-pill.neg{background:var(--ar-rojo100);color:var(--ar-rojo700)}
+.cp2-pill.des{background:var(--cx-des-s);color:var(--cx-des)}
+.cp2-chico{margin:8px 2px 0;font:500 12.5px/1.45 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.cp2-regla{margin-top:18px;text-align:center}
+.cp2-rojo{color:#c8341f}
+
+/* los colores de cada colón */
+.cp2-costo{--c:#8a7a6a}.cp2-desecho{--c:#c8341f}.cp2-gastos{--c:#d99a2b}.cp2-ganancia{--c:#1c7a3f}.cp2-quedo{--c:#b9a98f}
+.m-podrido{--c:#c8341f}.m-maltrato{--c:#e07a1f}.m-limpieza{--c:#d9b02b}.m-regalo{--c:#2b6fc7}.m-peso{--c:#7a4fc0}.m-otro{--c:#6b7a8f}.m-sin{--c:#c4c9d1}
+
+/* una barra repartida */
+.cp2-apil{display:flex;gap:2px;width:100%;height:12px;border-radius:var(--ar-r-full);overflow:hidden;background:var(--ar-hundido)}
+.cp2-apil.alta{height:20px;border-radius:10px}
+.cp2-apil i{display:block;height:100%;min-width:3px;background:var(--c)}
+
+/* la leyenda: color, nombre, de cada mil y el monto */
+.cp2-ley{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:9px}
+.cp2-ley li{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:0 10px}
+.cp2-ley li>i{width:12px;height:12px;border-radius:4px;background:var(--c)}
+.cp2-ley li>span{display:grid;min-width:0}
+.cp2-ley li b{font:700 14.5px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+.cp2-ley li small{font:500 12px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.cp2-ley li em{font:800 13px/1 var(--ar-f-ui);font-style:normal;color:var(--c);padding:4px 8px;border-radius:var(--ar-r-full);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.cp2-ley li strong{min-width:84px;text-align:right;font:800 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cp2-ley li.neg strong,.cp2-ley li.neg em{color:#c8341f}
+.cp2-ley.chica li{grid-template-columns:auto 1fr auto}
+.cp2-ley.chica li strong{min-width:0}
+.cp2-ley.mini{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:4px 0 10px}
+.cp2-ley.mini li{display:flex;gap:6px;font:600 12.5px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cp2-ley.mini li>i{width:10px;height:10px}
+
+/* cada colón de la semana */
+.cp2-colon,.cp2-puente,.cp2-motivos{margin:2px 0 12px;padding:16px 14px 14px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1)}
+.cp2-colon-t{margin:0 0 10px;text-align:center;font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cp2-colon-t b{color:var(--ar-tinta)}
+
+/* números clave: tres por fila */
+.cp2-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 6px}
+.cp2-kpis.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cp2-kpis.cuatro{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}
+.cp2-kpi{display:grid;gap:3px;align-content:start;min-width:0;padding:11px 10px;border-radius:16px;background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);text-align:center}
+.cp2-kpi small{font:700 11.5px/1.2 var(--ar-f-ui);letter-spacing:.03em;text-transform:uppercase;color:var(--ar-tinta-3)}
+.cp2-kpi b{font:800 clamp(14px,4.3vw,18px)/1.15 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cp2-kpi span{font:500 11.5px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.cp2-kpi.mal b{color:#c8341f}.cp2-kpi.ojo b{color:var(--ar-ambar700)}
+
+/* cada producto: su barra mide lo que vendió y se reparte en las cuatro partes */
+.cp2-lista{display:grid;gap:8px}
+.cx .cp2-fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;width:100%;padding:12px 14px;border-radius:16px;background:var(--ar-sup);border:1px solid var(--ar-borde);
+  box-shadow:var(--ar-s1);text-align:left;color:inherit;font:inherit;cursor:pointer}
+.cx .cp2-fila:hover{border-color:var(--ar-borde-2)}
+.cp2-fila-t{display:grid;gap:2px;min-width:0}
+.cp2-fila-t b{font:700 15.5px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+.cp2-fila-t small{font:500 12.5px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cp2-fila-m{display:grid;justify-items:end;gap:2px}
+.cp2-fila-m b{font:800 16px/1.15 var(--ar-f-ui);color:#1c7a3f;font-variant-numeric:tabular-nums}
+.cp2-fila-m small{font:600 11.5px/1.2 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.cx .cp2-fila.pierde{border-color:#f1b8ad;background:linear-gradient(180deg,#fff6f4,var(--ar-sup))}
+.cp2-fila.pierde .cp2-fila-m b{color:#c8341f}
+.cp2-fila.corto .cp2-fila-m b{color:var(--ar-ambar700)}
+.cp2-fila-b{grid-column:1/-1;display:block}
+.cp2-fila-b>span{display:block}
+
+/* listas cortas con barrita (lo más botado, falta el costo) */
+.cp2-top{display:grid;gap:8px}
+.cx .cp2-top-f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;width:100%;padding:11px 14px;border-radius:16px;background:var(--ar-sup);
+  border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);text-align:left;color:inherit;font:inherit;cursor:pointer}
+.cp2-top-f>span{display:grid;gap:2px;min-width:0}
+.cp2-top-f b{font:700 15px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+.cp2-top-f small{font:500 12.5px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cp2-top-f strong{display:grid;justify-items:end;gap:3px;font:800 15.5px/1.15 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+.cp2-top-f .cp-barra{grid-column:1/-1}
+.cx .cp2-top-f.ojo{border-color:var(--ar-ambar300)}
+.cx .cp2-ir-des{margin-top:10px}
+
+/* lo que se compró y a dónde fue */
+.cp2-puente{margin-top:18px}
+.cp2-puente-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;font:700 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cp2-puente-h b{font:800 18px/1.1 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cx .cp2-porque-b{display:block;margin:10px auto 0}
+
+/* desechos: día por día */
+.cp2-dias{display:grid;gap:8px}
+.cx .cp2-dia{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%;padding:12px 14px;border-radius:16px;background:var(--ar-sup);
+  border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);text-align:left;color:inherit;font:inherit;cursor:pointer}
+.cp2-dia>span:first-child{display:grid;gap:2px}
+.cp2-dia b{font:700 15px/1.25 var(--ar-f-ui)}
+.cp2-dia small{font:500 12.5px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cp2-dia strong{font:800 15.5px/1.1 var(--ar-f-ui);color:#c8341f;font-variant-numeric:tabular-nums}
+.cp2-dia .cm-q-v{display:grid;color:var(--ar-tinta-3);transition:transform .2s}
+.cp2-dia.on .cm-q-v{transform:rotate(180deg)}
+.cp2-dia-l{margin:0 0 4px}
+
+/* la hoja de un producto */
+.cp2-hoja-res{margin:0 0 14px}
+.cp2-hoja-gan{display:grid;justify-items:center;gap:2px;margin:0 0 4px;text-align:center}
+.cp2-hoja-gan small{font:700 12px/1.2 var(--ar-f-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--ar-tinta-3)}
+.cp2-hoja-gan b{font:700 34px/1.05 var(--ar-f-display);color:#1c7a3f;font-variant-numeric:tabular-nums}
+.cp2-hoja-gan.neg b{color:#c8341f}
+.cp2-hoja-gan span{font:600 13px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+@media (max-width:380px){.cp2-ley li strong{min-width:70px}}
+@media (min-width:640px){.cp2-kpis.cuatro{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.cx[data-vista="productos"] .cp-orden{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cx[data-vista="productos"] .cp-orden .cx-chip{justify-content:center;min-width:0;padding:0 6px;font-size:13px}

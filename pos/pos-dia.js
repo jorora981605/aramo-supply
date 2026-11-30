@@ -34,6 +34,23 @@ const numeroCorto=n=>String(n||'').replace(/^.*-/,'');
 
 let ctx=null,pend=new Set(),ver=new Map(),tEspera=0,tMax=0,enviando=false,falloRed=0,tReintento=0;
 
+// ── Departamento de cada producto (dueño, 2026-11-29: «las ventas según el departamento del producto: bodega y verdurería») ──
+// Manda la categoría del producto en el POS: Bodega, Despensa, Abarrotes, Bebidas, Lácteos, Granos, Especias… → bodega;
+// Frutas, Verduras, Hierbas, Raíces, Cítricos, Tubérculos… → verdurería. Sin categoría (u «Otros»): por el nombre, solo con
+// palabras ENTERAS (agua no es aguacate y té no es tomate). Lo demás es verdurería.
+const sinTilde=s=>String(s||'').toLocaleLowerCase('es-CR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+const CAT_BODEGA=/\b(bodegas?|despensas?|abarrotes?|bebidas?|lacteos?|granos?|especias?|snacks?|confites?|golosinas?|licores?|cervezas?|limpieza|aseo|panaderia|panes?|carnes?|embutidos?|enlatados?|congelados?|helados?)\b/;
+const CAT_VERDU=/\b(frutas?|verduras?|hierbas?|raiz|raices|citricos?|tuberculos?|hortalizas?|legumbres?|vegetales?|verdureria)\b/;
+const NOM_BODEGA=/\b(agua|jugos?|refrescos?|gaseosas?|sodas?|cafe|te|powerade|gatorade|kombucha|horchata|chubby|kerns?|leche|yogurt|queso|natilla|mantequilla|huevos?|arroz|frijoles?|azucar|aceite|sal|harina|pastas?|galletas?|confites?|chocolates?|pan|cervezas?)\b/;
+function departamento(nombre,categoria){
+  const c=sinTilde(categoria);
+  if(c&&CAT_BODEGA.test(c))return 'bodega';
+  if(c&&CAT_VERDU.test(c))return 'verduleria';
+  return NOM_BODEGA.test(sinTilde(nombre))?'bodega':'verduleria';
+}
+// Un fiado a un cliente que se llama «Desechos» no es una venta: es lo que se botó (vale al costo).
+const esClienteDesechos=v=>String(v&&v.metodo_pago||'').toLowerCase()==='fiado'&&/^desechos?$/.test(sinTilde(v&&v.cliente_nombre));
+
 // ── 1) Calcular ──
 // Cómo se reparte un tiquete completado entre los métodos (en colones enteros, la suma da el total)
 function partir(v){
@@ -70,6 +87,7 @@ function calcular(POS,tienda,fecha){
   const d={v:1,tienda,fecha,at:new Date().toISOString(),
     ventas:{efectivo:0,sinpe:0,tarjeta:0,fiado:0,otros:0,total:0,n:0},descuentos:0,anuladas:{n:0,total:0},desechos:0,tiquetes:[],fiados:[],cajas:[]};
   vs.forEach(v=>{
+    if(v.estado==='completada'&&esClienteDesechos(v))return;   // va en desechos (al costo), desde detalle()
     if(v.estado==='completada'){
       const p=partir(v),t=rd(v.total),m=String(v.metodo_pago||'').toLowerCase(),ds=rd(v.descuento_total);
       ['efectivo','sinpe','tarjeta','fiado','otros'].forEach(k=>{d.ventas[k]+=p[k];});
@@ -103,7 +121,10 @@ function calcular(POS,tienda,fecha){
       .forEach(p=>{(d.fiadoPagos=d.fiadoPagos||[]).push({h:horaDe(p.fecha),cliente:p.cliente||'',t:rd(p.monto),m:p.metodo||'efectivo',c:p.usuario||'',caja:p.caja_id});});
   }catch(e){}
   // 2026-11-28 · Control total: lo vendido y lo desechado, producto por producto (claves nuevas; las de arriba no cambian)
-  try{const x=detalle(POS,fecha,vs);d.productos=x.productos;d.desechosDet=x.desechosDet;d.iva=x.iva;}
+  try{
+    const x=detalle(POS,fecha,vs);d.productos=x.productos;d.desechosDet=x.desechosDet;d.iva=x.iva;d.departamentos=x.departamentos;
+    if(x.desechosCliente)d.desechos+=x.desechosCliente;      // lo cobrado a «Desechos», al costo
+  }
   catch(e){console.warn('[pos] detalle por producto',e);d.productos=[];d.desechosDet=[];d.iva=0;}
   return d;
 }
@@ -135,7 +156,7 @@ const idProducto=it=>{
   return 'g:'+String(it.nombre||'').trim().toLowerCase();
 };
 function agregar(m,x){
-  const k=x.id+'|'+x.u,g=m.get(k)||{id:x.id,n:x.n,u:x.u,q:0,t:0,d:0,c:0,sc:false};
+  const k=x.id+'|'+x.u,g=m.get(k)||{id:x.id,n:x.n,u:x.u,q:0,t:0,d:0,c:0,sc:false,dep:x.dep||'verduleria'};
   g.q+=x.q;g.t+=x.t;g.d+=x.d;g.c+=x.c;if(x.sc)g.sc=true;m.set(k,g);
 }
 // productos: lo vendido ese día por producto (t = lo cobrado con el descuento global y las devoluciones ya repartidos: Σ t = ventas.total)
@@ -143,39 +164,67 @@ function agregar(m,x){
 function detalle(POS,fecha,vs){
   const filas=sql=>POS.prepare(sql).all([fecha]);
   const base=`SELECT vi.id AS iid, vi.venta_id, vi.producto_id, vi.nombre, vi.cantidad, vi.unidad, vi.precio_unitario, vi.subtotal,
-      p.catalogo_id, %COSTO% AS costo_mom
-    FROM venta_items vi JOIN ventas v ON v.id = vi.venta_id LEFT JOIN productos p ON p.id = vi.producto_id
+      p.catalogo_id, %COSTO% AS costo_mom %CAT%
+    FROM venta_items vi JOIN ventas v ON v.id = vi.venta_id LEFT JOIN productos p ON p.id = vi.producto_id %JOIN%
     WHERE substr(v.fecha,1,10) = ? AND v.estado IN ('completada','desecho') ORDER BY vi.venta_id, vi.id`;
-  let its;
-  // el costo del momento (venta_items.costo_unitario); en las ventas viejas, el costo que tiene hoy el producto
-  try{its=filas(base.replace('%COSTO%','COALESCE(vi.costo_unitario, p.costo)'));}catch(e){its=filas(base.replace('%COSTO%','p.costo'));}
+  // el costo del momento (venta_items.costo_unitario; en las ventas viejas, el costo que tiene hoy el producto) y la
+  // categoría (para el departamento). Si la base es vieja y algo no está, se pide sin eso.
+  const conCat=b=>b.replace('%CAT%',', ca.nombre AS categoria').replace('%JOIN%','LEFT JOIN categorias ca ON ca.id = p.categoria_id');
+  const sinCat=b=>b.replace('%CAT%','').replace('%JOIN%','');
+  let its=null;
+  for(const q of [conCat(base.replace('%COSTO%','COALESCE(vi.costo_unitario, p.costo)')),sinCat(base.replace('%COSTO%','COALESCE(vi.costo_unitario, p.costo)')),sinCat(base.replace('%COSTO%','p.costo'))]){
+    try{its=filas(q);break;}catch(e){}
+  }
+  if(!its)its=[];
   // notas (devoluciones) e impuesto de cada venta: consulta aparte, para no tocar el SELECT de las ventas
   const extra=new Map();
   try{filas('SELECT id,notas,impuesto FROM ventas WHERE substr(fecha,1,10) = ?').forEach(x=>extra.set(x.id,x));}catch(e){}
   const porVenta=new Map();
   its.forEach(i=>{if(!porVenta.has(i.venta_id))porVenta.set(i.venta_id,[]);porVenta.get(i.venta_id).push(i);});
-  const grupos=new Map(),desechosDet=[];let iva=0;
+  const grupos=new Map(),desechosDet=[];let iva=0,desechosCliente=0;
+  // lo de cada departamento por forma de pago: cada tiquete se reparte según lo que llevó de cada uno (colones enteros)
+  const MET=['efectivo','sinpe','tarjeta','fiado','otros'],vacioDep=()=>({efectivo:0,sinpe:0,tarjeta:0,fiado:0,otros:0,total:0,n:0});
+  const deps={verduleria:vacioDep(),bodega:vacioDep()};
+  const sumarDep=(v,tv,tb)=>{
+    const p=partir(v);
+    MET.forEach(k=>{const [a,b]=repartir(p[k],[tv,tb]);deps.verduleria[k]+=a;deps.bodega[k]+=b;});
+    const [a,b]=repartir(rd(v.total),[tv,tb]);deps.verduleria.total+=a;deps.bodega.total+=b;
+    if(a>0)deps.verduleria.n++;if(b>0)deps.bodega.n++;
+  };
   vs.forEach(v=>{
     const T=rd(v.total),todos=porVenta.get(v.id)||[];
+    if(v.estado==='completada'&&esClienteDesechos(v)){
+      // cobrado a «Desechos»: cada línea al costo (costo × cantidad); sin costo, lo cobrado
+      if(!todos.length){if(T>0){desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:'sd',nom:'Sin detalle',u:'',q:0,cu:0,c:T,cajero:v.cajero||'',dep:'verduleria'});desechosCliente+=T;}return;}
+      todos.forEach(i=>{
+        const q=+i.cantidad||0,cu=i.costo_mom!=null&&+i.costo_mom>0?+i.costo_mom:(+i.precio_unitario||0),c=rd(q*cu);
+        desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:idProducto(i),nom:i.nombre||'',u:i.unidad||'',q:Math.round(q*1000)/1000,cu:Math.round(cu*100)/100,c,cajero:v.cajero||'',dep:departamento(i.nombre,i.categoria),cliente:1});
+        desechosCliente+=c;
+      });
+      return;
+    }
     if(v.estado==='completada'){
       const ex=extra.get(v.id)||{};iva+=rd(ex.impuesto);
       const L=sinDevueltos(todos,ex.notas);
-      if(!L.length){if(T>0)agregar(grupos,{id:'sd',n:'Sin detalle',u:'',q:0,t:T,d:0,c:0,sc:true});return;}
+      if(!L.length){if(T>0){agregar(grupos,{id:'sd',n:'Sin detalle',u:'',q:0,t:T,d:0,c:0,sc:true});sumarDep(v,T,0);}return;}
       const t=repartir(T,L.map(i=>Math.max(0,+i.subtotal||0)));
+      let tb=0;
       L.forEach((i,k)=>{
-        const q=+i.cantidad||0,cu=i.costo_mom==null?0:+i.costo_mom,sc=!(cu>0);
-        agregar(grupos,{id:idProducto(i),n:i.nombre||'',u:i.unidad||'',q,t:t[k],d:Math.max(0,rd((+i.precio_unitario||0)*q)-t[k]),c:sc?0:q*cu,sc});
+        const q=+i.cantidad||0,cu=i.costo_mom==null?0:+i.costo_mom,sc=!(cu>0),dep=departamento(i.nombre,i.categoria);
+        if(dep==='bodega')tb+=t[k];
+        agregar(grupos,{id:idProducto(i),n:i.nombre||'',u:i.unidad||'',q,t:t[k],d:Math.max(0,rd((+i.precio_unitario||0)*q)-t[k]),c:sc?0:q*cu,sc,dep});
       });
+      sumarDep(v,T-tb,tb);
     }else if(v.estado==='desecho'){
       if(!todos.length){if(T>0)desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:'sd',nom:'Sin detalle',u:'',q:0,cu:0,c:T,cajero:v.cajero||''});return;}
       const c=repartir(T,todos.map(i=>Math.max(0,+i.subtotal||0)));
       todos.forEach((i,k)=>desechosDet.push({n:v.numero,h:horaDe(v.fecha),id:idProducto(i),nom:i.nombre||'',u:i.unidad||'',q:Math.round((+i.cantidad||0)*1000)/1000,
-        cu:Math.round((+i.precio_unitario||0)*100)/100,c:c[k],cajero:v.cajero||''}));
+        cu:Math.round((+i.precio_unitario||0)*100)/100,c:c[k],cajero:v.cajero||'',dep:departamento(i.nombre,i.categoria)}));
     }
   });
-  const productos=[...grupos.values()].map(g=>{const o={id:g.id,n:g.n,u:g.u,q:Math.round(g.q*1000)/1000,t:g.t,d:g.d,c:rd(g.c)};if(g.sc)o.sc=1;return o;})
+  const productos=[...grupos.values()].map(g=>{const o={id:g.id,n:g.n,u:g.u,q:Math.round(g.q*1000)/1000,t:g.t,d:g.d,c:rd(g.c)};if(g.sc)o.sc=1;if(g.dep==='bodega')o.dep='bodega';return o;})
     .sort((a,b)=>b.t-a.t||(a.id<b.id?-1:1));
-  return{productos,desechosDet,iva};
+  return{productos,desechosDet,iva,departamentos:deps,desechosCliente};
 }
 const firma=d=>{const {at,...r}=d||{};return JSON.stringify(r);};
 const vacio=d=>!d.ventas.n&&!d.anuladas.n&&!d.desechos&&!d.cajas.length;
@@ -322,6 +371,6 @@ function iniciar(o){
   pend=new Set(LS.get(claveEspera(),[]));
   window.addEventListener('online',()=>{if(pend.size){falloRed=0;enviar();}});
 }
-return{iniciar,cambio,alIniciar,vaciar,enviar,calcular,detalle,partir,firma,destinosConfig,nombreDestino,hoyCR,fechasConDatos,reiniciarDatos,limpiarLocal,publicarFechas,costoCarrito,clientesFiado,
+return{iniciar,cambio,alIniciar,vaciar,enviar,calcular,detalle,partir,firma,departamento,esClienteDesechos,destinosConfig,nombreDestino,hoyCR,fechasConDatos,reiniciarDatos,limpiarLocal,publicarFechas,costoCarrito,clientesFiado,
   get pendientes(){return[...pend];}};
 })();

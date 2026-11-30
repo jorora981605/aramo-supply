@@ -78,11 +78,28 @@ function filaMetodo(m,D,ps,soloPos,L,max,tot){
     </button>${det}
   </article>`;
 }
+// (dueño, 2026-11-29) «en dos columnas, cada una según el departamento»: Verdurería y Bodega, como las manda el POS
+// (cada tiquete repartido según lo que llevó de cada una; las dos suman exacto lo vendido)
+const DEPS=[{k:'verduleria',t:'Verdurería',ic:'canasta'},{k:'bodega',t:'Bodega',ic:'tienda'}];
+const MET_POS=[['efectivo','Efectivo'],['sinpe','SINPE'],['tarjeta','Tarjeta'],['fiado','Fiado']];
+function depsHTML(ps){
+  const dp=ps&&ps.departamentos;if(!dp)return ps?'<p class="cx-nota cv-sin-dep">Por departamento (Verdurería y Bodega) sale cuando el POS se actualice a la versión nueva.</p>':'';
+  const tot=DEPS.reduce((t,d)=>t+Math.round(num((dp[d.k]||{}).total)),0);
+  return`<div class="cv-deps">${DEPS.map(d=>{
+    const x=dp[d.k]||{},t=Math.round(num(x.total)),pct=tot>0?Math.round(t/tot*100):0,mx=Math.max(1,...MET_POS.map(([k])=>num(x[k])));
+    return`<section class="cv-dep cv-dep-${d.k}${t?'':' cero'}" aria-label="${d.t}">
+      <header><span class="cv-dep-i" aria-hidden="true">${ic(d.ic,18)}</span><b>${d.t}</b></header>
+      <p class="cv-dep-m"><span>${fmt(t)}</span><small>${pct} %</small></p>
+      <ul>${MET_POS.map(([k,n])=>{const v=Math.round(num(x[k]));return`<li class="${v?'':'cero'}"><span>${n}</span><b>${fmt(v)}</b><i aria-hidden="true"><s style="width:${v>0?Math.max(4,Math.round(v/mx*100)):0}%"></s></i></li>`;}).join('')}</ul>
+      <small class="cv-dep-n">${num(x.n)?`${x.n} tiquete${x.n===1?'':'s'}`:'Ningún tiquete'}</small>
+    </section>`;}).join('')}</div>`;
+}
 function metodosHTML(D,ps,soloPos,L){
   const ms=MET.map(m=>({...m,v:valor(D,m.k)})),tot=ms.reduce((t,m)=>t+m.v,0),max=Math.max(1,...ms.map(m=>m.v));
   const tq=ps&&ps.n?`<p class="cv-tq">${ps.n} tiquete${ps.n===1?'':'s'} · ${fmt(Math.round(ps.total/ps.n))} por tiquete</p>`:'';
-  const viejos=VIEJOS.filter(c=>valor(D,c.k));
-  return`<h2 class="cx-h2">¿Cómo se vendió?</h2>${tq}
+  const viejos=VIEJOS.filter(c=>valor(D,c.k)),dep=depsHTML(ps);
+  return`<h2 class="cx-h2">¿Cómo se vendió?</h2>${tq}${dep}
+  ${ps&&ps.departamentos?'<p class="cv-juntas">Las dos juntas, por forma de pago · tocá una para ver el detalle</p>':''}
   <div class="cm-qs">${ms.map(m=>filaMetodo(m,D,ps,soloPos,L,max,tot)).join('')}</div>
   ${viejos.length?`<p class="cx-nota">${viejos.map(c=>`${c.t}: ${c.resta?'−':''}${fmt(valor(D,c.k))}`).join(' · ')} (de registros anteriores).</p>`:''}`;
 }

@@ -49,3 +49,52 @@
 .cg-hoja #cgRE{margin-top:6px}
 .cg-hoja [hidden]{display:none!important}
 .cg-hoja .cg-info .cg-usar{display:inline-flex;align-items:center;margin:8px 0 0;padding:0 16px;min-height:44px;border:1.5px solid var(--ar-borde-2);border-radius:12px;background:var(--ar-sup);color:var(--ar-v800);text-decoration:none;font:800 15px/1 var(--ar-f-ui)}
+
+/* ── 2026-11-29 · Gastos más simple: centrado, tres tarjetas por fila, todo a la vista (sin «Más») y sin pagar los fijos ── */
+.cx[data-vista="gastos"] .cx-cab,.cx[data-vista="fijos"] .cx-cab{text-align:center}
+.cx[data-vista="gastos"] .cx-cab .cx-pastilla,.cx[data-vista="fijos"] .cx-cab .cx-pastilla{display:flex;width:max-content;margin-right:auto}
+.cx[data-vista="gastos"] .cx-cab .cx-sobre,.cx[data-vista="fijos"] .cx-cab .cx-sobre{justify-content:center}
+.cg-hoy{display:inline-block;padding:6px 12px;border-radius:var(--ar-r-full);background:var(--ar-hundido);font:600 13.5px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cg-hoy b{color:var(--ar-tinta)}
+
+/* en qué se va la semana: una barra partida y su lista */
+.cg-reparto{margin:2px 0 10px;padding:14px;border-radius:var(--ar-r-lg);background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1)}
+.cg-reparto-b{display:flex;gap:3px;height:14px;border-radius:var(--ar-r-full);overflow:hidden}
+.cg-reparto-b i{display:block;min-width:6px;background:var(--c)}
+.cg-reparto ul{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+.cg-reparto li{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:0 8px;font:600 13.5px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cg-reparto li>i{width:10px;height:10px;border-radius:3px;background:var(--c);align-self:center}
+.cg-reparto li b{grid-column:2;font:800 14.5px/1.2 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cg-reparto li span{grid-column:2}
+.cg-reparto li small{grid-column:3;grid-row:1/3;align-self:center;font:800 12px/1 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.cg-p-fijos{--c:var(--cx-gas,var(--ar-ambar700))}.cg-p-ahorro{--c:var(--ar-v600)}.cg-p-sal{--c:var(--ar-azul600)}.cg-p-otros{--c:var(--ar-o500)}
+.cg-nota{margin:0 2px 12px;font:500 13.5px/1.45 var(--ar-f-ui);color:var(--ar-tinta-2);text-align:center}
+
+/* tres tarjetas chicas por fila */
+.cg-tejas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cx .cg-teja{display:grid;grid-template-rows:auto auto 1fr auto;justify-items:start;gap:3px;min-width:0;min-height:104px;padding:10px 10px 9px;border-radius:16px;
+  background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);text-align:left;color:inherit;font:inherit;cursor:pointer}
+.cx .cg-teja:hover{border-color:var(--ar-borde-2)}
+.cx .cg-teja.on{border-color:var(--cx-gas,var(--ar-ambar700));box-shadow:0 0 0 2px color-mix(in srgb,var(--cx-gas,var(--ar-ambar700)) 25%,transparent)}
+.cg-teja-i{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--cx-gas-s,var(--ar-ambar100));color:var(--cx-gas,var(--ar-ambar700))}
+.cg-teja-n{font:700 12.5px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.cg-teja-m{align-self:end;font:800 15px/1.1 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+.cg-teja small{font:500 11px/1.25 var(--ar-f-ui);color:var(--ar-tinta-3);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cx .cg-teja.cg-ahorro .cg-teja-i{background:var(--ar-v100);color:var(--ar-v700)}
+.cg-abierta{margin-top:10px}
+
+/* lo que se hace, en línea (antes estaba escondido en «Más») */
+.cg-acciones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 8px}
+.cx .cg-acc{display:grid;justify-items:center;align-content:center;gap:6px;min-height:84px;padding:10px 8px;border-radius:16px;border:1.5px dashed var(--ar-borde-2);background:transparent;
+  color:var(--ar-tinta);font:700 12.5px/1.25 var(--ar-f-ui);text-align:center;cursor:pointer}
+.cx .cg-acc .ic{color:var(--cx-gas,var(--ar-ambar700))}
+.cx .cg-acc:hover{background:var(--ar-sup)}
+.cg-faltan{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.cx .cg-faltan .cx-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 10px;border-radius:var(--ar-r-full);border:1px solid var(--ar-borde-2);background:var(--ar-sup);
+  color:var(--ar-tinta);font:700 13px/1.2 var(--ar-f-ui);cursor:pointer;box-shadow:var(--ar-s1)}
+.cx .cg-faltan .cx-chip::before{content:"+";font-weight:800;color:var(--cx-gas)}
+.cx .cg-faltan .cx-enlace{align-self:center}
+.cx .cg-teja.cero .cg-teja-m{font-size:13px;color:var(--ar-tinta-3)}
+.cx .cg-teja.cero .cg-teja-i{background:var(--ar-hundido);color:var(--ar-tinta-3)}
+.cx .cg-quitados{display:block;margin:16px auto 0}
+@media (min-width:700px){.cg-reparto ul{grid-template-columns:repeat(4,minmax(0,1fr))}}

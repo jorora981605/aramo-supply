@@ -95,7 +95,8 @@ function pos(fecha,tienda){
   // a quién le llegó cada SINPE (campo "sa" del tiquete, si el POS lo manda): así se sabe quién tiene esa plata
   const sp={};tq.forEach(t=>{const x=parteDe(t,'sinpe');if(x>0){const k=String(t.sa||'').trim()||'Sin anotar';sp[k]=(sp[k]||0)+x;}});
   return{sinpePara:tq.some(t=>t&&t.sa)?sp:null,at:p.at||'',n:+v.n||tq.length,total:+v.total||0,efectivo:+v.efectivo||0,sinpe:+v.sinpe||0,tarjeta:+v.tarjeta||0,fiado:+v.fiado||0,otros:+v.otros||0,
-    descuentos:+p.descuentos||0,anuladas:p.anuladas||{n:0,total:0},desechos:+p.desechos||0,cajas:Array.isArray(p.cajas)?p.cajas:[],exacto:tq.length>0};
+    descuentos:+p.descuentos||0,anuladas:p.anuladas||{n:0,total:0},desechos:+p.desechos||0,cajas:Array.isArray(p.cajas)?p.cajas:[],exacto:tq.length>0,
+    departamentos:p.departamentos&&p.departamentos.verduleria?p.departamentos:null};   // (2026-11-29) Verdurería y Bodega, por forma de pago
 }
 // cada venta en efectivo con su hora: con eso la caja de cada turno sale exacta
 function cajaMovs(fecha,tienda){

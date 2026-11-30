@@ -326,9 +326,12 @@ function posResumenDia(fecha){
       LEFT JOIN categorias c ON c.id=p.categoria_id
       WHERE DATE(v.fecha)=? AND v.estado='completada' ORDER BY v.fecha,vi.id`).all([fecha]);
   }catch(e){bodegaRows=[];}
+  // (2026-11-29) la misma regla del departamento que manda el POS al Control (pos-dia.js): la de antes tomaba el tomate,
+  // el aguacate, el chayote, el elote y el camote como bodega (por \u00abte\u00bb y \u00abagua\u00bb dentro de la palabra)
   const bodegagg=(name,category)=>{
+    if(window.PosDia&&typeof PosDia.departamento==='function')return PosDia.departamento(name,category)==='bodega';
     const s=String((category||'')+' '+(name||'')).toLocaleLowerCase('es-CR').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-    return /\bbodega\b|bebida|jugo|agua|refresco|cafe|te\b|powerade|gatorade|kombucha|horchata|gaseosa|chubby|kern/.test(s);
+    return /\b(bodega|bebidas?|jugos?|agua|refrescos?|cafe|te|powerade|gatorade|kombucha|horchata|gaseosas?|chubby|kerns?)\b/.test(s);
   };
   const bodegaMap=new Map(),departamentoMap=new Map();
   bodegaRows.forEach(r=>{

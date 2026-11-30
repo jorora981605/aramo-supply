@@ -88,7 +88,8 @@ function cuentas(E){
     if(Array.isArray(d.desechosDet)){
       d.desechosDet.forEach(x=>{
         const k=d.f+':'+x.n+':'+x.id;
-        lista.push({k,f:d.f,h:x.h||'',id:canon(x.id,x.nom),nom:x.nom||'',u:x.u||'',q:n0(x.q),cu:n0(x.cu),costo:r0(x.c),motivo:(E.motivos||{})[k]||'',origen:'pos',cajero:x.cajero||'',num:x.n});
+        lista.push({k,f:d.f,h:x.h||'',id:canon(x.id,x.nom),nom:x.nom||'',u:x.u||'',q:n0(x.q),cu:n0(x.cu),costo:r0(x.c),motivo:(E.motivos||{})[k]||'',origen:'pos',cajero:x.cajero||'',num:x.n,
+          dep:x.dep||'',cliente:!!x.cliente});   // (2026-11-29) el departamento y si se cobró al cliente «Desechos»
       });
     }else if(n0(d.desechosPOS)>0){
       const k=d.f+':sd:sd';
@@ -335,28 +336,85 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
   let orden='ganancia';
   const permiso=async f=>!(window.Cierres&&Cierres.permiso&&!(await Cierres.permiso(f)));
 
-  /* ── piezas ── */
+  /* ── piezas (rediseño 2026-11-29: el dueño pidió Productos «tan profesional, con gráficos y números que me ayuden a tomar
+     decisiones: ver cada colón de cada producto y qué se botó de cada producto», centrado como lo demás; y Desechos igual) ── */
   const barraChica=(pct,clase)=>`<span class="cp-barra ${clase||''}"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></span>`;
-  function avisoDias(R){
-    if(!R.diasProblema.length)return'';
-    const L=R.diasProblema.map(d=>u.diaCorto(d.f)).join(', ');
-    return `<p class="cp-aviso"><b>De estos días no hay detalle por producto:</b> ${esc(L)}. Lo que se vendió esos días no entra en esta cuenta, ni sus gastos. El detalle llega solo cuando el POS de Los Ángeles tiene internet.</p>`;
+  const PZ=()=>window.CMPiezas||null;
+  // las cuatro partes de lo vendido: lo que costó, lo que se botó, los gastos que le tocan y lo que queda
+  const CUATRO=[{k:'costo',t:'Lo que costó',d:'lo que se pagó por lo vendido'},{k:'desecho',t:'Lo que se botó',d:'al costo'},
+    {k:'gastos',t:'Gastos',d:'alquiler, salarios, viajes y lo demás'},{k:'ganancia',t:'Ganancia',d:'lo que de verdad queda'}];
+  const KS=['costo','desecho','gastos','ganancia'];
+  const cuatroDe=(venta,costo,desecho,gastos)=>({venta,costo,desecho,gastos,ganancia:venta-costo-desecho-gastos});
+  // de cada ₡1 000 vendidos: partes enteras que suman exacto 1 000 (si se pierde, la ganancia sale negativa)
+  function milDe(x){
+    if(!(x.venta>0))return null;
+    if(x.ganancia>=0){const p=partir(1000,KS.map(k=>Math.max(0,x[k])));const o={};KS.forEach((k,i)=>{o[k]=p[i];});return o;}
+    const o={};KS.slice(0,3).forEach(k=>{o[k]=Math.round(x[k]/x.venta*1000);});o.ganancia=1000-o.costo-o.desecho-o.gastos;return o;
   }
-  const puenteHTML=(R,Wn)=>{
-    const p=R.puente,c=R.conControl,ab=u.estado.abiertos.has('cp-porque');
-    const quedoT=p.quedo>=0?'Quedó en la tienda o se perdió sin anotar':'Se vendió más de lo que se compró';
-    const quedoD=p.quedo>=0?'Compraste − lo que se vendió − lo que se botó. Si esta plata se perdió sin anotarla como desecho, aquí se ve.':'La diferencia salió de lo que ya había en la tienda de semanas anteriores.';
-    const fila=(t,v,d,clase)=>`<div class="cx-res-f ${clase||''}"><span>${t}<small>${d}</small></span><b>${col(v)}</b></div>`;
-    return `<section class="cx-res cp-puente" aria-label="Lo que se compró y a dónde fue">
-      <h2><i class="mas" aria-hidden="true">+</i>Compraste<b>${col(p.compraste)}</b></h2>
-      ${fila('Se vendió, a su costo',p.costo,'Lo que costó lo que se vendió'+(p.costoIncompleto?' (falta el costo de algunos)':''))}
-      ${fila('Se botó',p.desecho,'Los desechos, al costo')}
-      ${fila(quedoT,p.quedo,quedoD,p.quedo>=0?'cp-quedo':'cp-quedo menos')}
-      ${p.incompleto?'<p class="cp-aviso">Faltan días sin detalle: esta cuenta no es del todo exacta.</p>':''}
-      ${p.costoIncompleto&&!p.incompleto?'<p class="cp-aviso">Hay productos sin costo: lo que "quedó" sale más grande de lo real hasta que se les ponga el costo.</p>':''}
-      <button type="button" class="cx-enlace" data-cx="cp-porque" aria-expanded="${ab}">${ab?'Ocultar':'¿Por qué no es la ganancia de la semana?'}</button>
+  // una barra que se reparte en las cuatro partes (si se pierde, mide lo que salió y la ganancia no se dibuja)
+  function apilada(x,alta){
+    const base=Math.max(x.venta,x.costo+x.desecho+x.gastos)||1;
+    return`<span class="cp2-apil${alta?' alta':''}" aria-hidden="true">${KS.map(k=>{const v=Math.max(0,x[k]);return v?`<i class="cp2-${k}" style="width:${v/base*100}%"></i>`:'';}).join('')}</span>`;
+  }
+  const leyenda=(x,mil)=>`<ul class="cp2-ley">${CUATRO.map(c=>`<li class="cp2-${c.k}${c.k==='ganancia'&&x.ganancia<0?' neg':''}"><i aria-hidden="true"></i><span><b>${c.t}</b><small>${c.d}</small></span>${mil?`<em>${col(mil[c.k])}</em>`:''}<strong>${col(x[c.k])}</strong></li>`).join('')}</ul>`;
+  const totalesDe=L=>L.reduce((t,r)=>{t.venta+=r.venta;t.costo+=r.costoVend;t.desecho+=r.desecho;t.gastos+=r.gastoTotal;return t;},{venta:0,costo:0,desecho:0,gastos:0});
+  function cadaColon(R){
+    const s=totalesDe(R.ranking),x=cuatroDe(s.venta,s.costo,s.desecho,s.gastos),mil=milDe(x);
+    if(!(x.venta>0))return'';
+    return`<section class="cp2-colon" aria-label="Cada colón de lo vendido">
+      <p class="cp2-colon-t">De cada <b>${col(1000)}</b> que entraron por ventas</p>
+      ${apilada(x,true)}${leyenda(x,mil)}
+      ${R.faltaCosto.length?`<p class="cp2-chico">Sin contar ${R.faltaCosto.length===1?'1 producto que no tiene':R.faltaCosto.length+' productos que no tienen'} costo (${col(R.faltaCosto.reduce((t,y)=>t+y.venta,0))} vendidos).</p>`:''}
+    </section>`;
+  }
+  function kpis(R){
+    const t=R.tot,D=R.desechos,s=totalesDe(R.ranking);
+    const k=(tit,v,sub,cl)=>`<div class="cp2-kpi${cl?' '+cl:''}"><small>${tit}</small><b>${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;
+    return`<div class="cp2-kpis">
+      ${k('Vendido',col(t.venta),`${R.filas.filter(r=>r.venta>0&&!r.suelto).length} productos`)}
+      ${k('Le quedó',col(t.margen),s.venta>0?`${Math.round(t.margen/s.venta*100)} % de lo vendido`:'',t.margen<0?'mal':'')}
+      ${k('Se botó',col(D.total),D.pctCompras!=null?`${fpct(D.pctCompras)} de lo comprado`:'',D.avisos.length?'ojo':'')}
+    </div>`;
+  }
+  function revisarProd(R){
+    const out=[],t=R.tot;
+    R.pierden.slice(0,4).forEach(r=>out.push(r.venta>0
+      ?{cl:'mal',ic:'alerta',t:`${r.n} pierde ${col(-r.margen)}`,d:'Se vende por menos de lo que cuesta, con lo que se bota. Revisá su precio o cuánto se compra.',b:{cx:'cp-ver',id:r.id,t:'Ver'}}
+      :{cl:'mal',ic:'borrar',t:`${r.n}: se botaron ${col(r.desecho)}`,d:'Y no se vendió nada esta semana: es plata que se pagó y no volvió.',b:{cx:'cp-ver',id:r.id,t:'Ver'}}));
+    if(R.pierden.length>4)out.push({cl:'mal',ic:'alerta',t:`Y ${R.pierden.length-4} más pierden plata`,d:'Ordená la lista por «Ganancia»: salen de últimos.'});
+    R.desechos.avisos.slice(0,3).forEach(g=>out.push({cl:'ojo',ic:'borrar',t:`${g.n}: se bota el ${fpct(g.pct)} de lo que se compra`,d:`${col(g.costo)} de ${col(g.comprado)} · más del ${fpct(AVISO_DESECHO)}`,b:{cx:'cp-ver',id:g.id,t:'Ver'}}));
+    if(t.ganancia<0&&t.margen>0)out.push({cl:'ojo',ic:'recibo',t:'Lo vendido todavía no alcanza para los gastos',d:`Los productos dejaron ${col(t.margen)} y los gastos de estos días fueron ${col(t.gastos)}. No es que pierdan: faltan ventas.`});
+    if(R.faltaCosto.length)out.push({cl:'ojo',ic:'precio',t:R.faltaCosto.length===1?`${R.faltaCosto[0].n} no tiene costo`:`${R.faltaCosto.length} productos no tienen costo`,d:'Sin el costo no se sabe cuánto dejan. Se pone en el POS (Inventario).',b:{cx:'cp-faltan',t:'Ver'}});
+    if(R.diasProblema.length)out.push(sinDetalle(R));
+    return out;
+  }
+  const sinDetalle=R=>({cl:'info',ic:'nube',t:`De estos días no hay detalle por producto: ${R.diasProblema.map(d=>u.diaCorto(d.f)).join(', ')}`,
+    d:'Lo que se vendió esos días no entra en esta cuenta, ni sus gastos. Llega solo cuando el POS de Los Ángeles tiene internet.'});
+  // cada producto: su barra mide lo que vendió (los que más venden, más largos) y se reparte en las cuatro partes
+  function filaProd(r,maxV){
+    const x=cuatroDe(r.venta,r.costoVend,r.desecho,r.gastoTotal),pierde=r.margen<0,corto=!pierde&&r.ganancia<0;
+    const pct=r.venta>0?Math.round(r.ganancia/r.venta*100):null,largo=Math.max(r.venta,r.costoVend+r.desecho+r.gastoTotal);
+    return`<button type="button" class="cp2-fila${pierde?' pierde':corto?' corto':''}" data-cx="cp-ver" data-id="${esc(r.id)}">
+      <span class="cp2-fila-t"><b>${esc(r.n)}</b><small>${r.venta>0?`Vendido ${col(r.venta)}${r.q?' · '+cantTxt(r.q,r.u):''}`:'No se vendió: solo se botó'}${r.desecho?` · <span class="cp2-rojo">botado ${col(r.desecho)}</span>`:''}</small></span>
+      <span class="cp2-fila-m"><b>${col(r.ganancia)}</b><small>${pct==null?'ganancia':pct+' % de lo vendido'}</small></span>
+      <span class="cp2-fila-b"><span style="width:${maxV>0?Math.max(6,Math.round(largo/maxV*100)):100}%">${apilada(x)}</span></span>
+    </button>`;
+  }
+  function puente2(R){
+    const p=R.puente,c=R.conControl,ab=u.estado.abiertos.has('cp-porque');if(!p.compraste)return'';
+    const q=Math.max(0,p.quedo),base=Math.max(1,p.costo+p.desecho+q);
+    return`<section class="cp2-puente" aria-label="Lo que se compró y a dónde fue">
+      <p class="cp2-puente-h"><span>Lo que se compró esta semana</span><b>${col(p.compraste)}</b></p>
+      <span class="cp2-apil" aria-hidden="true"><i class="cp2-costo" style="width:${p.costo/base*100}%"></i><i class="cp2-desecho" style="width:${p.desecho/base*100}%"></i><i class="cp2-quedo" style="width:${q/base*100}%"></i></span>
+      <ul class="cp2-ley chica">
+        <li class="cp2-costo"><i aria-hidden="true"></i><span><b>Se vendió</b><small>a lo que costó${p.costoIncompleto?' (faltan costos)':''}</small></span><strong>${col(p.costo)}</strong></li>
+        <li class="cp2-desecho"><i aria-hidden="true"></i><span><b>Se botó</b><small>al costo</small></span><strong>${col(p.desecho)}</strong></li>
+        <li class="cp2-quedo"><i aria-hidden="true"></i><span><b>${p.quedo>=0?'Quedó en la tienda':'Se vendió de más'}</b><small>${p.quedo>=0?'o se perdió sin anotarlo':'de lo que ya había de antes'}</small></span><strong>${col(p.quedo)}</strong></li>
+      </ul>
+      ${p.incompleto?'<p class="cp2-chico">Faltan días sin detalle: esta cuenta no es del todo exacta.</p>':''}
+      <button type="button" class="cx-enlace cp2-porque-b" data-cx="cp-porque" aria-expanded="${ab}">${ab?'Ocultar':'¿Por qué no es la ganancia de la semana?'}</button>
       ${ab&&c?`<div class="cp-porque">
-        <p>La ganancia de la semana (Inicio) resta lo que se <b>compró</b>. Aquí solo se resta lo que <b>costó lo que se vendió</b>. Por eso la diferencia es lo que quedó en la tienda.</p>
+        <p>La ganancia de la semana (Inicio) resta lo que se <b>compró</b>. Aquí solo se resta lo que <b>costó lo que se vendió</b>. La diferencia es lo que quedó en la tienda.</p>
         <div class="cx-res-f"><span>Ganancia de la semana</span><b>${col(c.ganancia)}</b></div>
         <div class="cx-res-f"><span>Ganancia de los productos</span><b>${col(c.productos)}</b></div>
         <div class="cx-res-f"><span>Vendido fuera del detalle<small>Ventas que no llegaron por producto</small></span><b>${col(c.ventasFuera)}</b></div>
@@ -366,54 +424,41 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
         ${Math.abs(c.dif)>0?`<p class="cx-nota">Diferencia de redondeo: ${col(c.dif)}.</p>`:''}
       </div>`:''}
     </section>`;
-  };
-  const filaProducto=(r,max)=>{
-    const g=r.ganancia,pierde=r.margen<0,neg=pierde,corto=!pierde&&g<0;
-    return `<article class="cx-renglon cp-fila${neg?' perdida':''}"><button type="button" class="cx-renglon-b" data-cx="cp-ver" data-id="${esc(r.id)}">
-      <span class="cx-ico" aria-hidden="true">${ic(r.venta>0?'canasta':'borrar',20)}</span>
-      <span class="cx-renglon-t"><b>${esc(r.n)}</b>
-        <small>${r.venta>0?`Vendido ${col(r.venta)}${r.q?' · '+cantTxt(r.q,r.u):''}<br>Le quedó ${col(r.margen)}`:'Solo se botó: '+col(r.desecho)}</small>
-        ${barraChica(max>0?Math.abs(g)/max*100:0,neg?'mal':corto?'ojo':'bien')}</span>
-      <span class="cx-renglon-m"><b class="${neg?'cx-rojo':corto?'cp-ambar':''}">${col(g)}</b><small>ganancia</small></span></button></article>`;
-  };
+  }
+  function masBotado(R){
+    const L=R.desechos.porProducto.slice(0,3);if(!L.length)return'';
+    const mx=Math.max(1,...L.map(g=>g.costo));
+    return`<h2 class="cx-h2">Lo que más se botó <span>${col(R.desechos.total)}</span></h2>
+    <div class="cp2-top">${L.map(g=>`<button type="button" class="cp2-top-f" data-cx="cp-ver" data-id="${esc(g.id)}"><span><b>${esc(g.n)}</b><small>${g.q?cantTxt(g.q,g.u)+' · ':''}${g.pct!=null?fpct(g.pct)+' de lo comprado':g.veces+(g.veces===1?' vez':' veces')}</small></span><strong class="cp2-rojo">${col(g.costo)}</strong>${barraChica(g.costo/mx*100,g.aviso?'ojo':'des')}</button>`).join('')}</div>
+    <button type="button" class="cx-segundo ancho cp2-ir-des" data-cx="ir" data-v="desechos">${ic('borrar',18)} Ver todos los desechos</button>`;
+  }
 
   /* ── Productos ── */
+  const ORDEN=[['ganancia','Ganancia'],['vendido','Vendido'],['quedo','Le quedó'],['botado','Lo botado']];
   function vProductos(){
-    const Wn=u.semana(),R=semana(Wn.inicio,Wn),t=R.tot;
+    const Wn=u.semana(),R=semana(Wn.inicio,Wn),t=R.tot,pz=PZ();
+    const s=totalesDe(R.ranking),prom=s.venta>0?Math.round(t.ganancia/s.venta*1000):null;
     const cab=u.barra()+u.tiraDias()+u.cabeza(`Semana ${clWeekNumber(Wn.inicio)}${u.enCurso()?' · hasta hoy':''}`,'Productos',
-      R.vacio?'—':col(t.ganancia),R.vacio?'Lo que deja cada producto, después de lo que costó, lo que se botó y los gastos.':'Lo que de verdad dejaron los productos esta semana, ya con su costo, sus desechos y su parte de los gastos.',t.ganancia<0&&t.margen<=0?'mal':'pro');
+      R.vacio?'—':col(t.ganancia),R.vacio?'':`<span class="cp2-pill${t.ganancia<0?' neg':''}">${prom==null?'Ganancia de los productos':`De cada ${col(1000)} vendidos quedan ${col(prom)}`}</span>`,t.ganancia<0&&t.margen<=0?'mal':'pro');
     const pie=`<div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="ir" data-v="desechos"><span>Ver los desechos</span>${u.flecha()}</button></div>`;
-    if(R.vacio)return cab+avisoDias(R)+(R.puente.compraste?puenteHTML(R,Wn):'')+u.vacio('Todavía no llegó el detalle de ventas por producto de esta semana. Llega solo del POS de Los Ángeles cuando se vende. Cuando llegue, aquí se ve lo que dejó cada producto.')+pie;
-    const lista=R.ranking.filter(r=>!R.pierden.includes(r)).slice();
-    // los productos dejaron algo, pero lo vendido no alcanzó para los gastos de estos días: se dice claro, sin asustar
-    const noAlcanzo=t.ganancia<0&&t.margen>0;
-    const clave={ganancia:r=>r.ganancia,vendido:r=>r.venta,quedo:r=>r.margen};
-    lista.sort((a,b)=>clave[orden](b)-clave[orden](a)||(a.id<b.id?-1:1));
-    const max=Math.max(1,...R.ranking.map(r=>Math.abs(r.ganancia)));
-    const promedio=(()=>{const v=R.ranking.reduce((s,r)=>s+r.venta,0);return v>0?Math.round(R.ranking.reduce((s,r)=>s+r.ganancia,0)/v*1000):null;})();
-    return cab+avisoDias(R)+puenteHTML(R,Wn)+`
-    <div class="cx-cajitas">
-      <div class="cx-cajita"><small>Vendido</small><b>${col(t.venta)}</b></div>
-      <div class="cx-cajita"><small>Le quedó</small><b>${col(t.margen)}</b></div>
-      <div class="cx-cajita"><small>Ganancia</small><b class="${t.ganancia<0?(t.margen>0?'cp-ambar':'cx-rojo'):''}">${col(t.ganancia)}</b></div>
-    </div>
-    ${noAlcanzo?`<p class="cx-nota ojo cp-noalcanzo">Los productos sí dejaron <b>${col(t.margen)}</b> después de lo que costaron y de lo que se botó. Los gastos de estos días (alquiler, salarios, transporte y lo demás) fueron <b>${col(t.gastos)}</b>: por eso la cuenta sale en negativo. No es que los productos pierdan: es que lo vendido todavía no alcanza para los gastos.</p>`:''}`+`
-    <p class="cx-nota cp-prom">${promedio==null?'':`De cada ${col(1000)} vendidos, quedan ${col(promedio)} de ganancia${R.faltaCosto.length?` (sin contar los ${R.faltaCosto.length} que no tienen costo)`:''}.`}
-      <br>“Le quedó” es lo vendido menos lo que costó y lo que se botó. La ganancia, además, ya descontó su parte de los gastos.</p>
-    ${R.pierden.length?`<h2 class="cx-h2 cp-rojo">Estos pierden plata <span>${R.pierden.length}</span></h2>
-    <p class="cx-nota arriba">Se vendieron por menos de lo que costaron, contando lo que se botó. Conviene revisar su precio o cuánto se compra.</p>
-    <div class="cx-lista">${R.pierden.map(r=>filaProducto(r,max)).join('')}</div>`:''}
-    <h2 class="cx-h2">Lo que deja cada producto <span>${lista.length}</span></h2>
-    <div class="cx-chips cp-orden" role="group" aria-label="Ordenar por">${[['ganancia','Ganancia'],['vendido','Vendido'],['quedo','Le quedó']].map(([k,tx])=>`<button type="button" class="cx-chip" data-cx="cp-orden" data-o="${k}" aria-pressed="${orden===k}"><span>${tx}</span></button>`).join('')}</div>
-    ${lista.some(r=>r.ganancia<0)?'<p class="cx-nota arriba">En ámbar: al producto le quedó plata, pero no le alcanzó para su parte de los gastos (alquiler, salarios y lo demás).</p>':''}
-    <div class="cx-lista">${lista.length?lista.map(r=>filaProducto(r,max)).join(''):u.vacio('Ningún producto deja plata todavía.')}</div>
-    ${R.faltaCosto.length?`<h2 class="cx-h2 cp-ambar">Falta el costo <span>${R.faltaCosto.length}</span></h2>
-      <p class="cx-nota arriba">No se sabe cuánto dejan: se vendieron pero no tienen costo en el POS. No cuentan en el promedio. Se arregla poniendo el costo del producto en el POS (Inventario).</p>
-      <div class="cx-lista">${R.faltaCosto.map(x=>`<article class="cx-renglon cp-falta"><button type="button" class="cx-renglon-b" data-cx="cp-ver" data-id="${esc(x.id)}"><span class="cx-ico" aria-hidden="true">${ic('alerta',20)}</span>
-        <span class="cx-renglon-t"><b>${esc(x.n)}</b><small>Se vendió${x.q?' '+cantTxt(x.q,x.u):''} · falta el costo</small></span>
-        <span class="cx-renglon-m"><b>${col(x.venta)}</b><small>vendido</small></span></button></article>`).join('')}</div>`:''}
-    ${R.sueltos.length?`<p class="cx-nota">Ventas sueltas, que no son un producto de la lista (envíos y otras): ${col(R.sueltos.reduce((s,x)=>s+x.venta,0))}. No se calcula su ganancia.</p>`:''}
-    ${R.gastosFuera||Object.keys(R.gastosSinRepartir).length?'':''}
+    if(R.vacio)return cab+(R.diasProblema.length&&pz?pz.revisarHTML([sinDetalle(R)]):'')+(R.puente.compraste?puente2(R):'')+u.vacio('Todavía no llegó el detalle de ventas por producto de esta semana. Llega solo del POS de Los Ángeles cuando se vende. Cuando llegue, aquí se ve cada colón de cada producto.')+pie;
+    const clave={ganancia:r=>r.ganancia,vendido:r=>r.venta,quedo:r=>r.margen,botado:r=>r.desecho};
+    const lista=R.ranking.slice().sort((a,b)=>clave[orden](b)-clave[orden](a)||(a.id<b.id?-1:1));
+    const maxV=Math.max(1,...lista.map(r=>Math.max(r.venta,r.costoVend+r.desecho+r.gastoTotal)));
+    const todos=u.estado.abiertos.has('cp:todos')||lista.length<=12,V=todos?lista:lista.slice(0,10);
+    const Rv=revisarProd(R),abF=u.estado.abiertos.has('cp:faltan');
+    return cab+cadaColon(R)+kpis(R)+(Rv.length&&pz?pz.revisarHTML(Rv):'')+`
+    <h2 class="cx-h2">Cada producto <span>${lista.length}</span></h2>
+    <div class="cx-chips cp-orden" role="group" aria-label="Ordenar por">${ORDEN.map(([k,tx])=>`<button type="button" class="cx-chip" data-cx="cp-orden" data-o="${k}" aria-pressed="${orden===k}"><span>${tx}</span></button>`).join('')}</div>
+    <ul class="cp2-ley mini" aria-label="Qué es cada color">${CUATRO.map(c=>`<li class="cp2-${c.k}"><i aria-hidden="true"></i><span>${c.t}</span></li>`).join('')}</ul>
+    <div class="cp2-lista">${V.length?V.map(r=>filaProd(r,maxV)).join(''):u.vacio('Ningún producto con costo todavía.')}</div>
+    ${lista.length>12?`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cp-todos">${todos?'Ver menos':`Ver los ${lista.length}`}</button>`:''}
+    ${masBotado(R)}
+    ${puente2(R)}
+    ${R.faltaCosto.length?`<h2 class="cx-h2 cp-ambar" id="cpFaltan">Falta el costo <span>${R.faltaCosto.length}</span></h2>
+      ${abF||R.faltaCosto.length<=3?`<div class="cp2-top">${R.faltaCosto.map(x=>`<button type="button" class="cp2-top-f" data-cx="cp-ver" data-id="${esc(x.id)}"><span><b>${esc(x.n)}</b><small>Se vendió${x.q?' '+cantTxt(x.q,x.u):''} · sin costo en el POS</small></span><strong>${col(x.venta)}</strong></button>`).join('')}</div>`
+        :`<button type="button" class="cx-enlace cm-rev-mas" data-cx="cp-faltan">Ver los ${R.faltaCosto.length}</button>`}`:''}
+    ${R.sueltos.length?`<p class="cx-nota">Ventas sueltas, que no son un producto de la lista (envíos y otras): ${col(R.sueltos.reduce((s2,x)=>s2+x.venta,0))}. No se calcula su ganancia.</p>`:''}
     ${pie}`;
   }
   // "Cada colón de [producto]"
@@ -437,11 +482,17 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     else if(c.sinCosto)html=`<div class="cp-aviso"><b>Falta el costo de ${esc(r.n)}.</b> Se vendió ${col(c.venta)}, pero en el POS no tiene costo, y sin el costo no se sabe cuánto deja. Ponele el costo al producto en el POS (Inventario) y desde la próxima venta sale solo.</div>`;
     else if(c.soloDesecho)html=`<p class="cx-nota">Esta semana no se vendió nada de ${esc(r.n)}, pero se botaron ${col(c.desecho)} (al costo). Eso es plata que se pagó y no volvió.</p>`;
     else{
-      const vend=`Esta semana: vendido ${col(c.venta)} (${cantTxt(c.q,c.u)}) · costó ${col(c.costoVend)}${c.desecho?` · se botó ${col(c.desecho)}`:''} · le quedó ${col(c.margen)} · gastos ${col(c.gastoTotal)}`;
-      html=`<p class="cp-sub cp-resumen">${vend}</p>`+filasDe(c.por1000,1000,`De cada ${col(1000)} que se vendieron`,`Así se reparte cada ${col(1000)} que entraron por ${esc(r.n)}.`)
+      const x=cuatroDe(c.venta,c.costoVend,c.desecho,c.gastoTotal),pct=c.venta>0?Math.round(c.ganancia/c.venta*100):0;
+      const caja=(t,v,cl)=>`<div class="cp2-kpi${cl?' '+cl:''}"><small>${t}</small><b>${col(v)}</b></div>`;
+      html=`<div class="cp2-hoja-res"><p class="cp2-hoja-gan${c.ganancia<0?' neg':''}"><small>Ganancia de la semana</small><b>${col(c.ganancia)}</b><span>${pct} % de lo vendido · ${cantTxt(c.q,c.u)} vendidos</span></p>
+          <div class="cp2-kpis cuatro">${caja('Vendido',c.venta)}${caja('Costó',c.costoVend)}${caja('Se botó',c.desecho,c.desecho?'ojo':'')}${caja('Gastos',c.gastoTotal)}</div>
+          ${apilada(x,true)}</div>`+filasDe(c.por1000,1000,`De cada ${col(1000)} que se vendieron`,`Así se reparte cada ${col(1000)} que entraron por ${esc(r.n)}.`)
         +(c.porUnidad?filasDe(c.porUnidad,c.precio,`De cada ${esc(unSing(c.u))} a ${col(c.precio)}`,`El precio promedio al que se vendió ${esc(r.n)} esta semana.`):'')
         +`<p class="cx-nota">La ganancia es lo que queda de verdad: ya descontó el costo, lo botado y la parte de los gastos que le toca según lo que se vendió.</p>`;
     }
+    // lo que se botó de este producto esta semana
+    const dg=R.desechos.porProducto.find(g=>g.id===r.id);
+    if(dg&&!c.soloDesecho)html+=`<section class="cp-cascada"><h3>Lo que se botó</h3><div class="cx-res-f"><span>${dg.veces} ${dg.veces===1?'vez':'veces'}${dg.q?' · '+cantTxt(dg.q,dg.u):''}<small>${dg.pct!=null?fpct(dg.pct)+' de lo que se compró de '+esc(r.n):'Al costo'}</small></span><b class="cp2-rojo">${col(dg.costo)}</b></div>${dg.aviso?`<p class="cp-aviso">Se bota más del ${fpct(AVISO_DESECHO)} de lo que se compra: conviene comprar menos o cuidarlo mejor.</p>`:''}</section>`;
     // comprado ↔ vendido en cantidad (si se puede)
     const q=r.cant;
     if(q&&q.ok&&!r.suelto)html+=`<section class="cp-cascada"><h3>En cantidad</h3><div class="cx-res-f"><span>Compraste</span><b>${cantTxt(q.comprado,q.u)}</b></div><div class="cx-res-f"><span>Vendiste</span><b>${cantTxt(q.vendido,q.u)}</b></div><div class="cx-res-f"><span>Botaste</span><b>${cantTxt(q.botado,q.u)}</b></div><div class="cx-res-f"><span>${q.queda>=0?'Quedan o se perdieron':'Vendiste de más'}</span><b>${cantTxt(Math.abs(q.queda),q.u)}</b></div></section>`;
@@ -460,39 +511,56 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     Productos.limpiar();save();u.aviso('Listo: ya se pueden comparar las cantidades de '+r.n+'.');
   }
 
-  /* ── Desechos ── */
-  const motivoChip=(k,t)=>`<span class="cx-marca ${k?'ojo':'info'}">${esc(t)}</span>`;
+  /* ── Desechos (rediseño 2026-11-29: centrado y para decidir: cuánto se bota, de qué, por qué y cuándo) ── */
+  const MOT_CL={podrido:'m-podrido',maltrato:'m-maltrato',limpieza:'m-limpieza',regalo:'m-regalo',peso:'m-peso',otro:'m-otro','':'m-sin'};
+  const origenTxt=x=>x.origen==='mano'?'anotado aquí':x.cliente?'cobrado a «Desechos» en el POS':'del POS';
   function filaDesecho(x){
     return `<article class="cx-renglon cp-des"><button type="button" class="cx-renglon-b" data-cx="cp-des" data-k="${esc(x.k)}">
       <span class="cx-ico" aria-hidden="true">${ic('borrar',20)}</span>
       <span class="cx-renglon-t"><b>${esc(x.nom||'Producto')}</b>
-        <small>${x.q?cantTxt(x.q,x.u):''}${x.q&&x.cu?' × '+col(x.cu)+(x.origen==='pos'?'':' (al costo)'):''}${x.h?' · '+esc(x.h):''}${x.origen==='pos'?' · del POS':' · anotado aquí'}</small>
-        ${motivoChip(x.motivo,x.motivo?motivoT(x.motivo):'Tocá para decir por qué')}${x.nota?`<small>${esc(x.nota)}</small>`:''}</span>
+        <small>${x.q?cantTxt(x.q,x.u):''}${x.q&&x.cu?' × '+col(x.cu):''}${x.h?' · '+esc(x.h):''} · ${origenTxt(x)}${x.cajero?' · '+esc(x.cajero):''}</small>
+        <span class="cx-marca ${x.motivo?'ojo':'info'}">${esc(x.motivo?motivoT(x.motivo):'Tocá para decir por qué')}</span>${x.nota?`<small>${esc(x.nota)}</small>`:''}</span>
       <span class="cx-renglon-m"><b>${col(x.costo)}</b></span></button>${x.foto?u.miniFoto('d:'+x.mid):''}</article>`;
   }
   function vDesechos(){
-    const Wn=u.semana(),R=semana(Wn.inicio,Wn),D=R.desechos;
-    const pct=D.pctCompras==null?'':` · ${fpct(D.pctCompras)} de lo que se compró`;
+    const Wn=u.semana(),R=semana(Wn.inicio,Wn),D=R.desechos,pz=PZ(),f=u.dia().date;
+    const porDia={};D.porDia.forEach(d=>{porDia[d.f]=d.total;});
     const cab=u.barra()+u.tiraDias()+u.cabeza(`Semana ${clWeekNumber(Wn.inicio)}${u.enCurso()?' · hasta hoy':''}`,'Desechos',col(D.total),
-      D.total?`Lo botado esta semana, al costo${pct}.`:'Lo que se bota: se anota aquí o llega solo del POS.','des');
+      D.total&&D.pctCompras!=null?`<span class="cp2-pill des">${fpct(D.pctCompras)} de lo que se compró</span>`:'','des');
+    const barras=pz?pz.semanaBarras(f,d=>porDia[d.date]||0,'Lo botado cada día de la semana'):'';
     const pie=`<div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="cp-anotar"><span>Anotar un desecho</span>${u.flecha('mas')}</button></div>`;
-    const regla=`<p class="cx-nota cp-regla">Un desecho vale lo que <b>costó</b>, no lo que se iba a vender. Ya está dentro de las compras: no se resta otra vez de la ganancia.</p>`;
-    if(!D.lista.length)return cab+regla+u.vacio('Nada botado esta semana. Cuando se bote algo, se anota aquí con su motivo, o llega solo si se anotó como desecho en el POS.')+pie;
-    const maxP=Math.max(1,...D.porProducto.map(g=>g.costo)),maxM=Math.max(1,...D.porMotivo.map(g=>g.costo));
-    return cab+regla+
-    (D.avisos.length?`<section class="cp-aviso" role="status"><b>Ojo con esto:</b> ${D.avisos.map(g=>`${esc(g.n)} bota el ${fpct(g.pct)} de lo que se compra (${col(g.costo)} de ${col(g.comprado)})`).join('; ')}. Pasa del ${fpct(AVISO_DESECHO)}.</section>`:'')+
-    (D.sinCosto?`<p class="cp-aviso">${D.sinCosto===1?'Un desecho no tiene costo':D.sinCosto+' desechos no tienen costo'}: valen ₡0 hasta que se corrijan.</p>`:'')+
-    `<h2 class="cx-h2">Por producto <span>${D.porProducto.length}</span></h2>
-    <div class="cx-lista">${D.porProducto.map(g=>`<article class="cx-renglon"><div class="cx-renglon-b cp-sinboton"><span class="cx-ico" aria-hidden="true">${ic('borrar',20)}</span>
-      <span class="cx-renglon-t"><b>${esc(g.n)}</b><small>${g.q?cantTxt(g.q,g.u)+' · ':''}${g.veces} ${g.veces===1?'vez':'veces'}${g.pct!=null?' · '+fpct(g.pct)+' de lo que se compró':''}</small>${barraChica(g.costo/maxP*100,g.aviso?'ojo':'des')}</span>
-      <span class="cx-renglon-m"><b>${col(g.costo)}</b>${g.aviso?'<span class="cx-marca ojo">Mucho</span>':''}</span></div></article>`).join('')}</div>
-    <h2 class="cx-h2">Por motivo</h2>
-    <div class="cx-lista">${D.porMotivo.map(g=>`<article class="cx-renglon"><div class="cx-renglon-b cp-sinboton"><span class="cx-ico" aria-hidden="true">${ic('nota',20)}</span>
-      <span class="cx-renglon-t"><b>${esc(g.t)}</b><small>${g.veces} ${g.veces===1?'desecho':'desechos'}${g.v?'':' · tocalos abajo para decir por qué'}</small>${barraChica(g.costo/maxM*100,g.v?'des':'ojo')}</span>
-      <span class="cx-renglon-m"><b>${col(g.costo)}</b></span></div></article>`).join('')}</div>
-    <h2 class="cx-h2">Día por día</h2>
-    ${D.porDia.map(d=>`<h3 class="cp-dia">${esc(u.diaBonito(d.f))}<b>${col(d.total)}</b></h3><div class="cx-lista">${d.lista.map(filaDesecho).join('')}</div>`).join('')}
-    <p class="cx-nota">Tocá un desecho para decir por qué se botó${D.lista.some(x=>x.origen==='mano')?' o para corregirlo':''}.</p>`+pie;
+    const regla=`<p class="cp2-chico cp2-regla">Un desecho vale lo que <b>costó</b>, no lo que se iba a vender, y ya está dentro de las compras: no se resta otra vez de la ganancia. Llega solo del POS (cobrado como «Desecho» o al cliente «Desechos») o se anota aquí.</p>`;
+    if(!D.lista.length)return cab+barras+u.vacio('Nada botado esta semana. Cuando se bote algo, se cobra en el POS como «Desecho» (o al cliente «Desechos») y llega solo; o se anota aquí con su motivo.')+regla+pie;
+    // lo que hay que revisar
+    const Rv=[];
+    D.avisos.forEach(g=>Rv.push({cl:'ojo',ic:'alerta',t:`${g.n}: se bota el ${fpct(g.pct)} de lo que se compra`,d:`${col(g.costo)} de ${col(g.comprado)} comprados · más del ${fpct(AVISO_DESECHO)}`,b:{cx:'cp-ver',id:g.id,t:'Ver'}}));
+    if(D.sinMotivo)Rv.push({cl:'ojo',ic:'nota',t:D.sinMotivo===1?'A un desecho le falta el motivo':`A ${D.sinMotivo} desechos les falta el motivo`,d:'Con el motivo se sabe cómo evitarlo (se pudrió, se maltrató…).',b:{cx:'cp-sinmotivo',t:'Decir por qué'}});
+    if(D.sinCosto)Rv.push({cl:'ojo',ic:'precio',t:D.sinCosto===1?'Un desecho no tiene costo':`${D.sinCosto} desechos no tienen costo`,d:'Valen ₡0 hasta que se corrijan.'});
+    // de qué
+    const maxP=Math.max(1,...D.porProducto.map(g=>g.costo));
+    const quePor=`<h2 class="cx-h2">¿Qué se botó? <span>${D.porProducto.length}</span></h2>
+    <div class="cp2-top">${D.porProducto.map(g=>`<button type="button" class="cp2-top-f${g.aviso?' ojo':''}" data-cx="cp-ver" data-id="${esc(g.id)}"><span><b>${esc(g.n)}</b><small>${g.q?cantTxt(g.q,g.u)+' · ':''}${g.veces} ${g.veces===1?'vez':'veces'}${g.pct!=null?' · '+fpct(g.pct)+' de lo comprado':''}</small></span><strong class="cp2-rojo">${col(g.costo)}${g.aviso?'<span class="cx-marca ojo">Mucho</span>':''}</strong>${barraChica(g.costo/maxP*100,g.aviso?'ojo':'des')}</button>`).join('')}</div>`;
+    // por qué
+    const totM=D.porMotivo.reduce((t,g)=>t+g.costo,0)||1;
+    const porQue=`<h2 class="cx-h2">¿Por qué se botó?</h2>
+    <section class="cp2-motivos">
+      <span class="cp2-apil alta" aria-hidden="true">${D.porMotivo.map(g=>g.costo>0?`<i class="${MOT_CL[g.v]||'m-otro'}" style="width:${g.costo/totM*100}%"></i>`:'').join('')}</span>
+      <ul class="cp2-ley chica">${D.porMotivo.map(g=>`<li class="${MOT_CL[g.v]||'m-otro'}"><i aria-hidden="true"></i><span><b>${esc(g.t)}</b><small>${g.veces} ${g.veces===1?'desecho':'desechos'} · ${Math.round(g.costo/totM*100)} %</small></span><strong>${col(g.costo)}</strong></li>`).join('')}</ul>
+    </section>`;
+    // por departamento y de dónde llegó
+    const dep={verduleria:0,bodega:0},orig={pos:0,cliente:0,mano:0};let conDep=false;
+    // (lo anotado a mano, o del POS de antes sin departamento, cuenta en la verdurería)
+    D.lista.forEach(x=>{if(x.dep)conDep=true;dep[x.dep==='bodega'?'bodega':'verduleria']+=x.costo;orig[x.origen==='mano'?'mano':x.cliente?'cliente':'pos']+=x.costo;});
+    const caja=(t,v,s,cl)=>`<div class="cp2-kpi${cl?' '+cl:''}"><small>${t}</small><b>${col(v)}</b>${s?`<span>${s}</span>`:''}</div>`;
+    const donde=`<div class="cp2-kpis dos">${conDep?caja('Verdurería',dep.verduleria,D.total?Math.round(dep.verduleria/D.total*100)+' %':'')+caja('Bodega',dep.bodega,D.total?Math.round(dep.bodega/D.total*100)+' %':''):''}
+      ${caja('Del POS',orig.pos+orig.cliente,orig.cliente?`${col(orig.cliente)} al cliente «Desechos»`:'cobrado como «Desecho»')}${caja('Anotado aquí',orig.mano,'a mano, con su motivo')}</div>`;
+    // día por día (se abre tocando el día)
+    const dias=D.porDia.slice().sort((a,b)=>a.f<b.f?1:-1);
+    const porDiaHTML=`<h2 class="cx-h2">Día por día</h2>
+    <div class="cp2-dias">${dias.map(d=>{const ab=u.estado.abiertos.has('cpd:'+d.f)||(d.f===f&&!u.estado.abiertos.has('cpd-cerrar:'+d.f));
+      return`<button type="button" class="cp2-dia${ab?' on':''}" data-cx="cp-dia" data-f="${d.f}" aria-expanded="${ab}"><span><b>${esc(u.diaBonito(d.f))}</b><small>${d.lista.length} ${d.lista.length===1?'desecho':'desechos'}</small></span><strong>${col(d.total)}</strong><span class="cm-q-v" aria-hidden="true">${ic('bajar',18)}</span></button>
+      ${ab?`<div class="cx-lista cp2-dia-l">${d.lista.map(filaDesecho).join('')}</div>`:''}`;}).join('')}</div>`;
+    return cab+barras+(Rv.length&&pz?pz.revisarHTML(Rv):'')+quePor+porQue+donde+porDiaHTML+regla+pie;
   }
 
   /* ── Anotar un desecho (a mano) o ponerle motivo a uno del POS ── */
@@ -588,6 +656,14 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     'cp-orden':d=>{orden=d.o;u.pintar();},
     'cp-porque':()=>{const A=u.estado.abiertos;A.has('cp-porque')?A.delete('cp-porque'):A.add('cp-porque');u.pintar();},
     'cp-anotar':()=>anotarDesecho(null),
+    'cp-todos':()=>{const A=u.estado.abiertos;A.has('cp:todos')?A.delete('cp:todos'):A.add('cp:todos');u.pintar();},
+    'cp-faltan':()=>{const A=u.estado.abiertos;A.add('cp:faltan');u.pintar();requestAnimationFrame(()=>{const el=document.getElementById('cpFaltan');if(el)el.scrollIntoView({block:'start',behavior:'smooth'});});},
+    // un día de Desechos: se abre o se cierra (el día que se está viendo viene abierto)
+    'cp-dia':d=>{const A=u.estado.abiertos,ab=A.has('cpd:'+d.f)||(d.f===u.dia().date&&!A.has('cpd-cerrar:'+d.f));
+      if(ab){A.delete('cpd:'+d.f);A.add('cpd-cerrar:'+d.f);}else{A.add('cpd:'+d.f);A.delete('cpd-cerrar:'+d.f);}u.pintar();},
+    // el primer desecho al que le falta el motivo
+    'cp-sinmotivo':()=>{const Wn=u.semana(),x=semana(Wn.inicio,Wn).desechos.lista.find(y=>!y.motivo);if(!x)return;
+      if(x.origen==='mano'){const m=(data.desechos||[]).find(y=>y.id===x.mid);if(m)anotarDesecho(m);}else motivoPOS(x);},
     'cp-des':d=>{
       const Wn=u.semana(),x=semana(Wn.inicio,Wn).desechos.lista.find(y=>y.k===d.k);if(!x)return;
       if(x.origen==='mano'){const m=(data.desechos||[]).find(y=>y.id===x.mid);if(m)anotarDesecho(m);}else motivoPOS(x);

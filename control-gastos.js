@@ -43,7 +43,14 @@ const SUGERIDOS=[
   {n:'Limpieza',cat:'operacion',cada:'semana'},{n:'Fumigación',cat:'local',cada:'trimestre'},
   {n:'Mantenimiento de cámaras y refrigeración',cat:'local',cada:'trimestre'},{n:'Calibrar las romanas',cat:'operacion',cada:'anio'},
   {n:'Marchamo',cat:'transporte',cada:'anio'},{n:'Riteve',cat:'transporte',cada:'anio'},{n:'Seguro del carro',cat:'transporte',cada:'anio'},
-  {n:'Préstamo o intereses',cat:'otros',cada:'mes'},{n:'Publicidad',cat:'operacion',cada:'mes'}];
+  {n:'Préstamo o intereses',cat:'otros',cada:'mes'},{n:'Publicidad',cat:'operacion',cada:'mes'},
+  // (2026-11-29) los que faltaban
+  {n:'Vacaciones, se aparta cada mes',cat:'personal',cada:'mes'},{n:'Cesantía y preaviso, se aparta cada mes',cat:'personal',cada:'mes'},
+  {n:'Seguro del local, incendio y robo',cat:'local',cada:'anio'},{n:'Alarma o vigilancia',cat:'local',cada:'mes'},
+  {n:'Reparaciones del local',cat:'local',cada:'trimestre'},{n:'Gas',cat:'local',cada:'mes'},
+  {n:'Mantenimiento del carro, aceite y llantas',cat:'transporte',cada:'trimestre'},
+  {n:'Comisiones del banco y transferencias',cat:'operacion',cada:'mes'},{n:'Rollos de papel, etiquetas y papelería',cat:'operacion',cada:'mes'},
+  {n:'Uniformes, guantes y cuchillos',cat:'operacion',cada:'trimestre'},{n:'Impuesto a las personas jurídicas',cat:'impuestos',cada:'anio'}];
 
 /* =====================================================================================================
    CUENTAS (sin pantalla). Todo se guarda en memoria y se rehace cuando cambia data (save() lo avisa).
@@ -365,6 +372,7 @@ window.Gastos={
     return o;
   };
   const pagoDef=()=>plataOn()?'bolsa':'caja';
+  const normTxt=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   const quienTxt=(de,fin)=>de==='bolsa'?'Pagó la bolsa':de==='caja'?'Salió de la caja':'Pagó '+nomSocio(de)+(plataOn()&&fin!==false?': la bolsa se lo devuelve':'');
   const textoEfecto=m=>{
     if(!clNuevo(m.f)||m.concepto==='salario')return '';
@@ -398,9 +406,11 @@ window.Gastos={
   function pagar(o){
     o=o||{};
     const m=o.mov||null,h0=u.hoy(),f=m?m.f:refDia();
-    const activos=lista().filter(g=>g.activo||(m&&m.concepto===g.id));
-    const conceptos=activos.map(g=>({v:g.id,t:g.n})).concat([{v:'salario',t:'Un salario'},{v:'otro',t:'Otro gasto'}]);
-    let sel=m?(conceptos.some(c=>c.v===m.concepto)?m.concepto:'otro'):(o.concepto&&conceptos.some(c=>c.v===o.concepto)?o.concepto:(activos[0]?activos[0].id:'otro'));
+    // (2026-11-29) los gastos fijos ya no se pagan: se cobran solos cada día. Aquí van los gastos de una vez y los salarios;
+    // un pago de un fijo que se anotó antes se puede seguir corrigiendo.
+    const activos=lista().filter(g=>m&&m.concepto===g.id);
+    const conceptos=[{v:'otro',t:'Gasto de una vez'},{v:'salario',t:'Un salario'}].concat(activos.map(g=>({v:g.id,t:g.n})));
+    let sel=m?(conceptos.some(c=>c.v===m.concepto)?m.concepto:'otro'):'otro';
     let perSel=null;                       // 'actual' | 'anterior' | un id de período
     if(m&&m.periodo)perSel=m.periodo;
     let completo=m?m.completo!==false:true;
@@ -412,7 +422,7 @@ window.Gastos={
       if(perSel&&perSel!=='actual'){const p=periodoPorId(perSel,g.cada);if(p)return p;}
       return a;
     };
-    const h=u.ventana({titulo:m?'Corregir el pago':'Pagar un gasto',sub:u.diaLargo(f),clase:'cg-hoja',
+    const h=u.ventana({titulo:m?'Corregir el pago':'Anotar un gasto de una vez',sub:u.diaLargo(f),clase:'cg-hoja',
       html:u.chips('concepto','¿Qué se pagó?',conceptos,sel)+
         '<div id="cgPer"></div><p class="cg-info" id="cgInfo"></p>'+
         u.campoMonto('cxM','Monto pagado',m?m.monto:(o.monto||''))+
@@ -638,7 +648,7 @@ window.Gastos={
   }
 
   /* ---------- Agregar un gasto ---------- */
-  function agregar(){
+  function agregar(sug){
     let cat='operacion',cada='mes',desdeSel='hoy';
     const h0=u.hoy();
     const textoCada=c=>({dia:'cada día',semana:'cada semana',mes:'cada mes',trimestre:'cada tres meses',anio:'cada año'})[c];
@@ -659,6 +669,7 @@ window.Gastos={
           $('#cxM').closest('.cx-campo').querySelector('.cx-et').textContent='Monto '+(cada==='mes'?'de cada mes':cada==='semana'?'de cada semana':cada==='trimestre'?'de cada trimestre':cada==='anio'?'de cada año':'de cada día');
         };
         desde();
+        if(sug!=null&&SUGERIDOS[sug])setTimeout(()=>{const sel=$('#cgSug');sel.value=String(sug);sel.dispatchEvent(new Event('change'));},0);
         $('#cgSug').addEventListener('change',e=>{
           const s=SUGERIDOS[Number(e.target.value)];
           if(!s){$('#cgNom').value='';$('#cgNom').focus();return;}
@@ -686,18 +697,17 @@ window.Gastos={
     const esAh=id==='savings',g=esAh?{id:'savings',n:'Ahorro',cat:'ahorro',cada:'semana',viejo:'savings',monto:num((data.settings||{}).savings),activo:true}:porId(id);
     if(!g)return;
     let cada=g.cada;
-    const per=CO.periodo(refDia(),g.cada),st=esAh?null:estadoPeriodo(g,refDia());
+    // (2026-11-29) un gasto fijo no se paga aquí: se cobra solo, un poquito cada día
     const etMonto=c=>c==='semana'?'Monto de la semana':c==='mes'?'Monto del mes':c==='trimestre'?'Monto del trimestre':c==='anio'?'Monto del año':'Monto del día';
     u.ventana({titulo:g.n,sub:esAh?'Se guarda cada semana: no es un gasto, es plata de los tres':(CADA_T[g.cada]?cap(CADA_T[g.cada]):'')+' · '+(CAT.find(x=>x.id===g.cat)||{n:''}).n,clase:'cg-hoja',
       html:(g.viejo||esAh?'':campoTxt('cgNom','Nombre',g.n,'Ej.: Patente municipal'))+
         u.campoMonto('cxM',etMonto(cada),g.monto,esAh?'Se aparta cada semana y queda a nombre de los tres (20/40/40).':'')+
         (g.viejo||esAh?'':u.chips('cada','¿Cada cuánto se paga?',CADAS.map(x=>({v:x,t:({dia:'Cada día',semana:'Cada semana',mes:'Cada mes',trimestre:'Cada 3 meses',anio:'Cada año'})[x]})),cada))+
-        (st?`<p class="cg-info">${esc(st.texto)}. Se había calculado <b>${col(st.E)}</b> y van pagados <b>${col(st.A)}</b>.</p><button type="button" class="cx-segundo ancho" data-pagar="${esc(g.id)}">${ic('recibo',18)} Pagar este gasto</button>`:'')+
+
         '<p class="cx-ayuda cg-aviso-cambio">Si cambiás el monto, también cambia lo que se calcula de los días que todavía no se cerraron.</p>',
       borrar:esAh?null:()=>quitar(g),borrarTexto:'Quitar este gasto',
       listo(c,hh){
         c.addEventListener('cambio',e=>{if(e.target.dataset.grupo==='cada'){cada=e.detail;c.querySelector('#cxM').closest('.cx-campo').querySelector('.cx-et').textContent=etMonto(cada);}});
-        c.addEventListener('click',e=>{const b=e.target.closest('[data-pagar]');if(b){hh.cerrar();pagar({concepto:b.dataset.pagar});}});
       },
       async guardar(c){
         const inp=c.querySelector('#cxM'),monto=u.leerMonto(inp);
@@ -726,109 +736,101 @@ window.Gastos={
     save();u.aviso(g.n+' vuelve a cobrarse desde hoy.');return n;
   }
 
-  /* ---------- la pantalla ---------- */
-  const fila=(icn,t,sub,monto,k,extra)=>`<button type="button" class="cx-fila" data-cx="${k}"${extra||''}><span class="cx-ico" aria-hidden="true">${ic(icn,20)}</span><span class="cx-fila-t"><b>${t}</b><small>${sub}</small></span>${monto!=null?`<b>${monto}</b>`:''}${ic('siguiente',20)}</button>`;
-  function renglonPago(m,conEfecto){
-    const g=porId(m.concepto),viaje=m.concepto==='viaje',ef=conEfecto?textoEfecto(m):'';
+  /* ---------- la pantalla (rediseño 2026-11-29: el dueño pidió «más sencillo y simplificado, centrado, todo en línea y no en
+     "Más", tres por fila para que se vea más ordenado y más corto, y quitar lo de pagar los gastos fijos: son constantes y ya
+     se cobran solos») ---------- */
+  // una tarjeta chica (tres por fila): ícono, nombre, lo de la semana y, abajo, el monto de cada pago
+  const teja=(icn,t,sem,sub,acc,extra,clase)=>`<button type="button" class="cg-teja${clase?' '+clase:''}" data-cx="${acc}"${extra||''}>
+    <span class="cg-teja-i" aria-hidden="true">${ic(icn,18)}</span><b class="cg-teja-n">${t}</b>
+    <span class="cg-teja-m">${sem}</span>${sub?`<small>${sub}</small>`:''}</button>`;
+  const CADA_C={dia:'al día',semana:'a la semana',mes:'al mes',trimestre:'cada 3 meses',anio:'al año'};
+  function renglonPago(m){
+    const g=porId(m.concepto),viaje=m.concepto==='viaje';
     const per=g&&m.periodo?' · '+nomPer(periodoDe(m,g),g.cada).toLowerCase():'';
     const nt=m.nota?' · '+m.nota:'';
     const tit=viaje?etiquetaSuelto(m):g?g.n+per+nt:m.concepto==='salario'?'Salario'+nt:(m.nota||'Otro gasto');
     const det=[u.diaCorto(m.f),quienTxt(m.de)];
     if(viaje&&m.xkm)det.push(dec(num(m.km))+' km × '+colDec(m.xkm)+(m.para==='angeles'?' · solo Los Ángeles':' · a Los Ángeles '+Math.round(num(m.parte)*100)+' %'));
-    if(ef)det.push(ef);
     return `<article class="cx-renglon"><button type="button" class="cx-renglon-b" data-cx="gasto" data-id="${esc(m.id)}"><span class="cx-ico" aria-hidden="true">${ic(viaje?'camion':'recibo',20)}</span>
       <span class="cx-renglon-t"><b>${esc(tit)}</b><small>${esc(det.join(' · '))}</small></span>
       <span class="cx-renglon-m"><b>${col(m.monto)}</b></span></button>${m.foto?u.miniFoto(m.id):''}</article>`;
   }
-  function seccion(k,icn,t,sub,monto,cuerpo){
-    const abierta=E.abiertos.has(k);
-    return `<button type="button" class="cx-fila cg-sec" data-cx="g-abrir" data-k="${k}" aria-expanded="${abierta}"><span class="cx-ico" aria-hidden="true">${ic(icn,20)}</span><span class="cx-fila-t"><b>${t}</b><small>${sub}</small></span>${monto!=null?`<b>${monto}</b>`:''}<span class="cg-chev${abierta?' on':''}" aria-hidden="true">${ic('siguiente',20)}</span></button>${abierta?`<div class="cx-lista cg-abierta">${cuerpo}</div>`:''}`;
+  // los gastos de siempre que un negocio así suele tener y todavía no están en la lista (por el nombre: sus dos primeras
+  // palabras que dicen algo, o un nombre parecido; «Wifi» cuenta como «Internet» y «Datáfono fijo» como su alquiler)
+  const STOP=new Set(['de','del','la','el','los','las','y','o','a','se','cada','mes','por','que','con','en','un','una','aparta']);
+  const ALIAS={'internet':['wifi','internet'],'alquiler del datafono':['datafono'],'telefono':['telefono','celular'],'ccss, cargas sociales':['ccss','cargas sociales'],
+    'impuesto a las personas juridicas':['personas juridicas','sociedad'],'aguinaldo, se aparta cada mes':['aguinaldo'],'vacaciones, se aparta cada mes':['vacaciones']};
+  function faltan(){
+    const ya=lista().filter(g=>g.activo).map(g=>normTxt(g.n));
+    const tiene=n=>{const k=normTxt(n),al=ALIAS[k];if(al)return ya.some(x=>al.some(a=>x.includes(a)));
+      const tk=k.split(/[^a-z0-9ñ]+/).filter(t=>t&&!STOP.has(t)).slice(0,2);return ya.some(x=>tk.every(t=>x.includes(t)));};
+    return SUGERIDOS.map((s,i)=>({...s,i})).filter(s=>!tiene(s.n));
   }
   function vGastos(){
     const W=u.semana(),D=u.dia(),ref=refDia(),L=W.inicio,fin=clDateAdd(L,6);
     const filas=W.fixedMonthly.filter(f=>f.key!=='savings').map(f=>({f,g:porId(f.key),sem:Math.round(num(f.daily)*7)})).filter(x=>x.g);
     const ahF=W.fixedMonthly.find(f=>f.key==='savings'),ahSem=ahF?Math.round(num(ahF.daily)*7):0;
-    const fijosSem=filas.reduce((t,x)=>t+x.sem,0)+ahSem;
-    // salarios: salen de Horarios
+    const fijosSem=filas.reduce((t,x)=>t+x.sem,0);
     const gente={};
     W.perDay.forEach(d=>Object.values(clHourlyDetailForDay(d.dayName)).forEach(x=>{const g=gente[x.name]||(gente[x.name]={h:0,p:0});g.h+=num(x.hours);g.p+=num(x.pay);}));
     const salSem=Math.round(u.sumar(W.perDay,d=>d.salarioTotal)),comision=Math.round(u.sumar(W.perDay,d=>num(d.manual.card)-d.datafonoNeto));
-    // lo de la semana: viajes, sueltos y lo pagado de más o de menos
     const movs=(data.plata||[]).filter(m=>m&&m.t==='gasto');
     const semana=movs.filter(m=>m.f>=L&&m.f<=fin).sort((a,b)=>(b.f+(b.at||'')).localeCompare(a.f+(a.at||'')));
     const viajes=semana.filter(m=>m.concepto==='viaje'),sueltos=semana.filter(m=>esSuelto(m)&&m.concepto!=='viaje');
     const ajustes=Math.round(u.sumar(W.perDay,d=>d.gastosAjuste)),variosViajes=Math.round(u.sumar(W.perDay,d=>d.gastosVarios))-ajustes;
-    const otrosSem=ajustes+variosViajes,total=fijosSem+salSem+otrosSem;
+    const otrosSem=ajustes+variosViajes,total=fijosSem+ahSem+salSem+otrosSem;
     const hoyT=Math.round(D.fixedTotal+D.salarioTotal+D.gastosVarios);
-    // los fijos, por tipo
-    const grupos=CAT.map(c=>({c,L:filas.filter(x=>x.g.cat===c.id)})).filter(x=>x.L.length);
-    const mesV=ref.slice(0,7),mesN=cap(MESES[+mesV.slice(5,7)-1]);
-    const delMes=movs.filter(m=>m.f.slice(0,7)===mesV);
-    const pagosMes=delMes.filter(m=>!esSuelto(m)&&m.concepto!=='salario').sort((a,b)=>(b.f+(b.at||'')).localeCompare(a.f+(a.at||'')));
-    const salMes=delMes.filter(m=>m.concepto==='salario');
+    // pagos de gastos fijos que ya se anotaron antes (ya no se pide pagarlos, pero si hay, se pueden ver y corregir)
+    const pagosViejos=movs.filter(m=>m.f>=L&&m.f<=fin&&!esSuelto(m)&&m.concepto!=='salario'&&m.concepto!=='viaje');
+    const salSemana=movs.filter(m=>m.f>=L&&m.f<=fin&&m.concepto==='salario');
     const quitados=lista().filter(g=>!g.activo);
     const V=cfgViajes(),listoV=!!porKm(ref,V);
-    const resumenV=!V.modo?'Sin configurar: escogé cómo se cuenta cada kilómetro':V.modo==='tarifa'?`Tarifa de ${colDec(V.tarifa)} por km`:`Solo gasolina${precioLitro(ref,V)?' · '+colDec(precioLitro(ref,V))+' el litro':''}${V.rinde?' · rinde '+dec(V.rinde)+' km':''}`;
-    const est=g=>{const s=g.activo?estadoPeriodo(g,ref):null;return s?`<small class="cg-est ${s.clase}">${esc(s.texto)}</small>`:'';};
+    const resumenV=!V.modo?'Sin configurar':V.modo==='tarifa'?`${colDec(V.tarifa)} por km`:`Gasolina${precioLitro(ref,V)?' · '+colDec(precioLitro(ref,V))+'/l':''}`;
+    const ordenados=filas.slice().sort((a,b)=>b.sem-a.sem||a.g.n.localeCompare(b.g.n,'es'));
+    const abV=E.abiertos.has('g-viajes'),abS=E.abiertos.has('g-sueltos'),abP=E.abiertos.has('g-pagos'),abF=E.abiertos.has('g-faltan');
+    const F=faltan(),FV=abF?F:F.slice(0,6);
+    const pct=x=>total>0?Math.round(x/total*100):0;
+    const partes=[['fijos','Fijos',fijosSem],['ahorro','Ahorro',ahSem],['sal','Salarios',salSem],['otros','Viajes y otros',otrosSem]].filter(x=>x[2]);
     return u.barra()+u.tiraDias()+u.cabeza('Semana '+clWeekNumber(L),'Gastos',col(total),
-      `Lo que cuesta la semana: gastos fijos, salarios, viajes y lo demás. ${D.date===u.hoy()?'Hoy van':'El '+u.diaCorto(D.date)+' fueron'} <b>${col(hoyT)}</b>.`,'gas')+`
-    <div class="cx-cajitas">
-      <div class="cx-cajita"><small>Fijos</small><b>${col(fijosSem)}</b></div>
-      <div class="cx-cajita"><small>Salarios</small><b>${col(salSem)}</b></div>
-      <div class="cx-cajita"><small>Viajes y más</small><b>${col(otrosSem)}</b></div>
-    </div>
-    <p class="cx-nota arriba">Cada gasto fijo se cobra un poquito cada día. Cuando lo pagás, si fue más o menos de lo calculado, la diferencia entra ese día. Los fijos incluyen ${col(ahSem)} de ahorro: no se gasta, se guarda para los tres.</p>
-    <h2 class="cx-h2">Gastos fijos <span>${col(fijosSem-ahSem)}</span></h2>
-    ${grupos.map(({c,L:lst})=>{
-      const cerrada=plegadas.has(c.id),sum=lst.reduce((t,x)=>t+x.sem,0);
-      return `<button type="button" class="cg-cat" data-cx="g-cat" data-k="${c.id}" aria-expanded="${!cerrada}"><span class="cx-ico" aria-hidden="true">${ic(c.ic,18)}</span><b>${esc(c.n)}</b><span class="cg-cat-m">${col(sum)}</span><span class="cg-chev${cerrada?'':' on'}" aria-hidden="true">${ic('siguiente',18)}</span></button>
-      ${cerrada?'':`<div class="cx-lista">${lst.map(({f,g,sem})=>`<button type="button" class="cx-fijo" data-cx="g-editar" data-k="${esc(g.id)}">
-        <span class="cx-ico" aria-hidden="true">${ic(icoDe(g),20)}</span>
-        <span class="cx-fijo-t"><b>${esc(g.n)}</b><small>${col(g.monto)} ${CADA_T[g.cada]}</small>${est(g)}</span>
-        <span class="cx-fijo-m"><b>${col(sem)}</b><small>esta semana</small></span>
-        <span class="cx-lapiz" aria-hidden="true">${ic('editar',16)}</span></button>`).join('')}</div>`}`;
-    }).join('')}
-    <h2 class="cx-h2">Ahorro <span>${col(ahSem)}</span></h2>
-    <div class="cx-lista"><button type="button" class="cx-fijo" data-cx="g-editar" data-k="savings">
-      <span class="cx-ico" aria-hidden="true">${ic('estrella',20)}</span>
-      <span class="cx-fijo-t"><b>Ahorro</b><small>${col(num((data.settings||{}).savings))} por semana<br>No es un gasto: es plata que se guarda a nombre de los tres</small></span>
-      <span class="cx-fijo-m"><b>${col(ahSem)}</b><small>esta semana</small></span>
-      <span class="cx-lapiz" aria-hidden="true">${ic('editar',16)}</span></button></div>
+      `<span class="cg-hoy">${D.date===u.hoy()?'Hoy van':'El '+u.diaCorto(D.date)+' fueron'} <b>${col(hoyT)}</b></span>`,'gas')+`
+    ${total?`<section class="cg-reparto" aria-label="En qué se va la semana">
+      <div class="cg-reparto-b" aria-hidden="true">${partes.map(([k,,v])=>`<i class="cg-p-${k}" style="flex:${v}"></i>`).join('')}</div>
+      <ul>${partes.map(([k,t,v])=>`<li class="cg-p-${k}"><i aria-hidden="true"></i><span>${t}</span><b>${col(v)}</b><small>${pct(v)} %</small></li>`).join('')}</ul>
+    </section>`:''}
+    <p class="cg-nota">Los gastos fijos se cobran solos, un poquito cada día. No hay que marcarlos como pagados: tocá uno solo si cambia el monto.</p>
+    <h2 class="cx-h2">Gastos fijos <span>${col(fijosSem)}</span></h2>
+    <div class="cg-tejas">${ordenados.map(({g,sem})=>num(g.monto)>0?teja(icoDe(g),esc(g.n),col(sem),`${col(g.monto)} ${CADA_C[g.cada]||''}`,'g-editar',` data-k="${esc(g.id)}"`)
+        :teja(icoDe(g),esc(g.n),'Sin monto','Tocá para ponerlo','g-editar',` data-k="${esc(g.id)}"`,'cero')).join('')}
+      ${teja('estrella','Ahorro',col(ahSem),'para los tres','g-editar',' data-k="savings"','cg-ahorro')}</div>
     <h2 class="cx-h2">Salarios y datáfono <span>${col(salSem+comision)}</span></h2>
-    <div class="cx-lista">
-      <button type="button" class="cx-fijo" data-cx="hoja" data-p="schedule">
-        <span class="cx-ico" aria-hidden="true">${ic('clientes',20)}</span>
-        <span class="cx-fijo-t"><b>Salarios</b><small>${Object.keys(gente).length?Object.entries(gente).map(([n,g])=>`${esc(n)}: ${hoursLabel(g.h)} · ${col(g.p)}`).join('<br>'):'Nadie cobra por hora esta semana'}<br>Salen de Horarios</small></span>
-        <span class="cx-fijo-m"><b>${col(salSem)}</b><small>esta semana</small></span>
-        <span class="cx-lapiz" aria-hidden="true">${ic('siguiente',16)}</span></button>
-      <button type="button" class="cx-fijo" data-cx="comision">
-        <span class="cx-ico" aria-hidden="true">${ic('tarjeta',20)}</span>
-        <span class="cx-fijo-t"><b>Comisión del datáfono</b><small>${W.cardFeePct}% de lo cobrado con tarjeta<br>La tarjeta entra completa en Ventas, y esto va en lo que se fue cada día</small></span>
-        <span class="cx-fijo-m"><b>${col(comision)}</b><small>esta semana</small></span>
-        <span class="cx-lapiz" aria-hidden="true">${ic('editar',16)}</span></button>
+    <div class="cg-tejas">
+      ${teja('clientes','Salarios',col(salSem),Object.keys(gente).length?`${Object.keys(gente).length} ${Object.keys(gente).length===1?'persona':'personas'} · Horarios`:'Salen de Horarios','hoja',' data-p="schedule"')}
+      ${teja('tarjeta','Comisión del datáfono',col(comision),`${W.cardFeePct}% de la tarjeta`,'comision')}
+      ${salSemana.length?teja('recibo','Pagos de salario',col(salSemana.reduce((t,m)=>t+ent(m.monto),0)),`${salSemana.length} esta semana`,'g-abrir',' data-k="g-sal"'):''}
     </div>
+    ${E.abiertos.has('g-sal')&&salSemana.length?`<div class="cx-lista cg-abierta">${salSemana.map(renglonPago).join('')}</div>`:''}
     <h2 class="cx-h2">Lo de esta semana <span>${col(otrosSem)}</span></h2>
-    <div class="cx-lista">
-      ${seccion('g-viajes','camion','Viajes',viajes.length?`${viajes.length} viaje${viajes.length===1?'':'s'} · ${dec(viajes.reduce((t,m)=>t+num(m.km),0))} km`:'Ninguno esta semana',viajes.length?col(viajes.reduce((t,m)=>t+ent(m.monto),0)):null,
-        viajes.length?viajes.map(m=>renglonPago(m,false)).join(''):u.vacio('Ningún viaje esta semana. Cuando vayan al mercado, tocá «Anotar un viaje»: se cuenta por kilómetro, justo para las dos tiendas.'))}
-      ${seccion('g-sueltos','nota','Gastos sueltos',sueltos.length?`${sueltos.length} esta semana`:'Ninguno esta semana',sueltos.length?col(sueltos.reduce((t,m)=>t+ent(m.monto),0)):null,
-        sueltos.length?sueltos.map(m=>renglonPago(m,false)).join(''):u.vacio('Ningún gasto suelto. Lo que se paga una sola vez (un arreglo, un trámite) se anota con «Pagar un gasto» → «Otro gasto».'))}
-      ${ajustes?`<div class="cx-fila cg-ajuste"><span class="cx-ico" aria-hidden="true">${ic('recibo',20)}</span><span class="cx-fila-t"><b>Pagado de más o de menos</b><small>La diferencia entre lo pagado y lo que ya se había calculado</small></span><b>${col(ajustes)}</b></div>`:''}
+    <div class="cg-tejas">
+      ${teja('camion','Viajes',viajes.length?col(viajes.reduce((t,m)=>t+ent(m.monto),0)):col(0),viajes.length?`${viajes.length} · ${dec(viajes.reduce((t,m)=>t+num(m.km),0))} km`:'Ninguno','g-abrir',` data-k="g-viajes" aria-expanded="${abV}"`,abV?'on':'')}
+      ${teja('nota','Gastos de una vez',sueltos.length?col(sueltos.reduce((t,m)=>t+ent(m.monto),0)):col(0),sueltos.length?`${sueltos.length} esta semana`:'Ninguno','g-abrir',` data-k="g-sueltos" aria-expanded="${abS}"`,abS?'on':'')}
+      ${ajustes||pagosViejos.length?teja('recibo','Pagos anotados',col(ajustes),ajustes?'de más o de menos de lo calculado':'cuadran con lo calculado','g-abrir',` data-k="g-pagos" aria-expanded="${abP}"`,abP?'on':''):''}
     </div>
-    <h2 class="cx-h2">Pagos <span>${mesN}</span></h2>
-    <div class="cx-lista">
-      ${seccion('g-pagos','recibo','Pagos de '+mesN.toLowerCase(),pagosMes.length?`${pagosMes.length} pago${pagosMes.length===1?'':'s'} con su recibo`:'Ninguno todavía',pagosMes.length?col(pagosMes.reduce((t,m)=>t+ent(m.monto),0)):null,
-        pagosMes.length?pagosMes.map(m=>renglonPago(m,true)).join(''):u.vacio('Ningún gasto pagado este mes. Cuando paguen la luz, se anota aquí con la foto del recibo.'))}
-      ${salMes.length?seccion('g-sal','clientes','Pagos de salarios',`${salMes.length} en ${mesN.toLowerCase()}`,col(salMes.reduce((t,m)=>t+ent(m.monto),0)),salMes.map(m=>renglonPago(m,false)).join('')):''}
+    ${abV?`<div class="cx-lista cg-abierta">${viajes.length?viajes.map(renglonPago).join(''):u.vacio('Ningún viaje esta semana. Cuando vayan al mercado, tocá «Anotar un viaje».')}</div>`:''}
+    ${abS?`<div class="cx-lista cg-abierta">${sueltos.length?sueltos.map(renglonPago).join(''):u.vacio('Ningún gasto de una vez esta semana (un arreglo, un trámite). Se anota con el botón de abajo.')}</div>`:''}
+    ${abP?`<div class="cx-lista cg-abierta">${pagosViejos.length?pagosViejos.map(renglonPago).join(''):u.vacio('No hay pagos anotados esta semana.')}</div>`:''}
+    <div class="cg-acciones">
+      <button type="button" class="cg-acc" data-cx="g-viaje">${ic('camion',20)}<span>Anotar un viaje</span></button>
+      <button type="button" class="cg-acc" data-cx="g-agregar">${ic('mas',20)}<span>Agregar un gasto fijo</span></button>
+      <button type="button" class="cg-acc" data-cx="g-ajv">${ic('ajustes',20)}<span>Los viajes: ${esc(resumenV)}</span></button>
     </div>
-    <h2 class="cx-h2">Más</h2>
-    <div class="cx-lista">
-      ${fila('camion','Anotar un viaje',listoV?'Kilómetros × lo que cuesta cada uno':'Primero escogé cómo se cuentan los kilómetros',null,'g-viaje')}
-      ${fila('mas','Agregar un gasto','Patente, CCSS, contador, marchamo y más',null,'g-agregar')}
-      ${fila('ajustes','Ajustes de los viajes',esc(resumenV),null,'g-ajv')}
-      ${quitados.length?seccion('g-quitados','deshacer','Gastos quitados',`${quitados.length} que ya no se cobran`,null,quitados.map(g=>`<div class="cx-fila"><span class="cx-fila-t"><b>${esc(g.n)}</b><small>${col(g.monto)} ${CADA_T[g.cada]} · dejó de cobrarse el ${u.diaCorto(clDateAdd(g.hasta||ref,1))}</small></span><button type="button" class="cx-segundo" data-cx="g-volver" data-k="${esc(g.id)}">Volver a cobrarlo</button></div>`).join('')):''}
-    </div>
-    <div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="gasto-nuevo"><span>Pagar un gasto</span>${u.flecha('mas')}</button></div>`;
+    ${!listoV?'<p class="cg-nota">Para anotar viajes, primero escogé cómo se cuenta cada kilómetro (el tercer botón).</p>':''}
+    ${F.length?`<h2 class="cx-h2">¿Te falta alguno? <span>${F.length}</span></h2>
+    <p class="cg-nota">Gastos que un negocio así suele tener y todavía no están en tu lista. Tocá uno para agregarlo con su monto.</p>
+    <div class="cg-faltan">${FV.map(s=>`<button type="button" class="cx-chip" data-cx="g-agregar" data-s="${s.i}"><span>${esc(s.n)}</span></button>`).join('')}
+      ${F.length>6?`<button type="button" class="cx-enlace" data-cx="g-abrir" data-k="g-faltan">${abF?'Ver menos':`Ver ${F.length-6} más`}</button>`:''}</div>`:''}
+    ${quitados.length?`<button type="button" class="cx-enlace cg-quitados" data-cx="g-abrir" data-k="g-quitados">${E.abiertos.has('g-quitados')?'Ocultar los gastos quitados':`${quitados.length} ${quitados.length===1?'gasto quitado':'gastos quitados'}`}</button>
+      ${E.abiertos.has('g-quitados')?`<div class="cx-lista cg-abierta">${quitados.map(g=>`<div class="cx-fila"><span class="cx-fila-t"><b>${esc(g.n)}</b><small>${col(g.monto)} ${CADA_T[g.cada]} · dejó de cobrarse el ${u.diaCorto(clDateAdd(g.hasta||ref,1))}</small></span><button type="button" class="cx-segundo" data-cx="g-volver" data-k="${esc(g.id)}">Volver a cobrarlo</button></div>`).join('')}</div>`:''}`:''}
+    <div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="gasto-nuevo"><span>Anotar un gasto de una vez</span>${u.flecha('mas')}</button></div>`;
   }
 
   u.vista('gastos',vGastos);
@@ -840,7 +842,7 @@ window.Gastos={
     'gasto-nuevo':()=>pagar({}),
     gasto:d=>{const m=(data.plata||[]).find(x=>x.id===d.id);if(!m)return;if(m.concepto==='viaje')viaje({mov:m});else pagar({mov:m});},
     'g-editar':d=>editar(d.k),
-    'g-agregar':()=>agregar(),
+    'g-agregar':d=>agregar(d&&d.s!=null&&d.s!==''?Number(d.s):null),
     'g-viaje':d=>viaje({f:d&&d.f}),
     'g-ajv':()=>ajustesViajes(),
     'g-volver':d=>reponer(d.k),
