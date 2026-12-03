@@ -24,6 +24,10 @@ const reduce=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if(!de)return;
   LS.set('cn_origen',{de,at:Date.now()});
   try{if(!sessionStorage.getItem('cn_origen_visto')){sessionStorage.setItem('cn_origen_visto','1');setTimeout(()=>A()?.track?.('qr_visita',{de}),0);}}catch{}
+  // El QR de la caja (o la bolsa) de una tienda abre La Feria ya con esa tienda escogida
+  const k=/angeles/i.test(de)?'angeles':/moravia/i.test(de)?'moravia':'';
+  if(k)document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{const a=A();
+    if(a&&a.C?.retiro&&a.C.retiro.suc!==k&&!a.C.cambio&&a.suc?.(k))a.hacer('suc',{dataset:{k}});},0));
 })();
 function origen(){const o=LS.get('cn_origen',null);return o&&o.de&&Date.now()-(+o.at||0)<30*864e5?o.de:'';}
 
