@@ -70,7 +70,7 @@
 .pm-gar.espera{background:color-mix(in srgb,var(--azul) 9%,var(--card))}
 
 /* ── Hojas ── */
-.pm-h{padding:6px 2px 2px}
+.pm-h{padding:48px 2px 2px}   /* debajo del botón «Cerrar» de la hoja */
 .pm-h h2{margin:2px 0 0;font-family:var(--display);font-size:28px;line-height:1.1}
 .pm-h .sub{margin:6px 0 0}
 .pm-kick{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}

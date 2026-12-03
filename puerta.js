@@ -326,7 +326,7 @@ function montar(){
       </div></div>
       <aside class="mo-caja" id="moCaja" aria-label="Caja"></aside></div></div>`;
   document.body.appendChild(mo);
-  const extraTools=$('moMas');if(extraTools)extraTools.insertAdjacentHTML('beforeend','<button type="button" data-mo="promos"><b>✨</b>Ofertas y link</button><button type="button" data-mo="analitica"><b>📊</b>Métricas</button><button type="button" data-mo="personal"><b>🔐</b>Cuenta de personal</button>');
+  const extraTools=$('moMas');if(extraTools)extraTools.insertAdjacentHTML('beforeend','<button type="button" data-mo="promos"><b>✨</b>Promos y ofertas</button><button type="button" data-mo="analitica"><b>📊</b>Métricas</button><button type="button" data-mo="personal"><b>🔐</b>Cuenta de personal</button>');
 
   const bg=document.createElement('div');bg.className='mo-bg';bg.id='moBg';document.body.appendChild(bg);
   if(SOLO_PEDIDOS){const b=mo.querySelector('[data-mo="puerta"]');if(b){b.innerHTML='<b aria-hidden="true">✕</b> <span>Cerrar</span>';b.setAttribute('aria-label','Cerrar Pedidos y volver al POS');b.title='Volver al POS';}setInterval(avisarPOS,4000);setTimeout(avisarPOS,1500);}
