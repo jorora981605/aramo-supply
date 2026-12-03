@@ -2679,22 +2679,18 @@ async function xpResetPedido(side=scopeSide()){
   toast(n?`Pedido de ${SIDE_NAME[side]} guardado y reiniciado`:`Pedido de ${SIDE_NAME[side]} reiniciado`,'ok');xpRefresh();
 }
 window.xpDeshacerReinicio=()=>xpUndoReset();
+// EL PEDIDO NUNCA SE VACÍA SOLO (orden del dueño, 2026-12-02, regla 6 de AGENTS.md).
+// Antes, al cambiar de día, cada aparato archivaba y vaciaba el pedido de las dos tiendas sin preguntar.
+// El 2 dic a las 8:31 pm un aparato que no se abría desde el 30 nov creyó que era «día nuevo» y borró
+// el pedido de las 7 pm en todos los teléfonos. Ahora el cambio de día solo avisa: el pedido se vacía
+// únicamente con «Reiniciar» en Inventario, una tienda por vez, con confirmación y copia (xpResetPedido).
 function xpDailyRollover(){
   const today=aramoLocalDate(),last=LS.get('aramo_pedido_ultimo_dia','');
-  if(!window._aramoPedidoListo)return false;
-  if(!last){
-    const stale=['moravia','angeles'].filter(side=>{
-      const touched=Object.values(S.pedidos||{}).reduce((mx,p)=>Math.max(mx,+p?.notes?.['__upd_'+side]||0),0);
-      return touched>0&&aramoLocalDate(new Date(touched))<today;
-    });
-    if(stale.length){stale.forEach(side=>{const touched=Math.max(0,...Object.values(S.pedidos||{}).map(p=>+p?.notes?.['__upd_'+side]||0));xpArchiveSide(side,aramoLocalDate(new Date(touched)),false);xpClearSide(side);});XP.undo=null;S.createSelection={};persist();xpRefresh();}
-    LS.set('aramo_pedido_ultimo_dia',today);return !!stale.length;
-  }
-  if(last===today)return false;
-  ['moravia','angeles'].forEach(side=>xpArchiveSide(side,last,false));
-  ['moravia','angeles'].forEach(xpClearSide);
-  XP.undo=null;S.createSelection={};LS.set('aramo_pedido_ultimo_dia',today);persist();xpRefresh();
-  toast('Pedido nuevo para hoy. El anterior quedó guardado.','ok');return true;
+  if(!window._aramoPedidoListo||last===today)return false;
+  LS.set('aramo_pedido_ultimo_dia',today);
+  const hayPedido=Object.values(S.pedidos||{}).some(p=>['moravia','angeles'].some(s=>Object.values(p?.qtys?.[s]||{}).some(v=>+v?.qty>0)||(p?.extras?.[s]||[]).some(x=>+x?.qty>0)));
+  if(last&&hayPedido)toast('El pedido anterior sigue guardado. Para empezar uno nuevo, reinicialo en Inventario.','ok');
+  return false;
 }
 window.xpDailyRollover=xpDailyRollover;
 window.xpDailyReady=()=>{window._aramoPedidoListo=true;xpDailyRollover();};

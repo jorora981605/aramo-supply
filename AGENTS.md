@@ -34,3 +34,10 @@ Estas reglas las pidió el dueño varias veces. Valen para cualquier asistente (
 - Lo que se llevó, lo que se pagó en efectivo y con cuánto volvió (el cuadre de la plata del Cierre de compras) es de las dos tiendas juntas.
 - Sale solamente en «Ambos»: la ventana del Cierre de compras, los cierres guardados y el PDF de «Ambos».
 - No sale ni en Moravia ni en Los Ángeles: ni en el Control (`control-compras.js`, «Para revisar»), ni en los PDF «Solo Moravia» / «Solo LASR».
+
+## 6. El pedido a proveedores NUNCA se vacía solo
+
+- Ningún aparato, cambio de día, sincronización ni proceso automático puede vaciar, archivar ni reiniciar el pedido.
+- Se vacía únicamente cuando una persona toca «Reiniciar» en Inventario (una tienda por vez), confirma, y queda copia (regla 2).
+- Al cambiar de día solo se avisa que el pedido anterior sigue guardado (`xpDailyRollover` en `express.js`).
+- Por qué: el 2 dic 2026 a las 8:31 pm un aparato que no se abría desde el 30 nov creyó que era «día nuevo» y borró el pedido de las 7 pm en todos los teléfonos.
