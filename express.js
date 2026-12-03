@@ -2706,9 +2706,12 @@ function xpUndoReset(){
   Object.entries(u.data).forEach(([prov,old])=>{
     const p=getPedido(prov);
     u.sides.forEach(side=>{p.qtys[side]=old.qtys?.[side]||{};p.extras[side]=old.extras?.[side]||[];});
-    p.notes={...p.notes,...(old.notes||{})};
+    const deLado=k=>u.sides.some(sd=>k.endsWith('__'+sd));
+    Object.keys(p.notes||{}).filter(deLado).forEach(k=>delete p.notes[k]);
+    Object.entries(old.notes||{}).forEach(([k,v])=>{if(deLado(k))p.notes[k]=v;});
     if(u.sides.includes('moravia'))p.note=old.note||'';
-    p.sentByBranch={...(old.sentByBranch||sentFlags(old))};
+    const viejos=old.sentByBranch||sentFlags(old);
+    p.sentByBranch={...(p.sentByBranch||{})};u.sides.forEach(sd=>{p.sentByBranch[sd]=!!viejos[sd];});
     p.sent=!!p.sentByBranch.moravia&&!!p.sentByBranch.angeles;
     p.notes.__sentByBranch={...p.sentByBranch};
     markProvDirty(prov);

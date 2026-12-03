@@ -1557,6 +1557,8 @@ async function loadPreciosFromSupabase(){
         preciosCache[row.proveedor+'_'+row.producto_id] = row.precio?.toString()||'';
     });
     preciosLoaded = true;
+    // Lo que se escribió sin señal manda sobre lo de la nube hasta que se suba
+    {const P=precPend();Object.keys(P).forEach(k=>{if(P[k])preciosCache[k]=P[k].val;});if(Object.keys(P).length)setTimeout(reintentarPrecios,2000);}
     // Sincronizar precios de caché local a Supabase si hay datos locales y Supabase está vacío
     if(Object.keys(preciosCache).length === 0){
       const localPrices = LS.get('aramo_prices', {});
@@ -1650,19 +1652,20 @@ function setPrice(prov, pid, val){
   // interrumpa mientras seguís tecleando)
   const key=prov+'_'+pid;
   clearTimeout(_priceSaveTimers[key]);
-  _priceSaveTimers[key]=setTimeout(()=>{
-    if(!val || +val === 0) {
-      supa.from('precios').delete().eq('proveedor',prov).eq('producto_id',pid).then(()=>{});
-    } else {
-      supa.from('precios').upsert({
-        proveedor: prov,
-        producto_id: pid,
-        precio: parseFloat(val),
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'proveedor,producto_id' }).then(()=>{});
-    }
-  },500);
+  _priceSaveTimers[key]=setTimeout(()=>subirPrecio(prov,pid,val),500);
 }
+// (2026-12-03) Un precio que no se pudo subir (sin señal, nube caída) queda en 'aramo_precios_pend' y se vuelve a mandar solo
+// (al volver el internet y al cargar los precios). Antes se perdía: la pantalla volvía al precio viejo de la nube.
+const precPend=()=>LS.get('aramo_precios_pend',{});
+function subirPrecio(prov,pid,val){
+  const key=prov+'_'+pid;
+  const q=(!val||+val===0)?supa.from('precios').delete().eq('proveedor',prov).eq('producto_id',pid)
+    :supa.from('precios').upsert({proveedor:prov,producto_id:pid,precio:parseFloat(val),updated_at:new Date().toISOString()},{onConflict:'proveedor,producto_id'});
+  return Promise.resolve(q).then(r=>{if(r&&r.error)throw r.error;const P=precPend();if(P[key]&&P[key].val===val){delete P[key];LS.set('aramo_precios_pend',P);}})
+    .catch(e=>{const P=precPend();P[key]={prov,pid,val,at:Date.now()};LS.set('aramo_precios_pend',P);console.warn('[precios] quedó pendiente',key,e?.message||e);});
+}
+function reintentarPrecios(){Object.values(precPend()).forEach(x=>{if(x&&x.prov)subirPrecio(x.prov,x.pid,x.val);});}
+window.addEventListener('online',()=>setTimeout(reintentarPrecios,1500));
 
 // ══════════════════════════════════════════
 // SUPABASE — Pedidos y configuración compartida entre dispositivos
@@ -1837,7 +1840,9 @@ function mergeRemotePedidoRow(row){
   const prov=row.proveedor;
   const rf=flattenPedido(pedidoRowToLocal(row));
   const lf=S.pedidos[prov]?flattenPedido(S.pedidos[prov]):{};
-  const base=_syncBase[prov]||(_dirtyProvs.has(prov)?{}:lf);
+  // Si este aparato no tiene ese proveedor en su copia (se perdió la copia local), no es que lo borró: se toma lo de la nube.
+  // Antes la «base» vieja hacía creer que se habían borrado todas las cantidades, y eso se subía a la nube.
+  const base=!S.pedidos[prov]?{}:(_syncBase[prov]||(_dirtyProvs.has(prov)?{}:lf));
   const merged=mergeFlat(lf,base,rf);
   _syncBase[prov]=rf;
   // Este teléfono tiene cambios que la nube todavía no tiene: subirlos.
@@ -1861,19 +1866,40 @@ function pushPedidoToSupabase(prov){
 }
 async function syncPedidoUp(prov){
   if(!S.pedidos[prov])return;
-  // 1) Leer lo que hay en la nube y fusionarlo con lo de este teléfono
-  const cur=await supa.from('pedidos').select('*').eq('proveedor',prov).maybeSingle();
-  if(cur.error)throw new Error(cur.error.message);
-  if(cur.data){
-    const lf=flattenPedido(S.pedidos[prov]);
-    const merged=mergeFlat(lf,_syncBase[prov]||{},flattenPedido(pedidoRowToLocal(cur.data)));
-    if(!sameFlat(merged,lf)){applyPedidoInPlace(prov,unflattenPedido(merged));saveLocalState();schedulePedidoRender();}
+  // (2026-12-03) Dos teléfonos con el mismo proveedor: antes se leía, se juntaba y se escribía sin mirar si el otro había escrito
+  // en el medio, y se perdía una cantidad. Ahora solo se escribe si la fila de la nube sigue igual a la que se leyó (updated_at);
+  // si cambió, se vuelve a leer, se junta otra vez y se reintenta.
+  for(let intento=0;intento<6;intento++){
+    // 1) Leer lo que hay en la nube y fusionarlo con lo de este teléfono
+    const cur=await supa.from('pedidos').select('*').eq('proveedor',prov).maybeSingle();
+    if(cur.error)throw new Error(cur.error.message);
+    if(cur.data){
+      const lf=flattenPedido(S.pedidos[prov]);
+      const merged=mergeFlat(lf,_syncBase[prov]||{},flattenPedido(pedidoRowToLocal(cur.data)));
+      if(!sameFlat(merged,lf)){applyPedidoInPlace(prov,unflattenPedido(merged));saveLocalState();schedulePedidoRender();}
+    }
+    // 2) Subir el resultado
+    const p=S.pedidos[prov],row=pedidoToRow(prov,p),pushed=flattenPedido(p);
+    if(cur.data&&cur.data.updated_at){
+      const res=await supa.from('pedidos').update(row).eq('proveedor',prov).eq('updated_at',cur.data.updated_at).select('proveedor');
+      if(res.error)throw new Error(res.error.message);
+      if(!res.data||!res.data.length){
+        // No se escribió: otro aparato escribió en el medio (o la nube no devolvió la fila). Si la nube ya quedó igual, listo.
+        const ver=await supa.from('pedidos').select('*').eq('proveedor',prov).maybeSingle();
+        if(!ver.error&&ver.data&&sameFlat(flattenPedido(pedidoRowToLocal(ver.data)),pushed)){_syncBase[prov]=pushed;saveSyncBase();return;}
+        await new Promise(r=>setTimeout(r,150+Math.random()*350));continue;
+      }
+    }else if(!cur.data){
+      // Primera vez de este proveedor en la nube: se CREA la fila. Si otro aparato la creó en el medio, se vuelve a leer y juntar.
+      const res=await supa.from('pedidos').insert(row);
+      if(res.error){if(String(res.error.code||'')==='23505'){await new Promise(r=>setTimeout(r,150+Math.random()*350));continue;}throw new Error(res.error.message);}
+    }else{
+      const res=await supa.from('pedidos').upsert(row,{onConflict:'proveedor'});   // fila vieja sin updated_at
+      if(res.error)throw new Error(res.error.message);
+    }
+    _syncBase[prov]=pushed;saveSyncBase();return;
   }
-  // 2) Subir el resultado
-  const p=S.pedidos[prov],row=pedidoToRow(prov,p),pushed=flattenPedido(p);
-  const res=await supa.from('pedidos').upsert(row,{onConflict:'proveedor'});
-  if(res.error)throw new Error(res.error.message);
-  _syncBase[prov]=pushed;saveSyncBase();
+  throw new Error('el pedido de '+prov+' cambió en otro aparato mientras se subía; se reintenta');
 }
 
 async function loadPedidosFromSupabase(){
@@ -3528,6 +3554,7 @@ function renderCfgProveedores(){
       e.stopPropagation();
       if(delProvBtn.classList.contains('armed')){
         clearTimeout(delProvBtn._armTimer);
+        if(hasData(name)){delProvBtn.classList.remove('armed');delProvBtn.textContent='Eliminar';toast('Este proveedor tiene un pedido anotado. Reinicialo en Inventario (queda copia) y después lo podés eliminar.','err');return;}
         S.customProviders[name]={deleted:true};
         S.providerOrder=S.providerOrder.filter(n=>n!==name);
         delete S.pedidos[name];
@@ -3769,6 +3796,13 @@ function renameProveedor(oldName, newName){
   if(DEFAULT_PROVIDERS[oldName])S.customProviders[oldName]={deleted:true};
   if(cfgModalProv===oldName){cfgModalProv=newName;document.getElementById('provEditTitle').textContent='✏️ '+newName;}
   if(S.pedidos[oldName]){S.pedidos[newName]=S.pedidos[oldName];delete S.pedidos[oldName];}
+  // Los precios del proveedor se mudan al nombre nuevo (antes quedaban en el nombre viejo y se perdían)
+  {const pre=oldName+'_',lp=LS.get('aramo_prices',{}),mov=new Set();
+   Object.keys(lp).filter(k=>k.startsWith(pre)).forEach(k=>{const pid=k.slice(pre.length);lp[newName+'_'+pid]=lp[k];delete lp[k];mov.add(pid);});
+   LS.set('aramo_prices',lp);_localPricesMem=null;
+   Object.keys(preciosCache).filter(k=>k.startsWith(pre)).forEach(k=>{const pid=k.slice(pre.length);preciosCache[newName+'_'+pid]=preciosCache[k];delete preciosCache[k];mov.add(pid);});
+   Promise.all([...mov].map(pid=>{const v=preciosCache[newName+'_'+pid];return v&&+v>0?subirPrecio(newName,pid,v):null;}))
+     .then(()=>{if(!Object.keys(precPend()).some(k=>k.startsWith(newName+'_')))supa.from('precios').delete().eq('proveedor',oldName).then(()=>{});});}
   if(S.phones[oldName]){S.phones[newName]=S.phones[oldName];delete S.phones[oldName];}
   if(S.waContacts[oldName]){S.waContacts[newName]=S.waContacts[oldName];delete S.waContacts[oldName];}
   const idx=S.providerOrder.indexOf(oldName);
