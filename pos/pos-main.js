@@ -397,6 +397,8 @@ async function initDB() {
   try { db.run("ALTER TABLE ventas ADD COLUMN vendedor TEXT DEFAULT ''"); } catch(e) {}
   // Migración (2026-11-30) — el departamento de un producto suelto (Verdurería o Bodega), escogido al cobrarlo en el POS celular
   try { db.run("ALTER TABLE venta_items ADD COLUMN departamento TEXT DEFAULT ''"); } catch(e) {}
+  // Migración (2026-12-03) — artículo ya devuelto: no se devuelve dos veces ni vuelve al stock otra vez al anular la venta
+  try { db.run('ALTER TABLE venta_items ADD COLUMN devuelto INTEGER DEFAULT 0'); } catch(e) {}
 
   // Admin por defecto si no existe ningún administrador
   const adminCnt = prepare(`SELECT COUNT(*) AS n FROM cajeros WHERE rol = 'administrador'`).get();
@@ -564,6 +566,12 @@ ipcMain.handle('productos:crear', (_, d) => {
 });
 
 ipcMain.handle('productos:actualizar', (_, id, d) => {
+  // Lo que no viene en `d` se queda como está en ESTA base. Antes el POS celular mandaba el producto entero con el stock
+  // y el costo de su copia (atrasada) y, al cambiar solo un precio, devolvía el stock a lo que tenía su copia.
+  d = d || {};
+  const _act = prepare('SELECT * FROM productos WHERE id = ?').get([id]) || {};
+  for (const k of ['codigo','nombre','descripcion','precio','costo','stock','stock_minimo','unidad','tasa_impuesto','categoria_id','codigo_cabys','emoji'])
+    if (!Object.prototype.hasOwnProperty.call(d, k)) d = { ...d, [k]: _act[k] };
   prepare(`
     UPDATE productos SET
       codigo=?, nombre=?, descripcion=?, precio=?, costo=?, stock=?, stock_minimo=?,
@@ -1044,8 +1052,12 @@ ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId) => {
   return transaction(() => {
     const item = prepare('SELECT * FROM venta_items WHERE id = ? AND venta_id = ?').get([itemId, ventaId]);
     if (!item) return { ok: false, error: 'Artículo no encontrado' };
+    const vEstado = prepare('SELECT estado FROM ventas WHERE id = ?').get([ventaId]);
+    if (!vEstado || vEstado.estado !== 'completada') return { ok: false, error: 'Esa venta ya no está vigente' };
+    if (+item.devuelto) return { ok: false, error: 'Ese artículo ya se devolvió' };
+    prepare('UPDATE venta_items SET devuelto = 1 WHERE id = ?').run([itemId]);
 
-    if (item.producto_id) {
+    if (item.producto_id && mismaUnidad(item)) {   // vendido en otra unidad (p. ej. una caja) nunca bajó el stock
       const stockAnterior = prepare('SELECT stock FROM productos WHERE id = ?').get([item.producto_id])?.stock || 0;
       prepare('UPDATE productos SET stock = stock + ? WHERE id = ?').run([item.cantidad, item.producto_id]);
       const ventaInfo = prepare('SELECT numero FROM ventas WHERE id = ?').get([ventaId]);
@@ -1080,7 +1092,17 @@ ipcMain.handle('ventas:anular', (_, id, data = {}) => {
   const ahora = new Date().toISOString();
   transaction(() => {
     const items = prepare('SELECT * FROM venta_items WHERE venta_id = ?').all([id]);
+    // Devoluciones de antes de la marca `devuelto` (solo quedaron en las notas «[DEV] nombre xcant»): se cuentan una por una,
+    // sin las que ya tienen la marca, para que dos líneas iguales no se salten las dos.
+    const devNotas = {};
+    String(venta.notas || '').split('\n').forEach(l => { const m = l.trim().match(/^\[DEV\] (.+) x([0-9.]+)$/); if (m) { const k = m[1] + ' x' + (+m[2]); devNotas[k] = (devNotas[k] || 0) + 1; } });
+    items.forEach(it => { if (+it.devuelto) { const k = it.nombre + ' x' + (+it.cantidad); if (devNotas[k]) devNotas[k]--; } });
     for (const item of items) {
+      // Lo ya devuelto volvió al stock en su momento, y lo vendido en otra unidad nunca lo bajó: no se suma otra vez
+      if (+item.devuelto) continue;
+      const kDev = item.nombre + ' x' + (+item.cantidad);
+      if (devNotas[kDev] > 0) { devNotas[kDev]--; continue; }
+      if (!mismaUnidad(item)) continue;
       const stockAnterior = item.producto_id
         ? (prepare('SELECT stock FROM productos WHERE id = ?').get([item.producto_id])?.stock || 0)
         : 0;

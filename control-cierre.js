@@ -526,8 +526,12 @@ window.Cierres={congelado,permiso,libro,cerrado,dia:f=>(C().dias[f]||null),seman
   /* ---- cuándo se cierra solo ---- */
   const raiz=document.getElementById('cx');let t=null;
   const programar=ms=>{clearTimeout(t);t=setTimeout(revisar,ms==null?150:ms);};
+  const abierto=Date.now();
   function revisar(){
     if(cerrando)return;
+    // Antes de cerrar solo, se espera a que llegue lo del POS desde la nube (hasta 20 s). Antes cerraba el día con las ventas
+    // en 0 apenas se abría el Control y después quedaba «no se anotaron las ventas» para siempre.
+    if(window.AramoPuente&&!window.AramoPuente.traido()&&Date.now()-abierto<20000){programar(1500);return;}
     try{
       autoCerrar();
       if(revisarCambios(u.semana()))save();

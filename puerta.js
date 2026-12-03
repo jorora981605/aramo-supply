@@ -71,7 +71,8 @@ function uberLink(o){
   if(e.senas)q.push('dropoff[formatted_address]='+encodeURIComponent(e.senas));
   return 'https://m.uber.com/ul/?'+q.join('&');
 }
-function abrir(url){const w=window.open(url,'_blank','noopener');if(!w)location.href=url;}
+// window.open con 'noopener' SIEMPRE devuelve null: antes Pedidos también se iba al link (WhatsApp, Uber, mapa), hasta dentro del POS
+function abrir(url){const w=window.open(url,'_blank');if(w){try{w.opener=null;}catch{}}else location.href=url;}
 let _tt=0;
 // Un solo sistema de avisos (aramo-ui.js). Arriba, como siempre: abajo taparía Pesar y Cobrar.
 function toast(m){AramoUI.aviso(m,{id:'moToast',arriba:true,icono:false});}
@@ -279,7 +280,11 @@ function pedirUber(o){
   setTimeout(()=>{const i=$('moUberReal');if(i){i.scrollIntoView({block:'center',behavior:'smooth'});i.focus({preventScroll:true});}},120);
 }
 const urgente=o=>o.estado!=='listo'&&minsA(o.retiro.at)<=15;
-const cobrado=o=>!!o.cobro||o.pago?.estado==='verificado';
+// «Pagado» = ya pagó (cobro o SINPE confirmado): no se le vuelve a pedir el comprobante.
+// «Cobrado» = pasó por la caja: la venta ya va al POS y al Control. Antes eran lo mismo y un SINPE confirmado se entregaba
+// sin pasar por la caja: la venta nunca llegaba al POS ni al Control.
+const pagado=o=>!!o.cobro||o.pago?.estado==='verificado';
+const cobrado=o=>!!o.cobro;
 const qReal=it=>it.qr!=null&&it.qr!==''?+it.qr:+it.q;
 // Lo que pidió el cliente: si lo pidió en otra unidad (p. ej. 4 tomates), se muestra con su equivalente.
 const pidio=i=>i.pide?`${qtxt(i.pide.q,i.pide.u)} (≈ ${i.u==='kg'?kg(i.q)+' kg':qtxt(i.q,i.u)})`:qtxt(i.q,i.u);
@@ -646,7 +651,7 @@ function faltas(o){
   if(o.recibidoTienda&&!o.recibidoCliente&&o.estado==='listo')L.push('Esperando que el cliente confirme');
   if(camSin.has(o.id))L.push('Cambió su pedido');
   if(o.rechazo?.por==='cliente')L.push('Lo rechazó el cliente');
-  if(o.pago?.metodo==='sinpe'&&!o.comprobante&&!cobrado(o)&&fase!=='confirmacion'&&(o.estado==='listo'||(o.estado==='alistando'&&N.definitivo?.(o))))L.push('Falta el comprobante');
+  if(o.pago?.metodo==='sinpe'&&!o.comprobante&&!pagado(o)&&fase!=='confirmacion'&&(o.estado==='listo'||(o.estado==='alistando'&&N.definitivo?.(o))))L.push('Falta el comprobante');
   return L;
 }
 // El siguiente paso de un pedido: lo usan «Lo que urge» y el botón grande de la hoja
@@ -737,6 +742,7 @@ function partesCobro(c){
   if(c.metodo==='mixto'){const p=c.pagos||{};return{efectivo:Math.max(0,+p.efectivo||0),tarjeta:Math.max(0,+p.tarjeta||0),sinpe:Math.max(0,+p.sinpe||0)};}
   if(c.metodo==='tarjeta'||c.metodo==='link')return{efectivo:0,tarjeta:t,sinpe:0};
   if(c.metodo==='sinpe')return{efectivo:0,tarjeta:0,sinpe:t};
+  if(c.metodo==='fiado'||c.metodo==='desecho')return{efectivo:0,tarjeta:0,sinpe:0};   // no entró plata (antes contaba como efectivo)
   return{efectivo:t,tarjeta:0,sinpe:0};
 }
 // A quién se le hizo el SINPE: los nombres que se arman en Ajustes → Pagos y SINPE (el POS lee la misma lista)
@@ -812,7 +818,7 @@ function msgCliente(o){
   const hola=`¡Hola ${o.cliente.nombre.split(' ')[0]}! 👋`,env=o.retiro.envio&&+o.retiro.envio.costo?` (incluye tu parte del envío con Uber: ${$c(o.retiro.envio.costo)})`:'';
   if(N.faseDe?.(o)==='confirmacion')return `${hola}\n🧾 La tienda ya pesó tu pedido ${o.ref}. La cotización es *${$c(tot)}*${env}. Abrí el pedido, revisala y confirmala o rechazala en La Feria: ya confirmado, pagás por SINPE.\n\nVer pedido y confirmar 👉 ${link}`;
   if(o.estado==='listo'||(o.estado==='alistando'&&N.definitivo?.(o))){
-    const pago=o.pago.metodo==='sinpe'&&!cobrado(o)
+    const pago=o.pago.metodo==='sinpe'&&!pagado(o)
       ?`\n📲 Pagá ${$c(tot)} por SINPE Móvil${(sp=>telDig(sp.numero)?' al '+fmtTel(sp.numero)+(sp.nombre?' ('+sp.nombre+')':''):'')(N.sinpeDe(o.sucursal))} con la descripción ${o.ref}.`
       :o.pago.metodo==='link'&&t.linkTarjeta?`\n🔗 Pagá con tarjeta aquí: ${t.linkTarjeta}`:'';
     return `${hola}\n⚖️ El total de tu pedido ${o.ref} es *${$c(tot)}*${env}.${pago}\n\nSeguí tu pedido aquí 👉 ${link}`;
@@ -963,7 +969,7 @@ function pintarEncargo(){
   const posBox='';
   const draftBox=posDraft?.items?.length?`<div class="mo-pos-link"><b>🧾 Hay una cotización devuelta desde POS</b><small>Revisá los cambios antes de enviarlos al cliente.</small><button type="button" class="mo-btn o w" data-mo="aplicar-pos">Aplicar cotización del POS</button></div>`:'';
   const recBox=o.recibidoCliente?(o.recibidoCliente.ok?`<div class="mo-acc-nota ok"><b>✅ El cliente dice que ya lo recibió</b><br>${esc(fh(o.recibidoCliente.at))} · confirmá la entrega o tocá «No, revisar».</div>`:`<div class="mo-acc-nota mal"><b>⚠️ El cliente dice que NO lo recibió</b><br>${esc(fh(o.recibidoCliente.at))} · escribile o llamalo ya.</div>`):'';
-  const sinpeBox=o.pago?.metodo==='sinpe'&&!cobrado(o)&&(o.estado==='listo'||(o.estado==='alistando'&&N.definitivo(o)))&&fase!=='confirmacion'
+  const sinpeBox=o.pago?.metodo==='sinpe'&&!pagado(o)&&(o.estado==='listo'||(o.estado==='alistando'&&N.definitivo(o)))&&fase!=='confirmacion'
     ?`${comprobanteHtml(o)}<button type="button" class="mo-btn o w" data-mo="pagado" style="margin-bottom:8px">📲 Confirmar SINPE de ${$c(tot)}${o.pago.estado==='reportado'?' (el cliente dice que pagó)':''}</button>`:'';
   const uc=o.ultimoCambio,hayCambio=!!uc&&['nuevo','alistando'].includes(o.estado)&&(!o.cotizacion||uc.at>o.cotizacion.at);
   const cambioBox=hayCambio?`<div class="mo-cambio" id="moCambio"><b>✏️ ${esc(nom1)} cambió su pedido · ${esc(fh(uc.at))}</b><ul>${(uc.lineas||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul><small>Total ${$c(uc.totalAntes)} → ${$c(uc.total)}${uc.envioAntes!==uc.envio?` · envío del cliente ${$c(uc.envioAntes)} → ${$c(uc.envio)} (es el mismo Uber)`:''}. Pesá solo lo marcado: lo que no cambió guarda su peso.</small></div>`:'';
@@ -997,7 +1003,7 @@ function pintarEncargo(){
     notas=`${recBox}${tiendaBox}${sinpeBox}`;
     pie=o.recibidoTienda&&!o.recibidoCliente&&env?.uber?`<div class="mo-espera"><b>Esperando al cliente</b><small>${esc(nom1)} tiene que confirmar en La Feria que lo recibió</small></div>`:gran(sg.acc,(sg.acc==='uber'?'🚗 ':['entregado-uber','confirmar-entrega','recibido-tienda'].includes(sg.acc)?'🛍️ ':'')+esc(sg.txt)+(sg.acc==='entregar'&&!cobrado(o)?' y cobrar':''));
     qs=!env?'':o.recibidoCliente?.ok?quiet('revisar-entrega','No, revisar'):o.recibidoCliente?quiet('revisar-entrega','🔎 Revisar la entrega'):(o.recibidoTienda&&!o.recibidoCliente)?quiet('revisar-entrega','Quitar el aviso'):env.uber?quiet('entregado-uber','🛍️ Entregar sin esperar al cliente'):quiet('entregado-uber','🛍️ El cliente ya la recibió');
-    mas=`${o.pago?.metodo==='sinpe'&&!cobrado(o)?waBtn('Mandar el total por WhatsApp'):''}${cobrado(o)?'<button type="button" class="mo-btn w" data-mo="tiquete">🧾 Tiquete</button>':`<button type="button" class="mo-btn w" data-mo="cobrar" data-id="${o.id}">🧾 Cobrar sin entregar</button>`}<button type="button" class="mo-btn w" data-mo="volver-alistar">↩︎ Volver a alistar</button>`;
+    mas=`${o.pago?.metodo==='sinpe'&&!pagado(o)?waBtn('Mandar el total por WhatsApp'):''}${cobrado(o)?'<button type="button" class="mo-btn w" data-mo="tiquete">🧾 Tiquete</button>':`<button type="button" class="mo-btn w" data-mo="cobrar" data-id="${o.id}">🧾 Cobrar sin entregar</button>`}<button type="button" class="mo-btn w" data-mo="volver-alistar">↩︎ Volver a alistar</button>`;
   }
   if(o.estado==='entregado'){
     pie=gran(sg.acc,esc(sg.txt));
@@ -1067,7 +1073,13 @@ function borrarBorr(id,k){
 }
 function pkInicial(o){const b=BORR[o.id]?.pk;return b&&b.i<o.items.length?{i:b.i,buf:b.buf||''}:{i:primerPendiente(o),buf:''};}
 function primerPendiente(o){const i=(o?.items||[]).findIndex(x=>x.estado!=='listo'&&x.estado!=='nohay');return i<0?0:i;}
+// La fila que se está pesando se sigue por su PRODUCTO, no por su posición: si el cliente cambiaba el pedido mientras se pesaba,
+// las posiciones se corrían y el peso escrito caía en otro producto.
+function pkSync(o){const P=M.pk;if(!P||!o||!o.items?.length)return P;
+  if(P.k){const i=o.items.findIndex(x=>x.k===P.k);if(i>=0)P.i=i;else{P.i=primerPendiente(o);P.buf='';}}
+  if(!(P.i>=0&&P.i<o.items.length))P.i=primerPendiente(o);P.k=o.items[P.i]?.k;return P;}
 function pintarPesar(o){
+  pkSync(o);
   const P=M.pk||{i:0,buf:''},it=o.items[P.i]||o.items[0],{r,n}=avance(o),tot=N.totalDe(o),kgU=it.u==='kg';
   const valor=P.buf!==''?P.buf:(it.qr!=null&&it.qr!==''?String(+it.qr):'');
   const num=valor===''?null:+valor.replace(',','.'),sub=num==null?null:num*precioIt(it);
@@ -1098,15 +1110,15 @@ function teclaPeso(k){
   repintar(pintarEncargo);
 }
 function confirmarPeso(forzar){
-  const o=N.get(M.abierto),P=M.pk;if(!o||!P)return;
-  const i=P.i,it=o.items[i];
+  const o=N.get(M.abierto),P=pkSync(o);if(!o||!P)return;
+  const i=P.i,it=o.items[i],k=it?.k;if(!it)return;
   let v=forzar!=null?forzar:(P.buf!==''?+P.buf.replace(',','.'):(it.qr!=null&&it.qr!==''?+it.qr:+it.q));
   if(!(v>=0))v=+it.q;
   const sig=o.items.findIndex((x,j)=>j>i&&x.estado!=='listo'&&x.estado!=='nohay');
   const otro=sig>=0?sig:o.items.findIndex((x,j)=>j!==i&&x.estado!=='listo'&&x.estado!=='nohay');
   M.pk={i:otro>=0?otro:i,buf:''};
   buzz(8);
-  N.cambiar(o.id,x=>{const t=x.items[i];t.qr=v;t.estado=v===0?'nohay':'listo';},'tienda').then(()=>{repintar(pintarEncargo);pintarMostrador();});
+  N.cambiar(o.id,x=>{const t=x.items.find(y=>y.k===k);if(!t)return;t.qr=v;t.estado=v===0?'nohay':'listo';},'tienda').then(()=>{repintar(pintarEncargo);pintarMostrador();});
 }
 function terminarPesaje(){
   const o=N.get(M.abierto);if(!o)return;
@@ -1133,7 +1145,7 @@ function envioHtml(o){
   const e=o.retiro.envio,s=suc(o.sucursal),d=.003,ub=N.ubiSuc(s),real=+e.costoUber>0,estU=+e.uberEst>0?+e.uberEst:0,cli=+e.costo||0;
   const totU=real?+e.costoUber:estU,tie=e.tienda!=null?+e.tienda:(totU?Math.max(0,totU-cli):null);
   // Después de que el cliente confirma el total o paga, el envío ya no cambia: lo que cobre el Uber de más lo pone la tienda
-  const fijo=!!(o.confirmacion?.at||o.comprobante||o.cobro||['reportado','verificado'].includes(o.pago?.estado));
+  const fijo=!!(o.confirmacion?.at||o.comprobante||o.cobro||['reportado','verificado'].includes(o.pago?.estado)||N.faseDe?.(o)==='confirmacion');
   const cuenta=totU||cli?`<div class="mo-tot m"><span>${real?'Uber cotizado':'Uber estimado'}</span><span>${$c(totU||cli)}</span></div><div class="mo-tot m"><span>Lo paga el cliente${e.pct&&e.pct<100?' ('+e.pct+' %)':''}</span><span>${$c(cli)}</span></div>${tie!=null?`<div class="mo-tot m o"><span>Lo pone ARAMO</span><span>${$c(tie)}</span></div>`:''}`:'';
   const dif=e.difTienda!=null&&e.uberPedido?`<div class="mo-tot m"><span>Uber al pedirlo</span><span>${$c(e.uberPedido)}</span></div><div class="mo-tot m o"><span>${+e.difTienda>=0?'Diferencia que pone la tienda':'Salió más barato que lo pactado'}</span><span>${$c(Math.abs(+e.difTienda))}</span></div>`:'';
   const costo=fijo
@@ -1173,6 +1185,7 @@ function abrirCobro(id,opc={}){
   if(N.porConfirmar?.(o)){toast('Cambió el total: mandale el total nuevo al cliente y se cobra cuando lo confirme');abrirEncargo(id);return;}
   if(o.estado==='nuevo'||o.estado==='alistando'){toast('Primero alistalo y pesalo: el cobro sale del peso real');abrirEncargo(id);return;}
   if(o.estado==='cancelado'){toast('Ese pedido está cancelado');return;}
+  if(o.cobro){toast('Ese pedido ya está cobrado');M.abierto=id;M.vista='tiquete';pintarEncargo();return;}
   M.abierto=id;
   const ya=o.pago?.estado==='verificado'?o.pago.metodo:null;
   M.cobro={metodo:ya||o.pago?.metodo||'efectivo',recibido:o.pago?.conCuanto||0,entregar:opc.entregar??(opc.arrastre||o.estado==='listo'),codigo:'',desdePin:!!opc.desdePin,sa:sdDefecto(o.sucursal),mxT:0,mxS:0};
@@ -1200,8 +1213,11 @@ function pintarCobro(o){
   const cod=$('moCodigo');if(cod)cod.addEventListener('input',()=>{c.codigo=cod.value.replace(/\D/g,'').slice(0,4);});
   const en=$('moEntregar');if(en)en.addEventListener('change',()=>{c.entregar=en.checked;});
 }
-async function cobrar(){
+let _cobrando=false;
+async function cobrar(){if(_cobrando)return;_cobrando=true;try{await cobrarYa();}finally{_cobrando=false;}}
+async function cobrarYa(){
   const o=N.get(M.abierto),c=M.cobro;if(!o||!c)return;
+  if(o.cobro){toast('Ese pedido ya está cobrado');M.vista='tiquete';pintarEncargo();return;}
   if(N.faseDe?.(o)==='confirmacion'){toast('Esperá a que el cliente confirme la cotización');return;}
   if(N.porConfirmar?.(o)){toast('Cambió el total: el cliente tiene que confirmarlo antes de cobrar');M.vista='encargo';pintarEncargo();return;}
   const tot=N.totalDe(o);
@@ -1234,18 +1250,18 @@ async function cobrar(){
   }
   const entregar=c.entregar,fecha=new Date().toISOString(),pid=o.id+'|'+fecha;
   // Lo que viaja al POS de esta tienda (la venta sale con el peso y el precio finales, y el CABYS si lo hay)
-  const datosPOS=!POS&&!o.posVenta&&!o.cobro?.porPOS?{v:1,pedido:o.id,ref:o.ref,cliente:o.cliente.nombre,sucursal:o.sucursal,
+  const datosPOS=!POS&&!o.prueba&&!o.posVenta&&!o.cobro?.porPOS?{v:1,pedido:o.id,ref:o.ref,cliente:o.cliente.nombre,sucursal:o.sucursal,
     cobro:{metodo:c.metodo,total:tot,efectivo:parte.efectivo,tarjeta:parte.tarjeta,sinpe:parte.sinpe,recibido:rec,vuelto:Math.max(0,rec-tot),fecha},...(sa?{sa}:{}),
     items:o.items.filter(i=>i.estado!=='nohay').map(i=>({k:i.k,n:i.n,u:i.u,q:+qReal(i),p:+precioIt(i),cabys:String(i.cabys||'')})),
     envio:+o.retiro?.envio?.costo||0,premio:+o.premio?.valor||0}:null;
   borrarBorr(o.id);
+  if(datosPOS)N.posEnviar({id:pid,tienda:o.sucursal,datos:datosPOS});   // al POS de esa tienda (queda guardado en este aparato aunque se cierre la app)
   await N.cambiar(o.id,x=>{
     x.cobro={metodo:c.metodo,total:tot,recibido:rec,vuelto:Math.max(0,rec-tot),fecha,venta,sucursal:x.sucursal,...(mx?{pagos:mx}:{}),...(sa?{sinpeA:sa}:{}),...(datosPOS?{aPOS:pid}:{})};
     x.pago.estado='verificado';
     if(entregar){x.estado='entregado';x.fase='entregado';x.entregado=new Date().toISOString();}
     x._ev={tipo:entregar?'entregado':'cobro',monto:tot,metodo:PM(c.metodo).n||c.metodo};
   },'tienda',`Cobrado ${$c(tot)} (${PM(c.metodo).n||c.metodo}${sa?' a '+sa:''})${venta?' · '+venta:''}${entregar?' · entregado':''}`);
-  if(datosPOS)N.posEnviar({id:pid,tienda:o.sucursal,datos:datosPOS});   // al POS de esa tienda, como una venta más
   buzz([40,40,80]);
   toast(`🧾 ${o.ref} cobrado ${$c(tot)}${venta?' · '+venta+' en ARAMO POS':''}`);
   M.vista='tiquete';pintarEncargo();pintarMostrador();pintarPuerta();
@@ -1313,9 +1329,9 @@ function pintarVitrina(){
   const mg=$('moMargen');mg.addEventListener('change',()=>{const m=Math.max(40,+mg.value||0);mg.value=m;N.guardarTienda({margen:m});autoPrecios();toast('🤖 Margen '+m+'% guardado');});
   $('moSheet').querySelectorAll('[data-mo-pr]').forEach(i=>i.addEventListener('change',()=>{
     const k=i.dataset.moPr,v=Math.max(0,Math.round(+i.value||0));
-    const precios={...(T().precios||{})};if(v>0)precios[k]=v;else delete precios[k];
-    const t2=T(),kk=M.suc==='todas'?localK():M.suc,sucursales=(t2.sucursales||[]).map(s=>s.k===kk?{...s,precios:{...(s.precios||{}),...(v>0?{[k]:v}:{})}}:s);
-    N.guardarTienda({precios,sucursales});toast('🏷️ Precio guardado · ya se ve en La Feria');
+    // Solo el precio de ESTA tienda (una tienda no toca a la otra); en 0 se quita y vuelve al precio de siempre
+    const t2=T(),kk=M.suc==='todas'?localK():M.suc,sucursales=(t2.sucursales||[]).map(s=>{if(s.k!==kk)return s;const pr={...(s.precios||{})};if(v>0)pr[k]=v;else delete pr[k];return{...s,precios:pr};});
+    N.guardarTienda({sucursales});toast('🏷️ Precio guardado · ya se ve en La Feria');
   }));
 }
 function editarProd(k){
@@ -1690,7 +1706,7 @@ const ACT={
   'pk-fila'(el){M.pk={i:+el.dataset.i,buf:''};repintar(pintarEncargo);},
   pk(el){teclaPeso(el.dataset.k);},
   'pk-sig'(){confirmarPeso();},
-  'pk-igual'(){const it=N.get(M.abierto).items[M.pk.i];M.pk.buf=String(it.q);confirmarPeso();},
+  'pk-igual'(){pkSync(N.get(M.abierto));const it=N.get(M.abierto).items[M.pk.i];M.pk.buf=String(it.q);confirmarPeso();},
   'pk-nohay'(){confirmarPeso(0);},
   'pk-listo'(){terminarPesaje();},
   'pk-volver'(){M.vista='encargo';pintarEncargo();},
@@ -1701,6 +1717,7 @@ const ACT={
     M.abierto=id;M.vista='encargo';M.pin='';M.masD=false;
     if(sinAbrir.delete(id))guardarSinAbrir();
     if(a==='abrir'||!ACT[a]){abrirEncargo(id);return;}
+    if(a==='costo-uber'){abrirEncargo(id);pedirUber(N.get(id));return;}   // antes no abría nada
     ACT[a](el);
   },
   // 🔄 Reiniciar (a la vista, por tienda, como el del Inventario): borra los pedidos de ESA tienda y su Caja de hoy, en todos los equipos.
@@ -1804,11 +1821,11 @@ const ACT={
     toast('🧾 Abriendo POS con '+o.ref+'…');abrir(u);
   },
   'aplicar-pos'(){aplicarPOS(M.abierto,true).then(ok=>{if(!ok)toast('No hay cotización del POS para aplicar');});},
-  aceptar(){N.cambiar(M.abierto,o=>{o.estado='alistando';o.fase='recibido';o._ev={tipo:'aceptado'};},'tienda','La tienda aceptó el pedido y empezó a pesar').then(o=>{M.tab='alistando';M.vista='pesar';M.pk=pkInicial(o);pintarEncargo();pintarMostrador();toast('⚖️ A pesar: tocá los números y Siguiente');});},
+  aceptar(){N.cambiar(M.abierto,o=>{if(o.estado!=='nuevo')return;o.estado='alistando';o.fase='recibido';o._ev={tipo:'aceptado'};},'tienda','La tienda aceptó el pedido y empezó a pesar').then(o=>{M.tab='alistando';M.vista='pesar';M.pk=pkInicial(o);pintarEncargo();pintarMostrador();toast('⚖️ A pesar: tocá los números y Siguiente');});},
   rechazar(){
     const o=N.get(M.abierto);const m=prompt('¿Por qué no se puede hacer? (se lo decimos al cliente)','No tenemos varios productos hoy');
     if(m===null)return;
-    N.cambiar(o.id,x=>{x.estado='cancelado';x.motivo=m||'La tienda no pudo hacerlo';x.rechazo={por:'tienda',at:new Date().toISOString(),motivo:m||''};x._ev={tipo:'rechazado'};},'tienda','Rechazado: '+(m||'')).then(x=>{pintarEncargo();pintarMostrador();toast('✖️ '+x.ref+' rechazado · el cliente lo ve en La Feria');});
+    N.cambiar(o.id,x=>{if(['entregado','cancelado'].includes(x.estado)||x.cobro)return;x.estado='cancelado';x.motivo=m||'La tienda no pudo hacerlo';x.rechazo={por:'tienda',at:new Date().toISOString(),motivo:m||''};x._ev={tipo:'rechazado'};},'tienda','Rechazado: '+(m||'')).then(x=>{pintarEncargo();pintarMostrador();toast('✖️ '+x.ref+' rechazado · el cliente lo ve en La Feria');});
   },
   // Enviar el pedido a la otra tienda: le aparece en su Mostrador y el cliente ve la tienda nueva
   'enviar-a'(el){
@@ -2170,7 +2187,7 @@ N.on(tipo=>{
   if(tipo==='encargo'){vigilar();vigilarLogs();vigilarCliente();revisarPOS();}
   if(tipo==='tienda'){clearTimeout(_vitT);_vitT=setTimeout(()=>{if(['vitrina','recetario'].includes(M.vista)&&$('moSheet').classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input,#moSheet textarea'))repintar(M.vista==='vitrina'?pintarVitrina:pintarRecetario);},350);}
   pintarPuerta();pintarMostrador();
-  if(M.vista==='encargo'&&$('moSheet').classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input'))repintar(pintarEncargo);
+  if((M.vista==='encargo'||M.vista==='pesar')&&$('moSheet').classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input'))repintar(pintarEncargo);
   if(tipo==='encargo'&&['clientes','cliente'].includes(M.vista)&&$('moSheet').classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input'))repintar(M.vista==='clientes'?pintarClientes:pintarCliente);
 });
 setInterval(()=>{if($('mostrador')?.classList.contains('open')&&!$('moSheet').classList.contains('open'))pintarMostrador();},30000);

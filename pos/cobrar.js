@@ -496,14 +496,14 @@ function abrirPedidoUrl(){const id=S.pedidoUrl;S.pedidoUrl=null;if(!id||!N)retur
 // Al cobrar la cuenta de un pedido, el pedido queda cobrado (y entregado si lo recogen) en La Feria y en el Mostrador.
 async function cerrarPedido(t,v,d){
   if(!N||!t.pedido)return;
-  const metodo=d.metodo_pago==='mixto'?'efectivo':d.metodo_pago,fecha=new Date().toISOString();
+  const metodo=d.metodo_pago,fecha=new Date().toISOString(),pagos=metodo==='mixto'?{efectivo:+d.pago_efectivo||0,tarjeta:+d.pago_tarjeta||0,sinpe:+d.pago_sinpe||0}:null;
   await N.cambiar(t.pedido.id,x=>{
     (x.items||[]).forEach(it=>{
       if(it.estado==='nohay')return;
       const l=t.items.find(i=>i.ped===(it.k||it.n));
       if(l){it.qr=l.q;it.pr=l.pc;it.estado='listo';}else it.estado='nohay'; // lo que se quitó de la cuenta no había
     });
-    x.cobro={metodo,total:v.total,recibido:d.monto_recibido,vuelto:d.cambio,fecha,venta:v.numero||null,sucursal:x.sucursal,porPOS:true};
+    x.cobro={metodo,total:v.total,recibido:d.monto_recibido,vuelto:d.cambio,fecha,venta:v.numero||null,sucursal:x.sucursal,porPOS:true,...(pagos?{pagos}:{})};
     x.pago=x.pago||{};x.pago.estado='verificado';x.totalFinal=v.total;delete x.enCaja;
     if(x.retiro&&x.retiro.envio){if(x.estado!=='entregado')x.estado='listo';}
     else{x.estado='entregado';x.fase='entregado';x.entregado=fecha;}
@@ -645,7 +645,7 @@ async function guardarPrecio(p,n,u){
   const baseUnidad=f.unidad||p.unidad||'unidad';
   if(u&&u!==baseUnidad)precios[u]=n;
   else f.precio=n;
-  await window.db.productos.actualizar(p.id,{codigo:f.codigo,nombre:f.nombre,descripcion:f.descripcion,precio:f.precio,costo:f.costo,stock:f.stock,stock_minimo:f.stock_minimo,unidad:baseUnidad,tasa_impuesto:f.tasa_impuesto,categoria_id:f.categoria_id,codigo_cabys:f.codigo_cabys,emoji:f.emoji,precios_unidad:JSON.stringify(precios)});
+  await window.db.productos.actualizar(p.id,{codigo:f.codigo,nombre:f.nombre,descripcion:f.descripcion,precio:f.precio,stock_minimo:f.stock_minimo,unidad:baseUnidad,tasa_impuesto:f.tasa_impuesto,categoria_id:f.categoria_id,codigo_cabys:f.codigo_cabys,emoji:f.emoji,precios_unidad:JSON.stringify(precios)});
   if(!u)p.precio=n;else p.precios_unidad=JSON.stringify(precios);window.POSWEB.subir();
 }
 async function listoCant(){
@@ -792,7 +792,7 @@ async function guardarCostoDesecho(p,n){
   let precios=f.precios_unidad;
   if(typeof precios==='string'){try{precios=JSON.parse(precios||'{}');}catch{precios={};}}
   precios=precios&&typeof precios==='object'?{...precios}:{};
-  await window.db.productos.actualizar(p.id,{codigo:f.codigo,nombre:f.nombre,descripcion:f.descripcion,precio:f.precio,costo:n,stock:f.stock,stock_minimo:f.stock_minimo,unidad:f.unidad,tasa_impuesto:f.tasa_impuesto,categoria_id:f.categoria_id,codigo_cabys:f.codigo_cabys,emoji:f.emoji,precios_unidad:JSON.stringify(precios)});
+  await window.db.productos.actualizar(p.id,{codigo:f.codigo,nombre:f.nombre,descripcion:f.descripcion,precio:f.precio,costo:n,stock_minimo:f.stock_minimo,unidad:f.unidad,tasa_impuesto:f.tasa_impuesto,categoria_id:f.categoria_id,codigo_cabys:f.codigo_cabys,emoji:f.emoji,precios_unidad:JSON.stringify(precios)});
   p.costo=n;window.POSWEB.subir();
 }
 function pintarPago(){
@@ -859,7 +859,7 @@ async function dosPartes(){
   if(!e||!S.pago)return;
   if(e>=T.total){aviso('Eso ya cubre todo: cobralo en efectivo');return;}
   const o=await preguntar({titulo:`Faltan ${col(T.total-e)}. ¿Cómo los paga?`,opciones:[{n:'Por SINPE',v:'sinpe'},{n:'Con tarjeta',v:'tarjeta'}]});
-  if(o&&S.pago){S.pago.parte={efectivo:e,otro:o};pintarPago();}
+  if(o&&S.pago){if(S.pago.metodo==='desecho'||S.pago.metodo==='fiado')S.pago.metodo='efectivo';S.pago.parte={efectivo:e,otro:o};pintarPago();}
 }
 // Descuento: en porcentaje o en colones. Queda en la venta igual que en el POS computadora.
 async function hacerDescuento(){
@@ -924,6 +924,10 @@ async function pagar(){
   if(esDesecho&&!(costo>0)){aviso('Falta el costo de uno o más productos. Ponelo en Inventario antes de anotarlo.',5000);return;}
   if(t.pedido){S.pagando=true;const ok=await pedidoLibre(t).finally(()=>{S.pagando=false;});if(!ok){if(estadoPedido(t)){pila.length=1;pintar('atras');}return;}
     const st=cotEstado(t);if(st==='mandar'||st==='esperando'){pila.length=1;pintar('atras');return ACC[st==='mandar'?'cot-mandar':'cot-espera']();}}
+  // Si el efectivo de «dos partes» ya cubre el total (le hicieron un descuento después), es un cobro en efectivo: antes salía tarjeta negativa
+  if(P.parte&&!(+P.parte.efectivo<T.total)){P.parte=null;P.metodo='efectivo';pintarPago();}
+  // Pasada la medianoche se vuelve a pedir quién vende (antes quedaba como vendedor el que abrió la caja)
+  if(!esDesecho&&!vendeValido()&&(S.cajeros||[]).length){pedirVendedor();return;}
   if(!esDesecho&&(P.parte?P.parte.otro==='sinpe':P.metodo==='sinpe')&&!P.destino){aviso('Falta a quién le hicieron el SINPE');destinoNuevo();return;}
   if(P.metodo==='fiado'&&!P.parte&&!esDesechosN(t.n)&&(!t.n||!t.tel)){aviso('Para fiar hacen falta el nombre y el número del cliente');await ponerCliente({fiado:true});pintar();return;}
   if(P.metodo==='fiado'&&!P.parte&&!responsableFiado()){aviso('Elegí quién es responsable de este fiado');await seleccionarResponsableFiado();return;}

@@ -65,12 +65,14 @@
     if(!out.closes.days||typeof out.closes.days!=='object')out.closes.days={};
     if(!out.closes.weeks||typeof out.closes.weeks!=='object')out.closes.weeks={};
     if(!out.migration)out.migration=clone(DEFAULT.migration);
+    if(out.audit.length>AUDIT_MAX)out.audit=out.audit.slice(-AUDIT_MAX);   // la bitácora que ya creció de más se recorta (llenaba la memoria del navegador)
     if(!read()){
       out.audit.push({id:'audit-inicio-'+hash(NS),at:isoNow(),accion:'crear_libro',actor:'sistema',motivo:'Inicialización del motor financiero',detalle:{source:out.migration.source}});
       try{localStorage.setItem(NS,JSON.stringify(out));}catch(e){console.error('Finanzas: no se pudo inicializar',e);}
     }
     return out;
   }
+  const AUDIT_MAX=1500;   // antes 5000 entradas de varios KB cada una: unos 5 MB, toda la memoria del navegador
   let state=ensure();
   function persist(next){
     state=next||state;
@@ -80,7 +82,7 @@
   }
   function audit(action,actor,motivo,detail){
     state.audit.push({id:'audit-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),at:isoNow(),accion:action,actor:actor||'sistema',motivo:motivo||'',detalle:detail||{}});
-    if(state.audit.length>5000)state.audit=state.audit.slice(-5000);
+    if(state.audit.length>AUDIT_MAX)state.audit=state.audit.slice(-AUDIT_MAX);
   }
   function normalize(input,source){
     const x=Object.assign({},input||{});
@@ -104,10 +106,16 @@
     };
   }
   function find(id){return state.movements.find(m=>m&&m.id===id)||null;}
+  // ¿Cambió algo de verdad? normalize() siempre pone updatedAt=ahora, así que comparar el JSON entero daba «cambió» en cada
+  // sincronización: se anotaba en la bitácora cada vez (llenaba la memoria del navegador y el Control dejaba de guardar) y los
+  // días cerrados se volvían a abrir para revisión sin que nada hubiera cambiado.
+  const sinHoras=x=>JSON.stringify(Object.assign({},x,{createdAt:0,updatedAt:0,locked:0}));
+  const igual=(a,b)=>sinHoras(a)===sinHoras(b);
   function upsert(input,source,opts){
     const m=normalize(input,source),i=state.movements.findIndex(x=>x&&x.id===m.id),old=i>=0?state.movements[i]:null;
+    if(old&&igual(old,m))return old;                       // sin cambios: nada que anotar ni guardar
     if(old&&old.locked&&!opts?.force){
-      if(JSON.stringify(old)!==JSON.stringify(m)){
+      if(!igual(old,m)){
         audit('cambio_bloqueado',opts?.actor,'Movimiento confirmado; se requiere reverso o ajuste',{id:m.id,antes:old,solicitud:m});
         const cierre=state.closes.days[old.fecha];
         if(cierre&&cierre.status==='bloqueado'){
@@ -173,8 +181,8 @@
         const manual=number(raw[rawKey]);
         upsertAuto({fecha:date,tipo:'venta',cuenta:'ventas',monto:amount,metodo:method,origen:'POS',origenId:'pos|'+date+'|venta|'+method,responsable:posResponsables||'POS',justificacion:'Resumen diario publicado por POS',affectsResult:true,affectsCash:method!=='fiado',metadata:{tiquetes:pos.n||0,at:pos.at||''}},'pos|'+date+'|venta|'+method,manual>0);
       });
-      if(number(pos.descuentos))upsertAuto({fecha:date,tipo:'descuento',cuenta:'descuentos',monto:-number(pos.descuentos),origen:'POS',origenId:'pos|'+date+'|descuentos',justificacion:'Descuentos informados por POS',affectsResult:true,affectsCash:false},'pos|'+date+'|descuentos');
-      if(number(pos.desechos))upsertAuto({fecha:date,tipo:'merma',cuenta:'mermas',monto:-number(pos.desechos),origen:'POS',origenId:'pos|'+date+'|desechos',justificacion:'Desechos informados por POS',affectsResult:true,affectsCash:false},'pos|'+date+'|desechos');
+      if(number(pos.descuentos))upsertAuto({fecha:date,tipo:'descuento',cuenta:'descuentos',monto:-number(pos.descuentos),origen:'POS',origenId:'pos|'+date+'|descuentos',justificacion:'Descuentos informados por POS (ya rebajados de las ventas)',affectsResult:false,affectsCash:false},'pos|'+date+'|descuentos');
+      if(number(pos.desechos))upsertAuto({fecha:date,tipo:'merma',cuenta:'mermas',monto:-number(pos.desechos),origen:'POS',origenId:'pos|'+date+'|desechos',justificacion:'Desechos informados por POS (ya están en las compras)',affectsResult:false,affectsCash:false},'pos|'+date+'|desechos');
     }
     lines.forEach(l=>{
       // Las líneas p:* son el detalle de las ventas del POS. Se muestran en

@@ -120,26 +120,46 @@ async function verificarCodigo(tel,token){
   emit('auth');conectando=null;conectar({ids:[]});return authEstado();
 }
 async function salir(){if(supa?.auth)await supa.auth.signOut();authUser=null;authSession=null;authPersonal=false;emit('auth');}
+// ¿La nube dijo que NO (una regla suya: «ya hiciste 5 pedidos hoy», «ya pagó», cantidad no válida…) o simplemente no hubo
+// señal? Un «no» se guarda en `rechazos` para mostrárselo al cliente y no se reintenta para siempre; sin señal, lo hecho
+// queda en el teléfono y se manda solo cuando vuelve el internet. (P0001 = raise exception de las reglas; 22xxx/23xxx =
+// dato no válido, menos 23505 «ya existe», que en un reintento quiere decir que sí llegó.)
+const rechazos=new Map();
+const esRechazo=e=>{const c=String(e?.code||'');return c==='P0001'||(/^2[23]\d{3}$/.test(c)&&c!=='23505');};
+const errNube=r=>{const e=new Error(r.error.message||'La nube no respondió bien');e.code=r.error.code||'';return e;};
 async function subir(o){
   if(modo!=='nube'||!supa){pend.add(o.id);persist();return false;}
   try{
     const r=await timeout(supa.rpc('aramo_guardar_encargo',{p_data:o}),9000);
-    if(r.error)throw new Error(r.error.message);
-    pend.delete(o.id);persist();return true;
-  }catch(e){pend.add(o.id);persist();console.warn('[nube] no se pudo subir',o.id,e.message||e);return false;}
+    if(r.error)throw errNube(r);
+    pend.delete(o.id);rechazos.delete(o.id);persist();return true;
+  }catch(e){
+    if(esRechazo(e)){
+      // La tienda nunca lo va a recibir: queda cancelado en el teléfono con el motivo, en vez de «sincronizando» para siempre
+      const m=String(e.message||e);rechazos.set(o.id,m);pend.delete(o.id);
+      if(store[o.id])store[o.id]={...store[o.id],estado:'cancelado',motivo:'No llegó a la tienda: '+m,rechazoNube:m,updated:now()};
+      persist();emit('encargo',o.id);console.warn('[nube] la nube no aceptó el pedido',o.id,m);return false;
+    }
+    pend.add(o.id);persist();console.warn('[nube] no se pudo subir',o.id,e.message||e);return false;
+  }
 }
 async function subirCambio(o){
   if(modo!=='nube'||!supa){pend.add(o.id);pendCambios.add(o.id);persist();return false;}
   try{
     const r=await timeout(supa.rpc('aramo_cambiar_encargo',{p_id:o.id,p_data:o}),9000);
-    if(r.error)throw new Error(r.error.message);
-    pend.delete(o.id);pendCambios.delete(o.id);persist();return true;
-  }catch(e){ultimoError=String(e.message||e);pend.add(o.id);pendCambios.add(o.id);persist();console.warn('[nube] no se pudo enviar el cambio',o.id,e.message||e);return false;}
+    if(r.error)throw errNube(r);
+    pend.delete(o.id);pendCambios.delete(o.id);rechazos.delete(o.id);persist();return true;
+  }catch(e){
+    ultimoError=String(e.message||e);if(esRechazo(e))rechazos.set(o.id,ultimoError);
+    pend.add(o.id);pendCambios.add(o.id);persist();console.warn('[nube] no se pudo enviar el cambio',o.id,e.message||e);return false;
+  }
 }
+// El «no» de la nube para ese pedido ('' si no hubo): La Feria lo muestra y vuelve a lo que dice la nube
+const rechazo=id=>rechazos.get(id)||'';
 // Si la nube rechazó un cambio del cliente (ya pagó, el pedido ya avanzó…) se suelta el cambio y se vuelve a lo que dice la nube
 let ultimoError='';
 async function restaurarDeNube(id){
-  pend.delete(id);pendCambios.delete(id);persist();
+  pend.delete(id);pendCambios.delete(id);rechazos.delete(id);persist();
   const o=await leerUno(id);if(o){store[id]=o;persist();emit('encargo',id);}
   return store[id]||null;
 }
@@ -174,7 +194,10 @@ function onRealtime(p){
   if(!authUser||!authSession)return;
   if(authUser&&!authPersonal&&row.owner_id&&row.owner_id!==authUser.id)return;
   if(authUser&&!authPersonal&&!row.owner_id)return;
-  if(solo&&!solo.has(row.id))return; // un cliente solo sigue sus propios encargos
+  // Un cliente con cuenta sigue TODOS sus pedidos (los de su cuenta, aunque los haya hecho en otro teléfono).
+  // Antes, al entrar con la cuenta, `solo` quedaba vacío y se botaban todas las novedades de sus pedidos.
+  if(authUser&&!authPersonal){if(solo)solo.add(row.id);}
+  else if(solo&&!solo.has(row.id))return; // un cliente solo sigue sus propios encargos
   take(row.data);
 }
 // Hora de la nube: si el reloj del teléfono está corrido más de un minuto, el Taller usa la de la
@@ -207,7 +230,7 @@ function conectar(opts){
       if(r.error)throw new Error(r.error.message);
       modo='nube';motivo='';
       medirHora();
-      (r.data||[]).forEach(row=>{if(row.id===TIENDA_ID)guardarNube(row.data);else take(row.data,true);});
+      (r.data||[]).forEach(row=>{if(row.id===TIENDA_ID)guardarNube(row.data);else{take(row.data,true);if(solo&&authUser&&!authPersonal)solo.add(row.id);}});
       persist();
       for(const id of [...pend])if(store[id])await (pendCambios.has(id)?subirCambio(store[id]):subir(store[id]));
       if(tiendaLocal&&(!tiendaNube||ts(tiendaLocal)>ts(tiendaNube)))await subirTienda(tiendaLocal);
@@ -445,7 +468,7 @@ async function costoRealUber(id,costo){
   const km=esNum(e0.km)?+e0.km:distKm(ubiSuc(s),e0);
   // Después de que el cliente confirmó el total (o pagó) el envío ya no cambia: si el Uber sale distinto al pedirlo,
   // la diferencia la pone la tienda y solo se anota (difTienda: positivo = la tienda pone de más).
-  const frozen=!!(o0.confirmacion?.at||o0.comprobante||o0.cobro||['reportado','verificado'].includes(o0.pago?.estado));
+  const frozen=!!(o0.confirmacion?.at||o0.comprobante||o0.cobro||['reportado','verificado'].includes(o0.pago?.estado)||faseDe(o0)==='confirmacion');   // con la cotización en manos del cliente el envío ya no cambia su total
   const r=await cambiar(id,x=>{
     const e=x.retiro.envio;
     if(frozen){const pactado=+e.costoUber||+e.uberEst||0;e.uberPedido=costo;e.difTienda=costo-pactado;x._ev={tipo:'uber-real',monto:costo};return;}
@@ -845,7 +868,7 @@ window.AramoNube={
   on:f=>{subs.add(f);return()=>subs.delete(f);},
   tienda,guardarTienda,catalogo,recetas,waDe,sinpeDe,sinpeDestinosDe,posEnviar,posVaciar,posRegistradas,avisos,
   pack,unpack,enlace,
-  envioCfg,estimarEnvio,rangoEnvio,repartoEnvio,costoRealUber,puedeCambiar,aplicarCambioCliente,simularCambio,restaurarDeNube,get ultimoError(){return ultimoError;},productosDe,ubiSuc,tarifaKmAprendida,distKm,
+  envioCfg,estimarEnvio,rangoEnvio,repartoEnvio,costoRealUber,puedeCambiar,aplicarCambioCliente,simularCambio,restaurarDeNube,rechazo,get ultimoError(){return ultimoError;},productosDe,ubiSuc,tarifaKmAprendida,distKm,
   nuevoId,nuevoRef,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,wa,
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
   FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},

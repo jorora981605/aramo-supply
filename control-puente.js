@@ -15,6 +15,14 @@ const P={tienda:null,nube:[],pos:new Map(),sinTabla:false,sinPos:false,reinicio:
 const dos=n=>String(n).padStart(2,'0');
 const diaDe=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'-'+dos(d.getMonth()+1)+'-'+dos(d.getDate());};
 const leer=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d;}catch(e){return d;}};
+// La copia local del POS (aramo_pos_dia) se lee y traduce UNA vez: antes cada repintada la volvía a leer miles de veces y el
+// Control se congelaba varios segundos en el celular. Se vuelve a leer cuando cambia en otra pestaña (evento storage).
+let _posLoc=null;
+const posLocal=()=>_posLoc||(_posLoc=leer('aramo_pos_dia',{})||{});
+window.addEventListener('storage',e=>{if(e.key==='aramo_pos_dia'||e.key===null)_posLoc=null;});
+// Lo mismo con cada día ya «normalizado» (se guarda junto al objeto de ese día; si llega uno nuevo, se calcula de nuevo)
+const _normPOS=new WeakMap();
+const normalPOS=(o,f)=>{if(!o||typeof o!=='object')return normalizarPOS(o,f);let m=_normPOS.get(o);if(m===undefined){m=normalizarPOS(o,f);_normPOS.set(o,m);}return m;};
 const avisar=()=>{P.v++;P.memo.clear();try{window.dispatchEvent(new Event('aramo-puente'));}catch(e){}};
 
 // El POS actual publica `ventas` como una lista de tiquetes. El Control
@@ -89,8 +97,12 @@ function tomarFilaPOS(row,notificar=true){
   if(old&&at&&oldAt&&Date.parse(at)<Date.parse(oldAt))return false;
   const datos={...raw,at:raw.at||at,updated_at:at};P.pos.set(k,datos);
   try{
-    const local=leer('aramo_pos_dia',{}),prev=local[k],prevAt=String(prev&&((prev.updated_at)||prev.at)||'');
-    if(!prev||!at||!prevAt||Date.parse(at)>=Date.parse(prevAt)){local[k]=datos;localStorage.setItem('aramo_pos_dia',JSON.stringify(local));}
+    const local=posLocal(),prev=local[k],prevAt=String(prev&&((prev.updated_at)||prev.at)||'');
+    if(!prev||!at||!prevAt||Date.parse(at)>=Date.parse(prevAt)){
+      local[k]=datos;
+      const viejo=diaDe(Date.now()-75*864e5);Object.keys(local).forEach(x=>{const f=x.split('|')[1]||'';if(f&&f<viejo)delete local[x];});   // no crece para siempre
+      localStorage.setItem('aramo_pos_dia',JSON.stringify(local));
+    }
   }catch(e){}
   P.traido=Date.now();
   if(notificar)avisar();return true;
@@ -188,7 +200,7 @@ const efDe=t=>t&&t.ef!=null?(+t.ef||0):(t&&t.m==='efectivo'?(+t.t||0):0);
 const parteDe=(t,mt)=>!t?0:mt==='efectivo'?efDe(t):t.m===mt?(+t.t||0):(t.m==='mixto'&&t.p?(+t.p[mt]||0):0);
 function posDia(fecha,tienda){
   tienda=tienda||P.tienda;const k=tienda+'|'+fecha;
-  const loc0=(leer('aramo_pos_dia',{})||{})[k]||null,nub0=P.pos.get(k)||null,loc=normalizarPOS(loc0,fecha),nub=normalizarPOS(nub0,fecha);
+  const loc0=posLocal()[k]||null,nub0=P.pos.get(k)||null,loc=normalPOS(loc0,fecha),nub=normalPOS(nub0,fecha);
   if(loc&&nub)return(Date.parse(loc.at)||0)>=(Date.parse(nub.at)||0)?loc:nub;
   return loc||nub;
 }
@@ -226,19 +238,19 @@ function tiquetes(fecha,tienda){const p=posDia(fecha,tienda);return p&&Array.isA
 // los fiados del POS de los últimos días (para "te deben")
 function fiadosTodos(tienda){
   tienda=tienda||P.tienda;const fechas=new Set();
-  [...P.pos.keys()].concat(Object.keys(leer('aramo_pos_dia',{})||{})).forEach(k=>{if(k.startsWith(tienda+'|'))fechas.add(k.slice(tienda.length+1));});
+  [...P.pos.keys()].concat(Object.keys(posLocal())).forEach(k=>{if(k.startsWith(tienda+'|'))fechas.add(k.slice(tienda.length+1));});
   return[...fechas].sort().flatMap(f=>fiados(f,tienda));
 }
 // los pagos de fiado de todos los días que se conocen (para saber quién ya pagó)
 function fiadoPagosTodos(tienda){
   tienda=tienda||P.tienda;const fechas=new Set();
-  [...P.pos.keys()].concat(Object.keys(leer('aramo_pos_dia',{})||{})).forEach(k=>{if(k.startsWith(tienda+'|'))fechas.add(k.slice(tienda.length+1));});
+  [...P.pos.keys()].concat(Object.keys(posLocal())).forEach(k=>{if(k.startsWith(tienda+'|'))fechas.add(k.slice(tienda.length+1));});
   return[...fechas].sort().flatMap(f=>fiadoPagos(f,tienda).map(x=>({...x,date:f})));
 }
 // ¿ya llegó algo del POS alguna vez? (para dejar de pedir las ventas a mano)
 function posConectado(tienda){
   tienda=tienda||P.tienda;
-  return[...P.pos.keys()].concat(Object.keys(leer('aramo_pos_dia',{})||{})).some(k=>k.startsWith(tienda+'|'));
+  return[...P.pos.keys()].concat(Object.keys(posLocal())).some(k=>k.startsWith(tienda+'|'));
 }
 // Lo que llega solo, RENGLÓN POR RENGLÓN (2026-11-25): cada compra con su proveedor, sus productos y sus
 // precios, cada gasto del viaje y cada cobro del Mostrador. El Control nuevo los muestra como tarjetas
@@ -368,7 +380,10 @@ function empezar(tienda){
   // Realtime normalmente llega en milisegundos. Si el navegador, la red o
   // Supabase no mantienen el canal, este respaldo consulta como máximo cada
   // 750 ms para que celular y computadora no queden con datos viejos.
-  setInterval(()=>{if(!document.hidden){cargarPosNube();if(Date.now()-ultimoGeneral>2500){ultimoGeneral=Date.now();cargarNube();}}},750);
+  // (2026-12-03) Cada 3 s y no cada 0,75 s: cada consulta baja hasta 70 días del POS (datos del celular). Con Realtime conectado,
+  // el respaldo pasa a cada 30 s.
+  let ultimoPos=0;
+  setInterval(()=>{if(document.hidden)return;if(P.realtime&&Date.now()-ultimoPos<30000)return;ultimoPos=Date.now();cargarPosNube();if(Date.now()-ultimoGeneral>9000){ultimoGeneral=Date.now();cargarNube();}},3000);
   conectarPOSRealtime();
   cargarPosNube();cargarNube();pintarAviso();
 }

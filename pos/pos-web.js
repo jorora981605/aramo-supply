@@ -220,6 +220,15 @@ async function leerReinicio(espera){
   }catch(e){return null;}
   finally{clearTimeout(t);}
 }
+// Hay ventas o cajas desde la hora del reinicio (las fechas de la caja van en hora local, como datetime('now','localtime'))
+function reinicioYaHecho(at){
+  try{
+    const d=new Date(at),p=n=>String(n).padStart(2,'0');
+    const desde=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    const n=sql=>+(POS.prepare(sql).get([desde])?.n||0);
+    return n('SELECT COUNT(*) AS n FROM ventas WHERE fecha >= ?')+n('SELECT COUNT(*) AS n FROM cajas WHERE fecha_apertura >= ?')>0;
+  }catch(e){console.warn('[pos] reinicio ya hecho?',e);return true;}   // si no se puede saber, no se borra nada
+}
 async function revisarReinicio(enApertura){
   if(reiniciando||!SUC||!POS||muerto||!window.PosDia)return false;
   const fila=await leerReinicio(enApertura?3500:9000);
@@ -233,6 +242,10 @@ async function revisarReinicio(enApertura){
   if(!(dueno&&!soloLectura)){                         // no es la caja activa: solo lo suyo
     Dia.limpiarLocal(SUC);guardarMarca();return true;
   }
+  // ¿Ese reinicio ya se hizo? Si la caja tiene ventas o cajas de DESPUÉS de la hora del reinicio, otro aparato ya la dejó en
+  // cero y se siguió vendiendo: NO se vuelve a borrar, solo se guarda la marca. (Antes, un teléfono nuevo o un navegador sin
+  // la marca que quedaba como caja activa borraba todas las ventas hechas después del reinicio.)
+  if(reinicioYaHecho(at)){guardarMarca();return false;}
   reiniciando=true;
   try{
     if(enApertura)pintarCapa('cargando','Guardando una copia antes de dejar la caja en cero…');

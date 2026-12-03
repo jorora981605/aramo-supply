@@ -309,6 +309,7 @@ function cambio(cmd,args,res){
   try{
     if(cmd==='ventas:crear'){if(res&&res.fecha)f.add(fechaDe(res.fecha));}
     else if(cmd==='ventas:anular'||cmd==='ventas:devolver_item'){const v=q('SELECT fecha FROM ventas WHERE id = ?',[args[0]]);if(v)f.add(fechaDe(v.fecha));}
+    else if(cmd==='fiados:anular_pago'){const fp=q('SELECT fecha FROM fiado_pagos WHERE id = ?',[args[0]]);if(fp&&fp.fecha)f.add(fechaDe(fp.fecha));}   // el día de ese pago también cambia
     else if(cmd==='caja:abrir'||cmd==='caja:cerrar'){
       const id=cmd==='caja:cerrar'?args[0]:(res&&res.id),c=q('SELECT fecha_apertura FROM cajas WHERE id = ?',[id]);
       if(c)f.add(fechaDe(c.fecha_apertura));
@@ -349,7 +350,7 @@ function fechasConDatos(POS,tienda){
 // usuarios y ajustes. NO se toca la configuración: `siguiente_numero` arma el consecutivo de las facturas de Hacienda y no se repite.
 function reiniciarDatos(POS){
   POS.transaction(()=>{
-    ['DELETE FROM facturas_electronicas','DELETE FROM venta_items','DELETE FROM ventas','DELETE FROM arqueo_detalle','DELETE FROM cajas'].forEach(sql=>POS.prepare(sql).run());
+    ['DELETE FROM facturas_electronicas','DELETE FROM venta_items','DELETE FROM ventas','DELETE FROM arqueo_detalle','DELETE FROM cajas','DELETE FROM fiado_pagos'].forEach(sql=>POS.prepare(sql).run());
   })();
 }
 // Lo que este aparato guarda de ventas de prueba, pedidos de La Feria, tiquetes y notas

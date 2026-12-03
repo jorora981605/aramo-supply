@@ -114,7 +114,8 @@ const SUST={avisar:{e:'📞',n:'Avisame'},similar:{e:'🔁',n:'Algo parecido'},q
 // Cada producto se cobra en su unidad (p.u). Si tiene peso aproximado por unidad (pu, en kg),
 // el cliente también puede pedirlo por kilo o por unidad: la tienda cobra lo que pese o cuente.
 // En la canasta, q va en la unidad que eligió el cliente (u) y qb en la unidad de cobro.
-const limpiaQ=(q,u)=>{q=+q||0;if(q<=0)return 0;q=Math.min(q,999);return u==='kg'?Math.max(.05,Math.round(q*100)/100):Math.max(1,Math.round(q));};
+const limpiaQ=(q,u)=>{q=+q||0;if(q<=0)return 0;q=Math.min(q,500);   // la nube no acepta más de 500 (aramo_item_precio)
+  return u==='kg'?Math.max(.05,Math.round(q*100)/100):Math.max(1,Math.round(q));};
 function unidadesDe(p){const L=[p.u];if(+p.pu>0&&(p.u==='kg'||p.u==='unid'))L.push(p.u==='kg'?'unid':'kg');return L;}
 const unidadDe=(p,u)=>unidadesDe(p).includes(u)?u:p.u;
 // Todo producto debe abrir con un paso utilizable, incluso si llega del POS sin
@@ -352,8 +353,16 @@ function leerLista(txt){
     const nombre=resto.join(' ');if(!nombre)return;
     const p=emparejar(nombre);
     if(u==='docena'){q=(q||1)*12;u=null;}
+    const dijoCuanto=q!=null;   // «tomate» solo = 1 en su unidad de siempre; «3 tomates» = 3 tomates
     if(q==null)q=1;
-    out.push({txt:seg,p,q:p?Math.max(p.s,+(Math.round(q/p.s)*p.s).toFixed(2)):q,on:!!(p&&!p.agotado)});
+    // La unidad que dijo el cliente: «tres tomates» son 3 tomates (no 3 kilos) y «2 kilos de aguacate» son 2 kilos (no 2 aguacates).
+    // Solo si el producto se puede pedir así (tiene peso por unidad); si no, queda en su unidad de siempre.
+    let uu=null;
+    if(p){const us=unidadesDe(p);
+      if((u==='kg'||u==='unid')&&u!==p.u&&us.includes(u))uu=u;
+      else if(!u&&dijoCuanto&&p.u==='kg'&&us.includes('unid')&&Number.isInteger(q))uu='unid';}
+    const qb=p?(uu?aBase(p,q,uu):Math.max(p.s,+(Math.round(q/p.s)*p.s).toFixed(2))):q;
+    out.push({txt:seg,p,q:uu?limpiaQ(q,uu):qb,u:uu||(p?p.u:null),qb,on:!!(p&&!p.agotado)});
   });
   return out;
 }
@@ -480,7 +489,8 @@ function itemDe(x){return{k:x.k,n:x.p.n,e:x.p.e,u:x.p.u,q:x.qb,p:x.p.p,cabys:Str
 function itemsNuevos(){
   const o=ordenCambio();if(!o)return[];
   const mapV=new Map(o.items.map(i=>[i.k,i]));
-  const L=cestaItems().map(x=>{const v=mapV.get(x.k);if(v){const qv=v.pide?+v.pide.q:+v.q,uv=v.pide?v.pide.u:v.u;if(Math.abs(qv-x.q)<1e-9&&uv===x.u)return v;}return itemDe(x);});
+  // Lo agotado no se manda ni se cobra (antes se colaba al sumar a un pedido abierto)
+  const L=cestaItems().filter(x=>!x.p.agotado||mapV.has(x.k)).map(x=>{const v=mapV.get(x.k);if(v){const qv=v.pide?+v.pide.q:+v.q,uv=v.pide?v.pide.u:v.u;if(Math.abs(qv-x.q)<1e-9&&uv===x.u)return v;}return itemDe(x);});
   const ks=new Set(L.map(i=>i.k));
   return[...L,...(C.cambio.fijos||[]).filter(i=>!ks.has(i.k))];
 }
@@ -519,6 +529,9 @@ async function enviarCambios(op={}){
   let aplicado=false;
   const x=await N.cambiar(o.id,y=>{if(!N.puedeCambiar(y))return;aplicado=N.aplicarCambioCliente(y,nuevos).hay;if(aplicado){y.subacciones={accion:'cambiar'};y._ev={tipo:'cambiado',monto:N.totalDe(y)};}},'cliente',sim.txt);
   if(!x||!aplicado){toast('Tu pedido ya avanzó: escribile a la tienda para cambiarlo');salirCambio(true);return;}
+  // La nube dijo que no (ya pagó, ya avanzó, cantidad no válida…): se vuelve a lo que dice la nube y se explica por qué
+  const rz=N.rechazo?.(o.id);
+  if(rz){await N.restaurarDeNube?.(o.id);toast('No se pudo cambiar: '+rz);if(btn){btn.disabled=false;btn.textContent='Enviar cambios a la tienda';}render();return;}
   let ok=true;
   if(N.modo()==='nube'&&N.refrescarPedido){
     const antes=N.estadoEnvio?.(o.id)==='pendiente';
@@ -561,7 +574,7 @@ function mesaCat(){
 function parseHtml(){
   const P=C.parse;if(!P)return '';
   const ok=P.filter(x=>x.p&&x.on);
-  return `<div class="parse"><p class="parse-h">✨ Esto encontramos en tu lista</p><div class="chips">${P.map((x,i)=>x.p?`<button type="button" class="chip${x.on?' on':''}" data-act="parse-t" data-i="${i}">${x.p.e} ${esc(qtxt(x.q,x.p.u))} ${esc(x.p.n)}${x.p.agotado?' · agotado':''}</button>`:`<span class="chip no">❓ ${esc(x.txt)}</span>`).join('')}</div><div class="parse-a"><button type="button" class="btn" data-act="parse-ok" ${ok.length?'':'disabled'}>Agregar ${ok.length} a la canasta</button><button type="button" class="btn ghost" data-act="parse-no">Cancelar</button></div></div>`;
+  return `<div class="parse"><p class="parse-h">✨ Esto encontramos en tu lista</p><div class="chips">${P.map((x,i)=>x.p?`<button type="button" class="chip${x.on?' on':''}" data-act="parse-t" data-i="${i}">${x.p.e} ${esc(qtxt(x.q,x.u||x.p.u))} ${esc(x.p.n)}${x.p.agotado?' · agotado':''}</button>`:`<span class="chip no">❓ ${esc(x.txt)}</span>`).join('')}</div><div class="parse-a"><button type="button" class="btn" data-act="parse-ok" ${ok.length?'':'disabled'}>Agregar ${ok.length} a la canasta</button><button type="button" class="btn ghost" data-act="parse-no">Cancelar</button></div></div>`;
 }
 // Tarjeta de producto: el emoji en su plato, nombre y precio. El + flota y se abre en − cantidad +.
 function tile(p,i){
@@ -1152,7 +1165,10 @@ function refrescarProd(){
 // ══════════════ Sellar ══════════════
 const estados={};
 misPedidos().forEach(o=>{estados[o.id]=o.estado+'|'+(N.faseDe?.(o)||'')+'|'+o.sucursal;});
-async function hacerPedido(){
+// Un solo envío a la vez: con dos toques seguidos en «Enviar pedido» salía un segundo pedido vacío (la canasta ya se había vaciado)
+let _enviando=false;
+async function hacerPedido(){if(_enviando)return;_enviando=true;try{await hacerPedidoYa();}finally{_enviando=false;}}
+async function hacerPedidoYa(){
   // Ya hay un pedido abierto en esta tienda: lo de la canasta se suma a ese pedido (mismo Uber, no se cobra otro envío)
   const ya=!C.cambio&&!C.aparte&&cambiableActivo(C.retiro.suc);
   if(ya){await unirAlPedido(ya);return;}
@@ -1161,11 +1177,13 @@ async function hacerPedido(){
   const s=suc(C.retiro.suc),h=horaRetiro(),pr=premioSel(),L=N.lealtad();
   if(s&&h&&T().capacidadPorHora){const hay=await N.cupoHorario?.(s.k,h,+T().capacidadPorHora);if(hay===false){toast('Esa hora ya se llenó. Elegí otra.');ir('entrega');return;}}
   const items=cestaItems().filter(x=>!x.p.agotado);
+  if(!items.length){toast('Tu canasta está vacía');return;}
   const ee=esEnvio()&&C.retiro.ubi?envioEstimado(s,C.retiro.ubi):null;
   // costo = lo que paga el cliente (suma en el total); uberEst = lo que se estima que cuesta el Uber; tienda = lo que pone ARAMO
   const envio=ee?{...C.retiro.ubi,senas:(C.retiro.senas||'').trim(),costo:ee.costo,uberEst:ee.uber,tienda:ee.tienda,pct:ee.pct,km:ee.km==null?null:+(+ee.km).toFixed(2),estimado:true,rango:N.rangoEnvio(ee,cestaTotal())}:null;
   const itemData=items.map(x=>({k:x.k,n:x.p.n,e:x.p.e,u:x.p.u,q:x.qb,p:x.p.p,cabys:String(x.p.cabys||''),...(x.u!==x.p.u?{pide:{q:x.q,u:x.u}}:{}),mad:x.mad||'',nota:x.nota||''}));
-  const pedidosHoy=misPedidos().filter(o=>o.estado!=='cancelado'&&fechaClave(new Date(o.created||0))===fechaClave()).length;
+  // Igual que la nube: cuentan todos los pedidos de hoy, también los cancelados (menos los que la nube nunca recibió)
+  const pedidosHoy=misPedidos().filter(o=>!o.borrado&&!o.rechazoNube&&fechaClave(new Date(o.created||0))===fechaClave()).length;
   if(pedidosHoy>=5){toast('Ya llegaste al máximo de 5 pedidos por día.');return;}
   const o=N.crear({
     id:N.nuevoId(),ref:N.nuevoRef(),pin:N.nuevoPin(),estado:'nuevo',sucursal:s.k,
@@ -1186,6 +1204,9 @@ async function hacerPedido(){
   try{navigator.storage?.persist?.();}catch{} // que el navegador no borre solo el perfil y los pedidos
   estados[o.id]=o.estado;
   const enviado=await N.esperarEnvio(o.id);
+  // La nube no lo aceptó (5 pedidos hoy, tienda cerrada, cantidad no válida…): la canasta vuelve y se dice por qué
+  const rz=N.rechazo?.(o.id);
+  if(rz){C.cesta=cestaDeItems(o.items).cesta;C.paso='canasta';guardar();toast('La tienda no recibió el pedido: '+rz);buzz([60,40,60]);render();return;}
   if(enviado)fiesta(o.items.map(i=>i.e));sellado(o.ref,enviado?'¡Pedido enviado!':'Pedido guardado en este teléfono',enviado);buzz([30,40,30]);toast(enviado?'✅ Pedido '+o.ref+' enviado a ARAMO · la tienda ya lo recibió':'⏳ Pedido '+o.ref+' guardado · sincronizando con la tienda');
   ver(o.id);
 }
@@ -1209,7 +1230,8 @@ function msgTienda(o){
     `Abrir en Pedidos 👉 ${enlaceTienda}`,
   ].filter((l,i,a)=>l!==''||a[i-1]!=='').join('\n');
 }
-function abrir(url){const w=window.open(url,'_blank','noopener');if(!w)location.href=url;}
+// window.open con 'noopener' SIEMPRE devuelve null: antes eso hacía que La Feria también se fuera al link (WhatsApp, mapa)
+function abrir(url){const w=window.open(url,'_blank');if(w){try{w.opener=null;}catch{}}else location.href=url;}
 
 // ══════════════ Avisos en vivo ══════════════
 // En un equipo de la tienda el Taller no suena ni manda notificaciones: ahí solo avisa el
@@ -1250,8 +1272,20 @@ const cotKey=o=>o.id+'|'+(o.cotizacion?.at||'');
 const cotVista=o=>cotVistas.has(cotKey(o));
 function marcarCot(o){if(!o)return;cotVistas.add(cotKey(o));LS.set('cn_cot_vistas',[...cotVistas].slice(-40));}
 window.addEventListener('pagehide',()=>{if(COT.id&&$('tlCot')&&COT.modo!=='gracias')marcarCot(N.get(COT.id));});
+// La plantilla del pedido semanal: solo lo que se pidió, quién y a dónde. Antes se copiaba el pedido entero, así que cada
+// semana salía como «Entregado», con la cotización, los pesos, el premio y la confirmación del pedido viejo.
+function plantillaSemanal(o){
+  const r=o.retiro||{},e=r.envio;
+  return{sucursal:o.sucursal,cliente:{...o.cliente},estado:'nuevo',log:[],hojasX:1,sust:o.sust,nota:o.nota||'',factura:o.factura||null,consentimiento:o.consentimiento,
+    retiro:{modo:r.modo,at:r.at,entrega:r.entrega,carro:!!r.carro,placa:r.placa||'',envio:e?{lat:e.lat,lng:e.lng,acc:e.acc,senas:e.senas||'',costo:+e.costo||0,uberEst:+e.uberEst||+e.costoUber||0,tienda:+e.tienda||0,pct:e.pct,km:e.km,estimado:true}:null},
+    pago:{metodo:o.pago?.metodo||'sinpe',conCuanto:0,estado:'pendiente'},
+    items:(o.items||[]).filter(i=>i.estado!=='nohay').map(i=>({k:i.k,n:i.n,e:i.e,u:i.u,q:+i.q,p:+i.p,cabys:i.cabys||'',...(i.pide?{pide:i.pide}:{}),mad:i.mad||'',nota:i.nota||''}))};
+}
 // Si la nube no aceptó la respuesta del cliente: se vuelve a lo que dice la nube y se avisa (nada de WhatsApp: todo es dentro de la app)
-async function respuestaRechazada(id){await N.restaurarDeNube?.(id);toast(N.ultimoError||'No pudimos avisarle a la tienda. Probá de nuevo en un momento.');render();}
+async function respuestaRechazada(id){const m=N.rechazo?.(id)||N.ultimoError;await N.restaurarDeNube?.(id);toast(m||'No pudimos avisarle a la tienda. Probá de nuevo en un momento.');render();}
+// La copia del teléfono queda con una versión más nueva que la de la nube, así que releer el pedido no basta para saber si la
+// nube dijo que no: se pregunta directo por su «no» (N.rechazo).
+const noAceptada=id=>!!N.rechazo?.(id);
 const MOTIVOS_COT=['Es más caro de lo que pensé','Ya no lo necesito','Cambió mucho mi pedido'];
 const pendienteCot=()=>misPedidos().find(o=>o.estado!=='cancelado'&&N.faseDe?.(o)==='confirmacion'&&!cotVista(o))||null;
 function quitarCot(){$('tlCot')?.remove();document.body.classList.remove('cot-abierta');}
@@ -1290,7 +1324,7 @@ async function rechazarCotizacion(id,motivo){
   },'cliente','Rechazó la cotización'+(m?' · '+m:''));
   if(N.modo()==='nube'&&N.refrescarPedido)await N.refrescarPedido(id);
   const x=N.get(id);
-  if(x?.estado==='cancelado'){COT.modo='gracias';COT.ref=ref;COT.total=total;marcarCot(o0);pintarCot(null);render();}
+  if(x?.estado==='cancelado'&&!noAceptada(id)){COT.modo='gracias';COT.ref=ref;COT.total=total;marcarCot(o0);pintarCot(null);render();}
   else{await respuestaRechazada(id);revisarCotizacion();}
 }
 async function marcarRecibido(ok){
@@ -1299,7 +1333,7 @@ async function marcarRecibido(ok){
   await N.cambiar(o.id,x=>{x.recibidoCliente={ok,at:new Date().toISOString()};x._ev={tipo:ok?'recibido-ok':'recibido-no',monto:total};},'cliente',ok?'El cliente dice que ya lo recibió':'El cliente dice que NO lo recibió');
   if(N.modo()==='nube'&&N.refrescarPedido)await N.refrescarPedido(o.id);
   const y=N.get(o.id);
-  if(y?.recibidoCliente&&y.recibidoCliente.ok===ok){toast(ok?'✅ ¡Gracias! Anotamos que lo recibiste':'Avisamos a la tienda: te van a escribir enseguida');buzz(ok?[30,40,30]:[60,40,60]);if(ok)fiesta(['🍃','✨','🌿']);render();}
+  if(y?.recibidoCliente&&y.recibidoCliente.ok===ok&&!noAceptada(o.id)){toast(ok?'✅ ¡Gracias! Anotamos que lo recibiste':'Avisamos a la tienda: te van a escribir enseguida');buzz(ok?[30,40,30]:[60,40,60]);if(ok)fiesta(['🍃','✨','🌿']);render();}
   else await respuestaRechazada(o.id);
 }
 function campana(){
@@ -1434,7 +1468,7 @@ const ACT={
   'parse-no'(){limpiarBusqueda();},
   'parse-ok'(){
     const ok=C.parse.filter(x=>x.p&&x.on);
-    ok.forEach(x=>sumar(x.p.k,x.q));
+    ok.forEach(x=>{if(x.u&&x.u!==x.p.u&&!C.cesta[x.p.k])C.cesta[x.p.k]={u:x.u,q:0};sumar(x.p.k,x.qb??x.q);});
     guardar();C.parse=null;C.q='';C.pulso=true;
     toast('✨ '+ok.length+' productos agregados');fiesta(ok.map(x=>x.p.e));render();
   },
@@ -1491,7 +1525,7 @@ const ACT={
     N.cambiar(o.id,x=>{x.fase='alistando';x.confirmacion={at:new Date().toISOString(),por:'cliente',total:N.totalDe(x)};x._ev={tipo:'cot-ok',monto:N.totalDe(x)};},'cliente','El cliente confirmó la cotización').then(async()=>{
       if(N.modo()==='nube'&&N.refrescarPedido)await N.refrescarPedido(o.id);
       const y=N.get(o.id);
-      if(y&&N.faseDe?.(y)==='confirmacion'){await respuestaRechazada(o.id);return;}
+      if(y&&(N.faseDe?.(y)==='confirmacion'||noAceptada(o.id))){await respuestaRechazada(o.id);return;}
       marcarCot(o);quitarCot();COT.id=null;COT.modo='ver';
       toast('✅ Cotización confirmada · la tienda termina de alistar');buzz([30,40,30]);
       if(C.actual!==o.id)ver(o.id);else render();
@@ -1505,7 +1539,7 @@ const ACT={
   'cot-cerrar'(){quitarCot();COT.modo='ver';COT.id=null;ir('armar');},
   'recibido-si'(){marcarRecibido(true);},
   'recibido-no'(){marcarRecibido(false);},
-  suscribir(){const o=pedidoVisto();if(!o)return;const at=new Date(o.retiro?.at||Date.now()),next=new Date(Date.now()+7*864e5);N.guardarSuscripcion({sucursal:o.sucursal,weekday:at.getDay(),at_time:String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0'),next_run:next.toISOString().slice(0,10),data:{...o,id:null,estado:'nuevo',log:[]}}).then(()=>toast('✅ Pedido semanal activado')).catch(e=>toast(e.message||'Verificá tu cuenta para activarlo'));},
+  suscribir(){const o=pedidoVisto();if(!o)return;const at=new Date(o.retiro?.at||Date.now()),next=new Date(Date.now()+7*864e5);N.guardarSuscripcion({sucursal:o.sucursal,weekday:at.getDay(),at_time:String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0'),next_run:next.toISOString().slice(0,10),data:plantillaSemanal(o)}).then(()=>toast('✅ Pedido semanal activado')).catch(e=>toast(e.message||'Verificá tu cuenta para activarlo'));},
   'sub-accept'(el){const o=pedidoVisto(),i=+el.dataset.i;if(!o)return;N.cambiar(o.id,x=>{const it=x.items[i];if(it?.subPropuesta){Object.assign(it,it.subPropuesta);it.subAceptada=true;it.estado='';delete it.subPropuesta;x.subacciones={i,accion:'aceptar'};}},'cliente','Cliente aceptó una sustitución').then(()=>{toast('✅ Cambio aceptado');render();});},
   'sub-reject'(el){const o=pedidoVisto(),i=+el.dataset.i;if(!o)return;N.cambiar(o.id,x=>{const it=x.items[i];if(it){it.subAceptada=false;it.subRechazada=true;delete it.subPropuesta;x.subacciones={i,accion:'rechazar'};}},'cliente','Cliente rechazó una sustitución').then(()=>{toast('Anotado: no querés el cambio');render();});},
   mapa(){const o=pedidoVisto(),s=suc(o?.sucursal);abrir('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(s?.mapa||s?.n||'ARAMO'));},
@@ -1620,6 +1654,9 @@ N.on(tipo=>{
     if(a.verificado){cargarDirecciones();if(C.mis.length===0){C.mis=N.lista().map(o=>o.id);guardar();}}
     if(!H)render(false,true);else pintarHoja();
   }
+  // Con cuenta: los pedidos de la cuenta que llegan de la nube (otro teléfono, teléfono nuevo) entran a «mis pedidos»
+  if(tipo==='encargo'&&cuentaActiva()){const tel=telDig(C.perfil.tel),nuevos=N.lista().filter(o=>o&&o.id&&!o.borrado&&!C.mis.includes(o.id)&&(!tel||telDig(o.cliente?.tel)===tel)).map(o=>o.id);
+    if(nuevos.length){C.mis=[...C.mis,...nuevos].sort((a,b)=>Date.parse(N.get(b)?.created||0)-Date.parse(N.get(a)?.created||0));guardar();}}
   if(tipo==='encargo'||tipo==='tienda'){
     if(C.cambio&&!N.puedeCambiar(N.get(C.cambio.id))){toast('Tu pedido ya avanzó: ya no se puede cambiar');salirCambio(true);}
     vigilar();if(!H)render(false,true);else pintarBit();}
