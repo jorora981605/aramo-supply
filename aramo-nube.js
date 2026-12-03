@@ -292,6 +292,8 @@ async function cambiar(id,fn,quien,nota){
   const o=clone(cur);
   const antes=o.estado;
   fn(o);
+  // Promos (aramo-promos.js): al entregar, la tienda pone las hojas dobles que ganó el cliente en su raspadita
+  if((quien||'tienda')!=='cliente'&&o.estado==='entregado'&&antes!=='entregado'){try{window.AramoPromos?.alEntregar?.(o,Object.values(store));}catch(e){console.warn('[promos] al entregar',e);}}
   // fn puede dejar o._ev={tipo,monto,metodo,q}: queda en la bitácora con la hora y quién lo hizo.
   const ev=o._ev;delete o._ev;
   o.v=(cur.v||0)+1;o.updated=now();
@@ -472,6 +474,8 @@ async function costoRealUber(id,costo){
   const r=await cambiar(id,x=>{
     const e=x.retiro.envio;
     if(frozen){const pactado=+e.costoUber||+e.uberEst||0;e.uberPedido=costo;e.difTienda=costo-pactado;x._ev={tipo:'uber-real',monto:costo};return;}
+    // Envío gratis por una promo (primer pedido o raspadita): todo el Uber lo pone ARAMO, el cliente sigue en ₡0
+    if(e.gratis){e.costoUber=costo;e.costo=0;e.tienda=costo;e.pct=0;e.estimado=false;if(km!=null&&!esNum(e.km))e.km=+km.toFixed(2);return;}
     const rp=repartoEnvio(productosDe(x),costo,c);
     e.costoUber=costo;e.costo=rp.cliente;e.tienda=rp.tienda;e.pct=rp.pct;e.estimado=false;
     if(km!=null&&!esNum(e.km))e.km=+km.toFixed(2);
@@ -700,6 +704,57 @@ async function registrarEvento(tipo,data={},anonId=''){
   if(!supa)return false;
   try{const r=await timeout(supa.rpc('aramo_registrar_evento',{p_tipo:tipo,p_data:data,p_anon_id:anonId||localStorage.getItem('aramo_anon_id')||''}),5000);return !r.error;}catch{return false;}
 }
+// ── Garantía «¿Llegó feo? Te lo reponemos» (aramo-promos.js) ──
+// El cliente no puede escribir en su pedido ya entregado: el aviso viaja como evento «reclamo» (tope de 2 KB) y la
+// foto va a su carpeta de comprobantes (solo con cuenta). La tienda lee esos eventos y resuelve en el pedido (o.reclamo).
+// Sin nube (modo local) el aviso queda en este navegador, así se puede probar con La Feria y Pedidos en el mismo equipo.
+const RKEY='aramo_reclamos_local';
+async function enviarReclamo(o,datos,file){
+  if(!o?.id)throw new Error('No encuentro ese pedido');
+  let foto='';
+  if(file&&modo==='nube'&&supa&&authUser&&authSession){
+    if(file.size>8*1024*1024)throw new Error('La foto pesa mucho (máximo 8 MB)');
+    const img=await reducirImagen(file,1100);
+    const blob=img?await (await fetch(img)).blob():file;
+    const path=authUser.id+'/reclamo-'+o.id+'-'+Date.now()+'.jpg';
+    const up=await timeout(supa.storage.from('aramo-comprobantes').upload(path,blob,{upsert:false,contentType:img?'image/jpeg':(file.type||'image/jpeg')}),15000);
+    if(up.error)throw new Error('No se pudo subir la foto: '+up.error.message);
+    foto=path;
+  }
+  const corto=s=>String(s||'').replace(/[<>]/g,'').slice(0,40);
+  const ev={id:o.id,ref:corto(o.ref),suc:corto(o.sucursal),nom:corto(o.cliente?.nombre),tel:String(o.cliente?.tel||'').replace(/\D/g,'').slice(-8),
+    quiere:datos.quiere==='plata'?'plata':'reponer',nota:String(datos.nota||'').replace(/[<>]/g,'').slice(0,160),
+    items:(datos.items||[]).slice(0,8).map(i=>({k:corto(i.k),n:corto(i.n),e:String(i.e||'').slice(0,8),q:+i.q||0,u:corto(i.u),m:Math.round(+i.m||0)})),
+    ...(foto?{foto}:{}),...(datos.cambio?{cambio:1}:{}),at:now()};
+  while(JSON.stringify(ev).length>1900&&ev.items.length>1)ev.items.pop();
+  if(modo==='nube'&&supa){
+    const r=await timeout(supa.rpc('aramo_registrar_evento',{p_tipo:'reclamo',p_data:ev,p_anon_id:localStorage.getItem('aramo_anon_id')||''}),8000);
+    if(r.error)throw new Error(r.error.message);
+  }else{const L=read(RKEY,[]);L.push(ev);write(RKEY,L.slice(-60));}
+  return ev;
+}
+// Los avisos de las últimas 3 semanas (solo el personal de la tienda los puede leer)
+async function reclamos(){
+  const L=read(RKEY,[]).map(d=>({...d}));
+  if(modo==='nube'&&supa&&authUser&&authPersonal){
+    try{
+      const r=await timeout(supa.from('aramo_eventos').select('data,created_at').eq('tipo','reclamo').gte('created_at',new Date(Date.now()-21*864e5).toISOString()).order('created_at',{ascending:false}).limit(120),9000);
+      if(r.error)throw r.error;
+      (r.data||[]).forEach(x=>{if(x.data?.id)L.push({...x.data,at:x.created_at||x.data.at});});
+    }catch(e){console.warn('[nube] reclamos',e.message||e);}
+  }
+  return L;
+}
+// Los pedidos de un número (la tienda confirma con esto el regalo del primer pedido)
+async function pedidosDeTel(tel){
+  const t=String(tel||'').replace(/\D/g,'').slice(-8);if(t.length!==8)return[];
+  const m=new Map();Object.values(store).forEach(o=>{if(String(o?.cliente?.tel||'').replace(/\D/g,'').slice(-8)===t)m.set(o.id,o);});
+  if(modo==='nube'&&supa&&authUser&&authPersonal){
+    try{const r=await timeout(supa.from(TABLE).select('id,data').neq('id',TIENDA_ID).like('data->cliente->>tel','%'+t).limit(200),9000);
+      if(r.error)throw r.error;(r.data||[]).forEach(x=>{if(x.data?.id&&!m.has(x.data.id))m.set(x.data.id,x.data);});}catch(e){console.warn('[nube] pedidos del número',e.message||e);}
+  }
+  return [...m.values()];
+}
 async function metricas(){
   if(!supa||!authUser||!authPersonal)return[];
   try{const r=await timeout(supa.from('aramo_eventos').select('tipo,data,created_at').order('created_at',{ascending:false}).limit(500),8000);if(r.error)throw r.error;return r.data||[];}catch{return[];}
@@ -873,6 +928,6 @@ window.AramoNube={
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
   FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
   authEstado,actualizarCuenta:refrescarAuth,registrarCorreo,entrarCorreo,recuperarCorreo,enviarCodigo,verificarCodigo,salir,direcciones,guardarDireccion,borrarDireccion,
-  registrarEvento,metricas,guardarSuscripcion,cupoHorario,subirComprobante,comprobanteUrl,subirFoto,
+  registrarEvento,metricas,enviarReclamo,reclamos,pedidosDeTel,guardarSuscripcion,cupoHorario,subirComprobante,comprobanteUrl,subirFoto,
 };
 })();

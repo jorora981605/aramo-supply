@@ -1,0 +1,61 @@
+/* pedidos-promos.css — Avisos «llegó feo», regalos de cada pedido y ajustes de promos en Pedidos (pedidos-promos.js). 2026-12-02 */
+
+/* Franja arriba de Pedidos */
+.pp-banda{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 4px;padding:12px 14px;border:0;border-radius:18px;background:#fff1e0;color:#6b3203;text-align:left;font:inherit;cursor:pointer;box-shadow:inset 0 0 0 2px #f0a35a}
+html[data-theme="dark"] .pp-banda{background:#3b2410;color:#ffd6ad;box-shadow:inset 0 0 0 2px #a8601f}
+.pp-banda-e{font-size:28px;flex:none}
+.pp-banda-t{flex:1;min-width:0;display:grid;gap:2px}
+.pp-banda-t b{font-size:15px;font-weight:900}
+.pp-banda-t small{font-size:12.5px;font-weight:700;opacity:.85}
+.pp-banda i{font-style:normal;font-size:24px;opacity:.6}
+
+/* Cada aviso */
+.pp-rec{margin-top:14px;padding:14px;border-radius:18px;background:var(--card);border:1.5px solid var(--b2)}
+.pp-rec-h{display:grid;gap:2px}
+.pp-rec-h b{font-size:17px;font-weight:900}
+.pp-rec-h small{font-size:12.5px;font-weight:700;color:var(--m)}
+.pp-cambio{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:#fff4d6;color:#6a4a00;font-size:13px;font-weight:800}
+html[data-theme="dark"] .pp-cambio{background:#3a3010;color:#ffe08a}
+.pp-items{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.pp-items li{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:700}
+.pp-nota{margin:8px 0 0;font-size:13.5px}
+.pp-foto{margin-top:10px;min-height:60px;display:grid;place-items:center;border-radius:14px;background:var(--ar-sup-2);font-size:13px;color:var(--m);overflow:hidden}
+.pp-foto img{display:block;width:100%;max-height:340px;object-fit:contain}
+.pp-sin{margin:8px 0 0;font-size:12.5px;color:var(--m)}
+.pp-quiere{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--g) 12%,transparent);font-size:14px;font-weight:900}
+.pp-quiere.plata{background:#fff4d6;color:#6a4a00}
+html[data-theme="dark"] .pp-quiere.plata{background:#3a3010;color:#ffe08a}
+.pp-acc{display:grid;gap:8px;margin-top:10px}
+.pp-acc .mo-field{margin-top:2px}
+.pp-acc .mo-field input{width:100%}
+.pp-no summary{min-height:44px;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:800;color:var(--m);cursor:pointer}
+.pp-hechos{margin-top:16px}
+.pp-hechos summary{min-height:44px;display:flex;align-items:center;font-weight:900;cursor:pointer}
+.pp-hecho{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--b)}
+.pp-hecho small{font-size:12.5px;color:var(--m);font-weight:700}
+
+/* Regalos de un pedido */
+.pp-regalos{margin-top:12px;padding:13px 14px;border-radius:18px;background:#fff1e0;color:#5c2c04;box-shadow:inset 0 0 0 2px #f0a35a}
+html[data-theme="dark"] .pp-regalos{background:#3b2410;color:#ffe2c4;box-shadow:inset 0 0 0 2px #a8601f}
+.pp-regalos.fin{box-shadow:inset 0 0 0 1px #f0c08f;opacity:.9}
+.pp-regalos h4{margin:0 0 8px;font-size:15.5px;font-weight:900}
+.pp-regalos ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pp-regalos li{display:flex;gap:10px;align-items:flex-start}
+.pp-r-e{font-size:26px;line-height:1}
+.pp-regalos li>span:last-child{display:grid;gap:2px}
+.pp-regalos li b{font-size:15px}
+.pp-regalos li small{font-size:12.5px;font-weight:700;opacity:.8}
+.pp-r-l{margin:8px 0 0;font-size:13.5px;line-height:1.4}
+.pp-ok,.pp-mal,.pp-duda{display:inline-block;margin-top:3px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:900}
+.pp-ok{background:#d9f2e1;color:#14532d}
+.pp-mal{background:#ffd9d6;color:#8a1c12}
+.pp-duda{background:#ece9df;color:#5b5540}
+.pp-gar{margin-top:12px;display:grid;gap:3px;padding:12px 14px;border-radius:16px;background:var(--card);border:1.5px solid var(--b2)}
+.pp-gar small{font-size:12.5px;color:var(--m);font-weight:700}
+.mo-et.pp-et{background:#ffe3c4;color:#7a3a05}
+html[data-theme="dark"] .mo-et.pp-et{background:#4a2c12;color:#ffd2a6}
+
+/* Ajustes */
+.pp-aj h4{margin:0 0 4px}
+.pp-sw{display:flex;align-items:center;gap:10px;min-height:46px;margin-top:6px;font-size:14px;font-weight:800;cursor:pointer}
+.pp-sw input{width:22px;height:22px;flex:none;accent-color:var(--g)}

@@ -310,7 +310,7 @@ function montar(){
   mo.className='mo';mo.id='mostrador';mo.setAttribute('role','dialog');mo.setAttribute('aria-label','Pedidos');
   mo.innerHTML=`<div class="mo-top"><button type="button" class="bk" data-mo="puerta" aria-label="Volver al menú principal" title="Volver al menú principal"><b aria-hidden="true">⌂</b> <span>Menú</span></button><button type="button" class="mo-lugar" id="moLugar" data-mo="receptor" aria-label="Elegir qué tienda recibe los pedidos en este equipo"></button><button type="button" class="pu-nube" id="moNube" data-mo="compartir"><i></i><span></span></button></div>
     <div class="mo-in"><div class="mo-cols"><div class="mo-main">
-      <div id="moAlarma"></div><div id="moAvisos"></div><div class="mo-tabs" id="moTabs"></div><div id="moHoy"></div><div id="moAhora"></div><div class="mo-lista" id="moLista"></div><div id="moFaltan"></div>
+      <div id="moAlarma"></div><div id="moAvisos"></div><div id="moReclamos"></div><div class="mo-tabs" id="moTabs"></div><div id="moHoy"></div><div id="moAhora"></div><div class="mo-lista" id="moLista"></div><div id="moFaltan"></div>
       <div class="mo-herr">
         <button type="button" data-mo="caja"><b>🧾</b>Caja de hoy</button>
         <button type="button" data-mo="vitrina"><b>🏷️</b>Precios</button>
@@ -718,6 +718,7 @@ function pintarMostrador(){limpiarTiquetesPOS();
   }
   const falt=[...new Map(A.concat(H).flatMap(o=>(o.items||[]).filter(i=>i.estado==='nohay').map(i=>[i.k,i]))).values()];
   $('moFaltan').innerHTML=falt.length?`<div class="mo-faltan"><h4>🚚 No hubo hoy: pedirlo en Inventario</h4><div>${falt.map(i=>`<button type="button" class="mo-chip" data-mo="surtir" data-n="${esc(i.n)}">${i.e} ${esc(i.n)}</button>`).join('')}</div></div>`:'';
+  window.PedidosPromos?.pintar?.();   // franja «algo llegó feo» (pedidos-promos.js)
   pintarCaja();
 }
 function tarjeta(o){
@@ -725,7 +726,7 @@ function tarjeta(o){
   const arrastrable=!['entregado','cancelado'].includes(o.estado);
   const espera=fase==='confirmacion'&&['alistando','listo'].includes(o.estado);
   return `<button type="button" class="mo-card${urgente(o)?' urg':''}${sinAbrir.has(o.id)||camSin.has(o.id)?' nuevo-flash':''}${M.marca?.id===o.id&&Date.now()<M.marca.hasta?' marcado':''}" data-mo="abrir" data-id="${o.id}" ${arrastrable?'draggable="true"':''}>
-    <span class="mo-card-i"><b class="nom">${esc(o.cliente.nombre)}${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}</b>
+    <span class="mo-card-i"><b class="nom">${esc(o.cliente.nombre)}${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}</b>
       <small>${nProd(n)} · ${entregaTxt(o)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</small>
       <small class="${atrasado(o)?'tarde':''}">${esc(cuandoDe(o))} · ${esc(o.ref)}</small>
       ${espera?'<small>Esperando al cliente</small>':''}${enCelular(o)?'<small>📱 Se está cobrando en el POS celular</small>':''}
@@ -1030,7 +1031,7 @@ function pintarEncargo(){
   const banda=`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)} · ${esc(o.ref)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>${nProd(n)} · ${entregaTxt(o)} · ${esc(s?.zona||'')}</p><div class="mo-banda-t"><span>${esc(cuandoDe(o))}</span><b>${N.esAprox(o)?'~':''}${$c(tot)}</b></div></div>`;
   abrirHoja(`${banda}<div class="mo-cuerpo">
     ${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
-    ${cambioBox}${enCel?'':draftBox}${notas}${activo&&!enCel?posBox:''}
+    ${cambioBox}${enCel?'':draftBox}${notas}${window.PedidosPromos?.aviso?.(o)||''}${activo&&!enCel?posBox:''}
     <div class="mo-blk"><h4>Productos · ${r}/${n} revisados · si algo no hay: ${SUST[o.sust]||''}</h4>${o.items.map((it,i)=>pesoHtml(it,i,edit)).join('')}
       ${Math.abs(dif)>=5&&o.estado!=='nuevo'?`<div class="mo-tot m"><span>Ajuste por peso real (vs. ${$c(est)} aprox.)</span><span>${dif>0?'+':'−'}${$c(Math.abs(dif))}</span></div>`:''}
       ${o.retiro.envio&&+o.retiro.envio.costo?`<div class="mo-tot m"><span>🛵 Envío Uber · parte del cliente</span><span>${$c(o.retiro.envio.costo)}</span></div>`:''}
@@ -1516,7 +1517,7 @@ function pintarAjustes(){
 
 function pintarPromos(){
   const L=T().promos||[];
-  abrirHoja(`<p class="mo-kick">Promociones y compartir</p><div class="mo-h">✨ Ofertas de la semana</div><div class="mo-s">Se muestran arriba del catálogo. También podés elegir un producto para que el botón lo abra directo.</div>
+  abrirHoja(`<p class="mo-kick">Promociones y compartir</p>${window.PedidosPromos?.ajustes?.()||''}<div class="mo-h">✨ Ofertas de la semana</div><div class="mo-s">Se muestran arriba del catálogo. También podés elegir un producto para que el botón lo abra directo.</div>
     <div class="mo-blk"><label class="mo-field">Título<input id="prT" placeholder="Ej.: Canasta de la semana"></label><label class="mo-field">Texto corto<input id="prD" placeholder="Ej.: 10% en frutas"></label><label class="mo-field">Producto (clave opcional)<input id="prK" placeholder="Ej.: frutas"></label><label class="mo-field">Válida hasta<input id="prH" type="date"></label><button type="button" class="mo-btn p w" data-mo="promo-add">Agregar oferta</button></div>
     <div class="mo-blk">${L.length?L.map((p,i)=>`<div class="mo-vi"><span class="e">✨</span><span class="t"><strong>${esc(p.titulo||p.nombre||'Oferta')}</strong><small>${esc(p.texto||'')}${p.hasta?' · hasta '+esc(p.hasta):''}</small></span><button type="button" class="tg" data-mo="promo-del" data-i="${i}">✕</button></div>`).join(''):'<div class="mo-s">Todavía no hay ofertas.</div>'}</div>`);
 }
@@ -2072,7 +2073,7 @@ function pararCamara(){clearTimeout(_scan);if(_stream){_stream.getTracks().forEa
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-pu],[data-mo]');if(!el||el.disabled)return;
   if(!el.closest('#puerta,#mostrador,#moSheet,#moLight'))return;
-  const f=ACT[el.dataset.pu||el.dataset.mo];if(!f)return;
+  const f=ACT[el.dataset.pu||el.dataset.mo]||window.PedidosPromos?.act?.[el.dataset.mo];if(!f)return;
   e.preventDefault();f(el);
 });
 document.addEventListener('keydown',e=>{
@@ -2191,6 +2192,10 @@ N.on(tipo=>{
   if(tipo==='encargo'&&['clientes','cliente'].includes(M.vista)&&$('moSheet').classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input'))repintar(M.vista==='clientes'?pintarClientes:pintarCliente);
 });
 setInterval(()=>{if($('mostrador')?.classList.contains('open')&&!$('moSheet').classList.contains('open'))pintarMostrador();},30000);
+// Lo que necesita pedidos-promos.js de Pedidos (avisos «llegó feo», regalos de cada pedido y ajustes de promos)
+window.PuertaApp={abrirHoja,cerrarHoja,toast,pintarMostrador,suc:()=>M.suc,
+  hojaAbierta:()=>$('moSheet')?.classList.contains('open')?M.vista:null,marcarHoja:k=>{M.vista=k;M.abierto=null;},
+  repintarEncargo:id=>{if(M.vista==='encargo'&&M.abierto===id&&$('moSheet')?.classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input'))repintar(pintarEncargo);}};
 
 // ══════════════ Arranque ══════════════
 montar();

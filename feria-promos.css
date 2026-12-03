@@ -1,0 +1,132 @@
+/* feria-promos.css — La promesa, las promos, la raspadita y «¿Algo llegó feo?» en La Feria (feria-promos.js). 2026-12-02 */
+:root{
+  --pm-oro1:#f9e08b;--pm-oro2:#e9b949;--pm-oro3:#b97f22;--pm-oro-ink:#3e2a03;
+  --pm-reg1:#fff1e2;--pm-reg2:#ffe0c2;--pm-reg-ink:#7a3a05;
+}
+:root[data-theme="dark"]{
+  --pm-reg1:#3a2412;--pm-reg2:#4a2c12;--pm-reg-ink:#ffd2a6;
+}
+
+/* ── La promesa (debajo de «La Feria») ── */
+.pm-promesa{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;margin:-2px 0 12px;padding:0;border:0;background:none;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.pm-promesa span{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 8px;border-radius:14px;background:var(--g-soft);font-size:11.5px;font-weight:800;line-height:1.15;color:var(--ink)}
+.pm-promesa i{font-style:normal;font-size:16px;flex:none}
+.pm-promesa:active span{transform:scale(.98)}
+@media(max-width:360px){.pm-promesa span{font-size:10.5px;padding:6px}.pm-promesa i{font-size:14px}}
+
+/* ── Tarjetas de promo ── */
+.pm-inicio{display:grid;gap:10px;margin-top:12px}
+.pm-card{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 14px;border:0;border-radius:20px;text-align:left;font:inherit;cursor:pointer;color:var(--ink);background:var(--card);box-shadow:var(--sh-1),inset 0 0 0 1px var(--line);position:relative;overflow:hidden}
+.pm-card:active{transform:scale(.985)}
+.pm-card.quieta{cursor:default}.pm-card.quieta:active{transform:none}
+.pm-e{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;font-size:26px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.pm-t{flex:1;min-width:0;display:grid;gap:2px}
+.pm-t b{font-size:15px;font-weight:850;line-height:1.2}
+.pm-t small{font-size:12.5px;line-height:1.3;color:var(--ink-2)}
+.pm-go{flex:none;min-height:40px;padding:0 13px;display:grid;place-items:center;border-radius:12px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:850}
+.pm-card .pm-go[aria-hidden]{background:none;color:var(--muted);font-size:22px;padding:0 4px}
+.pm-card.oro{color:var(--pm-oro-ink);background:linear-gradient(120deg,var(--pm-oro1),var(--pm-oro2) 60%,#f6d26a);box-shadow:0 10px 26px rgba(185,127,34,.32)}
+.pm-card.oro .pm-t small{color:rgba(62,42,3,.78)}
+.pm-card.oro .pm-e{background:rgba(255,255,255,.45)}
+.pm-card.oro .pm-go{background:var(--pm-oro-ink);color:#fff3cf}
+.pm-card.oro::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);animation:pm-brillo 3.2s ease-in-out infinite}
+.pm-card.oro.suave::after{animation-duration:6s}
+.pm-card.oro.suave{background:linear-gradient(120deg,#fbefc4,#f3d685)}
+.pm-card.gano{color:#fff;background:linear-gradient(130deg,#2f9e55,#125a2e);box-shadow:0 12px 26px rgba(18,90,46,.28)}
+.pm-card.gano .pm-t small{color:rgba(255,255,255,.82)}
+.pm-card.gano .pm-e{background:rgba(255,255,255,.18)}
+.pm-card.gano .pm-go[aria-hidden]{color:rgba(255,255,255,.8)}
+.pm-card.verde{background:var(--g-soft);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--g) 30%,transparent)}
+.pm-card.regalo{color:var(--pm-reg-ink);background:linear-gradient(125deg,var(--pm-reg1),var(--pm-reg2));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--o) 28%,transparent)}
+.pm-card.regalo .pm-t small{color:color-mix(in srgb,var(--pm-reg-ink) 82%,transparent)}
+.pm-card.regalo .pm-go:not([aria-hidden]){background:var(--o);color:#fff}
+.pm-card.grande{min-height:84px;margin-top:12px}
+.mp-cuerpo>.pm-card,.mp-cuerpo>.pm-gar,.mp-cuerpo>.pm-tu-regalo{margin-top:12px}
+@keyframes pm-brillo{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+
+/* ── «Tu canasta»: lo que lleva este pedido ── */
+.pm-lleva{margin-top:14px;padding:14px 16px;border-radius:20px;background:linear-gradient(125deg,var(--pm-reg1),var(--card));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--o) 22%,transparent)}
+.pm-lleva-t{margin:0 0 8px;font-size:14px;font-weight:850;color:var(--pm-reg-ink)}
+.pm-lleva ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.pm-lleva li{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.3}
+.pm-lleva li>span:first-child{font-size:18px;line-height:1}
+.pm-nudge{margin:8px 0 0;font-size:13px;line-height:1.35;color:var(--ink-2)}
+.pm-nudge b{color:var(--ink)}
+.pm-lleva-t+ul+.pm-nudge{margin-top:12px}
+
+/* ── «Tu pedido» ── */
+.it.regalo .pz{color:var(--g);font-weight:850}
+.pm-tu-regalo{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:18px;background:var(--pm-reg1);color:var(--pm-reg-ink)}
+.pm-tu-regalo>span{font-size:24px}
+.pm-tu-regalo p{margin:0;display:grid;gap:1px;font-size:13px;line-height:1.3}
+.pm-tu-regalo b{font-size:14px}
+.pm-gar{padding:16px;border-radius:20px;background:var(--card);box-shadow:var(--sh-1),inset 0 0 0 1px var(--line)}
+.pm-gar>b{display:block;font-size:16px;font-weight:850}
+.pm-gar p{margin:4px 0 0;font-size:13.5px;line-height:1.4;color:var(--ink-2)}
+.pm-gar .btn{margin-top:12px}
+.pm-gar .link{margin-top:8px;padding:6px 0;min-height:40px}
+.pm-gar small{display:block;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.pm-gar.ok{background:var(--g-soft);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--g) 28%,transparent)}
+.pm-gar.espera{background:color-mix(in srgb,var(--azul) 9%,var(--card))}
+
+/* ── Hojas ── */
+.pm-h{padding:6px 2px 2px}
+.pm-h h2{margin:2px 0 0;font-family:var(--display);font-size:28px;line-height:1.1}
+.pm-h .sub{margin:6px 0 0}
+.pm-kick{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pm-lista{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.pm-lista li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.pm-lista li>span{flex:none;font-size:24px;line-height:1.1}
+.pm-lista b{font-size:15px}
+.pm-lista p{margin:3px 0 0;font-size:13.5px;line-height:1.4;color:var(--ink-2)}
+.pm-pie{margin:16px 0 4px;text-align:center;font-size:13px}
+.pm-pie a{color:var(--muted)}
+.pm-filas{display:grid;gap:8px}
+.pm-fila{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.pm-fila>div{flex:1;min-width:0;display:grid;gap:2px}
+.pm-fila b{font-size:14px}.pm-fila small{font-size:12.5px;color:var(--muted)}
+.pm-fila .btn{min-height:42px;padding:0 14px;font-size:14px;border-radius:13px}
+.pm-fila.gris{opacity:.6}
+
+/* La raspadita */
+.pm-ticket{position:relative;margin:16px 0 0;aspect-ratio:16/10;max-height:300px;width:100%;border-radius:24px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#fffaf0,#fde9c4 70%);box-shadow:0 16px 36px rgba(122,80,10,.25),inset 0 0 0 2px rgba(185,127,34,.5)}
+:root[data-theme="dark"] .pm-ticket{background:radial-gradient(circle at 50% 35%,#3b2f17,#251c0b 75%)}
+.pm-ticket.mayor{background:radial-gradient(circle at 50% 35%,#fff7e0,#ffd88a 75%)}
+.pm-premio{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4px;padding:16px 22px;text-align:center}
+.pm-premio-e{font-size:64px;line-height:1}
+.pm-premio b{font-family:var(--display);font-size:24px;line-height:1.15;color:var(--ink)}
+.pm-premio small{max-width:30ch;font-size:13.5px;line-height:1.35;color:var(--ink-2)}
+.pm-premio.pop .pm-premio-e{animation:pm-pop .7s var(--resorte)}
+.pm-lamina{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .6s ease,transform .6s ease}
+.pm-lamina.fuera{opacity:0;transform:scale(1.04);pointer-events:none}
+.pm-vence{margin:12px 0 0;text-align:center;font-size:13px;font-weight:700;color:var(--muted)}
+.pm-toque{display:block;margin:10px auto 0;min-height:44px}
+#pmUsar{margin-top:16px}
+@keyframes pm-pop{0%{transform:scale(.2) rotate(-20deg)}70%{transform:scale(1.15) rotate(6deg)}100%{transform:scale(1)}}
+
+/* «¿Qué llegó feo?» */
+.pm-rec-items{display:grid;gap:8px;margin-top:14px}
+.pm-rec-i{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:8px 12px;border:0;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.pm-rec-i.on{background:color-mix(in srgb,var(--o) 10%,var(--card));box-shadow:inset 0 0 0 2px var(--o)}
+.pm-rec-i .ck{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 2px var(--line-2);font-weight:900;color:#fff}
+.pm-rec-i.on .ck{background:var(--o);box-shadow:none}
+.pm-rec-i .e{flex:none;width:40px;height:40px;display:grid;place-items:center;font-size:24px;overflow:hidden;border-radius:10px}
+.pm-rec-i .e img{width:100%;height:100%;object-fit:contain}
+.pm-rec-i .t{flex:1;min-width:0;display:grid}
+.pm-rec-i .t b{font-size:14.5px}.pm-rec-i .t small{font-size:12.5px;color:var(--muted)}
+.pm-rec-i .pz{flex:none;font-weight:800;font-size:14px}
+.pm-foto{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 16px;border-radius:16px;border:1.5px dashed var(--line-2);font-weight:800;cursor:pointer}
+.pm-foto>span:first-child{font-size:22px}
+.pm-quiere{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pm-op{display:grid;gap:3px;align-content:start;min-height:76px;padding:12px;border:0;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.pm-op b{font-size:14.5px}.pm-op small{font-size:12.5px;color:var(--muted)}
+.pm-op.on{background:var(--g-soft);box-shadow:inset 0 0 0 2px var(--g)}
+.pm-nota{display:grid;gap:6px;margin:16px 0 14px}
+.pm-nota>span{font-size:13px;font-weight:800;color:var(--ink-2)}
+.pm-nota textarea{width:100%;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line-2);background:var(--card);color:var(--ink);font:inherit;font-size:15px;resize:vertical}
+
+@media (prefers-reduced-motion:reduce){
+  .pm-card.oro::after{animation:none;display:none}
+  .pm-premio.pop .pm-premio-e{animation:none}
+  .pm-lamina{transition:none}
+}
