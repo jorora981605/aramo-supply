@@ -301,3 +301,138 @@ html.calma .cx-contar .cx-den-t{font:var(--ca-t-sobre);letter-spacing:.08em}
 html.calma .cx-contar .cx-den-total{border-radius:var(--ca-r-fila);background:var(--ca-heroe-noche);box-shadow:var(--ca-s-heroe)}
 html.calma .cx-contar .cx-den-total span{font-size:15px}
 html.calma .cx-contar .cx-den-total small{font-size:14px}
+
+/* ---------------------------------------------------------
+   9 · Resumen para socios (hoja) y filas de «Más» / Cierre
+   --------------------------------------------------------- */
+html.calma .cx .ca-cx-resumen{margin:0 0 14px}
+html.calma .ca-cx-rs-sub{margin:0 0 12px;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2)}
+html.calma .ca-cx-rs{display:grid;padding:4px 16px;margin:0 0 12px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .ca-cx-rs-f{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:56px;padding:14px 0;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2)}
+html.calma .ca-cx-rs-f + .ca-cx-rs-f{box-shadow:0 -1px 0 var(--ca-linea)}
+html.calma .ca-cx-rs-f b{font:800 20px/1.1 var(--ar-f-ui);font-variant-numeric:tabular-nums;color:var(--ar-tinta);white-space:nowrap}
+html.calma .ca-cx-rs-f.mas b{color:var(--ar-v700)}
+html.calma .ca-cx-rs-f.fin{color:var(--ar-tinta);font-weight:800}
+html.calma .ca-cx-rs-f.fin b{font:700 28px/1 var(--ar-f-display);color:var(--ar-v800)}
+html.calma .ca-cx-rs-ok{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:12px 16px;border-radius:var(--ca-r-fila);background:var(--ar-v50);color:var(--ar-v800);font:var(--ca-t-fuerte)}
+html.calma .ca-cx-rs-ok.mal{background:color-mix(in srgb,var(--ar-peligro) 8%,var(--ar-sup));color:var(--ar-peligro-tinta)}
+html.calma .ca-cx-rs-h{margin:18px 2px 10px;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma .ca-cx-rs-b{display:grid;gap:10px;margin-top:16px}
+html.calma .ca-cx-rs-b .ui-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+
+/* ---------------------------------------------------------
+   10 · Finanzas: el mismo lenguaje, un solo héroe (ventas) y letra legible
+   --------------------------------------------------------- */
+html.calma .cx .fin-head{display:block;margin:6px 0 16px;text-align:center}
+html.calma .cx .fin-eyebrow{display:block;font:var(--ca-t-sobre);letter-spacing:.08em;color:var(--ar-tinta-3)}
+html.calma .cx .fin-head h1{margin:6px 0 4px;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta)}
+html.calma .cx .fin-head p{font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .cx .fin-head .fin-actions{justify-content:center;margin-top:14px}
+html.calma .cx .fin-actions{gap:10px}
+html.calma .cx .fin-actions .ui-btn{min-height:48px}
+html.calma .cx .fin-kpis{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 14px}
+html.calma .cx .fin-kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"et monto" "nota monto";align-items:center;gap:2px 12px;min-height:68px;padding:12px 18px;
+  border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cx .fin-kpi:hover{transform:none;box-shadow:var(--ca-s-1)}
+html.calma .cx .fin-kpi>span{grid-area:et;font:var(--ca-t-fuerte);color:var(--ar-tinta)}
+html.calma .cx .fin-kpi>.fin-amount{grid-area:monto;font:800 20px/1.1 var(--ar-f-ui);font-variant-numeric:tabular-nums;color:var(--ar-tinta)}
+html.calma .cx .fin-kpi small{grid-area:nota;font:var(--ca-t-apoyo);color:var(--ar-tinta-3)}
+html.calma .cx .fin-kpi.ing,html.calma .cx .fin-kpi.out,html.calma .cx .fin-kpi.cash,html.calma .cx .fin-kpi.good,html.calma .cx .fin-kpi.bad{border:0}
+html.calma .cx .fin-kpi.good>.fin-amount{color:var(--ar-v700)}
+html.calma .cx .fin-kpi.bad>.fin-amount{color:var(--ar-peligro-tinta)}
+/* Ventas / ingresos es el héroe (la única pieza profunda) */
+html.calma .cx .fin-kpi.ing{order:-1;display:block;padding:22px;text-align:center;border-radius:var(--ca-r-heroe);background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:var(--ca-heroe-tinta)}
+html.calma .cx .fin-kpi.ing>span{display:block;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ca-heroe-tinta-2)}
+html.calma .cx .fin-kpi.ing>.fin-amount{display:block;margin:8px 0 0;font:700 clamp(34px,10.5vw,48px)/1 var(--ar-f-display);color:var(--ca-heroe-tinta);letter-spacing:-.015em}
+html.calma .cx .fin-kpi.ing small{display:block;margin-top:6px;color:var(--ca-heroe-tinta-2)}
+html.calma .cx .fin-panel{padding:18px;margin:0 0 12px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cx .fin-panel h2{margin:4px 0 4px;font:var(--ca-t-seccion);letter-spacing:-.01em;color:var(--ar-tinta)}
+html.calma .cx .fin-panel p{font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .cx .fin-panel-title{margin-bottom:14px}
+html.calma .cx .fin-grid-3{gap:10px}
+html.calma .cx .fin-grid-3>div,html.calma .cx .fin-grid-3>div:nth-child(n){padding:12px 14px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
+html.calma .cx .fin-grid-3 span{margin-bottom:4px;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .cx .fin-grid-3 small{font:var(--ca-t-apoyo);color:var(--ar-tinta-3)}
+html.calma .cx .fin-amount{color:var(--ar-tinta)}
+html.calma .cx .fin-grid-3 .fin-amount{font:800 18px/1.15 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .cx .fin-diff{color:var(--ar-peligro-tinta)}
+html.calma .cx .fin-negative{color:var(--ar-peligro-tinta)}
+html.calma .cx .fin-subpanel{padding:14px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
+html.calma .cx .fin-subpanel>b{font:var(--ca-t-fuerte)}
+html.calma .cx .fin-subpanel>small,html.calma .cx .fin-muted,html.calma .cx .fin-count{font:var(--ca-t-apoyo);color:var(--ar-tinta-3)}
+html.calma .cx .fin-price-row{padding:10px 0;border-top-color:var(--ca-linea)}
+html.calma .cx .fin-price-row span b{font:var(--ca-t-fuerte);white-space:normal}
+html.calma .cx .fin-price-row span small{font:var(--ca-t-apoyo)}
+html.calma .cx .fin-price-row span{overflow:visible;text-overflow:clip}
+html.calma .cx .fin-price-row strong{font:800 16px/1.2 var(--ar-f-ui)}
+html.calma .cx .fin-status{min-height:32px;padding:0 12px;font:800 14px/1 var(--ar-f-ui)}
+html.calma .cx .fin-status.pend,html.calma .cx .fin-status.ojo{background:var(--ar-ambar100);color:var(--ar-ambar700)}
+html.calma .cx .fin-status.mal{background:color-mix(in srgb,var(--ar-peligro) 10%,var(--ar-sup));color:var(--ar-peligro-tinta)}
+html.calma .cx .fin-alert{margin:12px 0;padding:12px 14px;border-radius:var(--ca-r-dentro);font:var(--ca-t-apoyo)}
+html.calma .cx .fin-alert-warn{border:0;background:var(--ar-ambar50);color:var(--ar-ambar700)}
+html.calma .cx .fin-alert-ok{border:0}
+html.calma .cx .fin-mov,html.calma .cx .fin-audit-row{padding:12px 2px;border-bottom-color:var(--ca-linea)}
+html.calma .cx .fin-mov-list,html.calma .cx .fin-audit{border-top-color:var(--ca-linea)}
+html.calma .cx .fin-mov b,html.calma .cx .fin-audit-row b{font:var(--ca-t-fuerte)}
+html.calma .cx .fin-mov small,html.calma .cx .fin-audit-row small,html.calma .cx .fin-audit-row>span{font:var(--ca-t-apoyo);color:var(--ar-tinta-3)}
+html.calma .cx .fin-mov strong{font:800 16px/1.2 var(--ar-f-ui)}
+html.calma .cx .fin-mov.salida strong{color:var(--ar-peligro-tinta)}
+html.calma .cx .fin-history{background:var(--ar-sup-2);box-shadow:none}
+html.calma .cx .fin-empty{font:var(--ca-t-cuerpo)}
+@media (min-width:1024px){
+  html.calma .cx[data-vista="finanzas"] .cx-pagina{max-width:1040px}
+  html.calma .cx .fin-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html.calma .cx .fin-kpi.ing{grid-column:1/-1}
+  html.calma .cx .fin-kpi:not(.ing){grid-template-columns:minmax(0,1fr);grid-template-areas:"et" "monto" "nota";gap:4px;padding:16px 18px}
+}
+
+/* ---------------------------------------------------------
+   11 · La hoja de siempre (Personal, Horarios, Hoja completa, Ajustes y respaldo)
+   --------------------------------------------------------- */
+html.calma:not(.cx-on) body{background:var(--ca-ambiente),var(--ar-fondo);background-repeat:no-repeat}
+html.calma:not(.cx-on) .app{max-width:var(--ca-ancho);margin:0 auto;display:block}
+html.calma:not(.cx-on) .app > aside{display:none}
+html.calma:not(.cx-on) main{padding:12px var(--ca-margen) 96px;background:transparent}
+html.calma:not(.cx-on) .ctl-barra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:56px;margin:0 0 14px}
+html.calma:not(.cx-on) .ctl-inicio{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px 0 12px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);
+  color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);text-decoration:none;white-space:nowrap;touch-action:manipulation}
+html.calma:not(.cx-on) a.ctl-inicio > span:last-child{font-size:0;line-height:0}
+html.calma:not(.cx-on) a.ctl-inicio > span:last-child::after{content:"Inicio";font:700 15px/1 var(--ar-f-ui)}
+html.calma:not(.cx-on) .ctl-mod{display:flex;align-items:center;gap:8px;margin:0 auto;font:var(--ca-t-tarjeta)}
+html.calma:not(.cx-on) .ctl-mod .ctl-cuadro{width:32px;height:32px;border-radius:10px}
+html.calma:not(.cx-on) .ctl-sencillo{margin-left:auto}
+html.calma:not(.cx-on) .top{margin:0 0 16px}
+html.calma:not(.cx-on) .top h1,html.calma:not(.cx-on) #pageTitle{font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta)}
+html.calma:not(.cx-on) .top p{font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma:not(.cx-on) .panel,html.calma:not(.cx-on) .card{border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma:not(.cx-on) .panel h2,html.calma:not(.cx-on) .panel h3{font:var(--ca-t-seccion);letter-spacing:-.01em;color:var(--ar-tinta)}
+html.calma:not(.cx-on) .panel p,html.calma:not(.cx-on) .panel small,html.calma:not(.cx-on) .field small{font-size:14px;line-height:1.45}
+html.calma:not(.cx-on) label{font:700 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma:not(.cx-on) input,html.calma:not(.cx-on) select,html.calma:not(.cx-on) textarea{min-height:48px;border:1px solid var(--ar-borde-campo);border-radius:var(--ca-r-dentro);background:var(--ar-sup);color:var(--ar-tinta);font:500 16px/1.3 var(--ar-f-ui)}
+html.calma:not(.cx-on) input:focus,html.calma:not(.cx-on) select:focus,html.calma:not(.cx-on) textarea:focus{border-color:var(--ar-v600);box-shadow:var(--ar-foco);outline:0}
+html.calma:not(.cx-on) .btn{min-height:48px;padding:0 18px;border:0;border-radius:var(--ca-r-boton);color:#fff;font:700 16px/1.2 var(--ar-f-ui);touch-action:manipulation;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);box-shadow:var(--ca-s-primario)}
+html.calma:not(.cx-on) .btn.secondary{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma:not(.cx-on) .btn.danger{min-width:48px;background:var(--ar-sup);color:var(--ar-peligro-tinta);box-shadow:var(--ca-s-1)}
+html.calma:not(.cx-on) .actions{gap:10px}
+html.calma:not(.cx-on) .table-wrap{border-radius:var(--ca-r-tarjeta);overflow-x:auto;-webkit-overflow-scrolling:touch}
+html.calma:not(.cx-on) table{font-size:15px}
+html.calma:not(.cx-on) th{padding:12px 10px;background:var(--ar-sup-2);font:800 13px/1.2 var(--ar-f-ui);letter-spacing:.04em;color:var(--ar-tinta-3)}
+html.calma:not(.cx-on) td{padding:12px 10px;border-color:var(--ca-linea)}
+html.calma:not(.cx-on) .save-state{font-size:14px}
+/* las semanas, los días y los botones de colores de la hoja completa: todos con un solo aspecto */
+html.calma:not(.cx-on) .cl-topbar{border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma:not(.cx-on) .sheet-week-chip{min-height:44px;border-radius:999px;background:var(--ar-tinta);color:var(--ar-fondo);font:800 15px/1 var(--ar-f-ui)}
+html.calma:not(.cx-on) .week-nav-btn{width:48px;height:48px;border:0;border-radius:50%;background:var(--ar-sup);box-shadow:var(--ca-s-1);font-size:20px}
+html.calma:not(.cx-on) .cl-topbar .hint{font-size:14px}
+html.calma:not(.cx-on) #clDayTabs button,html.calma:not(.cx-on) .cl-topbar button{min-height:44px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 14px/1 var(--ar-f-ui)}
+html.calma:not(.cx-on) #clDayTabs button.active,html.calma:not(.cx-on) #clDayTabs button.on{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
+html.calma:not(.cx-on) #clDayTabs small{font-size:13px}
+html.calma:not(.cx-on) .cl-card{border:0;border-radius:var(--ca-r-tarjeta);box-shadow:var(--ca-s-1);background:var(--ar-sup)}
+html.calma:not(.cx-on) .cl-card.income,html.calma:not(.cx-on) .cl-card.expense,html.calma:not(.cx-on) .cl-card.neutral,html.calma:not(.cx-on) .cl-card.result,html.calma:not(.cx-on) .cl-card.admin,html.calma:not(.cx-on) .cl-card.info{background:var(--ar-sup);border:0}
+html.calma:not(.cx-on) .cl-card-head h4{font:var(--ca-t-tarjeta)}
+html.calma:not(.cx-on) .cl-card-head small{font-size:14px}
+html.calma:not(.cx-on) .cl-footer{border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma:not(.cx-on) .ctl-puente{border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);font-size:15px;line-height:1.45}
+html.calma:not(.cx-on) .dock-toggle{width:48px;height:48px;border:0;background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:var(--ca-s-2)}
+@media (min-width:1024px){html.calma:not(.cx-on) .app{max-width:1040px}}
