@@ -656,6 +656,7 @@ html.calma .pm-op.on{background:color-mix(in srgb,var(--ar-primario) 8%,var(--ar
 html.calma .pm-op b{font:800 16px/1.25 var(--ar-f-ui)}
 html.calma .pm-op small{font:500 14px var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .pm-nota>span{font:700 14px var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .pm-nota>span small{font-size:13px}
 html.calma .pm-nota textarea{border:1px solid var(--ar-borde-campo);border-radius:var(--ca-r-dentro);background:var(--ar-sup);font:500 16px var(--ar-f-ui)}
 
 /* ───────────── 10 · perfil: la tarjeta de socio ───────────── */
