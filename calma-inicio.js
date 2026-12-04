@@ -58,7 +58,7 @@
 
   // Un cuadro (puerta) con su dato
   function puerta(o) {
-    return '<button type="button" class="po6-door cai-puerta ca-t-' + o.tono + (o.clase ? ' ' + o.clase : '') + '" data-pu="' + o.k + '" aria-label="' + esc(o.aria) + '"' + (o.oculta ? ' hidden' : '') + '>' +
+    return '<button type="button" class="po6-door cai-puerta ca-t-' + o.tono + (o.fotos ? '' : ' cai-puerta--deco') + (o.clase ? ' ' + o.clase : '') + '" data-pu="' + o.k + '" aria-label="' + esc(o.aria) + '" style="--cai-i:var(--ca-i-' + o.i + ')"' + (o.oculta ? ' hidden' : '') + '>' +
       '<span class="cai-puerta-ico ca-ico">' + ic(o.i, 24) + '</span>' +
       (o.tecla ? '<kbd aria-hidden="true">' + o.tecla + '</kbd>' : '') +
       '<span class="cai-puerta-tx">' + (o.kicker ? '<small class="cai-kicker">' + o.kicker + '</small>' : '') + '<b class="cai-nom">' + esc(o.n) + '</b>' + o.dato + '</span>' +
@@ -244,7 +244,21 @@
   d.addEventListener('keydown', function (e) { if (e.key === 'Tab') d.documentElement.classList.add('cai-teclado'); }, true);
   d.addEventListener('pointerdown', function () { d.documentElement.classList.remove('cai-teclado'); }, true);
 
+  // Los avisos que salen arriba (toast de puerta.js) llevaban un emoji de prefijo: con Calma van sin él
+  var EMOJI_INICIO = /^(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{21BB}]\uFE0F?\s*)+/u;
   C.listo(function () {
+    try {
+      var UI = window.AramoUI;
+      if (UI && typeof UI.aviso === 'function' && !UI.aviso.__cai) {
+        var avisoOriginal = UI.aviso;
+        UI.aviso = function (m, opt) {
+          var a = [].slice.call(arguments);
+          if (opt && opt.id === 'moToast' && typeof m === 'string') a[0] = m.replace(EMOJI_INICIO, '');
+          return avisoOriginal.apply(this, a);
+        };
+        UI.aviso.__cai = true;
+      }
+    } catch (e) {}
     var sh = d.getElementById('moSheet');
     if (!sh) return;
     var arreglar = function () {
