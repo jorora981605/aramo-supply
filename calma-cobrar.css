@@ -119,7 +119,7 @@ html.calma .cb-cuentas{margin:6px calc(var(--ca-margen)*-1) 0;padding:4px var(--
 html.calma .cb-cta{min-height:48px;padding:0 16px;border-radius:999px;font:700 15px/1 var(--ar-f-ui);box-shadow:var(--ca-s-1)}
 html.calma .cb-cta.on{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
 html.calma .cb-cta.on span{color:color-mix(in srgb,var(--ar-fondo) 78%,transparent)}
-html.calma .cb-cta.mas{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ca-linea-2);color:var(--ar-tinta-2)}
+html.calma .cb-cta.mas{border:0;background:transparent;box-shadow:inset 0 0 0 1.5px var(--ca-linea-2);color:var(--ar-tinta-2)}
 html.calma .cb-cta.cb-anadir{width:auto;justify-content:flex-start;padding:0 16px 0 12px}
 html.calma .cb-cuentas--dias .cb-cta{min-height:48px}
 
@@ -155,7 +155,7 @@ html.calma .cb-cab{gap:8px;margin:14px 0 8px}
 html.calma .cb-cab-n{min-height:48px;padding:0 16px;border-radius:999px}
 html.calma .cb-cab-n b{overflow:visible;text-overflow:clip;white-space:normal;font:800 16px/1.15 var(--ar-f-ui)}
 html.calma .cb-cab-n small{font:600 14px/1 var(--ar-f-ui)}
-html.calma .cb-cab-c{font:600 15px/1.2 var(--ar-f-ui);white-space:normal}
+html.calma .cb-cab-c{flex:none;font:600 15px/1.2 var(--ar-f-ui);white-space:nowrap}
 html.calma .cb-cab-v{width:48px;height:48px;background:var(--ar-sup);box-shadow:var(--ca-s-1)}
 html.calma .cb-desc-linea{min-height:52px;border:0;border-radius:var(--ca-r-dentro);box-shadow:var(--ca-s-1);background:color-mix(in srgb,var(--cb-am) 10%,var(--ar-sup))}
 html.calma .cb-ped-alerta{border:0;border-radius:var(--ca-r-dentro);box-shadow:inset 0 0 0 1.5px var(--cb-o-b)}
@@ -218,6 +218,7 @@ html.calma .cb-cant-field.cb-precio>b{font:800 21px/1.15 var(--ar-f-ui)}
 html.calma .cb-precio{min-height:48px;font:700 15px/1 var(--ar-f-ui)}
 html.calma .cb-precio.falta{background:var(--cb-o-s);color:var(--ar-peligro-tinta);box-shadow:0 0 0 2px var(--cb-o-b)}
 html.calma .cb-visor{border-radius:var(--ca-r-tarjeta);box-shadow:var(--ca-s-2)}
+html.calma .cb-cant-field .cb-visor,html.calma .cb-vista[data-v="cantidad"] .cb-cant-field .cb-visor{background:transparent;box-shadow:none}
 html.calma .cb-visor-s b{color:var(--ar-v700)}
 html.calma[data-theme="dark"] .cb-visor-s b{color:var(--ar-v300)}
 html.calma .cb-visor.fresco .cb-visor-n span{background:var(--cb-pulsa)}
@@ -257,12 +258,11 @@ html.calma .cb-hero-3{border-top-color:var(--ca-heroe-linea)}
 html.calma .cb-hero-3 small{font:600 13px/1.2 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
 html.calma .cb-hero-3 b{font:800 17px/1.3 var(--ar-f-ui)}
 
-/* cliente y descuento: dos botones lado a lado, el texto baja de renglón si hace falta */
-html.calma .cb-ops{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-html.calma .cb-op{min-height:68px;padding:10px 12px;border:0;border-radius:var(--ca-r-fila);gap:10px;box-shadow:var(--ca-s-1);align-items:center}
+/* cliente y descuento: dos renglones bajitos; el texto baja de renglón si hace falta (nada cortado) */
+html.calma .cb-ops{gap:10px}
+html.calma .cb-op{min-height:60px;padding:10px 12px;border:0;border-radius:var(--ca-r-fila);gap:10px;box-shadow:var(--ca-s-1);align-items:center}
 html.calma .cb-op>.ic:first-child{color:var(--ar-v700)}
 html.calma[data-theme="dark"] .cb-op>.ic:first-child{color:var(--ar-v300)}
-html.calma .cb-op>.ic:last-child{display:none}
 html.calma .cb-op small{font:var(--ca-t-sobre);font-size:13px;letter-spacing:.06em}
 html.calma .cb-op b{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;font:700 16px/1.2 var(--ar-f-ui)}
 html.calma .cb-op.on{background:color-mix(in srgb,var(--cb-am) 10%,var(--ar-sup));box-shadow:var(--ca-s-1),inset 0 0 0 1.5px var(--cb-am-b)}
@@ -444,8 +444,8 @@ html.calma .cb-body .pw-sucs .pw-btn{min-height:84px;gap:4px}
 html.calma .cb-body .pw-link{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:10px;padding:0 12px;font:700 16px/1.2 var(--ar-f-ui);color:var(--ar-v700);line-height:1.2}
 html.calma[data-theme="dark"] .cb-body .pw-link{color:var(--ar-v300)}
 /* el error de la clave: bien visible, en rojo, en una pastilla */
-html.calma .cb-body .pw-err{min-height:0;margin:0;font:700 16px/1.3 var(--ar-f-ui);color:var(--ar-peligro-tinta);text-align:center}
-html.calma .cb-body .pw-err:not(:empty){padding:10px 14px;border-radius:12px;background:var(--ar-peligro-suave)}
+html.calma .cb-body .pw-caja .pw-err,html.calma .cb-body .pw-err{min-height:0;margin:0;font:700 16px/1.3 var(--ar-f-ui);color:var(--ar-peligro-tinta);text-align:center}
+html.calma .cb-body .pw-caja .pw-err:not(:empty){padding:10px 14px;border-radius:12px;background:var(--ar-peligro-suave)}
 
 /* el menú de la nube (Más → Nube y este teléfono) */
 html.calma .cb-body .pw-menu{padding:16px 14px;border-radius:var(--ca-r-heroe);background:var(--ar-sup);box-shadow:var(--ca-s-3);font-family:var(--ar-f-ui)}
