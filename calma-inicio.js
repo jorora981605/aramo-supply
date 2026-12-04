@@ -198,6 +198,7 @@
   var PRIMERA = { ajAbre: 'Horario', ajSinpe: 'SINPE Móvil', ajEnvio: 'Cobro y zona', ajAct: 'Esta tienda', ajPriv: 'Textos para el cliente', ajNombre: 'Nombre y compartir', acSw: 'Entrada a la app' };
   function ajForm(a) {
     var c = a.querySelector('.aj6-campos'); a.setAttribute('data-cai', 'form');
+    sinEmoji(a);
     if (!c || c.querySelector('.ui-opciones')) return;
     var hijos = [].slice.call(c.children), cards = [], cur = null, guardar = null;
     function nueva(titulo) {
