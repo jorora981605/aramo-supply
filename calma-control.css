@@ -1,3 +1,160 @@
 /* calma-control.css — «Calma» · Control (control.html).
    Solo se carga con el interruptor prendido, en: control.html.
-   TODA regla empieza por  html.calma …  · Fichas y piezas comunes: calma.css · Guía: GUIA-CALMA.md */
+   TODA regla empieza por  html.calma …  · Fichas y piezas comunes: calma.css · Guía: GUIA-CALMA.md
+   El Control es siempre claro (control.html fuerza data-theme="light") y es solo de Los Ángeles. */
+
+/* ---------------------------------------------------------
+   0 · Página y luz
+   --------------------------------------------------------- */
+html.calma{--ca-luz-b:rgba(29,85,163,.08)}
+html.calma body{background:var(--ca-ambiente),var(--ar-fondo)}
+html.calma .cx{background:var(--ca-ambiente),var(--ar-fondo);background-repeat:no-repeat}
+html.calma .cx .cx-pagina{max-width:var(--ca-ancho);padding:12px var(--ca-margen) 132px}
+
+/* ---------------------------------------------------------
+   1 · Barra de arriba: Inicio · Control · persona
+   --------------------------------------------------------- */
+html.calma .cx .cx-barra{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;min-height:56px;margin-bottom:10px}
+html.calma .cx .cx-pastilla{min-height:48px;padding:0 16px 0 12px;gap:8px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);
+  color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);white-space:nowrap;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease),box-shadow var(--ar-m2) var(--ca-ease)}
+html.calma .cx .cx-pastilla:active{transform:scale(.96)}
+html.calma .cx .cx-volver-control span,html.calma .cx .cx-volver-menu span{white-space:nowrap;line-height:1}
+html.calma .cx .cx-quien b{font:800 17px/1.2 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .cx .cx-quien small{font:600 13px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
+/* quien usa el Control: un redondo con su inicial (en compu, con el nombre al lado) */
+html.calma .cx .cx-quien-b{justify-self:end;width:48px;height:48px;padding:0;justify-content:center;background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma .cx .cx-quien-b span{display:none}
+html.calma .cx .ca-cx-ini{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--ar-v700);color:#fff;font:800 17px/1 var(--ar-f-ui);font-style:normal}
+@media (min-width:760px){
+  html.calma .cx .cx-quien-b{width:auto;padding:0 16px 0 8px}
+  html.calma .cx .cx-quien-b:not(.ca-cx-con-nombre){padding:0 16px 0 12px}
+  html.calma .cx .cx-quien-b span{display:inline;overflow:visible;text-overflow:clip;font:700 15px/1 var(--ar-f-ui)}
+}
+
+/* ---------------------------------------------------------
+   2 · Semana y días
+   --------------------------------------------------------- */
+html.calma .cx .cx-semana{margin:4px 0 20px}
+html.calma .cx .cx-sem{grid-template-columns:48px max-content 48px;gap:8px;margin-bottom:12px}
+html.calma .cx .cx-sem-t b{font:var(--ca-t-tarjeta)}
+html.calma .cx .cx-sem-t .cx-fecha{font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .cx .cx-flecha{width:48px;height:48px;border-radius:50%;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);touch-action:manipulation}
+html.calma .cx .cx-flecha:active{transform:scale(.94)}
+html.calma .cx .cx-sem-b{gap:10px;margin-bottom:12px}
+html.calma .cx .cx-hoy{min-height:44px;padding:0 16px;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-v700);font:700 14px/1 var(--ar-f-ui)}
+html.calma .cx .cx-sem-gan{min-height:44px;padding:0 12px 0 16px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta-2);font:600 14px/1 var(--ar-f-ui)}
+html.calma .cx .cx-sem-gan b{font:800 15px/1 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .cx .cx-sem-gan.neg b{color:var(--ar-peligro-tinta)}
+html.calma .cx .cx-sem-gan.neg.ca-parcial b{color:var(--ar-tinta)}   /* a media semana no se pinta de rojo: todavía no se cierra */
+html.calma .cx .cx-dias{gap:6px}
+html.calma .cx .cx-dia{min-height:64px;padding:8px 0 6px;border:0;border-radius:16px;background:var(--ar-sup);box-shadow:var(--ca-s-1);touch-action:manipulation}
+html.calma .cx .cx-dia small{font:700 13px/1 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .cx .cx-dia b{font:800 18px/1.1 var(--ar-f-ui)}
+html.calma .cx .cx-dia i{width:8px;height:8px}
+html.calma .cx .cx-dia i.con{background:var(--ar-v500)}
+html.calma .cx .cx-dia i.falta{background:#1d55a3}   /* azul = por hacer; el naranja de Los Ángeles no es una alarma */
+html.calma .cx .cx-dia.hoy{box-shadow:0 0 0 1.5px var(--ar-v500),var(--ca-s-1)}
+html.calma .cx .cx-dia.hoy small{color:var(--ar-v700)}
+html.calma .cx .cx-dia.on{background:var(--ar-sup);box-shadow:0 0 0 2px var(--ar-tinta),var(--ca-s-2)}
+html.calma .cx .cx-dia.on small,html.calma .cx .cx-dia.on b{color:var(--ar-tinta)}
+html.calma .cx .cx-dia.on i.con{background:var(--ar-v500)}
+html.calma .cx .cx-dia.on i.falta{background:#1d55a3}
+
+/* ---------------------------------------------------------
+   3 · El héroe del Inicio (la pieza profunda)
+   --------------------------------------------------------- */
+html.calma .cx .cx-heroe{padding:22px 22px 20px;margin-bottom:12px;border-radius:var(--ca-r-heroe);background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:var(--ca-heroe-tinta);text-align:center}
+html.calma .cx .cx-heroe:hover{box-shadow:var(--ca-s-heroe)}
+html.calma .cx .cx-heroe .cx-sobre{display:flex;justify-content:center;font:var(--ca-t-sobre);letter-spacing:.08em;color:var(--ca-heroe-tinta-2)}
+html.calma .cx .cx-heroe-cifra{margin:8px 0 14px;font:var(--ca-t-cifra);letter-spacing:-.015em}
+html.calma .cx .cx-heroe-cifra.neg{color:#ffd9d2}   /* solo con el día cerrado */
+html.calma .cx .ca-cx-grande{display:block;margin:8px 0 14px;font:var(--ca-t-cifra);font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+html.calma .cx .ca-cx-linea{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 10px;padding-top:14px;border-top:1px solid var(--ca-heroe-linea)}
+html.calma .cx .ca-cx-linea small{font:600 15px/1.3 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
+html.calma .cx .ca-cx-parcial .cx-heroe-cifra.ca-cx-gan{display:inline;margin:0;font:800 20px/1.2 var(--ar-f-ui);color:#fff;letter-spacing:0}
+html.calma .cx .ca-cx-nota{display:block;margin-top:6px;font:500 14px/1.4 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
+html.calma .cx .ca-cx-parcial .cx-heroe-2{display:none}
+html.calma .cx .cx-heroe-2{max-width:360px;gap:8px;border-top-color:var(--ca-heroe-linea)}
+html.calma .cx .cx-heroe-2>span+span{border-left-color:var(--ca-heroe-linea)}
+html.calma .cx .cx-heroe-2 small{font:600 14px/1.3 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
+html.calma .cx .cx-heroe-2 b{font:800 19px/1.2 var(--ar-f-ui)}
+html.calma .cx .cx-heroe-ver{min-height:48px;margin-top:14px;padding:0 14px 0 18px;border-radius:999px;background:var(--ca-heroe-vidrio);font:700 15px/1 var(--ar-f-ui)}
+
+/* ---------------------------------------------------------
+   4 · Lo que falta (rojo, y solo eso) y la acción principal
+   --------------------------------------------------------- */
+html.calma .cx .cx-urgente{margin-bottom:12px;padding:20px;border:0;border-radius:var(--ca-r-tarjeta);box-shadow:var(--ca-s-1);
+  background:radial-gradient(260px 170px at 100% 0%,color-mix(in srgb,var(--ar-peligro) 7%,var(--ar-sup)),transparent 72%),var(--ar-sup)}
+html.calma .cx .cx-urgente .cx-sobre{font:var(--ca-t-sobre);letter-spacing:.08em;color:var(--ar-peligro-tinta)}
+html.calma .cx .cx-urgente .cx-sobre i{background:var(--ar-peligro)}
+html.calma .cx .cx-urgente h2{margin:10px 0 6px;font:800 21px/1.25 var(--ar-f-ui);letter-spacing:-.01em}
+html.calma .cx .cx-urgente p{margin:0 0 16px;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2)}
+html.calma .cx .cx-urgente .cx-urgente-mas{margin:12px 0 0;font:var(--ca-t-apoyo);color:var(--ar-tinta-3)}
+html.calma .cx .cx-calma{margin-bottom:12px;padding:14px 18px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-v50);box-shadow:none}
+html.calma .cx .cx-calma b{font:var(--ca-t-fuerte);color:var(--ar-v800)}
+html.calma .cx .cx-calma small{font:var(--ca-t-apoyo);color:var(--ar-v800)}
+/* el botón principal: un solo estilo en todo el Control */
+html.calma .cx .cx-accion{min-height:56px;padding:6px 6px 6px 22px;border-radius:20px;color:#fff;font:800 17px/1.2 var(--ar-f-ui);touch-action:manipulation;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);box-shadow:var(--ca-s-primario);
+  transition:transform var(--ar-m1) var(--ca-ease),filter var(--ar-m1)}
+html.calma .cx .cx-accion:hover{background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);filter:brightness(1.07)}
+html.calma .cx .cx-accion:active{transform:scale(.985)}
+html.calma .cx .cx-accion i{width:44px;height:44px;border-radius:14px}
+html.calma .cx .cx-segundo{min-height:52px;padding:0 18px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 16px/1.2 var(--ar-f-ui);touch-action:manipulation}
+html.calma .cx .cx-enlace{min-height:44px;font:700 15px/1.2 var(--ar-f-ui)}
+html.calma .cx-pie{padding:18px var(--ca-margen) calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,var(--ar-fondo) 42%)}
+html.calma .cx-pie .cx-accion{min-height:60px;max-width:calc(var(--ca-ancho) - var(--ca-margen)*2)}
+html.calma .cx-pie-2{max-width:calc(var(--ca-ancho) - var(--ca-margen)*2)}
+html.calma .cx-pie-2 .cx-segundo{min-height:60px;border-radius:20px}
+
+/* ---------------------------------------------------------
+   5 · Cuadros del Inicio: 4 grandes y «Más del Control»
+   --------------------------------------------------------- */
+html.calma .cx .cx-cuadros{gap:var(--ca-hueco);margin-bottom:12px}
+html.calma .cx .cx-cuadro{--ts:color-mix(in srgb,var(--t) 9%,var(--ar-sup));min-height:136px;padding:16px;gap:4px 8px;border:0;border-radius:var(--ca-r-tarjeta);
+  background:radial-gradient(220px 150px at 100% 0%,var(--ts),transparent 72%),var(--ar-sup);box-shadow:var(--ca-s-1);touch-action:manipulation;
+  transition:transform var(--ar-m1) var(--ca-ease),box-shadow var(--ar-m2) var(--ca-ease)}
+html.calma .cx .cx-cuadro:hover{box-shadow:var(--ca-s-2)}
+html.calma .cx .cx-cuadro .cx-ico{width:44px;height:44px;margin-bottom:6px;border-radius:var(--ca-r-ico);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--t) 78%,#fff),var(--t));box-shadow:0 8px 16px -8px color-mix(in srgb,var(--t) 80%,transparent)}
+html.calma .cx .cx-nom{font:var(--ca-t-tarjeta)}
+html.calma .cx .cx-flechita{width:32px;height:32px;background:color-mix(in srgb,var(--ar-tinta) 5%,transparent);color:var(--ar-tinta-2)}
+html.calma .cx .cx-num b{font:var(--ca-t-numero);letter-spacing:-.01em;color:var(--t)}
+html.calma .cx .cx-num small{font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .cx .cx-cuadro.alerta{border:0;background:radial-gradient(220px 150px at 100% 0%,var(--ts),transparent 72%),var(--ar-sup);
+  box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ar-peligro) 34%,transparent),0 6px 16px -6px rgba(20,26,22,.08)}
+html.calma .cx .cx-cuadro.alerta .cx-num small{color:var(--ar-peligro-tinta);font-weight:700}
+html.calma .cx .cx-cuadro.ojo{border:0;background:radial-gradient(220px 150px at 100% 0%,var(--ts),transparent 72%),var(--ar-sup)}
+html.calma .cx .cx-cuadro.ojo .cx-num small{color:var(--ar-ambar700);font-weight:700}
+html.calma .cx .cx-cuadro.nuevo{border:0;background:radial-gradient(220px 150px at 100% 0%,var(--ts),transparent 72%),var(--ar-sup)}
+html.calma .cx .cx-nuevo{font-size:13px}
+/* orden de los 4 grandes: Caja, Ventas, Compras, Gastos */
+html.calma .cx .cx-cuadros .cx-cuadro[data-v="caja"]{order:1}
+html.calma .cx .cx-cuadros .cx-cuadro[data-v="ingresos"]{order:2}
+html.calma .cx .cx-cuadros .cx-cuadro[data-v="compras"]{order:3}
+html.calma .cx .cx-cuadros .cx-cuadro[data-v="fijos"]{order:4}
+@media (min-width:760px){html.calma .cx .cx-cuadros{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+html.calma .cx .ca-cx-mas{margin:26px 0 12px}
+html.calma .cx .ca-cx-mas-t{margin:0 2px 10px;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma .cx .ca-cx-mas-l{display:grid;overflow:hidden;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cx .ca-cx-mas-l .cx-cuadro{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ico nom flecha" "ico num flecha";align-items:center;gap:0 14px;
+  min-height:68px;padding:12px 16px;border-radius:0;background:transparent;box-shadow:none}
+html.calma .cx .ca-cx-mas-l > * + *,html.calma .cx .ca-cx-mas-l > .cx-cuadro + .cx-cuadro,html.calma .cx .ca-cx-mas-l .cx-cuadro:hover{box-shadow:0 -1px 0 var(--ca-linea)}
+html.calma .cx .ca-cx-mas-l > :first-child,html.calma .cx .ca-cx-mas-l > :first-child:hover{box-shadow:none}
+html.calma .cx .ca-cx-mas-l .cx-cuadro .cx-ico{grid-area:ico;width:40px;height:40px;margin:0;box-shadow:none}
+html.calma .cx .ca-cx-mas-l .cx-nom{font:var(--ca-t-tarjeta)}
+html.calma .cx .ca-cx-mas-l .cx-num{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+html.calma .cx .ca-cx-mas-l .cx-num b{font:800 16px/1.3 var(--ar-f-ui)}
+html.calma .cx .ca-cx-mas-l .cx-cuadro.alerta{background:transparent}
+html.calma .cx .ca-cx-mas-l .cx-fila{min-height:68px;border-radius:0;background:transparent;box-shadow:none}
+html.calma .cx .ca-cx-mas-l .cx-mas{margin:0}
+
+/* compu: el héroe y lo que falta a la izquierda, los cuadros a la derecha */
+html.calma .cx .ca-cx-izq,html.calma .cx .ca-cx-der{display:contents}
+@media (min-width:1024px){
+  html.calma .cx[data-vista="inicio"] .cx-pagina{max-width:1040px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:28px;align-items:start}
+  html.calma .cx[data-vista="inicio"] .cx-pagina > *{grid-column:1/-1}
+  html.calma .cx[data-vista="inicio"] .cx-pagina > .ca-cx-izq{display:block;grid-column:1}
+  html.calma .cx[data-vista="inicio"] .cx-pagina > .ca-cx-der{display:block;grid-column:2}
+}
