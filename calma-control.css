@@ -545,7 +545,7 @@ html.calma:not(.cx-on) .insight-detail{border-radius:var(--ca-r-tarjeta)}
   html.calma .cx .cx-pagina:has(> .cx-cab .cx-cifra) > .cx-barra,html.calma .cx .cx-pagina:has(> .cx-cab .cx-cifra) > .cx-semana{grid-column:1/-1}
   html.calma .cx .cx-pagina:has(> .cx-cab .cx-cifra) > .cx-cab{grid-column:1;grid-row:3/span 120;position:sticky;top:16px;margin-top:0}
   html.calma .cx .cx-cab:has(.cx-cifra) .cx-cifra{font-size:clamp(40px,4vw,52px)}
-  html.calma .cx .cx-h2:first-of-type{margin-top:0}
+
   html.calma .cx .cx-lista{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   html.calma .cx .cx-lista > .cx-renglon.abierto,html.calma .cx .cx-lista > .cx-vacio{grid-column:1/-1}
   html.calma .cx .cx-semana{max-width:640px;margin-inline:auto}
@@ -558,3 +558,27 @@ html.calma:not(.cx-on) .insight-detail{border-radius:var(--ca-r-tarjeta)}
   html.calma .cx .cb-socios .cx-socio2{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
   html.calma .cx .cb-socios .cx-socio2-cab{justify-content:center;flex-wrap:wrap}
 }
+
+/* ---------------------------------------------------------
+   15 · Ventanitas y hoja de siempre: letra mínima y toques de 44
+   --------------------------------------------------------- */
+html.calma .cx-hoja .cx-enlace,html.calma .cx-hoja .cm-p-x,html.calma .cx-hoja .cx-segundo{min-height:48px;touch-action:manipulation}
+html.calma .cx-hoja #cmAdd,html.calma .cx-hoja .cm-otro{min-height:48px;width:100%}
+html.calma .cx-hoja .cx-foto-x{width:44px;height:44px;top:-6px;right:-6px;background:transparent;border-radius:50%}
+html.calma .cx-hoja .cx-foto-x::before{content:"";position:absolute;inset:8px;border-radius:50%;background:rgba(20,26,22,.72)}
+html.calma .cx-hoja .cx-foto-x svg{position:relative}
+html.calma .cx-hoja .cp2-kpi small,html.calma .cx-hoja .cp2-kpi span,html.calma .cx-hoja .cp2-hoja-gan small,html.calma .cx-hoja .cx-renglon-m small{font-size:13px}
+html.calma .cx-hoja .cp2-chico,html.calma .cx-hoja .cp2-con-t small,html.calma .cx-hoja .cp2-dia small{font-size:14px}
+/* Horarios y Personal (la hoja de siempre) */
+html.calma:not(.cx-on) .debt-hours,html.calma:not(.cx-on) .day-tab,html.calma:not(.cx-on) .day-tab span,html.calma:not(.cx-on) .acc-breakdown-label,
+html.calma:not(.cx-on) .acc-breakdown small,html.calma:not(.cx-on) .insight-detail small,html.calma:not(.cx-on) .calendar-toolbar small{font-size:13px}
+html.calma:not(.cx-on) section h4,html.calma:not(.cx-on) section h5{font-size:14px;letter-spacing:.02em}
+html.calma:not(.cx-on) section small,html.calma:not(.cx-on) .hint{font-size:max(13px,1em)}
+html.calma:not(.cx-on) .view-switch-btn{min-height:44px;padding:0 14px;font-size:14px}
+html.calma:not(.cx-on) .day-tab{min-height:44px;min-width:44px;font-size:13px}
+html.calma:not(.cx-on) .icon-btn{width:44px;height:44px}
+html.calma:not(.cx-on) .week-picker,html.calma:not(.cx-on) label.week-picker{font-size:13px}
+html.calma:not(.cx-on) .payables-launcher{font-size:14px}
+html.calma:not(.cx-on) .ctl-live{font-size:13px !important}   /* el viejo la pone dentro de style="" */
+html.calma:not(.cx-on) input[type="color"]{min-width:44px;width:44px;padding:2px}
+html.calma:not(.cx-on) #closure b{font-size:max(13px,1em)}
