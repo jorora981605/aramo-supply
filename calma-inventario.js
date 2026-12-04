@@ -22,7 +22,7 @@
   var RE_HAY = new RegExp('(?:' + JUNTAS + ')');
   var RE_LIMPIO = new RegExp('(?:' + JUNTAS + ')\\uFE0F?\\s*', 'g');
   // lo que NO se toca: dibujos de productos, mensajes que se mandan, campos y avisos que ya se resuelven con CSS
-  var SALTAR = '.sx-chip,.sx-e,.prod-tile-emoji,.xs-emoji,.ci-e,.pv-prod-e,.xc-msg,.preview-box,#prevTxt,.status-badge,.prod-tile-check,.prod-tile-note,.xc-big,' +
+  var SALTAR = '.sx-chip,.sx-e,.prod-tile-emoji,.xs-emoji,.ci-e,.pv-prod-e,.xc-msg,#prevTxt,.status-badge,.prod-tile-check,.prod-tile-note,.xc-big,' +
     'pre,textarea,input,select,script,style,svg,.ca-in-ic,.price-result > span[style],#pmEmoji,.pd-hist-row';
 
   function saltar(n) {
