@@ -830,8 +830,8 @@ html.calma .pd-contactos .cfg-acc-body{padding:10px 16px 16px}
 /* Reiniciar: la confirmación es lo único rojo */
 html.calma .ui-hoja--dialogo .ui-btn--peligro{background:var(--ar-peligro);color:var(--ar-sobre-peligro)}
 /* íconos que reemplazan a los emojis de control (los pone calma-inventario.js) */
-html.calma .ca-in-ic{display:inline-flex;vertical-align:-4px;margin:0 6px 0 0;line-height:0}
-html.calma .ca-in-ic .ic{width:1.15em;height:1.15em}
+html.calma .ca-in-ic{display:inline}
+html.calma .ca-in-ic .ic{display:inline-block;width:1.15em;height:1.15em;vertical-align:-4px;margin-right:2px}
 /* Editar proveedor */
 html.calma .prov-cfg-item{margin-bottom:12px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
 html.calma .prov-cfg-hdr{gap:10px;min-height:64px;padding:8px 14px}
