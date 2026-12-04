@@ -1,2 +1,254 @@
 // calma-inicio.js — «Calma» · Inicio, selector de tienda y Ajustes (APP.html).
 // Solo se carga con el interruptor prendido, en: APP.html. Lo común (Calma.icono, Calma.hoja, Calma.listo…) está en calma.js.
+//
+// Qué hace (todo desde aquí: no se toca ningún archivo que ya existía):
+//   1 · El Inicio: reemplaza el dibujo de la portada (AramoPortadas.pintar) por el de Calma: saludo, la pieza «Hoy»
+//       (pedidos nuevos → «Atender»; si no → «Todo al día» con 3 datos) y las puertas como cuadros con su dato.
+//       Los datos salen de lo que puerta.js ya calcula (datosPuerta): aquí no se calcula nada nuevo.
+//   2 · La foto de arranque (#puFoto): con Calma se guarda como portada «7» (la 6 es la de siempre) para que
+//       nunca aparezca una portada con el otro estilo; este archivo la pinta apenas carga.
+//   3 · Ajustes: lista corta (Este equipo · La tienda · Más ajustes), el renglón «Pantalla», cada formulario en tarjetas.
+(function () {
+  'use strict';
+  var d = document, C = window.Calma;
+  if (!C) return;
+  var VERSION = 7;                      // la portada de Calma (la 6 es la de siempre; con Calma apagado no existe)
+  var esc = C.esc;
+  function lee(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function ic(n, t) { return C.icono(n, { t: t || 20 }); }
+
+  /* ─────────────────────────────────────────────────────────────────────────────
+     2 · FOTO DE ARRANQUE. Corre en cuanto carga este archivo (antes que puerta.js).
+     El script de APP.html solo pinta fotos con v:6. Con Calma:
+       · una foto vieja (v:6) se quita: tiene el otro estilo;
+       · una foto de Calma (v:7: puerta.js guarda el número que devuelve pintar) se pinta aquí.
+     ───────────────────────────────────────────────────────────────────────────── */
+  (function foto() {
+    try {
+      var pf = d.getElementById('puFoto'), f = null;
+      try { f = JSON.parse(lee('aramo_portada_foto') || 'null'); } catch (e) {}
+      var entra = !location.hash && !/[?&](pos|portada)=/.test(location.search) && sessionStorage.getItem('aramo_local_sesion');
+      if (pf) {
+        pf.remove();
+        addEventListener('load', function () { if (!d.querySelector('.pu.open,.mo.open')) d.body.classList.remove('pu-lock'); });
+        if (!(f && f.v === VERSION)) return;
+      }
+      if (!entra || !f || f.v !== VERSION || !f.html) return;
+      var t = lee('aramo_theme') || 'light';
+      if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      d.documentElement.dataset.theme = t;
+      d.body.insertAdjacentHTML('afterbegin', '<div class="pu open" id="puFoto" data-portada="' + VERSION + '" aria-hidden="true"><div class="' + f.cls + '">' + f.html + '</div></div>');
+      d.body.classList.add('pu-lock');
+      d.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('#puFoto [data-pu]');
+        if (b) { window.__puPend = b.getAttribute('data-pu'); b.classList.add('po-esperando'); }
+      }, true);
+      addEventListener('load', function () {
+        var e = d.getElementById('puFoto');
+        if (e) { e.remove(); if (!d.querySelector('.pu.open,.mo.open')) d.body.classList.remove('pu-lock'); }
+      });
+    } catch (e) {}
+  })();
+
+  /* ─────────────────────────────────────────────────────────────────────────────
+     1 · EL INICIO
+     ───────────────────────────────────────────────────────────────────────────── */
+  var plural = function (n, a, b) { return n + ' ' + (n === 1 ? a : b); };
+  function num(s) { var m = String(s == null ? '' : s).match(/\d+/); return m ? +m[0] : 0; }
+
+  // Un cuadro (puerta) con su dato
+  function puerta(o) {
+    return '<button type="button" class="po6-door ci-puerta ca-t-' + o.tono + (o.clase ? ' ' + o.clase : '') + '" data-pu="' + o.k + '" aria-label="' + esc(o.aria) + '"' + (o.oculta ? ' hidden' : '') + '>' +
+      '<span class="ci-puerta-ico ca-ico">' + ic(o.i, 24) + '</span>' +
+      (o.tecla ? '<kbd aria-hidden="true">' + o.tecla + '</kbd>' : '') +
+      '<span class="ci-puerta-tx">' + (o.kicker ? '<small class="ci-kicker">' + o.kicker + '</small>' : '') + '<b class="ci-nom">' + esc(o.n) + '</b>' + o.dato + '</span>' +
+      (o.fotos ? '<span class="ci-fotos" aria-hidden="true">' + o.fotos.map(function (f) { return '<img src="fotos/' + f + '.webp" alt="" width="64" height="64" decoding="async">'; }).join('') + '</span>' : '') +
+      (o.flecha ? '<span class="ci-ir" aria-hidden="true">' + ic('siguiente', 18) + '</span>' : '') +
+      '</button>';
+  }
+  var pastilla = function (tono, icono, txt) { return '<span class="ci-pastilla ci-pastilla--' + tono + '">' + (icono ? ic(icono, 16) : '') + esc(txt) + '</span>'; };
+
+  function armar(D) {
+    var t = D.t || {}, s = D.s || {}, caja = D.caja || {};
+    var zona = String((D.p6 && D.p6.sub) || '').replace(/^Caja de /, '') || 'tu tienda';
+    var nuevos = +t.nuevos || 0, activos = +t.activos || 0;
+    var porEnviar = num(s.alerta), prods = +s.prods || 0;
+    var cajaTxt = caja.total || '₡0';
+
+    /* La pieza «Hoy» */
+    var hoy;
+    if (nuevos > 0) {
+      var resto = activos - nuevos;
+      hoy = '<section class="ci-heroe ca-heroe ci-heroe--nuevo" aria-label="Hoy">' +
+        '<p class="ca-sobre"><i class="ci-pulso"></i>Hoy · ' + esc(zona) + '</p>' +
+        '<p class="ci-cifra"><b>' + nuevos + '</b><span>' + (nuevos === 1 ? 'pedido nuevo' : 'pedidos nuevos') + '</span></p>' +
+        '<p class="ca-heroe-txt">' + (nuevos === 1 ? 'Un cliente está esperando.' : 'Hay ' + nuevos + ' clientes esperando.') + (resto > 0 ? ' ' + resto + ' más en curso.' : '') + '</p>' +
+        '<button type="button" class="ci-atender" data-pu="mostrador"><span>Atender</span>' + ic('flecha', 22) + '</button>' +
+        '</section>';
+    } else {
+      hoy = '<section class="ci-heroe ca-heroe ci-heroe--dia" aria-label="Hoy">' +
+        '<p class="ca-sobre">Hoy · ' + esc(zona) + '</p>' +
+        '<span class="ci-ok" aria-hidden="true">' + ic('ok', 30) + '</span>' +
+        '<h2 class="ca-heroe-tit">Todo al día</h2>' +
+        '<p class="ca-heroe-txt">' + (activos > 0 ? 'Ningún pedido nuevo. ' + plural(activos, 'va en curso', 'van en curso') + '.' : 'No hay pedidos nuevos de clientes.') + '</p>' +
+        '<div class="ca-heroe-pie ci-datos">' +
+        '<div class="ca-heroe-dato"><small>Por enviar</small><b>' + porEnviar + '</b></div>' +
+        '<div class="ca-heroe-dato"><small>En curso</small><b>' + activos + '</b></div>' +
+        '<div class="ca-heroe-dato"><small>Caja web hoy</small><b>' + esc(cajaTxt) + '</b></div>' +
+        '</div></section>';
+    }
+
+    /* Las puertas */
+    var dInv = '<span class="ci-dato"><strong>' + (prods ? plural(prods, 'producto', 'productos') : 'Pedido vacío') + '</strong>' +
+      (porEnviar > 0 ? pastilla('az', 'reloj', porEnviar + ' por enviar') : (prods ? pastilla('ok', 'ok', 'Enviado') : '<em>Nada por pedir</em>')) + '</span>';
+    var dFer = '<span class="ci-dato"><strong>' + (activos ? plural(activos, 'pedido en curso', 'pedidos en curso') : 'Sin pedidos') + '</strong><em>Caja web hoy ' + esc(cajaTxt) + '</em></span>';
+    var dPosC = '<span class="ci-dato"><em>Caja de ' + esc(zona) + '</em></span>';
+    var dPosM = '<span class="ci-dato"><em>Cobrar rápido</em></span>';
+    var dCtl = '<span class="ci-dato"><strong>Cierres y gastos</strong><em>Los Ángeles</em></span>';
+    var puertas =
+      puerta({ k: 'surtido', n: 'Inventario', tono: 'naranja', i: 'camion', tecla: '1', aria: '1 · Abrir Inventario', dato: dInv, fotos: ['tomate', 'zanahoria'] }) +
+      puerta({ k: 'canasta', n: 'La Feria', tono: 'verde', i: 'canasta', tecla: '2', aria: '2 · Abrir La Feria', dato: dFer, fotos: ['aguacate', 'banano'] }) +
+      '<div class="po6-pos2 dos ci-pos2" data-pos2>' +
+      puerta({ k: 'pos-compu', n: 'Computadora', kicker: 'ARAMO POS', tono: 'grafito', i: 'pantalla', tecla: '3', aria: 'Abrir ARAMO POS computadora', dato: dPosC, clase: 'po6-door--pos' }) +
+      puerta({ k: 'pos-celular', n: 'Celular', kicker: 'ARAMO POS', tono: 'grafito', i: 'telefono', aria: 'Abrir ARAMO POS celular', dato: dPosM, clase: 'po6-door--pos' }) +
+      '</div>' +
+      puerta({ k: 'control', n: 'Control', tono: 'azul', i: 'grafico', tecla: '4', aria: '4 · Abrir Control', dato: dCtl, clase: 'ci-puerta--ancha po6-door--control', oculta: true, flecha: true });
+
+    var avisos = D.avisos6
+      ? '<div class="ci-avisos" role="group" aria-label="Avisos"><span class="ca-ico ca-ico--suave ca-t-ambar">' + ic('aviso', 22) + '</span>' +
+        '<span class="ci-avisos-t"><b>Activá los avisos</b><small>Oí cada pedido nuevo</small></span>' +
+        '<button type="button" class="ui-btn ui-btn--s ui-btn--primario" data-pu="avisos-on">Activar</button>' +
+        '<button type="button" class="ui-btn-ico" data-pu="avisos-cerrar" aria-label="Ahora no" title="Ahora no">' + ic('cerrar', 18) + '</button></div>'
+      : '';
+
+    return '<header class="po6-cab ci-cab">' +
+      '<div class="ci-logo" aria-label="ARAMO">ARAMO' + ic('hoja', 16) + '</div>' +
+      '<div class="ci-der">' + (D.tienda6 || '') +
+      '<button type="button" class="ca-redondo ci-ajustes" data-pu="ajustes-app" aria-label="Ajustes" title="Ajustes">' + ic('ajustes', 22) + '</button></div>' +
+      '</header>' +
+      '<div class="ci-cuerpo">' +
+      '<div class="ci-hoy">' +
+      '<div class="ci-saludo"><h1>' + esc(D.saludo) + '</h1><p><span>' + esc(D.fecha) + '</span>' +
+      '<button type="button" class="ci-nube' + (D.nubeOn ? ' on' : '') + '" data-pu="compartir" data-nube title="Compartir La Feria"><i></i>' + esc(D.nube) + '</button></p></div>' +
+      hoy + avisos + '</div>' +
+      '<div class="ci-puertas">' + puertas + '</div>' +
+      '</div>';
+  }
+
+  function pintar(root, D) {
+    var html = armar(D);
+    if (root.dataset.v !== String(VERSION) || !root.firstElementChild || root.__ci !== html) {
+      root.dataset.v = String(VERSION); root.className = 'pu-in po ci';
+      root.innerHTML = html; root.__ci = html;
+    }
+    var pu = d.getElementById('puerta'); if (pu) pu.setAttribute('data-portada', String(VERSION));
+    return VERSION;
+  }
+  // portadas.js crea window.AramoPortadas MÁS TARDE que este archivo: se engancha justo cuando la asigna,
+  // así la primera vez que puerta.js dibuja el Inicio ya sale el de Calma (sin pasar por el de siempre).
+  function envolver(P) { if (P && typeof P.pintar === 'function' && !P.__calma) { P.__calma = true; P.pintar = pintar; } }
+  (function () {
+    var val = window.AramoPortadas;
+    if (val) { envolver(val); return; }
+    try {
+      Object.defineProperty(window, 'AramoPortadas', { configurable: true, enumerable: true, get: function () { return val; }, set: function (v) { val = v; envolver(v); } });
+    } catch (e) {}
+  })();
+
+  /* ─────────────────────────────────────────────────────────────────────────────
+     3 · AJUSTES (hoja #moSheet). Se reacomoda lo que puerta.js ya dibujó: los nodos se MUEVEN (con sus
+     escuchas y ids), no se recrean; así Guardar y los interruptores siguen siendo los de siempre.
+     ───────────────────────────────────────────────────────────────────────────── */
+  var TONOS = { tienda: 'verde', tema: 'ambar', avisos: 'azul', clave: 'morado', actualizar: 'turquesa', contacto: 'verde', horario: 'turquesa', pagos: 'azul', envio: 'naranja', programa: 'rosa', compartir: 'indigo', legales: 'tierra', avanzado: 'grafito' };
+  var masAbierto = false;
+  function el(tag, cls, html) { var e = d.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function lista(arr) { var l = el('div', 'ui-lista'); arr.forEach(function (x) { if (x) l.appendChild(x); }); return l; }
+  function grupo(txt) { var h = el('h3', 'ui-grupo-tit'); h.textContent = txt; return h; }
+  function conIcono(fila, tono) {
+    if (!fila || fila.querySelector('.ci-fico')) return;
+    var s = fila.firstElementChild;
+    if (s && s.tagName.toLowerCase() === 'svg') {
+      var w = el('span', 'ci-fico ca-ico ca-ico--suave ca-t-' + tono);
+      fila.insertBefore(w, s); w.appendChild(s);
+    }
+  }
+
+  function ajPrincipal(a) {
+    var tit = a.querySelector('.aj6-tit'), grupos = a.querySelectorAll(':scope > .ui-grupo-tit'), ver = a.querySelector('.aj6-ver');
+    var nomTienda = grupos[1] ? grupos[1].textContent : 'La tienda';
+    var f = {}; a.querySelectorAll('[data-sec]').forEach(function (b) { f[b.getAttribute('data-sec')] = b; });
+    var sw = a.querySelector('.aj6-fila-sw');
+    Object.keys(f).forEach(function (k) { conIcono(f[k], TONOS[k] || 'verde'); });
+    conIcono(sw, 'grafito');
+    var pan = el('button', 'ui-lista-fila', '<span class="ci-fico ca-ico ca-ico--suave ca-t-verde">' + ic('letra', 22) + '</span><span>Pantalla<small>Letra grande y diseño de la app</small></span>' + ic('siguiente', 20));
+    pan.type = 'button'; pan.setAttribute('data-calma', 'pantalla');
+    var zona = f.tienda && f.tienda.querySelector('em') ? f.tienda.querySelector('em').textContent : '';
+    var sub = el('p', 'ci-aj-sub'); sub.textContent = zona ? 'Este equipo trabaja en ' + zona + '.' : '';
+    var mas = el('button', 'ci-mas', '<span>Más ajustes</span>' + ic('bajar', 20));
+    mas.type = 'button'; mas.setAttribute('aria-expanded', String(masAbierto)); mas.setAttribute('aria-controls', 'ciMas');
+    var masL = lista([f.programa, f.compartir, f.clave, sw, f.actualizar, f.legales, f.avanzado]); masL.id = 'ciMas'; masL.classList.add('ci-mas-lista'); masL.hidden = !masAbierto;
+    mas.addEventListener('click', function () { masAbierto = !masAbierto; masL.hidden = !masAbierto; mas.setAttribute('aria-expanded', String(masAbierto)); });
+    var nodos = [tit, sub, grupo('Este equipo'), lista([f.tienda, f.tema, f.avisos, pan]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio]), mas, masL, ver];
+    a.replaceChildren.apply(a, nodos.filter(Boolean));
+    a.setAttribute('data-ci', 'lista');
+  }
+
+  // Una sección de formulario: los campos se agrupan en tarjetas; «Guardar» queda al pie, siempre igual
+  var CORTES = { ajFeriados: 'Días especiales', ajLink: 'Pago con tarjeta' };
+  var PRIMERA = { ajAbre: 'Horario', ajSinpe: 'SINPE Móvil', ajEnvio: 'Cobro y zona', ajAct: 'Esta tienda', ajPriv: 'Textos para el cliente', ajNombre: 'Nombre y compartir', acSw: 'Entrada a la app' };
+  function ajForm(a) {
+    var c = a.querySelector('.aj6-campos'); a.setAttribute('data-ci', 'form');
+    if (!c || c.querySelector('.ui-opciones')) return;
+    var hijos = [].slice.call(c.children), cards = [], cur = null, guardar = null;
+    function nueva(titulo) {
+      cur = el('section', 'ci-card'); cards.push(cur);
+      if (titulo) { var h = el('h3', 'ui-grupo-tit ci-tit'); h.textContent = titulo; cur.appendChild(h); }
+    }
+    function tiene(nodo, mapa) { var r = null; Object.keys(mapa).forEach(function (id) { if (nodo.id === id || nodo.querySelector('#' + id)) r = mapa[id]; }); return r; }
+    hijos.forEach(function (h) {
+      if (h.classList.contains('aj6-guardar')) { guardar = h; return; }
+      if (h.classList.contains('ui-grupo-tit')) { nueva(); h.classList.add('ci-tit'); cur.appendChild(h); return; }
+      var corte = tiene(h, CORTES);
+      if (corte && cur && cur.children.length) nueva(corte);
+      else if (!cur) nueva(tiene(h, PRIMERA));
+      cur.appendChild(h);
+    });
+    c.replaceChildren.apply(c, cards.concat(guardar ? [guardar] : []));
+  }
+
+  // Programa de hojas y Compartir La Feria: son de la hoja vieja (.mo-*). Se les da la barra «‹ Ajustes»,
+  // se quitan los emojis de color y el texto técnico queda tras un toque.
+  var EMOJI = /[\u{1F300}-\u{1FAFF}\u{1F000}-\u{1F2FF}]️?\s?/gu;
+  function sinEmoji(raiz) {
+    var w = d.createTreeWalker(raiz, NodeFilter.SHOW_TEXT), n, L = [];
+    while ((n = w.nextNode())) { EMOJI.lastIndex = 0; if (EMOJI.test(n.nodeValue)) L.push(n); }
+    L.forEach(function (n) { EMOJI.lastIndex = 0; n.nodeValue = n.nodeValue.replace(EMOJI, ''); });
+  }
+  function hojaVieja(sh) {
+    var esProg = !!sh.querySelector('#lgAct'), esComp = !!sh.querySelector('.mo-qr');
+    if (!esProg && !esComp) return;
+    if (sh.querySelector('.ci-vuelta')) return;
+    var x = sh.querySelector('.mo-x'), b = el('button', 'aj6-volver ci-vuelta', ic('atras', 20) + 'Ajustes');
+    b.type = 'button'; b.setAttribute('data-mo', 'ajustes-app');
+    if (x && x.nextSibling) sh.insertBefore(b, x.nextSibling); else sh.appendChild(b);
+    sinEmoji(sh);
+    sh.querySelectorAll('.mo-s').forEach(function (p) {
+      if (/supabase\.com/i.test(p.textContent) && !p.closest('details')) {
+        var dt = el('details', 'ci-tecnico', '<summary>Para quien arma el sistema</summary>');
+        p.parentNode.insertBefore(dt, p); dt.appendChild(p);
+      }
+    });
+  }
+
+  C.listo(function () {
+    var sh = d.getElementById('moSheet');
+    if (!sh) return;
+    var arreglar = function () {
+      var a = sh.querySelector('.aj6:not([data-ci])');
+      if (a) { if (a.querySelector(':scope > .ui-lista')) ajPrincipal(a); else ajForm(a); return; }
+      hojaVieja(sh);
+    };
+    new MutationObserver(arreglar).observe(sh, { childList: true });
+    arreglar();
+  });
+})();
