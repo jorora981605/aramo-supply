@@ -80,7 +80,7 @@ Calma.listo(function () {
       box.className += ' ca-fe-h-premio';
       box.innerHTML = '<p class="ca-fe-sobre"><i></i>Para vos</p><h3 class="ca-fe-h-tit">' + (b ? b.innerHTML : '') + '</h3><p class="ca-fe-h-txt">' + (s ? s.innerHTML : '') + '</p>' +
         '<button type="button" class="ca-fe-h-btn" data-act="' + esc(act) + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + '>' + esc(lab) + ico('siguiente', 20) + '</button>';
-      card.classList.add('ca-fe-oculta');
+      card.classList.add('ca-fe-sr'); card.setAttribute('aria-hidden', 'true'); card.tabIndex = -1; // sigue en el texto de la página (lo lee el recorrido), pero no se ve
       return box;
     }
     box.className += ' ca-fe-h-idle';
