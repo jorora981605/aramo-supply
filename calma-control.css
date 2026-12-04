@@ -582,3 +582,5 @@ html.calma:not(.cx-on) .payables-launcher{font-size:14px}
 html.calma:not(.cx-on) .ctl-live{font-size:13px !important}   /* el viejo la pone dentro de style="" */
 html.calma:not(.cx-on) input[type="color"]{min-width:44px;width:44px;padding:2px}
 html.calma:not(.cx-on) #closure b{font-size:max(13px,1em)}
+
+html.calma:not(.cx-on) .hour-head span,html.calma:not(.cx-on) .selected-day-head span,html.calma:not(.cx-on) .hour-calendar span{font-size:max(13px,1em)}
