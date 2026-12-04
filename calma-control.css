@@ -493,3 +493,34 @@ html.calma:not(.cx-on) .rubrica-check::before{content:"";width:12px;height:12px;
 html.calma:not(.cx-on) .week-nav-btn{min-width:48px;min-height:48px;width:48px;height:48px}
 html.calma:not(.cx-on) th{font-size:13px}
 html.calma:not(.cx-on) label,html.calma:not(.cx-on) .field label{font-size:14px}
+
+/* ---------------------------------------------------------
+   13 · La hoja completa (cierre semanal en tabla): un solo aspecto, sin botones de seis colores
+   --------------------------------------------------------- */
+html.calma:not(.cx-on) #closure .sheet-day-filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+html.calma:not(.cx-on) #closure .sheet-day-filter button{min-height:44px;padding:0 14px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 14px/1 var(--ar-f-ui);touch-action:manipulation}
+html.calma:not(.cx-on) #closure .sheet-day-filter button.active{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
+html.calma:not(.cx-on) #closure .cl-reset-day{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:0 0 12px;border:0;border-radius:var(--ca-r-boton);
+  background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-peligro-tinta);font:700 15px/1.2 var(--ar-f-ui);touch-action:manipulation}
+html.calma:not(.cx-on) #closure .sheet-group-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+html.calma:not(.cx-on) #closure .sheet-group-tabs button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:999px;background:var(--ar-sup);
+  box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 14px/1.1 var(--ar-f-ui);touch-action:manipulation}
+html.calma:not(.cx-on) #closure .sheet-group-tabs button::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--ar-tinta-3)}
+html.calma:not(.cx-on) #closure .sheet-group-tabs .group-caja::before{background:#1d55a3}
+html.calma:not(.cx-on) #closure .sheet-group-tabs .group-income::before{background:var(--ar-v600)}
+html.calma:not(.cx-on) #closure .sheet-group-tabs .group-purchases::before{background:var(--ar-o600)}
+html.calma:not(.cx-on) #closure .sheet-group-tabs .group-fixed::before{background:#b07a00}
+html.calma:not(.cx-on) #closure .sheet-group-tabs .group-result::before{background:#0b6b6b}
+html.calma:not(.cx-on) #closure .sheet-group-tabs .group-admin::before{background:var(--ar-morado600)}
+html.calma:not(.cx-on) #closure tr.sheet-group th{padding:0;border:0;background:transparent}
+html.calma:not(.cx-on) #closure tr.sheet-group th button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 16px;border:0;border-radius:0;background:var(--ar-sup-2);color:var(--ar-tinta);font:800 15px/1.2 var(--ar-f-ui);text-align:left}
+html.calma:not(.cx-on) #closure .weekly-sheet-scroll{border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);padding:12px;overflow-x:auto}
+html.calma:not(.cx-on) #closure table.weekly-sheet{font-size:15px}
+html.calma:not(.cx-on) #closure table.weekly-sheet th,html.calma:not(.cx-on) #closure table.weekly-sheet td{font-size:14px}
+html.calma:not(.cx-on) #closure .sheet-guide-btn{min-height:44px;font-size:14px}
+html.calma:not(.cx-on) #closure .caja-turno-btn{min-height:44px;font-size:14px}
+html.calma:not(.cx-on) #closure small{font-size:13px}
+html.calma:not(.cx-on) #closure .sheet-week-chip,html.calma:not(.cx-on) #closure #clWeekNumber{font-size:15px}
+html.calma:not(.cx-on) #closure .payables-launcher,html.calma:not(.cx-on) #closure [class*="payable"] button{min-height:44px}
+html.calma:not(.cx-on) .btn.ghost{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma:not(.cx-on) .btn.small{min-height:44px;font-size:14px}
