@@ -269,7 +269,7 @@ html.calma .mo-sheet.b-alistando .mo-x{background:var(--ar-sup);color:var(--ar-t
 
 /* Títulos de las hojas */
 html.calma .mo-kick{margin:6px 0 4px;padding-right:56px;color:var(--ar-tinta-3);font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase}
-html.calma .mo-h{padding-right:56px;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta);text-wrap:balance}
+html.calma .mo-h{padding-right:56px;font:700 26px/1.12 var(--ar-f-display);letter-spacing:-.015em;color:var(--ar-tinta);text-wrap:balance}
 html.calma .mo-s{margin-top:6px;color:var(--ar-tinta-2);font:var(--ca-t-apoyo)}
 html.calma .mo-hrow{padding-right:56px}
 
@@ -320,6 +320,10 @@ html.calma .mo-tot b,html.calma .mo-sheet.banda .mo-tot b{font:700 32px/1 var(--
 html.calma .mo-tot.m{padding-top:6px;margin-top:6px;border-top:0}
 html.calma .mo-tot.m span{font:600 15px/1.35 var(--ar-f-ui)}
 html.calma .mo-tot.o span{color:var(--ar-tinta-2)}
+html.calma .mo-tot.m{gap:12px}
+html.calma .mo-tot.m span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+html.calma .mo-row small{font:500 15px/1.5 var(--ar-f-ui)}
+html.calma .mo-row strong{font:800 18px/1.3 var(--ar-f-ui)}
 
 /* Botones: un solo juego (principal, blanco que flota, suave, peligro) */
 html.calma .mo-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 18px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 16px/1.2 var(--ar-f-ui);text-align:center;touch-action:manipulation;transition:transform 120ms,box-shadow 200ms var(--ca-ease)}
@@ -443,3 +447,208 @@ html.calma .pp-hecho{border-top-color:var(--ca-linea)}
 html.calma .pp-hecho small{color:var(--ar-tinta-2);font:500 14px/1.4 var(--ar-f-ui)}
 html.calma .pp-sw{min-height:56px;color:var(--ar-tinta);font:700 16px/1.3 var(--ar-f-ui)}
 html.calma .pp-sw input{width:26px;height:26px;accent-color:var(--ar-v700)}
+
+/* ---------------------------------------------------------
+   3 · ACCIÓN FIJA AL PIE (la arma calma-pedidos.js) · Pesar · Cobro · Código · Tiquete · Caja de hoy
+   --------------------------------------------------------- */
+html.calma .ca-fijo{position:sticky;bottom:0;z-index:5;display:grid;gap:2px;margin:14px -16px calc(-20px - env(safe-area-inset-bottom,0px));padding:12px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--ar-fondo);box-shadow:var(--ca-s-pie)}
+html.calma .ca-fijo .mo-btn.p{width:100%;min-height:60px;margin:0!important;padding:0 18px;border-radius:22px;background:var(--pe-heroe);box-shadow:var(--pe-sombra);color:#fff;font:800 17px/1.2 var(--ar-f-ui)}   /* el viejo trae margin-top en línea */
+html.calma .ca-fijo .mo-btn:not(.p){width:100%;margin:0!important}
+html.calma .ca-fijo-q{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px}
+html.calma .ca-fijo-q .mo-q{margin:0}
+html.calma .ca-fijo-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+html.calma .ca-fijo-2 .mo-btn{width:100%;margin:0!important}
+
+/* ⚖ Pesar en caja: el teclado y «Siguiente» caben sin bajar (el resto va en una lista que corre sola) */
+html.calma .mo-sheet.ancho{display:flex;flex-direction:column;height:94dvh;max-height:94dvh;padding-bottom:0;overflow:hidden}
+html.calma .mo-sheet.ancho > .mo-kick{flex:none;margin:4px 0 2px;color:var(--ar-tinta-2);font:700 14px/1.3 var(--ar-f-ui);letter-spacing:0;text-transform:none}
+html.calma .mo-sheet.ancho .pk{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;margin-top:0}
+html.calma .mo-sheet.ancho .pk-lista{flex:1 1 0;min-height:124px;max-height:none;overflow-y:auto;overscroll-behavior:contain;gap:8px;padding:2px 2px 4px}
+html.calma .mo-sheet.ancho .pk-panel{flex:none;position:static;gap:8px;padding:0;border:0;background:transparent}
+html.calma .mo-sheet.ancho > .ca-fijo{flex:none;margin:4px -16px 0;padding:10px 16px calc(6px + env(safe-area-inset-bottom,0px))}
+html.calma .ca-fijo-q .mo-q{min-height:44px}
+@media (min-width:860px){
+  html.calma .mo-sheet.ancho .pk{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(340px,1fr);grid-template-rows:minmax(0,1fr);gap:16px}
+  html.calma .mo-sheet.ancho .pk-lista{min-height:0}
+  html.calma .mo-sheet.ancho .pk-panel{align-self:start}
+}
+@media (min-width:900px){html.calma .mo-sheet.ancho{top:3vh;border-radius:var(--ca-r-heroe)}}
+html.calma .pk-fila{grid-template-columns:44px minmax(0,1fr) auto auto;gap:10px;min-height:60px;padding:8px 14px 8px 8px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font-variant-numeric:tabular-nums;touch-action:manipulation}
+html.calma .pk-fila .e{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--ar-sup-2);font-size:24px}
+html.calma .pk-fila .t b{font:800 16px/1.25 var(--ar-f-ui)}
+html.calma .pk-fila .t small{color:var(--ar-tinta-2);font:500 13px/1.3 var(--ar-f-ui);white-space:normal;overflow:visible;text-overflow:clip}
+html.calma .pk-fila .v{font:800 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .pk-fila .s{min-width:0;font:800 15px/1.2 var(--ar-f-ui)}
+html.calma .pk-fila.on{background:var(--ar-sup);box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--ar-tinta)}
+html.calma .pk-fila.ok{border-left:0}
+html.calma .pk-fila.ok .v{color:#0b6b6b}
+html.calma[data-theme="dark"] .pk-fila.ok .v{color:#6fd0c8}
+html.calma .pk-fila.no{border-left:0;opacity:.62}
+html.calma .pk-fila.no .v{color:var(--ar-peligro-tinta)}
+html.calma .pk-pie{padding:6px 6px 2px;color:var(--ar-tinta-2);font:500 14px/1.4 var(--ar-f-ui)}
+html.calma .pk-actual{padding:8px 14px 10px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .pk-actual small{color:var(--ar-tinta-2);font:700 14px/1.3 var(--ar-f-ui)}
+html.calma .pk-pantalla{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;margin-top:4px;padding:0 2px;border-radius:0;background:transparent;box-shadow:none;color:var(--ar-tinta-3);font:700 clamp(34px,9.5vw,46px)/1.05 var(--ar-f-display);font-variant-numeric:tabular-nums}
+html.calma .pk-pantalla i{opacity:.55;font-style:normal}
+html.calma .pk-pantalla span{color:var(--ar-tinta-2);font:800 18px/1 var(--ar-f-ui);opacity:1}
+html.calma .pk-pantalla.escribiendo{color:var(--ar-tinta)}
+html.calma .pk-actual em{margin-top:2px;color:var(--ar-tinta-2);font:800 16px/1.3 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .pk-pad{gap:8px}
+html.calma .pk-pad button{min-height:clamp(44px,5.6dvh,56px);border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 24px/1 var(--ar-f-ui);touch-action:manipulation}
+html.calma .pk-pad button:active{background:var(--ar-sup-2);transform:scale(.97)}
+@media (min-width:860px){html.calma .pk-pad button{min-height:58px}}
+html.calma .pk-acc{grid-template-columns:1fr 1fr 1.5fr;gap:8px}
+html.calma .pk-acc .mo-btn{min-height:52px;padding:0 8px;font-size:15px}
+html.calma .pk-acc .mo-btn.p{border-radius:var(--ca-r-boton)}
+html.calma .pk-total{padding:6px 4px 0;border:0;border-radius:0;background:transparent;color:var(--ar-tinta-2)}
+html.calma .pk-total span{font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .pk-total b{font:700 28px/1 var(--ar-f-display);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+
+/* 💰 Cobro */
+html.calma .mo-ticket{padding:14px 16px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);font:500 15px/1.65 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .mo-ticket .l span:first-child{white-space:normal;overflow:visible;text-overflow:clip}
+html.calma .mo-ticket hr{border-top:1px dashed var(--ca-linea-2)}
+html.calma .mo-ticket .t{margin-top:2px;color:var(--ar-tinta);font:800 16px/1.3 var(--ar-f-ui)}
+html.calma .mo-ticket .t span:last-child{font:700 28px/1 var(--ar-f-display)}
+html.calma .mo-metodos{gap:8px}
+html.calma .mo-metodos button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;padding:10px 4px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 14px/1.2 var(--ar-f-ui);touch-action:manipulation}
+html.calma .mo-metodos button b{display:grid;place-items:center;margin:0;font-size:0;line-height:0}
+html.calma .mo-metodos button .pe-ico{width:28px;height:28px}
+html.calma .mo-metodos button.on{background:var(--pe-tono-suave);box-shadow:inset 0 0 0 2px var(--pe-tono);color:var(--pe-tono-tinta)}
+html.calma .mo-vuelto{display:grid;justify-items:center;gap:2px;margin-top:12px;padding:16px;border-radius:var(--ca-r-tarjeta);background:color-mix(in srgb,#0b6b6b 9%,var(--ar-sup));box-shadow:var(--ca-s-1);color:var(--ar-tinta-2);font:700 16px/1.2 var(--ar-f-ui)}
+html.calma .mo-vuelto b{color:var(--ar-tinta);font:700 clamp(44px,13vw,60px)/1 var(--ar-f-display);font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+html.calma .mo-vuelto.mal{background:var(--ar-peligro-suave)}
+html.calma .mo-vuelto.mal b{color:var(--ar-peligro-tinta);font-size:22px}
+html.calma .mo-sd-g{gap:8px}
+html.calma .mo-sd-b{min-height:56px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:800 16px/1.2 var(--ar-f-ui)}
+html.calma .mo-sd-b small{color:var(--ar-tinta-2);font:600 14px/1.2 var(--ar-f-ui)}
+html.calma .mo-sd-b.on{background:var(--pe-tono-suave);box-shadow:inset 0 0 0 2px var(--pe-tono);color:var(--pe-tono-tinta)}
+html.calma .mo-mx-g{gap:10px}
+html.calma .mo-enpos{color:var(--ar-tinta-2);font:500 14px/1.4 var(--ar-f-ui)}
+
+/* 🔢 Código de retiro */
+html.calma .mo-pin{gap:10px;margin:14px 0}
+html.calma .mo-pin span{width:58px;height:68px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 32px/1 var(--ar-f-display)}
+html.calma .mo-pin span.f{box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--ar-tinta)}
+html.calma .mo-pin.mal span{box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--ar-peligro)}
+html.calma .mo-pad{gap:8px}
+html.calma .mo-pad button{min-height:60px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 26px/1 var(--ar-f-ui);touch-action:manipulation}
+html.calma .mo-pad button:active{background:var(--ar-sup-2);transform:scale(.97)}
+html.calma .mo-video{border-radius:var(--ca-r-dentro)}
+
+/* 🧾 Tiquete */
+html.calma .mo-tiq{padding:16px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);font:500 14px/1.65 var(--mo,ui-monospace,Menlo,Consolas,monospace);color:var(--ar-tinta)}
+
+/* Caja de hoy y cuadres */
+html.calma .mo-cuadre{gap:8px;margin-top:10px}
+html.calma .mo-cuadre div{padding:12px 14px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .mo-cuadre span{display:flex;align-items:center;gap:6px;color:var(--ar-tinta-2);font:700 13px/1.3 var(--ar-f-ui);letter-spacing:.02em;text-transform:none}
+html.calma .mo-cuadre b{margin-top:2px;font:800 18px/1.25 var(--ar-f-ui);font-variant-numeric:tabular-nums;white-space:normal;overflow:visible;text-overflow:clip}
+html.calma .mo-cuadre .tot{background:var(--pe-tono-suave);border:0}
+html.calma .mo-cuadre .tot b{color:var(--ar-tinta);font:700 28px/1.1 var(--ar-f-display)}
+html.calma .mo-cobrable{min-height:56px;margin-top:8px;padding:10px 14px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);box-shadow:none;color:var(--ar-tinta);font:600 15px/1.35 var(--ar-f-ui);touch-action:manipulation}
+html.calma .mo-cobrable > span:last-child{font:800 15px/1.3 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .mo-caja .mo-cobrable{background:var(--ar-sup-2)}
+html.calma .mo-nombres{color:var(--ar-tinta);font:500 14px/1.4 var(--ar-f-ui)}
+html.calma .mo-nombres i{color:var(--ar-tinta-3);font:600 13px/1.3 var(--ar-f-ui)}
+
+/* ---------------------------------------------------------
+   4 · Precios y productos · Recetario · Clientes · Programa de hojas · Promos · Receptor · Compartir
+   Misma familia: tarjetas blancas, campos de 52, botones de 52, acción de guardar fija abajo.
+   --------------------------------------------------------- */
+html.calma .mo-dos{gap:10px}
+html.calma .mo-dos .mo-field{min-width:0}
+html.calma .mo-comun summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;color:var(--ar-tinta);font:800 16px/1.3 var(--ar-f-ui)}
+html.calma .mo-comun summary::before{content:none}
+html.calma .mo-comun summary::after{content:"";flex:none;width:20px;height:20px;background:var(--ar-tinta-3);-webkit-mask:var(--ca-i-bajar) center/contain no-repeat;mask:var(--ca-i-bajar) center/contain no-repeat;transition:transform 200ms var(--ca-ease)}
+html.calma .mo-comun[open] summary::after{transform:rotate(180deg)}
+
+/* Filas de producto (Precios) y de receta */
+html.calma .mo-blk[style*="padding:4px 12px"]{padding:4px 14px!important}   /* el JS trae su relleno en línea */
+html.calma .mo-vi{flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 0;border-bottom:1px solid var(--ca-linea)}
+html.calma .mo-vi:last-child{border-bottom:0}
+html.calma .mo-vi .e,html.calma .mo-vi button.e{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:14px;background:var(--ar-sup-2);font-size:26px;line-height:1}
+html.calma .mo-vi .t,html.calma .mo-vi button.t{flex:1 1 150px;min-width:0;color:var(--ar-tinta);text-align:left}
+html.calma .mo-vi .t strong{font:800 17px/1.25 var(--ar-f-ui)}
+html.calma .mo-vi .t small,html.calma .mo-vi button.t small{display:block;margin-top:2px;color:var(--ar-tinta-2);font:500 14px/1.35 var(--ar-f-ui);white-space:normal;overflow:visible;text-overflow:clip}
+html.calma .mo-vi.oculto .t,html.calma .mo-vi.oculto .e{opacity:.5}
+html.calma .mo-vi input[type=number]{flex:1 1 96px;width:auto;min-width:96px;max-width:none;min-height:56px;margin:0;padding:0 14px;border:1px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:800 20px/1 var(--ar-f-ui);text-align:right;font-variant-numeric:tabular-nums}
+html.calma .mo-vi input[type=number]:disabled{background:var(--ar-sup-2);opacity:1;color:var(--ar-tinta-2)}
+html.calma .mo-vi .tg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:none;width:64px;min-width:64px;height:56px;padding:0;border:0;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font-size:0;touch-action:manipulation}
+html.calma .mo-vi .tg .pe-ico{width:22px;height:22px}
+html.calma .mo-vi .tg::after{font:700 13px/1 var(--ar-f-ui);color:inherit}
+html.calma .mo-vi .tg[data-mo="auto"]::after{content:"Auto"}
+html.calma .mo-vi .tg[data-mo="vit-bajar"]::after{content:"Bajar"}
+html.calma .mo-vi .tg[data-mo="vis"]::after{content:"Oculto"}
+html.calma .mo-vi .tg[data-mo="vis"].on::after{content:"Visible"}
+html.calma .mo-vi .tg[data-mo="ago"]::after{content:"Agotado"}
+html.calma .mo-vi .tg[data-mo="rec-vis"]::after{content:"Oculta"}
+html.calma .mo-vi .tg[data-mo="rec-vis"].on::after{content:"Visible"}
+html.calma .mo-vi .tg[data-mo="rec-edit"]::after{content:"Editar"}
+html.calma .mo-vi .tg[data-mo="re-quitar"]::after{content:"Quitar"}
+html.calma .mo-vi .tg[data-mo="promo-del"]::after{content:"Quitar"}
+html.calma .mo-vi .tg.on{background:color-mix(in srgb,#0b6b6b 12%,var(--ar-sup));color:#0b6b6b}
+html.calma[data-theme="dark"] .mo-vi .tg.on{color:#6fd0c8}
+html.calma .mo-vi .tg[data-mo="auto"].on{background:color-mix(in srgb,#1d55a3 12%,var(--ar-sup));color:#1d55a3}
+html.calma[data-theme="dark"] .mo-vi .tg[data-mo="auto"].on{color:#8fb8f5}
+html.calma .mo-vi .tg[data-mo="vit-bajar"].on{background:var(--ar-nota-fondo);color:var(--ar-nota-tinta)}
+html.calma .mo-vi .tg.ag.on{background:var(--ar-peligro-suave);color:var(--ar-peligro-tinta)}
+html.calma .mo-vi .tg[data-mo="re-quitar"],html.calma .mo-vi .tg[data-mo="promo-del"]{color:var(--ar-peligro-tinta)}
+html.calma .mo-vi.oculto .tg{opacity:1}
+html.calma .mo-vi + .mo-vi{margin-top:0}
+
+/* Chips de pasillos */
+html.calma .mo-chips[style*="nowrap"]{margin-inline:-16px;padding:10px 16px 6px;scrollbar-width:none}
+html.calma .mo-chips[style*="nowrap"]::-webkit-scrollbar{display:none}
+
+/* Botón «＋ …» de arriba: secundario fuerte (la acción de abajo es Guardar) */
+html.calma .mo-btn.p.w:not(.big){min-height:56px}
+
+/* Clientes */
+html.calma .mo-prog{min-height:72px;margin-top:12px;padding:12px 16px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);touch-action:manipulation}
+html.calma .mo-prog.on{background:radial-gradient(240px 140px at 100% 0%,color-mix(in srgb,var(--ar-v700) 11%,var(--ar-sup)),transparent 72%),var(--ar-sup)}
+html.calma .mo-prog .e{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:var(--ca-r-ico);background:var(--ar-sup-2);font-size:24px}
+html.calma .mo-prog b{font:800 16px/1.3 var(--ar-f-ui)}
+html.calma .mo-prog small{color:var(--ar-tinta-2);font:500 14px/1.35 var(--ar-f-ui)}
+html.calma .mo-prog .go{color:var(--ar-tinta-3);font-size:0}
+html.calma .mo-prog .go::before{content:"";display:block;width:20px;height:20px;background:currentColor;-webkit-mask:var(--ca-i-siguiente) center/contain no-repeat;mask:var(--ca-i-siguiente) center/contain no-repeat}
+html.calma .mo-clis{padding:4px 16px}
+html.calma .mo-cli{min-height:68px;padding:10px 0;border-bottom:1px solid var(--ca-linea);touch-action:manipulation}
+html.calma .mo-av{width:46px;height:46px;font:800 18px/1 var(--ar-f-ui)}
+html.calma .mo-cli b{font:800 16px/1.3 var(--ar-f-ui);white-space:normal;overflow:visible;text-overflow:clip}
+html.calma .mo-cli small{color:var(--ar-tinta-2);font:500 14px/1.35 var(--ar-f-ui);white-space:normal;overflow:visible;text-overflow:clip}
+html.calma .mo-cli .v{font:800 16px/1.2 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .mo-socio{margin-top:12px;padding:20px;border-radius:var(--ca-r-heroe)}
+html.calma .mo-socio::after{content:"";right:-18px;bottom:-30px;width:150px;height:150px;font-size:0;background:#fff;opacity:.12;transform:rotate(-18deg);-webkit-mask:var(--ca-i-hoja) center/contain no-repeat;mask:var(--ca-i-hoja) center/contain no-repeat}
+html.calma .mo-socio .so-n{font:700 24px/1.15 var(--ar-f-display)}
+html.calma .mo-socio .so-nivel{font:800 14px/1 var(--ar-f-ui)}
+html.calma .mo-socio .so-h{font:600 16px/1.3 var(--ar-f-ui)}
+html.calma .mo-socio .so-h b{font:700 48px/1 var(--ar-f-display)}
+html.calma .mo-socio > small{font:500 14px/1.4 var(--ar-f-ui);opacity:.9}
+html.calma .mo-graf em{color:var(--ar-tinta-2);font:700 13px/1.2 var(--ar-f-ui)}
+html.calma .mo-graf small{color:var(--ar-tinta-2);font:700 13px/1.2 var(--ar-f-ui)}
+html.calma .mo-graf i{background:color-mix(in srgb,var(--ar-tinta) 12%,var(--ar-sup))}
+html.calma .mo-graf .hoy i{background:var(--pe-tono)}
+html.calma .mo-leal{min-height:52px;padding:10px 14px;border-radius:var(--ca-r-dentro);font:700 14px/1.3 var(--ar-f-ui);touch-action:manipulation}
+html.calma .mo-leal b{font:800 17px/1 var(--ar-f-ui)}
+html.calma .mo-leal span:nth-child(3){white-space:normal;overflow:visible;text-overflow:clip}
+html.calma .mo-leal .go{font-size:0}
+html.calma .mo-leal .go::before{content:"";display:block;width:20px;height:20px;background:currentColor;-webkit-mask:var(--ca-i-siguiente) center/contain no-repeat;mask:var(--ca-i-siguiente) center/contain no-repeat}
+html.calma .mo-prem{gap:8px;padding:10px 0;border-bottom:1px solid var(--ca-linea)}
+html.calma .mo-prem .tg{display:grid;place-items:center;width:52px;height:52px;border:0;border-radius:14px;background:var(--ar-peligro-suave);color:var(--ar-peligro-tinta);font-size:0}
+html.calma .mo-niveles span{border-radius:var(--ca-r-dentro);font:800 14px/1.2 var(--ar-f-ui)}
+html.calma .mo-niveles b{font-size:0}
+html.calma .mo-niveles b .pe-ico{width:26px;height:26px}
+html.calma .mo-niveles small{font:600 13px/1.3 var(--ar-f-ui)}
+@media (max-width:640px){html.calma .mo-prem{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}html.calma .mo-prem > .mo-field:first-child{grid-column:1/-1}}
+
+/* Compartir y Receptor */
+html.calma .mo-qr{border-radius:var(--ca-r-tarjeta);box-shadow:var(--ca-s-1)}
+html.calma .mo-code{border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);color:var(--ar-tinta);font:500 14px/1.5 var(--mo,ui-monospace,Menlo,Consolas,monospace)}
+
+/* Promos y ofertas (ajustes de pedidos-promos) */
+html.calma .pp-aj h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;color:var(--ar-tinta);font:800 17px/1.3 var(--ar-f-ui)}
+html.calma .mo-s b{font-weight:800;color:var(--ar-tinta)}
+
+/* Enlaces de «Más» dentro de textos */
+html.calma .mo-link,html.calma .mo-q{touch-action:manipulation}
