@@ -751,3 +751,9 @@ html.calma .ganaste small,html.calma .ganaste .link{font:600 14px var(--ar-f-ui)
 html.calma .grupo-h small,html.calma .sheet .grupo-h small{font-size:13px}
 html.calma .li-n{border-radius:12px}
 html.calma .ficha .sub{margin-top:-8px}
+
+/* letra grande: el aparato se comporta como uno más angosto; la cantidad baja a su propio renglón y la barra del total respira */
+html.calma.grande .linea{grid-template-areas:"e t pz" "q q q"}
+html.calma.grande .linea .step-q{justify-self:end}
+html.calma.grande .bq-hondo{grid-template-columns:minmax(0,1fr);grid-template-areas:"lab" "tot" "btn" "avi";row-gap:6px;padding:14px 14px 14px 18px}
+html.calma.grande .bq-pagar{max-width:none;width:100%}
