@@ -259,7 +259,7 @@ html.calma .sx-dos .sx-dos-leido.leido{background:color-mix(in srgb,var(--ar-v50
 html.calma .pd2-lados{gap:12px;margin-top:16px}
 html.calma .pd2-lado{--lf:var(--ar-v600);--ln:var(--ca-in-m);border-radius:var(--ca-r-fila);background:var(--ar-sup-2);box-shadow:inset 5px 0 0 var(--lf)}
 html.calma .pd2-lado.angeles{--lf:var(--ar-o500);--ln:var(--ca-in-a)}
-html.calma .pd2-lado-h{gap:10px;min-height:56px;padding:12px 16px 4px 20px;background:transparent;color:var(--ln)}
+html.calma .pd2-lado-h{gap:10px;min-height:56px;padding:12px 16px 8px 20px;background:color-mix(in srgb,var(--lf) 11%,transparent);color:var(--ln)}
 html.calma .pd2-lado-i{width:30px;height:30px;background:var(--lf);color:#fff}
 html.calma .pd2-lado-i .pdx-i{width:17px;height:17px}
 html.calma .pd2-lado-h b{font:800 18px/1.1 var(--ar-f-ui);color:var(--ln)}

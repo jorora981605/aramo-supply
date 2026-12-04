@@ -18,7 +18,7 @@
   };
   var CLAVES = Object.keys(MAPA);
   var JUNTAS = CLAVES.join('|');
-  var RE_PARTIR = new RegExp('(' + JUNTAS + ')\\uFE0F?', 'g');
+  var RE_PARTIR = new RegExp('((?:' + JUNTAS + ')\uFE0F?)', 'g');
   var RE_HAY = new RegExp('(?:' + JUNTAS + ')');
   var RE_LIMPIO = new RegExp('(?:' + JUNTAS + ')\\uFE0F?\\s*', 'g');
   // lo que NO se toca: dibujos de productos, mensajes que se mandan, campos y avisos que ya se resuelven con CSS
@@ -38,7 +38,8 @@
       if (i % 2 === 1) {
         var s = document.createElement('span');
         s.className = 'ca-in-ic'; s.setAttribute('aria-hidden', 'true');
-        s.innerHTML = Calma.icono(MAPA[p] || 'info', { t: 20 });
+        // el emoji original queda escondido (para lectores y pruebas): el texto de la pantalla no cambia
+        s.innerHTML = Calma.icono(MAPA[p.replace(/️/g, '')] || 'info', { t: 20 }) + '<span class="ca-in-oculto">' + p + '</span>';
         frag.appendChild(s);
       } else if (p) {
         frag.appendChild(document.createTextNode(p));
