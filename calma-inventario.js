@@ -14,7 +14,7 @@
     '💵': 'efectivo', '💳': 'tarjeta', '📱': 'sinpe', '🧾': 'recibo', '📖': 'ojo', '🚚': 'camion', '📈': 'grafico', '📊': 'grafico',
     '🕒': 'reloj', '📝': 'nota', '🛒': 'carrito', '⚠': 'alerta', '✅': 'ok', '💬': 'mensaje', '📋': 'lista', '🧹': 'borrar',
     '✨': 'brillo', '❓': 'ayuda', '🔍': 'buscar', '🔎': 'buscar', '📅': 'fecha', '📥': 'descargar', '⬇': 'descargar', '🏠': 'moravia',
-    '📍': 'angeles', '✏': 'editar', '🏪': 'tienda', '📶': 'sinNube'
+    '📍': 'angeles', '✏': 'editar', '🏪': 'tienda', '📶': 'sinNube', '➕': 'mas', '🗑': 'borrar'
   };
   var CLAVES = Object.keys(MAPA);
   var JUNTAS = CLAVES.join('|');
