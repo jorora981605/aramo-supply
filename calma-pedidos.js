@@ -26,7 +26,7 @@
     '✓': 'ok', '✔': 'ok', '✕': 'cerrar', '✖': 'cerrar', '↩︎': 'deshacer', '↩': 'deshacer', '‹': 'atras', '›': 'siguiente', '↵': 'siguiente',
     '⌫': 'retroceso', '⋯': 'mas', '＋': 'mas', '▾': 'bajar', '🏠': 'tienda', '🧺': 'canasta', '📡': 'nube', '📋': 'copiar', '👀': 'ojo',
     '🔊': 'aviso', '💸': 'efectivo', '👤': 'persona', '🟠': 'mensaje', '⏱': 'reloj', '⏰': 'reloj', '📅': 'fecha', '🔥': 'rayo', '📥': 'buzon',
-    '👑': 'premio', '📦': 'paquete', '🌐': 'nube', '🤝': 'persona', '📈': 'sube', '🔝': 'sube'
+    '👑': 'premio', '📦': 'paquete', '🌐': 'nube', '🤝': 'persona', '🧯': 'alerta', '📈': 'sube', '🔝': 'sube'
   };
   var RE = new RegExp('(' + Object.keys(EMO).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')[\\uFE0E\\uFE0F]?', 'g');
   // Sitios donde el ícono ya lo dibuja el CSS (o donde el texto es contenido): no se tocan
