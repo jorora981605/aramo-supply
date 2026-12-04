@@ -524,3 +524,12 @@ html.calma:not(.cx-on) #closure .sheet-week-chip,html.calma:not(.cx-on) #closure
 html.calma:not(.cx-on) #closure .payables-launcher,html.calma:not(.cx-on) #closure [class*="payable"] button{min-height:44px}
 html.calma:not(.cx-on) .btn.ghost{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
 html.calma:not(.cx-on) .btn.small{min-height:44px;font-size:14px}
+
+/* Horarios y cobertura: cuatro datos, dos por fila y sin cortar */
+html.calma:not(.cx-on) .admin-insights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border:0}
+html.calma:not(.cx-on) .admin-insights button{min-height:72px;padding:12px 14px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);text-align:left;touch-action:manipulation}
+html.calma:not(.cx-on) .admin-insights button span{display:block;overflow:visible;text-overflow:clip;white-space:normal;font:700 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma:not(.cx-on) .admin-insights button b{display:block;margin-top:2px;font:800 20px/1.1 var(--ar-f-ui);color:var(--insight-color,var(--ar-tinta))}
+html.calma:not(.cx-on) .calendar-toolbar h2{font:var(--ca-t-seccion)}
+html.calma:not(.cx-on) .insight-detail{border-radius:var(--ca-r-tarjeta)}
+@media (min-width:760px){html.calma:not(.cx-on) .admin-insights{grid-template-columns:repeat(4,minmax(0,1fr))}}
