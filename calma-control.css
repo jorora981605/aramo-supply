@@ -132,7 +132,7 @@ html.calma .cx .cx-nuevo{font-size:13px}
 html.calma .cx .cx-cuadros .cx-cuadro[data-v="caja"]{order:1}
 html.calma .cx .cx-cuadros .cx-cuadro[data-v="ingresos"]{order:2}
 html.calma .cx .cx-cuadros .cx-cuadro[data-v="compras"]{order:3}
-html.calma .cx .cx-cuadros .cx-cuadro[data-v="fijos"]{order:4}
+html.calma .cx .cx-cuadros .cx-cuadro[data-v="gastos"]{order:4}
 @media (min-width:760px){html.calma .cx .cx-cuadros{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 html.calma .cx .ca-cx-mas{margin:26px 0 12px}
@@ -158,3 +158,146 @@ html.calma .cx .ca-cx-izq,html.calma .cx .ca-cx-der{display:contents}
   html.calma .cx[data-vista="inicio"] .cx-pagina > .ca-cx-izq{display:block;grid-column:1}
   html.calma .cx[data-vista="inicio"] .cx-pagina > .ca-cx-der{display:block;grid-column:2}
 }
+
+/* ---------------------------------------------------------
+   6 · Cabeza de cada módulo: título, y el héroe cuando hay una cifra
+   --------------------------------------------------------- */
+html.calma .cx .cx-cab{margin:6px 0 16px;text-align:center}
+html.calma .cx .cx-cab .cx-sobre{justify-content:center;font:var(--ca-t-sobre);letter-spacing:.08em;color:var(--ar-tinta-3)}
+html.calma .cx .cx-tit{margin:6px 0 0;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta);text-wrap:balance}
+html.calma .cx .cx-tit small{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-cifra{margin:8px 0 0;font:var(--ca-t-cifra);letter-spacing:-.015em;color:var(--t)}
+html.calma .cx .cx-cab-pie{margin:8px auto 0;max-width:34em;font:var(--ca-t-apoyo);color:var(--ar-tinta-2);text-wrap:pretty}
+/* con una cifra, la cabeza es EL héroe de la pantalla (la única pieza profunda) */
+html.calma .cx .cx-cab:has(.cx-cifra){padding:22px 22px 20px;border-radius:var(--ca-r-heroe);background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:var(--ca-heroe-tinta)}
+html.calma .cx .cx-cab:has(.cx-cifra) .cx-sobre{color:var(--ca-heroe-tinta-2)}
+html.calma .cx .cx-cab:has(.cx-cifra) .cx-tit{font:700 24px/1.12 var(--ar-f-display);color:var(--ca-heroe-tinta)}
+html.calma .cx .cx-cab:has(.cx-cifra) .cx-cifra{color:var(--ca-heroe-tinta)}
+html.calma .cx .cx-cab:has(.cx-cifra) .cx-cifra.cx-t-mal{color:#ffd9d2}
+html.calma .cx .cx-cab:has(.cx-cifra) .cx-cab-pie{color:var(--ca-heroe-tinta-2)}
+html.calma .cx .cx-h2{margin:28px 2px 12px;font:var(--ca-t-seccion);letter-spacing:-.01em}
+html.calma .cx .cx-h2 span{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--ts);color:var(--t);font:800 14px/1 var(--ar-f-ui)}
+html.calma .cx .cx-nota{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-nota.arriba{margin:0 2px 12px}
+html.calma .cx .cx-vacio{border-color:var(--ca-linea-2);border-radius:var(--ca-r-tarjeta);font:var(--ca-t-cuerpo)}
+
+/* ---------------------------------------------------------
+   7 · Tarjetas, filas y renglones: la misma familia en todo el Control
+   --------------------------------------------------------- */
+html.calma .cx .cx-tarjeta,html.calma .cx .cx-pasos,html.calma .cx .cx-res,html.calma .cx .cx-turno,html.calma .cx .cx-regla,html.calma .cx .cx-socio,
+html.calma .cx .cx-socio2,html.calma .cx .cx-sub,html.calma .cx .cx-fijo,html.calma .cx .cx-fila,html.calma .cx .cx-cajita,html.calma .cx .cx-reparto-mini,
+html.calma .cx .cb-sem,html.calma .cx .cj-dia,html.calma .cx .cx-renglon{border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cx .cx-fila,html.calma .cx .cx-renglon,html.calma .cx .cx-fijo{border-radius:var(--ca-r-fila)}
+html.calma .cx .cx-debe,html.calma .cx .cx-arreglo,html.calma .cx .cx-pos{border:0;border-radius:var(--ca-r-tarjeta);box-shadow:var(--ca-s-1)}
+html.calma .cx .cx-debe{background:radial-gradient(260px 170px at 100% 0%,color-mix(in srgb,var(--ar-peligro) 7%,var(--ar-sup)),transparent 72%),var(--ar-sup)}
+html.calma .cx .cx-debe.pagado{background:var(--ar-sup)}
+html.calma .cx .cx-debe.revisar,html.calma .cx .cx-arreglo{background:radial-gradient(260px 170px at 100% 0%,color-mix(in srgb,var(--ar-ambar700) 9%,var(--ar-sup)),transparent 72%),var(--ar-sup)}
+html.calma .cx .cx-pos{background:var(--ts)}
+html.calma .cx .cx-pos.bien{background:var(--ar-v50)}
+html.calma .cx .cx-pos.mal{background:color-mix(in srgb,var(--ar-peligro) 7%,var(--ar-sup))}
+html.calma .cx .cx-fila{min-height:68px;padding:12px 16px}
+html.calma .cx .cx-fila-t b{font:var(--ca-t-tarjeta)}
+html.calma .cx .cx-fila-t small{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-fila .cx-ico,html.calma .cx .cx-renglon .cx-ico,html.calma .cx .cx-fijo .cx-ico{width:44px;height:44px;border-radius:var(--ca-r-ico);background:var(--ts);color:var(--t)}
+html.calma .cx .cx-renglon-b{min-height:68px;padding:12px 14px 12px 16px;touch-action:manipulation}
+html.calma .cx .cx-renglon-t b{font:var(--ca-t-tarjeta)}
+html.calma .cx .cx-renglon-t small{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-renglon-t .cx-ver{font:700 14px/1.4 var(--ar-f-ui)}
+html.calma .cx .cx-renglon-m b{font:800 17px/1.2 var(--ar-f-ui)}
+html.calma .cx .cx-detalle{background:var(--ar-sup-2);border-top-color:var(--ca-linea)}
+html.calma .cx .cx-detalle table{font-size:14px}
+html.calma .cx .cx-detalle th{font:800 13px/1.2 var(--ar-f-ui)}
+html.calma .cx .cx-detalle p{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-pago{min-height:44px;margin:-4px 0 12px 68px;font:700 14px/1.2 var(--ar-f-ui)}
+html.calma .cx .cx-quien-pago{min-height:36px;font:600 14px/1 var(--ar-f-ui)}
+html.calma .cx .cx-marca{min-height:28px;padding:0 10px;font:800 13px/1 var(--ar-f-ui)}
+html.calma .cx .cx-sub{min-height:112px;padding:14px}
+html.calma .cx .cx-sub .cx-ico{width:40px;height:40px;border-radius:var(--ca-r-ico);background:var(--ts);color:var(--t)}
+html.calma .cx .cx-sub-t{font:700 16px/1.2 var(--ar-f-ui)}
+html.calma .cx .cx-sub-t em{font-size:13px}
+html.calma .cx .cx-sub>b{font:800 clamp(19px,5.6vw,22px)/1.2 var(--ar-f-ui)}
+html.calma .cx .cx-sub>small{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-turno header b{font:var(--ca-t-tarjeta)}
+html.calma .cx .cx-turno header small,html.calma .cx .cx-fijo-t small,html.calma .cx .cx-socio div small,html.calma .cx .cx-socio2-t small,html.calma .cx .cx-regla small{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-cuenta{border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
+html.calma .cx .cx-cuenta-f{font-size:15px}
+html.calma .cx .cx-cuenta-f.total b,html.calma .cx .cx-cuenta-f.contado b{font-size:20px}
+html.calma .cx .cx-regla b,html.calma .cx .cx-fijo-t b,html.calma .cx .cx-socio-n,html.calma .cx .cx-socio div b,html.calma .cx .cx-socio2-t b{font:var(--ca-t-tarjeta)}
+html.calma .cx .cx-fijo-m b{font:800 18px/1.2 var(--ar-f-ui)}
+html.calma .cx .cx-fijo-m small{font-size:13px}
+html.calma .cx .cx-sobre-dia{border-radius:var(--ca-r-dentro)}
+html.calma .cx .cx-sobre-dia p,html.calma .cx .cx-debe p,html.calma .cx .cx-arreglo p{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-debe-t>b{font:var(--ca-t-tarjeta)}
+html.calma .cx .cx-pos b{font:var(--ca-t-fuerte)}
+html.calma .cx .cx-pos small{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-lapiz{width:36px;height:36px}
+
+/* resultado y cierre: lo profundo se calma; la única pieza profunda es la cabeza */
+html.calma .cx .cx-res h2{font:var(--ca-t-tarjeta);min-height:60px}
+html.calma .cx .cx-res h2 b{font:800 21px/1 var(--ar-f-ui)}
+html.calma .cx .cx-res-f{font:500 16px/1.3 var(--ar-f-ui);border-top-color:var(--ca-linea)}
+html.calma .cx .cx-res-f small{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-res-f.sub{font-size:15px}
+html.calma .cx .cx-res-fin{background:radial-gradient(260px 170px at 100% 0%,var(--ts),transparent 72%),var(--ar-sup);color:var(--ar-tinta)}
+html.calma .cx .cx-res-fin h2 b{font:700 28px/1 var(--ar-f-display);color:var(--t)}
+html.calma .cx .cx-res-fin h2 i{background:var(--ts);color:var(--t)}
+html.calma .cx .cx-res-fin.neg{background:radial-gradient(260px 170px at 100% 0%,color-mix(in srgb,var(--ar-peligro) 9%,var(--ar-sup)),transparent 72%),var(--ar-sup)}
+html.calma .cx .cx-res-fin.neg h2 b{color:var(--ar-peligro-tinta)}
+html.calma .cx .cx-res-fin.neg.ca-parcial{background:radial-gradient(260px 170px at 100% 0%,var(--ts),transparent 72%),var(--ar-sup)}
+html.calma .cx .cx-res-fin.neg.ca-parcial h2 b{color:var(--ar-tinta)}
+html.calma .cx .cx-paso.fin{background:var(--ar-v50);color:var(--ar-v900)}
+html.calma .cx .cx-paso.fin small{color:var(--ar-v800)}
+html.calma .cx .cx-paso.fin .cx-paso-n{background:var(--ar-v100);color:var(--ar-v800)}
+html.calma .cx .cx-paso{border-top-color:var(--ca-linea)}
+html.calma .cx .cx-paso b{font:var(--ca-t-fuerte)}
+html.calma .cx .cx-paso small{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-paso-n{min-width:36px;height:36px}
+html.calma .cx .cx-tarjeta-t{font:var(--ca-t-tarjeta)}
+html.calma .cx .cx-cajita small{font:var(--ca-t-sobre);letter-spacing:.06em}
+html.calma .cx .cx-cajita b{font-size:clamp(16px,4.8vw,19px)}
+html.calma .cx .cx-comparo{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-barra-v{font-size:13px;letter-spacing:-.02em}
+html.calma .cx .cx-barra-d{min-height:44px}
+html.calma .cx .cx-barra-d small{font-size:13px}
+html.calma .cx .cx-barra-d.neg .cx-barra-c i{background:linear-gradient(180deg,color-mix(in srgb,var(--ar-peligro) 70%,#fff),var(--ar-peligro))}
+html.calma .cx .cx-reparto-mini small{font:var(--ca-t-sobre);letter-spacing:.04em}
+html.calma .cx .cx-reparto-mini .cx-reparto-ver{font-size:15px}
+html.calma .cx .cb-sem-f{font:600 15px/1.3 var(--ar-f-ui)}
+html.calma .cx .cb-sem-f.salio b{color:var(--ar-peligro-tinta)}
+html.calma .cx .cb-sem-f.salio i s{background:var(--ar-peligro)}
+html.calma .cx .cb-sem p{font:var(--ca-t-apoyo)}
+html.calma .cx .cb-pill{font:600 14px/1.35 var(--ar-f-ui)}
+/* Bolsa: los tres socios, uno debajo del otro (así la letra puede ser de verdad legible) */
+html.calma .cx .cb-socios{grid-template-columns:minmax(0,1fr);gap:var(--ca-hueco)}
+html.calma .cx .cb-socios .cx-socio2{grid-template-columns:auto minmax(0,1fr);justify-items:stretch;gap:14px;padding:14px 16px;text-align:left}
+html.calma .cx .cb-socios .cx-socio2 .cx-pct{width:48px;height:48px;font-size:15px}
+html.calma .cx .cb-socios .cx-socio2-cab{display:flex;justify-items:start;gap:6px 10px;margin:0 0 2px}
+html.calma .cx .cb-socios .cx-socio2-cab b{font-size:17px}
+html.calma .cx .cb-socios .cx-socio2-cab .cx-marca{font-size:13px;padding:0 10px;min-height:28px;white-space:nowrap}
+html.calma .cx .cb-socios .cx-socio2-t small{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-progreso{height:8px}
+
+/* ---------------------------------------------------------
+   8 · Ventanitas (hojas) y formularios
+   --------------------------------------------------------- */
+html.calma .cx-hoja .cx-monto{border:1px solid var(--ar-borde-campo);border-radius:var(--ca-r-dentro);background:var(--ar-sup)}
+html.calma .cx-hoja .cx-et{font:700 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .cx-hoja .cx-ayuda,html.calma .cx-hoja .cx-error{font-size:14px}
+html.calma .cx-hoja .cx-hoja-texto{font:var(--ca-t-cuerpo)}
+html.calma .cx-hoja .cx-chips{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+html.calma .cx-hoja .cx-chip{min-height:48px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 15px/1.15 var(--ar-f-ui);touch-action:manipulation}
+html.calma .cx-hoja .cx-chip[aria-pressed="true"]{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
+html.calma .cx-hoja .cx-foto-btn{min-height:52px;border-radius:var(--ca-r-dentro);border-color:var(--ca-linea-2);font-size:15px}
+html.calma .cx-hoja .cx-borrar{min-height:48px;font-size:15px}
+html.calma .cx-hoja .cx-mas-ajustes{border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cx-hoja .cx-mas-ajustes summary{font:700 16px/1.2 var(--ar-f-ui)}
+/* contar la plata: billetes y monedas */
+html.calma .cx-contar .cx-den{min-height:56px;border-bottom-color:var(--ca-linea)}
+html.calma .cx-contar .cx-den-v{font:800 16px/1 var(--ar-f-ui);border-radius:12px}
+html.calma .cx-contar .cx-den-b{height:48px;border:0;border-radius:14px;background:var(--ar-sup);box-shadow:var(--ca-s-1);font-size:24px;touch-action:manipulation}
+html.calma .cx-contar .cx-den input{height:48px;border-radius:14px}
+html.calma .cx-contar .cx-den-s{font-size:15px;color:var(--ar-tinta-3)}
+html.calma .cx-contar .cx-den-t{font:var(--ca-t-sobre);letter-spacing:.08em}
+html.calma .cx-contar .cx-den-total{border-radius:var(--ca-r-fila);background:var(--ca-heroe-noche);box-shadow:var(--ca-s-heroe)}
+html.calma .cx-contar .cx-den-total span{font-size:15px}
+html.calma .cx-contar .cx-den-total small{font-size:14px}

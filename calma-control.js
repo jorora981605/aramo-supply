@@ -12,7 +12,7 @@
   'use strict';
   if (!window.Calma) return;
   var d = document;
-  var GRANDES = ['caja', 'ingresos', 'compras', 'fijos'];   // los 4 cuadros que más se usan
+  var GRANDES = ['caja', 'ingresos', 'compras', 'gastos'];   // los 4 cuadros que más se usan
 
   function q(el, s) { return el ? el.querySelector(s) : null; }
   function qa(el, s) { return el ? Array.prototype.slice.call(el.querySelectorAll(s)) : []; }
