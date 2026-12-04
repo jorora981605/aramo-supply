@@ -39,7 +39,7 @@
         var s = document.createElement('span');
         s.className = 'ca-in-ic'; s.setAttribute('aria-hidden', 'true');
         // el emoji original queda escondido (para lectores y pruebas): el texto de la pantalla no cambia
-        s.innerHTML = Calma.icono(MAPA[p.replace(/️/g, '')] || 'info', { t: 20 }) + '<span class="ca-in-oculto">' + p + '</span>';
+        s.innerHTML = Calma.icono(MAPA[p.replace(/️/g, '')] || 'info', { t: 20 }) + '<span class="ca-in-txt">' + p + '</span>';
         frag.appendChild(s);
       } else if (p) {
         frag.appendChild(document.createTextNode(p));

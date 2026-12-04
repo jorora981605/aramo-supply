@@ -845,6 +845,8 @@ html.calma .prod-cfg-rm{color:var(--ar-tinta-3);font-size:22px}
 html.calma .del-prov-btn{min-height:48px!important;padding:0 14px!important;border:0!important;border-radius:14px!important;background:var(--ar-sup-2)!important;color:var(--ar-tinta-2)!important;font:700 14px/1 var(--ar-f-ui)!important;touch-action:manipulation}
 html.calma .del-prov-btn.armed{background:var(--ar-peligro)!important;color:var(--ar-sobre-peligro)!important}
 html.calma .prov-edit-ov .modal-title{font:var(--ca-t-seccion)}
+/* el emoji original, escondido sin salirse del renglón (así el texto de la pantalla no cambia) */
+html.calma .ca-in-txt{display:inline-block;width:0;height:0;overflow:hidden;vertical-align:top;font-size:0;line-height:0}
 
 /* ---------- 12 · AJUSTES FINOS (letra de 13 px o más, toques de 48 px, nada cortado) ---------- */
 html.calma .ci small,html.calma .ci i,html.calma .ci em{font-size:max(13px,1em)}
