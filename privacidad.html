@@ -1,5 +1,16 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacidad · ARAMO</title><style>body{font:16px/1.6 system-ui;max-width:760px;margin:40px auto;padding:0 20px;color:#193022}h1{color:#0b7a4b}h2{margin-top:28px}li{margin:7px 0}.pendiente{padding:12px 14px;border-left:4px solid #e87518;background:#fff4e9}</style></head><body>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacidad · ARAMO</title><style>body{font:16px/1.6 system-ui;max-width:760px;margin:40px auto;padding:0 20px;color:#193022}h1{color:#0b7a4b}h2{margin-top:28px}li{margin:7px 0}.pendiente{padding:12px 14px;border-left:4px solid #e87518;background:#fff4e9}</style><script>/* Calma: el diseño nuevo de prueba. Apagado no carga nada: la app queda igual que siempre.
+   ?calma=1 lo prende en este aparato y ?calma=0 lo apaga (queda guardado en aramo_calma). ?grande=1 es la letra grande. */
+(function(d){try{var L=localStorage,q=location.search,h=d.documentElement,m,c,DEF=/*CALMA_DEFECTO*/false;
+if((m=q.match(/[?&]calma=([01])/)))L.setItem('aramo_calma',m[1]);
+if((c=q.match(/[?&]grande=([01])/)))L.setItem('aramo_grande',c[1]);
+if(m||c)history.replaceState(history.state,'',location.pathname+q.replace(/[?&](calma|grande)=[01]/g,'').replace(/^&/,'?')+location.hash);
+m=L.getItem('aramo_calma');if(!(m==='1'||(DEF&&m!=='0')))return;
+h.classList.add('calma');
+if(L.getItem('aramo_grande')==='1'&&(c=d.querySelector('meta[name=viewport]'))){var a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),o=(screen.orientation||{}).type||'';
+if(a<700){h.classList.add('grande');c.content=c.content.replace(/width=device-width/,'width='+Math.max(320,Math.round((/landscape/.test(o)?b:a)/1.15))).replace(/,\s*(initial|maximum|minimum)-scale=[\d.]+/g,'');}}
+d.write('<link rel="stylesheet" href="aramo-ui.css"><link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="calma-sueltas.css"><script defer src="iconos.js"><\/script><script defer src="calma.js"><\/script><script defer src="calma-sueltas.js"><\/script>');
+}catch(e){}})(document);/* fin Calma */</script></head><body>
 <h1>Aviso de privacidad de ARAMO</h1>
 <p>Actualizado: 19 de octubre de 2026.</p>
 <p>Este aviso explica qué información usa la aplicación de pedidos de ARAMO, para qué la necesita y qué controles tiene la persona cliente. Antes de publicar la aplicación, la tienda debe completar los datos identificativos marcados como pendientes.</p>

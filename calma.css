@@ -1,0 +1,501 @@
+/* =========================================================
+   ARAMO · «Calma» · calma.css   (diseño de prueba · 2026-12)
+   Esta hoja SOLO se carga con el interruptor prendido (html.calma): con el interruptor
+   apagado ni siquiera se baja, y la app queda idéntica a la de siempre.
+   Regla de oro: TODA regla de aquí y de calma-<área>.css empieza por  html.calma …
+
+   Qué trae:
+     1 · Fichas --ca-*  (luz de ambiente, sombras, radios, letras, tonos)
+     2 · Piezas ca-*    (para lo NUEVO: héroe, cuadros, filas, pastillas, acción al pie…)
+     3 · Afinado de las piezas ui-* de aramo-ui.css (botón, tarjeta, hoja, aviso, campos…)
+     4 · Íconos como máscara (--ca-i-<nombre>) para cambiar un emoji por un ícono sin tocar el JS
+   Guía completa para quien diseñe una pantalla: GUIA-CALMA.md
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   1 · FICHAS
+   --------------------------------------------------------- */
+html.calma{
+  /* Luz de ambiente: dos manchas muy suaves arriba de la página. Cada app pone sus dos tonos. */
+  --ca-luz-a:rgba(28,122,63,.12);
+  --ca-luz-b:rgba(233,105,31,.085);
+  --ca-ambiente:radial-gradient(900px 420px at -10% -5%,var(--ca-luz-a),transparent 62%),
+                radial-gradient(800px 460px at 110% 4%,var(--ca-luz-b),transparent 60%);
+
+  /* Líneas finísimas y vidrio */
+  --ca-linea:rgba(20,26,22,.07);
+  --ca-linea-2:rgba(20,26,22,.13);
+  --ca-vidrio:rgba(255,255,255,.80);
+
+  /* Sombras: varias capas, muy bajas. La línea va DENTRO de la sombra (no cambia medidas). */
+  --ca-s-1:0 0 0 1px var(--ca-linea),0 1px 2px rgba(20,26,22,.04),0 6px 16px -6px rgba(20,26,22,.08);
+  --ca-s-2:0 0 0 1px var(--ca-linea),0 2px 4px rgba(20,26,22,.04),0 14px 32px -10px rgba(20,26,22,.16);
+  --ca-s-3:0 0 0 1px var(--ca-linea),0 24px 60px -12px rgba(20,26,22,.28);
+  --ca-s-pie:0 -1px 0 var(--ca-linea),0 -12px 32px -14px rgba(20,26,22,.14);
+  --ca-s-primario:0 1px 0 rgba(255,255,255,.14) inset,0 8px 18px -12px rgba(21,99,52,.55);
+  --ca-s-heroe:0 1px 0 rgba(255,255,255,.14) inset,0 16px 36px -10px rgba(13,56,32,.45),0 4px 10px -2px rgba(13,56,32,.16);
+
+  /* Radios */
+  --ca-r-heroe:28px; --ca-r-tarjeta:24px; --ca-r-fila:20px; --ca-r-dentro:16px; --ca-r-boton:16px; --ca-r-ico:14px;
+
+  /* La pieza profunda (UNA por pantalla) */
+  --ca-heroe:radial-gradient(520px 260px at 92% -10%,rgba(124,196,143,.42),transparent 62%),linear-gradient(160deg,#145a31 0%,#0d3820 70%);
+  --ca-heroe-noche:radial-gradient(520px 260px at 92% -10%,rgba(255,255,255,.14),transparent 62%),linear-gradient(160deg,#2a312c 0%,#141a16 70%);
+  --ca-heroe-tinta:#ffffff; --ca-heroe-tinta-2:rgba(255,255,255,.80); --ca-heroe-linea:rgba(255,255,255,.16); --ca-heroe-vidrio:rgba(255,255,255,.14);
+
+  /* Letras. Uso:  font:var(--ca-t-pantalla)  */
+  --ca-t-cifra:700 clamp(38px,11.5vw,56px)/1 var(--ar-f-display);   /* el número grande del héroe */
+  --ca-t-pantalla:700 30px/1.08 var(--ar-f-display);                /* título de pantalla */
+  --ca-t-seccion:700 21px/1.2 var(--ar-f-display);                  /* título de sección u hoja */
+  --ca-t-tarjeta:800 17px/1.25 var(--ar-f-ui);                      /* nombre de tarjeta, fila, cuadro */
+  --ca-t-numero:800 22px/1.1 var(--ar-f-ui);                        /* monto dentro de un cuadro */
+  --ca-t-cuerpo:500 16px/1.5 var(--ar-f-ui);                        /* texto normal: mínimo 16 */
+  --ca-t-fuerte:700 16px/1.35 var(--ar-f-ui);
+  --ca-t-apoyo:500 14px/1.4 var(--ar-f-ui);                         /* explicación corta: mínimo 14 */
+  --ca-t-sobre:800 13px/1.2 var(--ar-f-ui);                         /* sobre-título EN MAYÚSCULAS (letter-spacing .08em) */
+
+  /* Medidas */
+  --ca-toque:48px; --ca-boton:56px; --ca-margen:16px; --ca-ancho:720px; --ca-hueco:12px;
+  --ca-ease:cubic-bezier(.22,1,.36,1);
+
+  /* Tono por defecto de una pieza (verde hoja). Ver "Tonos" más abajo. */
+  --t:var(--ar-v700); --tf:var(--ar-v700); --ts:color-mix(in srgb,var(--t) 9%,var(--ar-sup));
+
+  /* Afinado de las fichas de siempre: todo lo que ya usa --ar-* sube con esto */
+  --ar-s1:var(--ca-s-1);
+  --ar-s2:var(--ca-s-2);
+  --ar-s-flota:var(--ca-s-3);
+  --ar-r-lg:24px;
+  --ar-t-cuerpo:500 16px/1.5 var(--ar-f-ui);
+  --ar-t-mini:600 13px/1.3 var(--ar-f-ui);
+}
+/* Oscuro (y "Automático" cuando el aparato está en oscuro): el mismo bloque dos veces, como aramo-ui.css */
+html.calma[data-theme="dark"]{
+  --ca-luz-a:rgba(76,170,104,.17); --ca-luz-b:rgba(247,132,58,.07);
+  --ca-linea:rgba(255,255,255,.08); --ca-linea-2:rgba(255,255,255,.16); --ca-vidrio:rgba(28,36,31,.82);
+  --ca-s-1:0 0 0 1px var(--ca-linea);
+  --ca-s-2:0 0 0 1px var(--ca-linea),0 14px 32px -10px rgba(0,0,0,.5);
+  --ca-s-3:0 0 0 1px var(--ca-linea-2),0 24px 60px -12px rgba(0,0,0,.7);
+  --ca-s-pie:0 -1px 0 var(--ca-linea),0 -12px 32px -14px rgba(0,0,0,.5);
+  --ca-s-primario:0 1px 0 rgba(255,255,255,.12) inset,0 8px 18px -12px rgba(0,0,0,.6);
+  --ca-s-heroe:0 1px 0 rgba(255,255,255,.12) inset,0 16px 36px -10px rgba(0,0,0,.6);
+  --ca-heroe:radial-gradient(520px 260px at 92% -10%,rgba(124,196,143,.34),transparent 62%),linear-gradient(160deg,#1a6b3b 0%,#0f4226 70%);
+  --ca-heroe-noche:radial-gradient(520px 260px at 92% -10%,rgba(255,255,255,.12),transparent 62%),linear-gradient(160deg,#333d36 0%,#1c241f 70%);
+  --t:var(--ar-v300);
+}
+@media (prefers-color-scheme: dark){
+  html.calma[data-theme="auto"]{
+    --ca-luz-a:rgba(76,170,104,.17); --ca-luz-b:rgba(247,132,58,.07);
+    --ca-linea:rgba(255,255,255,.08); --ca-linea-2:rgba(255,255,255,.16); --ca-vidrio:rgba(28,36,31,.82);
+    --ca-s-1:0 0 0 1px var(--ca-linea);
+    --ca-s-2:0 0 0 1px var(--ca-linea),0 14px 32px -10px rgba(0,0,0,.5);
+    --ca-s-3:0 0 0 1px var(--ca-linea-2),0 24px 60px -12px rgba(0,0,0,.7);
+    --ca-s-pie:0 -1px 0 var(--ca-linea),0 -12px 32px -14px rgba(0,0,0,.5);
+    --ca-s-primario:0 1px 0 rgba(255,255,255,.12) inset,0 8px 18px -12px rgba(0,0,0,.6);
+    --ca-s-heroe:0 1px 0 rgba(255,255,255,.12) inset,0 16px 36px -10px rgba(0,0,0,.6);
+    --ca-heroe:radial-gradient(520px 260px at 92% -10%,rgba(124,196,143,.34),transparent 62%),linear-gradient(160deg,#1a6b3b 0%,#0f4226 70%);
+    --ca-heroe-noche:radial-gradient(520px 260px at 92% -10%,rgba(255,255,255,.12),transparent 62%),linear-gradient(160deg,#333d36 0%,#1c241f 70%);
+    --t:var(--ar-v300);
+  }
+}
+
+/* ---------- Tonos: un color por cuadro ----------
+   --t  = el color para texto y trazos (cambia solo en oscuro)
+   --tf = el color para rellenar un cuadrito con ícono blanco (igual en claro y oscuro)
+   --ts = el fondo suave de ese tono (se calcula solo)
+   Uso: <div class="ca-cuadro ca-t-naranja">  ·  o en CSS propio:  --t:…; --tf:…; y heredar --ts con la regla de abajo. */
+html.calma .ca-t-verde{--t:var(--ar-v700);--tf:var(--ar-v700)}
+html.calma .ca-t-naranja{--t:var(--ar-o700);--tf:var(--ar-o600)}
+html.calma .ca-t-azul{--t:#1d55a3;--tf:#1d55a3}
+html.calma .ca-t-ambar{--t:var(--ar-ambar700);--tf:#b07a00}
+html.calma .ca-t-turquesa{--t:#0b6b6b;--tf:#0b6b6b}
+html.calma .ca-t-morado{--t:var(--ar-morado600);--tf:var(--ar-morado600)}
+html.calma .ca-t-indigo{--t:#3f4fb0;--tf:#3f4fb0}
+html.calma .ca-t-rosa{--t:#a82e63;--tf:#b0336a}
+html.calma .ca-t-tierra{--t:#7a4a2b;--tf:#8a5a38}
+html.calma .ca-t-grafito{--t:var(--ar-n800);--tf:var(--ar-grafito)}
+html.calma .ca-t-rojo{--t:var(--ar-rojo700);--tf:var(--ar-rojo600)}   /* SOLO peligro o lo que falta */
+html.calma[data-theme="dark"] .ca-t-verde{--t:var(--ar-v300)}
+html.calma[data-theme="dark"] .ca-t-naranja{--t:var(--ar-o300)}
+html.calma[data-theme="dark"] .ca-t-azul{--t:#8fb8f5}
+html.calma[data-theme="dark"] .ca-t-ambar{--t:#f0d27a}
+html.calma[data-theme="dark"] .ca-t-turquesa{--t:#6fd0c8}
+html.calma[data-theme="dark"] .ca-t-morado{--t:#b3a1f5}
+html.calma[data-theme="dark"] .ca-t-indigo{--t:#a3aef5}
+html.calma[data-theme="dark"] .ca-t-rosa{--t:#f59ac0}
+html.calma[data-theme="dark"] .ca-t-tierra{--t:#dcb394}
+html.calma[data-theme="dark"] .ca-t-grafito{--t:#dfe5e0}
+html.calma[data-theme="dark"] .ca-t-rojo{--t:#ff9a8a}
+@media (prefers-color-scheme: dark){
+  html.calma[data-theme="auto"] .ca-t-verde{--t:var(--ar-v300)}
+  html.calma[data-theme="auto"] .ca-t-naranja{--t:var(--ar-o300)}
+  html.calma[data-theme="auto"] .ca-t-azul{--t:#8fb8f5}
+  html.calma[data-theme="auto"] .ca-t-ambar{--t:#f0d27a}
+  html.calma[data-theme="auto"] .ca-t-turquesa{--t:#6fd0c8}
+  html.calma[data-theme="auto"] .ca-t-morado{--t:#b3a1f5}
+  html.calma[data-theme="auto"] .ca-t-indigo{--t:#a3aef5}
+  html.calma[data-theme="auto"] .ca-t-rosa{--t:#f59ac0}
+  html.calma[data-theme="auto"] .ca-t-tierra{--t:#dcb394}
+  html.calma[data-theme="auto"] .ca-t-grafito{--t:#dfe5e0}
+  html.calma[data-theme="auto"] .ca-t-rojo{--t:#ff9a8a}
+}
+/* el fondo suave se recalcula en cada pieza que cambia de tono */
+html.calma [class*="ca-t-"]{--ts:color-mix(in srgb,var(--t) 9%,var(--ar-sup))}
+
+/* ---------------------------------------------------------
+   2 · PIEZAS ca-*  (para lo nuevo)
+   --------------------------------------------------------- */
+
+/* ---------- Página y luz ---------- */
+html.calma body{background:var(--ca-ambiente),var(--ar-fondo);background-repeat:no-repeat}
+html.calma .ca-ambiente{background:var(--ca-ambiente),var(--ar-fondo);background-repeat:no-repeat}
+html.calma .ca-pagina{width:100%;max-width:var(--ca-ancho);margin:0 auto;padding:12px var(--ca-margen) 32px}
+html.calma .ca-pila{display:grid;gap:var(--ca-hueco)}
+html.calma .ca-pila--l{gap:20px}
+
+/* ---------- Barra de arriba: pastillas que flotan sobre la luz ---------- */
+html.calma .ca-barra{display:flex;align-items:center;gap:12px;min-height:56px;margin-bottom:8px}
+html.calma .ca-barra-centro{flex:1;min-width:0;text-align:center}
+html.calma .ca-barra-centro b{display:block;font:800 17px/1.2 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .ca-barra-centro small{display:block;font:600 13px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .ca-pastilla{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:48px;padding:0 16px 0 12px;margin:0;border:0;border-radius:999px;
+  background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);text-decoration:none;cursor:pointer;
+  touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease),box-shadow var(--ar-m2) var(--ca-ease)}
+html.calma .ca-redondo{display:inline-grid;place-items:center;flex:none;width:48px;height:48px;padding:0;margin:0;border:0;border-radius:50%;
+  background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);text-decoration:none;cursor:pointer;touch-action:manipulation;
+  transition:transform var(--ar-m1) var(--ca-ease),box-shadow var(--ar-m2) var(--ca-ease)}
+html.calma .ca-pastilla:active,html.calma .ca-redondo:active{transform:scale(.96)}
+html.calma .ca-pastilla--oscura,html.calma .ca-redondo--oscuro{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
+
+/* ---------- Títulos ---------- */
+html.calma .ca-titulo{margin:0;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta);text-wrap:balance}
+html.calma .ca-bajada{margin:6px 0 0;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2);text-wrap:pretty}
+html.calma .ca-seccion{margin:0;font:var(--ca-t-seccion);letter-spacing:-.01em;color:var(--ar-tinta)}
+html.calma .ca-sobre{display:flex;align-items:center;gap:8px;margin:0;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma .ca-sobre--tono{color:var(--t)}
+html.calma .ca-sobre i{flex:none;width:8px;height:8px;border-radius:50%;background:currentColor}
+
+/* ---------- Héroe: la pieza profunda. UNA por pantalla. ---------- */
+html.calma .ca-heroe{position:relative;display:block;width:100%;overflow:hidden;margin:0;padding:22px 22px 20px;border:0;border-radius:var(--ca-r-heroe);
+  background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:var(--ca-heroe-tinta);font:var(--ca-t-cuerpo);text-align:left;text-decoration:none}
+html.calma .ca-heroe--noche{background:var(--ca-heroe-noche);box-shadow:0 1px 0 rgba(255,255,255,.10) inset,0 16px 36px -10px rgba(20,26,22,.45)}
+html.calma button.ca-heroe,html.calma a.ca-heroe{cursor:pointer;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease)}
+html.calma button.ca-heroe:active,html.calma a.ca-heroe:active{transform:scale(.99)}
+html.calma .ca-heroe .ca-sobre{color:var(--ca-heroe-tinta-2)}
+html.calma .ca-heroe-tit{display:block;margin:6px 0 0;font:700 26px/1.12 var(--ar-f-display);letter-spacing:-.01em;text-wrap:balance}
+html.calma .ca-heroe-cifra{display:block;margin:8px 0 0;font:var(--ca-t-cifra);font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+html.calma .ca-heroe-cifra > i{position:relative;top:-.36em;margin-right:.04em;font-size:.56em;font-style:normal}   /* el ₡ chiquito y arriba */
+html.calma .ca-heroe-txt{display:block;margin:8px 0 0;color:var(--ca-heroe-tinta-2);font:500 16px/1.45 var(--ar-f-ui);text-wrap:pretty}
+html.calma .ca-heroe-pie{display:flex;align-items:stretch;gap:0;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--ca-heroe-linea)}
+html.calma .ca-heroe-dato{flex:1;min-width:0;padding:0 12px;text-align:center}
+html.calma .ca-heroe-dato + .ca-heroe-dato{border-left:1px solid var(--ca-heroe-linea)}
+html.calma .ca-heroe-dato small{display:block;font:600 13px/1.3 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
+html.calma .ca-heroe-dato b{display:block;margin-top:2px;font:800 19px/1.15 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .ca-heroe-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:16px 0 0;padding:0 18px;border:0;border-radius:999px;
+  background:var(--ca-heroe-vidrio);color:#fff;font:700 15px/1 var(--ar-f-ui);text-decoration:none;cursor:pointer;touch-action:manipulation}
+html.calma .ca-heroe-btn--claro{background:#fff;color:var(--ar-v900)}
+html.calma .ca-heroe-btn--bloque{display:flex;width:100%}
+html.calma .ca-heroe-foto{position:absolute;right:-6px;bottom:-6px;width:128px;height:auto;pointer-events:none;filter:drop-shadow(0 10px 18px rgba(0,0,0,.28))}
+
+/* ---------- Tarjeta blanca que flota ---------- */
+html.calma .ca-tarjeta{display:block;margin:0;padding:18px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta)}
+html.calma .ca-tarjeta--tono{background:radial-gradient(260px 170px at 100% 0%,var(--ts),transparent 72%),var(--ar-sup)}
+html.calma .ca-tarjeta--hundida{background:var(--ar-sup-2);box-shadow:none}
+html.calma .ca-tarjeta--raya{border:1.5px dashed var(--ca-linea-2);background:transparent;box-shadow:none}
+html.calma .ca-tarjeta-tit{margin:0 0 4px;font:var(--ca-t-tarjeta);color:var(--ar-tinta)}
+html.calma .ca-tarjeta-txt{margin:0;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+
+/* ---------- Cuadrito con ícono ---------- */
+html.calma .ca-ico{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:var(--ca-r-ico);color:#fff;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--tf) 78%,#fff),var(--tf));box-shadow:0 8px 16px -8px color-mix(in srgb,var(--tf) 80%,transparent)}
+html.calma .ca-ico--suave{background:var(--ts);color:var(--t);box-shadow:none}
+html.calma .ca-ico--s{width:36px;height:36px;border-radius:12px}
+html.calma .ca-ico--l{width:56px;height:56px;border-radius:18px}
+/* ícono por máscara:  <i class="ca-mask" style="--i:var(--ca-i-regalo)"></i>  (toma el color del texto) */
+html.calma .ca-mask{display:inline-block;flex:none;width:22px;height:22px;background:currentColor;
+  -webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+
+/* ---------- Cuadros: la rejilla de entradas (2 por fila en teléfono) ---------- */
+html.calma .ca-cuadros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ca-hueco)}
+html.calma .ca-cuadros--1{grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){html.calma .ca-cuadros--3{grid-template-columns:repeat(3,minmax(0,1fr))}html.calma .ca-cuadros--4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+html.calma .ca-cuadro{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ico ir" "tit tit" "num num" "nota nota";
+  align-content:start;gap:4px 8px;min-height:128px;margin:0;padding:16px;border:0;border-radius:var(--ca-r-tarjeta);
+  background:radial-gradient(220px 150px at 100% 0%,var(--ts),transparent 72%),var(--ar-sup);box-shadow:var(--ca-s-1);
+  color:var(--ar-tinta);font:var(--ca-t-cuerpo);text-align:left;text-decoration:none;cursor:pointer;touch-action:manipulation;
+  transition:transform var(--ar-m1) var(--ca-ease),box-shadow var(--ar-m2) var(--ca-ease)}
+html.calma .ca-cuadro:active{transform:scale(.985)}
+html.calma .ca-cuadro > .ca-ico{grid-area:ico;margin-bottom:8px}
+html.calma .ca-ir{grid-area:ir;display:grid;place-items:center;align-self:start;width:32px;height:32px;border-radius:50%;
+  background:color-mix(in srgb,var(--ar-tinta) 5%,transparent);color:var(--ar-tinta-2)}
+html.calma .ca-cuadro-tit{grid-area:tit;font:var(--ca-t-tarjeta);color:var(--ar-tinta)}
+html.calma .ca-cuadro-num{grid-area:num;font:var(--ca-t-numero);font-variant-numeric:tabular-nums;color:var(--t)}
+html.calma .ca-cuadro-nota{grid-area:nota;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .ca-cuadro--ancho{grid-column:1/-1;min-height:0;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ico tit ir" "ico num ir" "ico nota ir";column-gap:14px;align-items:center}
+html.calma .ca-cuadro--ancho > .ca-ico{margin-bottom:0;align-self:start}
+html.calma .ca-cuadro--ancho > .ca-ir{align-self:center}
+html.calma .ca-cuadro--falta{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ar-peligro) 34%,transparent),0 6px 16px -6px rgba(20,26,22,.08)}
+html.calma .ca-cuadro--falta .ca-cuadro-nota{color:var(--ar-peligro-tinta);font-weight:700}
+
+/* ---------- Filas ---------- */
+html.calma .ca-lista{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+html.calma .ca-fila{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;margin:0;padding:12px 16px;border:0;border-radius:var(--ca-r-fila);
+  background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:var(--ca-t-cuerpo);text-align:left;text-decoration:none}
+html.calma button.ca-fila,html.calma a.ca-fila{cursor:pointer;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease)}
+html.calma button.ca-fila:active,html.calma a.ca-fila:active{transform:scale(.99)}
+html.calma .ca-fila-t{flex:1;min-width:0}
+html.calma .ca-fila-t b{display:block;font:var(--ca-t-tarjeta);color:var(--ar-tinta)}
+html.calma .ca-fila-t small{display:block;margin-top:1px;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .ca-fila > b{flex:none;font:800 17px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+html.calma .ca-fila > .ic:last-child{flex:none;color:var(--ar-tinta-3)}
+html.calma .ca-fila-foto{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:14px;background:var(--ts);overflow:hidden}
+html.calma .ca-fila-foto img{width:40px;height:40px;object-fit:contain}
+/* varias filas dentro de UNA tarjeta, separadas por una línea */
+html.calma .ca-lista--junta{gap:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);overflow:hidden}
+html.calma .ca-lista--junta > .ca-fila{border-radius:0;box-shadow:none;background:transparent}
+html.calma .ca-lista--junta > * + *{box-shadow:0 -1px 0 var(--ca-linea)}
+
+/* ---------- Pastillitas ---------- */
+html.calma .ca-chips{display:flex;flex-wrap:wrap;gap:8px}
+html.calma .ca-chips--corre{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--ca-margen)*-1);padding:4px var(--ca-margen)}
+html.calma .ca-chips--corre::-webkit-scrollbar{display:none}
+html.calma .ca-chip{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:40px;margin:0;padding:0 14px;border:0;border-radius:999px;
+  background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 14px/1 var(--ar-f-ui);white-space:nowrap;text-decoration:none}
+html.calma button.ca-chip{min-height:44px;cursor:pointer;touch-action:manipulation}
+html.calma .ca-chip.on,html.calma .ca-chip[aria-pressed="true"],html.calma .ca-chip[aria-selected="true"]{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
+html.calma .ca-chip--tono{background:var(--ts);color:var(--t);box-shadow:none}
+html.calma .ca-chip--s{min-height:30px;padding:0 10px;font-size:13px}
+
+/* ---------- Aviso dentro de la página (no es error: es una nota) ---------- */
+html.calma .ca-nota{display:flex;align-items:flex-start;gap:12px;margin:0;padding:14px 16px;border-radius:18px;background:var(--ts);color:var(--ar-tinta);font:var(--ca-t-apoyo)}
+html.calma .ca-nota > .ic,html.calma .ca-nota > .ca-mask{flex:none;margin-top:1px;color:var(--t)}
+html.calma .ca-nota b{display:block;font:var(--ca-t-fuerte)}
+
+/* ---------- Vacío ---------- */
+html.calma .ca-vacio{display:grid;justify-items:center;gap:6px;padding:36px 24px;text-align:center;color:var(--ar-tinta-2);font:var(--ca-t-cuerpo)}
+html.calma .ca-vacio > .ca-ico{width:72px;height:72px;border-radius:50%;margin-bottom:10px}
+html.calma .ca-vacio b{font:var(--ca-t-seccion);color:var(--ar-tinta)}
+html.calma .ca-vacio .ui-btn{margin-top:12px}
+
+/* ---------- La acción principal: UNA por pantalla, flota al pie ---------- */
+html.calma .ca-accion{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0;padding:10px 10px 10px 22px;border:0;border-radius:22px;
+  background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:#fff;font:800 17px/1.2 var(--ar-f-ui);text-align:left;text-decoration:none;cursor:pointer;
+  touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease),filter var(--ar-m1)}
+html.calma .ca-accion:active{transform:scale(.985)}
+html.calma .ca-accion > span{flex:1;min-width:0}
+html.calma .ca-accion small{display:block;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ca-heroe-tinta-2)}
+html.calma .ca-accion b{display:block;font:800 24px/1.1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .ca-accion > i{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;background:#fff;color:var(--ar-v700);font-style:normal}
+html.calma .ca-accion:disabled,html.calma .ca-accion[aria-disabled="true"]{filter:grayscale(.6);opacity:.55;pointer-events:none}
+html.calma .ca-pie{position:fixed;left:0;right:0;bottom:0;z-index:var(--ar-z-nav);padding:18px var(--ca-margen) calc(14px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(180deg,transparent,var(--ar-fondo) 42%);pointer-events:none}
+html.calma .ca-pie > *{pointer-events:auto;max-width:calc(var(--ca-ancho) - var(--ca-margen)*2);margin-inline:auto}
+
+/* ---------- Renglón de ajuste con interruptor ---------- */
+html.calma .ca-ajuste{display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 16px}
+html.calma .ca-ajuste-t{flex:1;min-width:0}
+html.calma .ca-ajuste-t b{display:block;font:var(--ca-t-tarjeta);color:var(--ar-tinta)}
+html.calma .ca-ajuste-t small{display:block;margin-top:2px;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .ca-llave{position:relative;flex:none;width:56px;height:34px;margin:0;padding:0;border:0;border-radius:999px;background:var(--ar-borde-campo);cursor:pointer;
+  touch-action:manipulation;transition:background-color var(--ar-m2)}
+html.calma .ca-llave::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform var(--ar-m2) var(--ca-ease)}
+html.calma .ca-llave[aria-checked="true"]{background:var(--ar-primario)}
+html.calma .ca-llave[aria-checked="true"]::after{transform:translateX(22px)}
+
+/* ---------- Hoja propia de Calma (calma.js): sirve en cualquier página ---------- */
+html.calma .ca-velo{position:fixed;inset:0;z-index:calc(var(--ar-z-hoja,1000) + 40);background:rgba(10,14,12,.42);opacity:0;transition:opacity 220ms var(--ca-ease)}
+html.calma .ca-velo.open{opacity:1}
+html.calma .ca-hoja{position:fixed;left:0;right:0;bottom:0;z-index:calc(var(--ar-z-hoja,1000) + 41);display:flex;flex-direction:column;max-height:92dvh;
+  padding:0 0 calc(16px + env(safe-area-inset-bottom,0px));border-radius:var(--ca-r-heroe) var(--ca-r-heroe) 0 0;background:var(--ar-fondo);color:var(--ar-tinta);
+  box-shadow:var(--ca-s-3);font:var(--ca-t-cuerpo);transform:translateY(102%);transition:transform 340ms var(--ca-ease)}
+html.calma .ca-hoja.open{transform:none}
+html.calma .ca-hoja:focus{outline:none}
+html.calma .ca-hoja::before{content:"";flex:none;align-self:center;width:40px;height:4px;margin:10px 0 2px;border-radius:999px;background:var(--ca-linea-2)}
+html.calma .ca-hoja-cab{display:flex;align-items:center;gap:12px;flex:none;padding:10px 12px 8px 22px}
+html.calma .ca-hoja-cab h2{flex:1;min-width:0;margin:0;font:var(--ca-t-seccion);letter-spacing:-.01em}
+html.calma .ca-hoja-cuerpo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 16px 8px}
+html.calma .ca-hoja-pie{margin:14px 6px 0;font:var(--ca-t-apoyo);color:var(--ar-tinta-3);text-align:center}
+@media (min-width:1024px){
+  html.calma .ca-hoja{left:50%;right:auto;top:50%;bottom:auto;width:480px;max-width:calc(100vw - 48px);max-height:min(86dvh,720px);border-radius:var(--ca-r-heroe);
+    transform:translate(-50%,-48%) scale(.98);opacity:0;transition:transform 240ms var(--ca-ease),opacity 200ms var(--ca-ease)}
+  html.calma .ca-hoja.open{transform:translate(-50%,-50%);opacity:1}
+  html.calma .ca-hoja::before{display:none}
+  html.calma .ca-hoja-cab{padding-top:18px}
+}
+
+/* ---------- Entrar con calma: las piezas suben un poquito, una tras otra ---------- */
+html.calma .ca-entra{animation:caEntra 420ms var(--ca-ease) both;animation-delay:calc(var(--n,0)*45ms)}
+@keyframes caEntra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* un ✓ tranquilo para "listo" */
+html.calma .ca-listo{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--ar-v50);color:var(--ar-v700);animation:caListo 520ms var(--ar-ease-resorte) both}
+@keyframes caListo{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){html.calma .ca-entra,html.calma .ca-listo{animation:none}}
+html.liviano.calma .ca-entra{animation:none}
+
+/* ---------------------------------------------------------
+   3 · AFINADO DE LAS PIEZAS ui-*  (todas las pantallas que ya las usan suben juntas)
+   --------------------------------------------------------- */
+/* Botones */
+html.calma .ui-btn{border-radius:var(--ca-r-boton);letter-spacing:-.005em}
+html.calma .ui-btn--primario{background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);box-shadow:var(--ca-s-primario)}
+html.calma .ui-btn--acento{background:linear-gradient(180deg,color-mix(in srgb,var(--ar-o700) 80%,var(--ar-o500)),var(--ar-o700) 80%);box-shadow:0 1px 0 rgba(255,255,255,.14) inset,0 8px 18px -12px rgba(163,66,14,.55)}
+html.calma .ui-btn--secundario{border-color:transparent;box-shadow:var(--ca-s-1)}
+html.calma .ui-btn--l{min-height:58px;border-radius:20px;font-size:17px}
+html.calma .ui-btn--s{min-height:44px;border-radius:14px}
+html.calma .ui-btn:disabled,html.calma .ui-btn[aria-disabled="true"]{box-shadow:none}
+@media (hover:hover) and (pointer:fine){
+  html.calma .ui-btn--primario:hover,html.calma .ui-btn--acento:hover{filter:brightness(1.07)}
+  html.calma .ui-btn--secundario:hover{box-shadow:var(--ca-s-2)}
+  html.calma .ca-pastilla:hover,html.calma .ca-redondo:hover,html.calma .ca-cuadro:hover,html.calma button.ca-fila:hover,html.calma a.ca-fila:hover{box-shadow:var(--ca-s-2)}
+  html.calma .ca-accion:hover{filter:brightness(1.07)}
+}
+html.calma .ui-btn-ico{border-radius:14px}
+html.calma .ui-btn-ico--borde{border-color:transparent;box-shadow:var(--ca-s-1)}
+/* Barra de módulo y pie */
+html.calma .ui-barra{border-bottom-color:transparent;background:color-mix(in srgb,var(--ar-fondo) 80%,transparent)}
+html.calma .ui-barra-inicio{padding:0 14px 0 12px;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta)}
+html.calma .ui-pie{border-top-color:transparent;box-shadow:var(--ca-s-pie)}
+html.calma .ui-nav{border-top-color:var(--ca-linea)}
+/* Tarjeta, lista y títulos de grupo */
+html.calma .ui-tarjeta,html.calma .ui-lista{border-radius:var(--ca-r-tarjeta)}
+html.calma .ui-lista-fila{min-height:60px}
+html.calma .ui-lista-fila + .ui-lista-fila,html.calma .ui-fila + .ui-fila{border-top-color:var(--ca-linea)}
+html.calma .ui-grupo-tit{font:var(--ca-t-sobre);letter-spacing:.08em}
+/* Hoja */
+html.calma .ui-hoja{border-radius:var(--ca-r-heroe) var(--ca-r-heroe) 0 0}
+@media (max-width:1023.98px){
+  html.calma .ui-hoja::before{content:"";flex:none;align-self:center;width:40px;height:4px;margin:10px 0 -2px;border-radius:999px;background:var(--ca-linea-2)}
+}
+@media (min-width:1024px){
+  html.calma .ui-hoja{border-radius:var(--ca-r-heroe)}
+  html.calma .ui-hoja--panel{border-radius:var(--ca-r-heroe) 0 0 var(--ca-r-heroe)}
+}
+html.calma .ui-opcion{min-height:60px;border-color:transparent;border-radius:18px;box-shadow:var(--ca-s-1)}
+/* Aviso */
+html.calma .ui-aviso{min-height:54px;border-radius:18px;font:600 16px/1.35 var(--ar-f-ui)}
+/* Campos */
+html.calma .ui-campo-in{min-height:52px;border-radius:14px}
+html.calma .ui-campo-et{font:700 14px/1.25 var(--ar-f-ui)}
+html.calma .ui-campo-ayuda,html.calma .ui-campo-error{font-size:14px}
+html.calma .ui-buscar{min-height:58px;border-color:transparent;border-radius:20px;box-shadow:var(--ca-s-1)}
+html.calma .ui-buscar:focus-within{border-color:var(--ar-v600);box-shadow:var(--ca-s-1),var(--ar-foco)}
+html.calma .ui-buscar input{font:600 17px/1.3 var(--ar-f-ui)}
+/* Segmentado */
+html.calma .ui-seg{min-height:48px;padding:4px;border-radius:16px}
+html.calma .ui-seg-op{min-height:40px;border-radius:12px;font:700 14px/1.2 var(--ar-f-ui)}
+/* Stepper y teclado */
+html.calma .ui-stepper-b,html.calma .ui-stepper-v,html.calma .ui-tecla{border-radius:18px}
+html.calma .ui-atajo{border-radius:14px}
+/* Vacío y franja */
+html.calma .ui-vacio h3{font:var(--ca-t-seccion)}
+html.calma .ui-vacio p{font:var(--ca-t-cuerpo)}
+html.calma .ui-franja{border-radius:18px;font:600 15px/1.35 var(--ar-f-ui)}
+/* Pastillas de tienda y estado: un poquito más altas, misma letra */
+html.calma .ui-tienda,html.calma .ui-estado{min-height:30px}
+
+/* Aparatos lentos: sin vidrio ni sombras grandes */
+html.liviano.calma{--ca-s-2:var(--ca-s-1);--ca-s-3:0 0 0 1px var(--ca-linea-2),0 12px 28px -12px rgba(20,26,22,.3)}
+
+/* ---------------------------------------------------------
+   4 · ÍCONOS COMO MÁSCARA  (se generan desde iconos.js + los de calma.js: no editar a mano)
+   Cambiar un emoji por un ícono sin tocar el JS:
+     html.calma .algo{font-size:0}                              ← esconde el emoji (el texto queda para lectores)
+     html.calma .algo::before{content:"";display:block;width:22px;height:22px;background:currentColor;
+        -webkit-mask:var(--ca-i-regalo) center/contain no-repeat;mask:var(--ca-i-regalo) center/contain no-repeat}
+   --------------------------------------------------------- */
+/* ICONOS:INICIO */
+html.calma{
+  --ca-i-abrir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6'/%3E%3Cpath d='M10 14 21 3'/%3E%3Cpath d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3C/svg%3E");
+  --ca-i-actualizar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3Cpath d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/%3E%3Cpath d='M8 16H3v5'/%3E%3C/svg%3E");
+  --ca-i-ajustes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+  --ca-i-alerta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E");
+  --ca-i-angeles:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0'/%3E%3Ccircle cx='12' cy='10' r='3'/%3E%3C/svg%3E");
+  --ca-i-atras:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
+  --ca-i-aviso:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/%3E%3Cpath d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3C/svg%3E");
+  --ca-i-aviso-off:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5'/%3E%3Cpath d='M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7'/%3E%3Cpath d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3Cpath d='m2 2 20 20'/%3E%3C/svg%3E");
+  --ca-i-ayuda:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E");
+  --ca-i-bajar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ca-i-balanza:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='M7 21h10'/%3E%3Cpath d='M12 3v18'/%3E%3Cpath d='M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2'/%3E%3C/svg%3E");
+  --ca-i-billetera:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1'/%3E%3Cpath d='M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E");
+  --ca-i-bolsa:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z'/%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M16 10a4 4 0 0 1-8 0'/%3E%3C/svg%3E");
+  --ca-i-borrar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6'/%3E%3Cpath d='M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'/%3E%3Cline x1='10' x2='10' y1='11' y2='17'/%3E%3Cline x1='14' x2='14' y1='11' y2='17'/%3E%3C/svg%3E");
+  --ca-i-brillo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3Cpath d='M4 17v2'/%3E%3Cpath d='M5 18H3'/%3E%3C/svg%3E");
+  --ca-i-buscar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+  --ca-i-buzon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 12 16 12 14 15 10 15 8 12 2 12'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E");
+  --ca-i-caja:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='16' height='20' x='4' y='2' rx='2'/%3E%3Cline x1='8' x2='16' y1='6' y2='6'/%3E%3Cline x1='16' x2='16' y1='14' y2='18'/%3E%3Cpath d='M16 10h.01'/%3E%3Cpath d='M12 10h.01'/%3E%3Cpath d='M8 10h.01'/%3E%3Cpath d='M12 14h.01'/%3E%3Cpath d='M8 14h.01'/%3E%3Cpath d='M12 18h.01'/%3E%3Cpath d='M8 18h.01'/%3E%3C/svg%3E");
+  --ca-i-camion:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/%3E%3Cpath d='M15 18H9'/%3E%3Cpath d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3C/svg%3E");
+  --ca-i-canasta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 11-1 9'/%3E%3Cpath d='m19 11-4-7'/%3E%3Cpath d='M2 11h20'/%3E%3Cpath d='m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4'/%3E%3Cpath d='M4.5 15.5h15'/%3E%3Cpath d='m5 11 4-7'/%3E%3Cpath d='m9 11 1 9'/%3E%3C/svg%3E");
+  --ca-i-candado:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+  --ca-i-carrito:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='21' r='1'/%3E%3Ccircle cx='19' cy='21' r='1'/%3E%3Cpath d='M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12'/%3E%3C/svg%3E");
+  --ca-i-cerrar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
+  --ca-i-clientes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
+  --ca-i-compartir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3Cline x1='8.59' x2='15.42' y1='13.51' y2='17.49'/%3E%3Cline x1='15.41' x2='8.59' y1='6.51' y2='10.49'/%3E%3C/svg%3E");
+  --ca-i-copiar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='14' x='8' y='8' rx='2' ry='2'/%3E%3Cpath d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/%3E%3C/svg%3E");
+  --ca-i-corazon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E");
+  --ca-i-cubiertos:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2'/%3E%3Cpath d='M7 2v20'/%3E%3Cpath d='M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7'/%3E%3C/svg%3E");
+  --ca-i-descargar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='7 10 12 15 17 10'/%3E%3Cline x1='12' x2='12' y1='15' y2='3'/%3E%3C/svg%3E");
+  --ca-i-deshacer:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11'/%3E%3C/svg%3E");
+  --ca-i-editar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E");
+  --ca-i-efectivo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='12' x='2' y='6' rx='2'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Cpath d='M6 12h.01M18 12h.01'/%3E%3C/svg%3E");
+  --ca-i-enviar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z'/%3E%3Cpath d='m21.854 2.147-10.94 10.939'/%3E%3C/svg%3E");
+  --ca-i-escudo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+  --ca-i-estrella:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z'/%3E%3C/svg%3E");
+  --ca-i-fecha:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4'/%3E%3Cpath d='M16 2v4'/%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3Cpath d='M3 10h18'/%3E%3C/svg%3E");
+  --ca-i-flecha:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E");
+  --ca-i-foto:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z'/%3E%3Ccircle cx='12' cy='13' r='3'/%3E%3C/svg%3E");
+  --ca-i-grafico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v16a2 2 0 0 0 2 2h16'/%3E%3Cpath d='M18 17V9'/%3E%3Cpath d='M13 17V5'/%3E%3Cpath d='M8 17v-3'/%3E%3C/svg%3E");
+  --ca-i-historial:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E");
+  --ca-i-hoja:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z'/%3E%3Cpath d='M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12'/%3E%3C/svg%3E");
+  --ca-i-huella:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='4' r='2'/%3E%3Ccircle cx='18' cy='8' r='2'/%3E%3Ccircle cx='20' cy='16' r='2'/%3E%3Cpath d='M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z'/%3E%3C/svg%3E");
+  --ca-i-huevo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22c6.23-.05 7.87-5.57 7.5-10-.36-4.34-3.95-9.96-7.5-10-3.55.04-7.14 5.66-7.5 10-.37 4.43 1.27 9.95 7.5 10z'/%3E%3C/svg%3E");
+  --ca-i-imprimir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'/%3E%3Cpath d='M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6'/%3E%3Crect x='6' y='14' width='12' height='8' rx='1'/%3E%3C/svg%3E");
+  --ca-i-info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");
+  --ca-i-inicio:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8'/%3E%3Cpath d='M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
+  --ca-i-letra:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 14h-5'/%3E%3Cpath d='M16 16v-3.5a2.5 2.5 0 0 1 5 0V16'/%3E%3Cpath d='M4.5 13h6'/%3E%3Cpath d='m3 16 4.5-9 4.5 9'/%3E%3C/svg%3E");
+  --ca-i-libro:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v14'/%3E%3Cpath d='M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'/%3E%3C/svg%3E");
+  --ca-i-lista:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h.01'/%3E%3Cpath d='M3 18h.01'/%3E%3Cpath d='M3 6h.01'/%3E%3Cpath d='M8 12h13'/%3E%3Cpath d='M8 18h13'/%3E%3Cpath d='M8 6h13'/%3E%3C/svg%3E");
+  --ca-i-listo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+  --ca-i-luna:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'/%3E%3C/svg%3E");
+  --ca-i-manzana:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z'/%3E%3Cpath d='M10 2c1 .5 2 2 2 5'/%3E%3C/svg%3E");
+  --ca-i-mas:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='M12 5v14'/%3E%3C/svg%3E");
+  --ca-i-menos:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+  --ca-i-mensaje:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/%3E%3C/svg%3E");
+  --ca-i-menu:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='19' cy='12' r='1'/%3E%3Ccircle cx='5' cy='12' r='1'/%3E%3C/svg%3E");
+  --ca-i-microfono:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z'/%3E%3Cpath d='M19 10v2a7 7 0 0 1-14 0v-2'/%3E%3Cline x1='12' x2='12' y1='19' y2='22'/%3E%3C/svg%3E");
+  --ca-i-moravia:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8'/%3E%3Cpath d='M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
+  --ca-i-moto:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18.5' cy='17.5' r='3.5'/%3E%3Ccircle cx='5.5' cy='17.5' r='3.5'/%3E%3Ccircle cx='15' cy='5' r='1'/%3E%3Cpath d='M12 17.5V14l-3-3 4-3 2 3h2'/%3E%3C/svg%3E");
+  --ca-i-mover:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3 4 7l4 4'/%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='m16 21 4-4-4-4'/%3E%3Cpath d='M20 17H4'/%3E%3C/svg%3E");
+  --ca-i-nota:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z'/%3E%3Cpath d='M15 3v4a2 2 0 0 0 2 2h4'/%3E%3C/svg%3E");
+  --ca-i-nube:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'/%3E%3C/svg%3E");
+  --ca-i-ojo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+  --ca-i-ok:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --ca-i-pan:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 11.5c-1.7-.5-3-2-3-3.9C2 5.1 4.2 3 7 3h10c2.8 0 5 2.1 5 4.6 0 1.9-1.3 3.4-3 3.9V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z'/%3E%3Cpath d='M9 7.5V10'/%3E%3Cpath d='M12 7.5V10'/%3E%3Cpath d='M15 7.5V10'/%3E%3C/svg%3E");
+  --ca-i-pantalla:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='14' x='2' y='3' rx='2'/%3E%3Cline x1='8' x2='16' y1='21' y2='21'/%3E%3Cline x1='12' x2='12' y1='17' y2='21'/%3E%3C/svg%3E");
+  --ca-i-paquete:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z'/%3E%3Cpath d='M12 22V12'/%3E%3Cpath d='m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7'/%3E%3Cpath d='m7.5 4.27 9 5.15'/%3E%3C/svg%3E");
+  --ca-i-pdf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M10 9H8'/%3E%3Cpath d='M16 13H8'/%3E%3Cpath d='M16 17H8'/%3E%3C/svg%3E");
+  --ca-i-persona:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+  --ca-i-precio:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z'/%3E%3Ccircle cx='7.5' cy='7.5' r='.5' fill='currentColor'/%3E%3C/svg%3E");
+  --ca-i-premio:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526'/%3E%3Ccircle cx='12' cy='8' r='6'/%3E%3C/svg%3E");
+  --ca-i-probar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2'/%3E%3Cpath d='M8.5 2h7'/%3E%3Cpath d='M7 16h10'/%3E%3C/svg%3E");
+  --ca-i-qr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='5' height='5' x='3' y='3' rx='1'/%3E%3Crect width='5' height='5' x='16' y='3' rx='1'/%3E%3Crect width='5' height='5' x='3' y='16' rx='1'/%3E%3Cpath d='M21 16h-3a2 2 0 0 0-2 2v3'/%3E%3Cpath d='M21 21v.01'/%3E%3Cpath d='M12 7v3a2 2 0 0 1-2 2H7'/%3E%3Cpath d='M3 12h.01'/%3E%3Cpath d='M12 3h.01'/%3E%3Cpath d='M12 16v.01'/%3E%3Cpath d='M16 12h1'/%3E%3Cpath d='M21 12v.01'/%3E%3Cpath d='M12 21v-1'/%3E%3C/svg%3E");
+  --ca-i-rayo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z'/%3E%3C/svg%3E");
+  --ca-i-recibo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z'/%3E%3Cpath d='M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8'/%3E%3Cpath d='M12 17.5v-11'/%3E%3C/svg%3E");
+  --ca-i-regalo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='8' width='18' height='4' rx='1'/%3E%3Cpath d='M12 8v13'/%3E%3Cpath d='M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7'/%3E%3Cpath d='M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5'/%3E%3C/svg%3E");
+  --ca-i-reiniciar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3C/svg%3E");
+  --ca-i-reloj:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpolyline points='12 6 12 12 16 14'/%3E%3C/svg%3E");
+  --ca-i-repetir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m17 2 4 4-4 4'/%3E%3Cpath d='M3 11v-1a4 4 0 0 1 4-4h14'/%3E%3Cpath d='m7 22-4-4 4-4'/%3E%3Cpath d='M21 13v1a4 4 0 0 1-4 4H3'/%3E%3C/svg%3E");
+  --ca-i-retroceso:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z'/%3E%3Cpath d='m12 9 6 6'/%3E%3Cpath d='m18 9-6 6'/%3E%3C/svg%3E");
+  --ca-i-salir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpolyline points='16 17 21 12 16 7'/%3E%3Cline x1='21' x2='9' y1='12' y2='12'/%3E%3C/svg%3E");
+  --ca-i-siguiente:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+  --ca-i-sin-nube:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 2 20 20'/%3E%3Cpath d='M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193'/%3E%3Cpath d='M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07'/%3E%3C/svg%3E");
+  --ca-i-sinpe:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='20' x='5' y='2' rx='2' ry='2'/%3E%3Cpath d='M12 18h.01'/%3E%3C/svg%3E");
+  --ca-i-sol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2'/%3E%3Cpath d='M12 20v2'/%3E%3Cpath d='m4.93 4.93 1.41 1.41'/%3E%3Cpath d='m17.66 17.66 1.41 1.41'/%3E%3Cpath d='M2 12h2'/%3E%3Cpath d='M20 12h2'/%3E%3Cpath d='m6.34 17.66-1.41 1.41'/%3E%3Cpath d='m19.07 4.93-1.41 1.41'/%3E%3C/svg%3E");
+  --ca-i-sonrisa:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M8 14s1.5 2 4 2 4-2 4-2'/%3E%3Cline x1='9' x2='9.01' y1='9' y2='9'/%3E%3Cline x1='15' x2='15.01' y1='9' y2='9'/%3E%3C/svg%3E");
+  --ca-i-sube:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 7 13.5 15.5 8.5 10.5 2 17'/%3E%3Cpolyline points='16 7 22 7 22 13'/%3E%3C/svg%3E");
+  --ca-i-subir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m18 15-6-6-6 6'/%3E%3C/svg%3E");
+  --ca-i-tarjeta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='14' x='2' y='5' rx='2'/%3E%3Cline x1='2' x2='22' y1='10' y2='10'/%3E%3C/svg%3E");
+  --ca-i-telefono:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z'/%3E%3C/svg%3E");
+  --ca-i-tienda:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7'/%3E%3Cpath d='M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8'/%3E%3Cpath d='M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4'/%3E%3Cpath d='M2 7h20'/%3E%3Cpath d='M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7'/%3E%3C/svg%3E");
+  --ca-i-ubicacion:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0'/%3E%3Ccircle cx='12' cy='10' r='3'/%3E%3C/svg%3E");
+}
+/* ICONOS:FIN */
