@@ -205,7 +205,7 @@ html.calma .cb-vista[data-v="cantidad"] .cb-cant-n{font:var(--ca-t-seccion);font
 html.calma .cb-unis,html.calma .cb-vista[data-v="cantidad"] .cb-unis{gap:4px;padding:4px;border-radius:18px;background:var(--ar-hundido)}
 html.calma .cb-uni,html.calma .cb-vista[data-v="cantidad"] .cb-uni{min-height:48px;padding:0 6px;border:0;border-radius:14px;background:transparent;box-shadow:none;font:700 16px/1 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .cb-uni.on,html.calma .cb-vista[data-v="cantidad"] .cb-uni.on{background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-v700)}
-html.calma[data-theme="dark"] .cb-uni.on{color:var(--ar-v300)}
+html.calma[data-theme="dark"] .cb-uni.on,html.calma[data-theme="dark"] .cb-vista[data-v="cantidad"] .cb-uni.on{color:var(--ar-v300)}
 html.calma .cb-vista[data-v="cantidad"] .cb-cant-panel{gap:8px}
 html.calma .cb-cant-field,html.calma .cb-vista[data-v="cantidad"] .cb-cant-field{padding:10px 8px;border-radius:var(--ca-r-tarjeta);box-shadow:var(--ca-s-2)}
 html.calma .cb-cant-field>small{font:var(--ca-t-sobre);letter-spacing:.08em;color:var(--ar-tinta-3)}
@@ -229,8 +229,8 @@ html.calma .cb-bascula span small{font:500 14px/1.2 var(--ar-f-ui)}
 html.calma .cb-bascula.quieta{background:color-mix(in srgb,var(--ar-v700) 10%,var(--ar-sup))}
 html.calma .cb-modos,html.calma .cb-vista[data-v="cantidad"] .cb-modos{min-height:52px;padding:4px;gap:4px;border-radius:18px;background:var(--ar-hundido)}
 html.calma .cb-modo,html.calma .cb-vista[data-v="cantidad"] .cb-modo{min-height:44px;border-radius:14px;font:700 15px/1 var(--ar-f-ui);color:var(--ar-tinta-2)}
-html.calma .cb-modo.on{background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-v700)}
-html.calma[data-theme="dark"] .cb-modo.on{color:var(--ar-v300)}
+html.calma .cb-modo.on,html.calma .cb-vista[data-v="cantidad"] .cb-modo.on{background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-v700)}
+html.calma[data-theme="dark"] .cb-modo.on,html.calma[data-theme="dark"] .cb-vista[data-v="cantidad"] .cb-modo.on{color:var(--ar-v300)}
 html.calma .cb-tecla,html.calma .cb-vista[data-v="cantidad"] .cb-tecla{height:clamp(52px,7.6dvh,64px);border-radius:var(--ca-r-dentro);box-shadow:var(--ca-s-1);font:700 26px/1 var(--ar-f-ui)}
 html.calma .cb-tecla--ch{font-size:21px}
 html.calma .cb-tecla--b{background:var(--ar-hundido);box-shadow:none}
@@ -466,3 +466,12 @@ html.calma .cb-adelante{animation-duration:.3s;animation-timing-function:var(--c
 html.calma .cb-atras{animation-duration:.24s;animation-timing-function:var(--ca-ease)}
 @media (prefers-reduced-motion:reduce){html.calma .cb-ped.nuevo,html.calma .cb-vuelto{animation:none}}
 html.liviano.calma .cb-ped.nuevo,html.liviano.calma .cb-vuelto{animation:none}
+
+/* ── 14 · Teléfonos angostos y letra grande: la tarjeta de pedido baja el botón a su propio renglón ── */
+@media (max-width:370px){
+  html.calma .cb-ped{flex-wrap:wrap}
+  html.calma .cb-ped-t{flex:1 1 140px}
+  html.calma .cb-ped-b,html.calma .cb-ped:not(.nuevo) .cb-ped-b{flex:1 1 100%}
+  html.calma .cb-menu b{overflow-wrap:anywhere}
+}
+html.calma .cb-menu b{overflow-wrap:break-word}

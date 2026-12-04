@@ -32,6 +32,7 @@ Calma.listo(function () {
   function menuNube() {
     var m = d.getElementById('pwMenu'); if (!m) return;
     var t = m.querySelector('.pw-m-t');
+    if (t) textos(t, function (v) { return /\bLASR\s/.test(v); }).forEach(function (n) { n.nodeValue = n.nodeValue.replace(/\bLASR\s+/g, ''); });
     if (t && !tiene(t)) { limpiar(t); t.insertAdjacentHTML('afterbegin', Calma.icono('recibo', { t: 24 })); }
     var s = m.querySelector('.pw-m-s'); if (s) limpiar(s);
     m.querySelectorAll('button[data-pw]').forEach(function (b) {
