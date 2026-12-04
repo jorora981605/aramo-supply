@@ -134,6 +134,9 @@ Calma.listo(function () {
       if (ref) ex.appendChild(ref);
       menu.appendChild(ex);
     }
+    // la promesa (precio de la tienda · pagás lo que pesó · se repone) baja junto a las categorías
+    var pr = ini.querySelector('.pm-promesa');
+    if (pr && menu) { var antes = menu.querySelector('.ca-fe-extra'); if (antes) menu.insertBefore(pr, antes); else menu.appendChild(pr); }
   }
   // «Pantalla» junto a Privacidad y Condiciones (lo arma mejorarHome después del inicio)
   function procesarExtras() {
@@ -278,7 +281,7 @@ Calma.listo(function () {
   function conBarra() { html.classList.toggle('ca-fe-barra', !!barra && !barra.classList.contains('hide')); }
   conBarra();
   if (barra) new MutationObserver(conBarra).observe(barra, { attributes: true, attributeFilter: ['class'] });
-  new MutationObserver(function () { procesarMesa(); }).observe(mesa, { childList: true });
+  new MutationObserver(function () { procesarMesa(); }).observe(mesa, { childList: true, subtree: true });
   if (hoja) new MutationObserver(function () { procesarHoja(); }).observe(hoja, { childList: true, subtree: true });
   // avisos, cotización a pantalla completa y lo que se agrega después
   new MutationObserver(function (L) {
@@ -287,10 +290,5 @@ Calma.listo(function () {
     try { L.forEach(function (r) { r.addedNodes.forEach(function (n) { if (n.nodeType === 1 && !mesa.contains(n) && !(hoja && hoja.contains(n))) iconizar(n); }); }); } catch (e) {}
     trabajando = false;
   }).observe(d.body, { childList: true, subtree: true });
-  // la lista escrita y los resultados se repintan por dentro de la mesa
-  ['tlParse', 'tlGrid', 'tlGridTit'].forEach(function (id) {
-    var e = $(id); if (e) new MutationObserver(function () { if (!trabajando) { trabajando = true; try { iconizar(e); } catch (x) {} trabajando = false; } }).observe(e, { childList: true, subtree: true });
-  });
-
   procesarMesa(); procesarHoja(); iconizar(d.body);
 });

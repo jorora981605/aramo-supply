@@ -95,7 +95,7 @@ html.calma .opcion.on .op-ck{border-color:var(--ar-primario);background:var(--ar
 html.calma .opcion.pago{min-height:96px}
 
 /* los íconos que ponen el lugar de un emoji */
-html.calma .ca-fe-i{display:inline-flex;vertical-align:-.2em;margin-right:.35em}
+html.calma .ca-fe-i{display:inline-flex;vertical-align:-.2em;margin-right:.35em;padding:0;min-height:0;background:none;box-shadow:none;border-radius:0}
 html.calma .ca-fe-i .ic{width:1.15em;height:1.15em}
 html.calma .ca-fe-i:only-child{margin-right:0}
 html.calma .step-q .ca-fe-i,html.calma .caritas .ca-fe-i,html.calma .op-e .ca-fe-i{margin:0}
@@ -185,11 +185,11 @@ html.calma .qd[hidden]{display:none}
 
 /* la promesa: una fila de pastillas con ícono, letra de 13 px o más */
 html.calma .pm-promesa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin:20px 0 0;padding:0}
-html.calma .pm-promesa span{flex-direction:column;justify-content:flex-start;align-items:center;gap:6px;min-height:76px;padding:12px 6px 10px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);font:700 13px/1.25 var(--ar-f-ui);text-align:center;color:var(--ar-tinta)}
+html.calma .pm-promesa>span{flex-direction:column;justify-content:flex-start;align-items:center;gap:6px;min-height:76px;padding:12px 6px 10px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);font:700 13px/1.25 var(--ar-f-ui);text-align:center;color:var(--ar-tinta)}
 html.calma .pm-promesa i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ts);color:var(--ca-fe-verde);font-size:0}
 html.calma .pm-promesa i .ic{width:18px;height:18px}
 html.calma .pm-promesa i .ca-fe-i{margin:0}
-html.calma .pm-promesa:active span{transform:scale(.98)}
+html.calma .pm-promesa:active>span{transform:scale(.98)}
 
 /* UNA sola tarjeta calmada: promos + regalarle a un vecino */
 html.calma .ca-fe-extra{margin:20px 0 0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);overflow:hidden}
@@ -257,7 +257,8 @@ html.calma .pt-e{display:grid;place-items:center;font-size:0;color:var(--ca-fe-v
 html.calma .pt-e .ic{width:44px;height:44px;opacity:.7}
 html.calma .pt-e .ca-fe-i{margin:0}
 html.calma .pt-n{display:block;margin-top:10px;padding:0 2px;font:800 17px/1.2 var(--ar-f-ui);color:var(--ar-tinta);-webkit-line-clamp:unset;overflow:visible}
-html.calma .pt-p{margin-top:4px;padding:0 54px 0 2px;font:800 16px/1.25 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+html.calma .pt-p{display:flex;align-items:center;min-height:46px;margin-top:2px;padding:0 54px 0 2px;font:800 16px/1.25 var(--ar-f-ui);color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+html.calma .pt.off .pt-p{min-height:0;padding-right:2px}
 html.calma .pt-c{position:static;display:block;min-height:0;padding:0;margin:0}
 html.calma .pt:not(.in) .pt-c{position:absolute;right:10px;bottom:10px}
 html.calma .pt .pt-add,html.calma .pt.con-foto .pt-add{position:static;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;background:var(--ar-primario);color:#fff;font:600 28px/1 var(--ar-f-ui);box-shadow:var(--ca-s-primario);transform:none}
@@ -716,10 +717,10 @@ html.calma .pf-ico .ca-fe-i{margin:0}
 html.calma .pf-nuevo h2,html.calma .perfil-acceso>h2{margin-top:14px;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta)}
 html.calma .pf-nuevo>p,html.calma .perfil-acceso>p{margin:8px 0 16px;max-width:none;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2)}
 html.calma .pf-pasos{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:6px;margin:0 0 16px}
-html.calma .pf-pasos span{display:grid;justify-items:center;gap:4px;padding:12px 4px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);font-size:0;color:var(--ca-fe-verde)}
-html.calma .pf-pasos span .ic{width:24px;height:24px}
-html.calma .pf-pasos span .ca-fe-i{margin:0}
-html.calma .pf-pasos span small{font:700 13px var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .pf-pasos>span{display:grid;justify-items:center;gap:4px;padding:12px 4px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);font-size:0;color:var(--ca-fe-verde)}
+html.calma .pf-pasos>span .ic{width:24px;height:24px}
+html.calma .pf-pasos>span .ca-fe-i{margin:0}
+html.calma .pf-pasos>span small{font:700 13px var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .pf-pasos i{font:400 18px var(--ar-f-ui);color:var(--ar-tinta-3);font-style:normal}
 html.calma .auth-line{gap:10px}
 html.calma .auth-line .btn{min-height:52px;font-size:16px}
