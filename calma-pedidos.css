@@ -670,3 +670,4 @@ html.calma .mo-bitacora summary,html.calma details.mo-bitacora > summary{display
 html.calma .mo-vi button.t{min-height:48px;display:block}
 html.calma .mo-hit{max-width:104px}
 html.calma .mo-hit em{max-width:92px;white-space:normal;overflow:visible;text-overflow:clip;text-align:center}
+html.calma .mo-field + .mo-btn,html.calma .mo-sw + .mo-btn,html.calma .mo-blk > .mo-btn.w{margin-top:14px}
