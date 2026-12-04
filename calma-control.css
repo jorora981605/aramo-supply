@@ -341,10 +341,10 @@ html.calma .cx .fin-kpi.ing,html.calma .cx .fin-kpi.out,html.calma .cx .fin-kpi.
 html.calma .cx .fin-kpi.good>.fin-amount{color:var(--ar-v700)}
 html.calma .cx .fin-kpi.bad>.fin-amount{color:var(--ar-peligro-tinta)}
 /* Ventas / ingresos es el héroe (la única pieza profunda) */
-html.calma .cx .fin-kpi.ing{order:-1;display:block;padding:22px;text-align:center;border-radius:var(--ca-r-heroe);background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:var(--ca-heroe-tinta)}
-html.calma .cx .fin-kpi.ing>span{display:block;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ca-heroe-tinta-2)}
-html.calma .cx .fin-kpi.ing>.fin-amount{display:block;margin:8px 0 0;font:700 clamp(34px,10.5vw,48px)/1 var(--ar-f-display);color:var(--ca-heroe-tinta);letter-spacing:-.015em}
-html.calma .cx .fin-kpi.ing small{display:block;margin-top:6px;color:var(--ca-heroe-tinta-2)}
+html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing{order:-1;display:block;padding:22px;text-align:center;border-radius:var(--ca-r-heroe);background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:var(--ca-heroe-tinta)}
+html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing>span{display:block;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ca-heroe-tinta-2)}
+html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing>.fin-amount{display:block;margin:8px 0 0;font:700 clamp(34px,10.5vw,48px)/1 var(--ar-f-display);color:var(--ca-heroe-tinta);letter-spacing:-.015em}
+html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing small{display:block;margin-top:6px;color:var(--ca-heroe-tinta-2)}
 html.calma .cx .fin-panel{padding:18px;margin:0 0 12px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
 html.calma .cx .fin-panel h2{margin:4px 0 4px;font:var(--ca-t-seccion);letter-spacing:-.01em;color:var(--ar-tinta)}
 html.calma .cx .fin-panel p{font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
@@ -382,8 +382,8 @@ html.calma .cx .fin-empty{font:var(--ca-t-cuerpo)}
 @media (min-width:1024px){
   html.calma .cx[data-vista="finanzas"] .cx-pagina{max-width:1040px}
   html.calma .cx .fin-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
-  html.calma .cx .fin-kpi.ing{grid-column:1/-1}
-  html.calma .cx .fin-kpi:not(.ing){grid-template-columns:minmax(0,1fr);grid-template-areas:"et" "monto" "nota";gap:4px;padding:16px 18px}
+  html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing{grid-column:1/-1}
+  html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi:not(.ing){grid-template-columns:minmax(0,1fr);grid-template-areas:"et" "monto" "nota";gap:4px;padding:16px 18px}
 }
 
 /* ---------------------------------------------------------
@@ -436,3 +436,60 @@ html.calma:not(.cx-on) .cl-footer{border:0;border-radius:var(--ca-r-tarjeta);bac
 html.calma:not(.cx-on) .ctl-puente{border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);font-size:15px;line-height:1.45}
 html.calma:not(.cx-on) .dock-toggle{width:48px;height:48px;border:0;background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:var(--ca-s-2)}
 @media (min-width:1024px){html.calma:not(.cx-on) .app{max-width:1040px}}
+
+/* ---------------------------------------------------------
+   12 · Módulos: letra mínima 13, toques de 44, nada cortado
+   --------------------------------------------------------- */
+/* la semana en barritas (Ventas, Compras, Desechos) */
+html.calma .cx .cm-sem{padding:14px 10px 12px;border:0;border-radius:var(--ca-r-tarjeta);box-shadow:var(--ca-s-1)}
+html.calma .cx .cm-sem-c{gap:2px;height:132px}
+html.calma .cx .cm-sem-d{min-width:44px;gap:6px;touch-action:manipulation}
+html.calma .cx .cm-sem-d em{font:700 13px/1 var(--ar-f-ui);letter-spacing:-.04em;min-height:13px;margin:0 -3px;text-align:center}
+html.calma .cx .cm-sem-d small{font:800 13px/1 var(--ar-f-ui);text-align:center}
+html.calma .cx .cm-sem-b,html.calma .cx .cm-sem-b i{border-radius:12px}
+html.calma .cx .cm-vs{font:700 14px/1.3 var(--ar-f-ui)}
+html.calma .cx .cm-ir-t small{font:var(--ca-t-apoyo)}
+html.calma .cx .cm-q-mk .cx-marca{min-height:28px;font-size:13px}
+html.calma .cx .cm-rev-btn{min-height:44px;padding:0 20px;font:800 15px/1 var(--ar-f-ui)}
+html.calma .cx .cm-p-x{min-height:44px;min-width:44px}
+html.calma .cx .cm-otro{min-height:48px}
+/* la semana en barras (Ganancia de la semana) */
+html.calma .cx .cx-barras{gap:2px}
+html.calma .cx .cx-barra-d{min-width:44px}
+/* Gastos: dos tarjetas por fila en teléfono, y el texto entero (sin «…») */
+html.calma .cx .cg-tejas{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html.calma .cx .cg-teja{min-height:112px;padding:14px;gap:4px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);touch-action:manipulation}
+html.calma .cx .cg-teja:hover{box-shadow:var(--ca-s-2)}
+html.calma .cx .cg-teja.on{box-shadow:0 0 0 2px var(--cx-gas,var(--ar-ambar700)),var(--ca-s-1)}
+html.calma .cx .cg-teja-i{width:36px;height:36px;border-radius:12px}
+html.calma .cx .cg-teja-n{font:var(--ca-t-fuerte);color:var(--ar-tinta);display:block;overflow:visible;-webkit-line-clamp:unset}
+html.calma .cx .cg-teja-m{font:800 18px/1.1 var(--ar-f-ui)}
+html.calma .cx .cg-teja small{font:var(--ca-t-apoyo);display:block;overflow:visible;-webkit-line-clamp:unset}
+html.calma .cx .cg-reparto li small{font:800 13px/1 var(--ar-f-ui)}
+html.calma .cx .cg-acciones{gap:10px}
+html.calma .cx .cg-acc{min-height:88px;border:1.5px dashed var(--ca-linea-2);border-radius:var(--ca-r-fila);font:700 14px/1.25 var(--ar-f-ui);touch-action:manipulation}
+@media (min-width:760px){html.calma .cx .cg-tejas{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Productos */
+html.calma .cx .cx-renglon-m small,html.calma .cx .cp2-ley li small,html.calma .cx .cp2-hoja-gan small,html.calma .cx .cp2-fila-min{font-size:13px}
+html.calma .cx .cp2-chico,html.calma .cx .cp2-ley.mini li,html.calma .cx .cp2-fila-t small,html.calma .cx .cp2-top-f small,html.calma .cx .cp2-dia small,html.calma .cx .cp2-con-t small{font-size:14px}
+html.calma .cx .cp2-kpi{border:0;border-radius:var(--ca-r-fila);box-shadow:var(--ca-s-1)}
+html.calma .cx .cp2-kpi small{font-size:13px}
+html.calma .cx .cp2-kpi span,html.calma .cx .cp2-fila-m small{font-size:13px}
+/* Ventas, Fiados */
+html.calma .cx .cv-n small,html.calma .cx .cv-qv small,html.calma .cx .cv-fac-t small,html.calma .cx .cv-fac-x,html.calma .cx .cf-q small,html.calma .cx .cf-pag-t small{font-size:14px}
+html.calma .cx .cv-m .cm-q-m small,html.calma .cx .cv-dep-m small,html.calma .cx .cv-dep-n{font-size:13px}
+html.calma .cx .cv-traer small{font-size:14px}
+html.calma .cx .cv-traer .cx-enlace{min-height:48px}
+/* la hoja de siempre: letra mínima */
+html.calma:not(.cx-on) .hint,html.calma:not(.cx-on) div.hint,html.calma:not(.cx-on) .ctl-live,html.calma:not(.cx-on) .sheet-week-chip,html.calma:not(.cx-on) label.week-picker,
+html.calma:not(.cx-on) .week-picker,html.calma:not(.cx-on) #clDayTabs button,html.calma:not(.cx-on) #clDayTabs span,html.calma:not(.cx-on) .admin-insights span,
+html.calma:not(.cx-on) .hour-summary span,html.calma:not(.cx-on) .hour-summary b{font-size:14px}
+html.calma:not(.cx-on) .ctl-live{display:inline-block;margin-right:6px}
+html.calma:not(.cx-on) #clDayTabs button{min-height:44px;min-width:44px;padding:0 12px}
+html.calma:not(.cx-on) .pay-chip,html.calma:not(.cx-on) .rubrica-person,html.calma:not(.cx-on) .payables-launcher{min-height:44px;font-size:14px}
+html.calma:not(.cx-on) .hour-cell{min-width:44px;min-height:44px}
+html.calma:not(.cx-on) .rubrica-check{font-size:0}
+html.calma:not(.cx-on) .rubrica-check::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--ar-azul700,#1d55a3)}
+html.calma:not(.cx-on) .week-nav-btn{min-width:48px;min-height:48px;width:48px;height:48px}
+html.calma:not(.cx-on) th{font-size:13px}
+html.calma:not(.cx-on) label,html.calma:not(.cx-on) .field label{font-size:14px}
