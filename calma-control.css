@@ -584,3 +584,7 @@ html.calma:not(.cx-on) input[type="color"]{min-width:44px;width:44px;padding:2px
 html.calma:not(.cx-on) #closure b{font-size:max(13px,1em)}
 
 html.calma:not(.cx-on) .hour-head span,html.calma:not(.cx-on) .selected-day-head span,html.calma:not(.cx-on) .hour-calendar span{font-size:max(13px,1em)}
+
+/* número en rojo solo con el día (o la semana) cerrado */
+html.calma .cx .fin-kpi.bad.ca-parcial>.fin-amount{color:var(--ar-tinta)}
+html.calma .cx .cx-cab:has(.cx-cifra) .cx-cifra.cx-t-mal.ca-parcial{color:var(--ca-heroe-tinta)}

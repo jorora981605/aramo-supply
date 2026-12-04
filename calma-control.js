@@ -172,6 +172,8 @@
       if (v === 'inicio') { heroe(pag); inicio(pag); }
       else if (v === 'admin') resumenEnCierre(pag);
       else if (v === 'mas') enMas(pag);
+      else if (v === 'finanzas') { var kb = q(pag, '.fin-kpi.bad'), ff = diaElegido(); if (kb && ff && !cerrado(ff)) kb.classList.add('ca-parcial'); }
+      else if (v === 'ganancia') { var kc = q(pag, '.cx-cifra.cx-t-mal'), fg = diaElegido(); if (kc && fg && clDateAdd(clMonday(fg), 6) >= hoyISO()) kc.classList.add('ca-parcial'); }
       else if (v === 'resultado') { var fin = q(pag, '.cx-res-fin.neg'), f = diaElegido(); if (fin && f && !cerrado(f)) fin.classList.add('ca-parcial'); }
     } catch (e) { console.error(e); }
   }
