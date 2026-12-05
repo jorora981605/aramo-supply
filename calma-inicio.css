@@ -111,27 +111,27 @@ html.calma .cai .cai-pos2 .cai-puerta{min-height:136px}
 @media (min-width:1024px){
   html.calma .pu-in.cai{padding:20px 48px 32px;gap:16px}
   html.calma .cai .cai-cab{min-height:60px}
-  html.calma .cai .cai-cuerpo{flex:none;display:grid;grid-template-columns:minmax(340px,4fr) 8fr;gap:28px;align-items:start}
+  html.calma .cai .cai-cuerpo{flex:none;display:grid;grid-template-columns:minmax(360px,4fr) 8fr;gap:32px;align-items:start;margin:auto 0}
   html.calma .cai .cai-heroe{padding:26px}
   html.calma .cai .cai-heroe--dia{flex-direction:column;align-items:flex-start;gap:0}
   html.calma .cai .cai-heroe--dia .cai-ok{margin-bottom:14px}
   html.calma .cai .cai-heroe--nuevo .cai-atender{margin-top:20px}
   html.calma .cai .cai-puertas{gap:16px}
   html.calma .cai .cai-pos2{gap:16px}
-  html.calma .cai .cai-puerta,html.calma .cai .cai-pos2 .cai-puerta{padding:20px;min-height:164px}
-  html.calma .cai .cai-puerta--ancha{min-height:96px}
-  html.calma .cai .cai-nom{font-size:20px}
+  html.calma .cai .cai-puerta,html.calma .cai .cai-pos2 .cai-puerta{padding:22px;min-height:196px}
+  html.calma .cai .cai-puerta--ancha{min-height:104px}
+  html.calma .cai .cai-nom{font-size:21px}
   html.calma .cai .cai-dato strong{font-size:16px}
   html.calma .cai .cai-dato em{font-size:15px}
   html.calma .cai .cai-puerta-ico{width:52px;height:52px}
   html.calma .cai .cai-fotos{top:auto;right:14px;bottom:12px}
-  html.calma .cai .cai-fotos img{width:96px;height:96px}
+  html.calma .cai .cai-fotos img{width:112px;height:112px}
   html.calma .cai .cai-fotos img + img{margin-left:-32px;margin-top:-16px}
   html.calma .cai .cai-puerta kbd{display:inline-grid;place-items:center;position:absolute;right:16px;top:16px;min-width:28px;height:28px;padding:0 6px;border-radius:8px;
     background:var(--ar-sup-2);box-shadow:inset 0 0 0 1px var(--ca-linea-2);color:var(--ar-tinta-3);font:700 14px/1 var(--ar-f-ui)}
   html.calma .cai .cai-puerta--ancha kbd{position:static;margin-left:auto}
   /* un dibujo suave y COMPLETO en las puertas sin fotos, para que no queden vacías */
-  html.calma .cai .cai-puerta--deco::after{content:"";position:absolute;right:18px;bottom:16px;width:72px;height:72px;pointer-events:none;
+  html.calma .cai .cai-puerta--deco::after{content:"";position:absolute;right:18px;bottom:16px;width:84px;height:84px;pointer-events:none;
     background:color-mix(in srgb,var(--t) 11%,transparent);-webkit-mask:var(--cai-i) center/contain no-repeat;mask:var(--cai-i) center/contain no-repeat}
   html.calma .cai .cai-puerta--ancha::after{display:none}
 }
@@ -139,7 +139,7 @@ html.calma .cai .cai-pos2 .cai-puerta{min-height:136px}
   html.calma .pu-in.cai{padding-top:12px;padding-bottom:20px;gap:12px}
   html.calma .cai .cai-saludo h1{font-size:28px}
   html.calma .cai .cai-puertas,html.calma .cai .cai-pos2{gap:12px}
-  html.calma .cai .cai-puerta,html.calma .cai .cai-pos2 .cai-puerta{padding:18px;min-height:150px}
+  html.calma .cai .cai-puerta,html.calma .cai .cai-pos2 .cai-puerta{padding:18px;min-height:164px}
   html.calma .cai .cai-puerta--ancha{min-height:84px}
   html.calma .cai .cai-fotos img{width:84px;height:84px}
 }
