@@ -168,6 +168,11 @@
     INGLES.lastIndex = 0;
     if (/Tiquete — VTA-/.test(n) && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('modal-title')) n = n.replace(/Tiquete — VTA-\d+-(\d+)/, 'Tiquete $1');
     var p = t.parentNode;
+    // título del tiquete: el programa lo arma en dos pedazos de texto («Tiquete — » y el número)
+    if (p && p.classList && p.classList.contains('modal-title') && /Tiquete — $/.test(n) && t.nextSibling && t.nextSibling.nodeType === 3 && /^VTA-\d+-\d+$/.test(t.nextSibling.nodeValue)) {
+      var sig = t.nextSibling; sig.nodeValue = sig.nodeValue.replace(/^VTA-\d+-/, ''); n = n.replace(/— $/, '');
+    }
+    var p = t.parentNode;
     if (p && p.nodeType === 1 && p.closest && /^\s*(\u{1F4CD}|\u{1F4E6}|⚖|\u{1F9F4}|\u{1F4A7}|\u{1F9EA}|\u{1F95B}|\u{1F4CF})/u.test(n) &&
         (p.closest('.pw-sucs') || (p.tagName === 'LABEL' && p.querySelector('input[name="unidad"]'))))
       n = n.replace(/^\s*\S[\uFE0F\u200D]*\s*/u, '');   // tiendas y unidades: el ícono lo pone el CSS, no el emoji
