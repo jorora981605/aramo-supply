@@ -51,30 +51,44 @@
   function quitar(p) {
     p.removeAttribute('data-ca-e'); p.removeAttribute('data-ca-solo'); p.removeAttribute('data-ca-fx'); p.style.removeProperty('--ca-e-i');
   }
-  function marcar(t) {
-    texto(t);
+  // Primero se leen todos los estilos y después se escribe todo (así el navegador calcula el diseño una sola vez, no una por texto)
+  function evaluar(t) {
     var p = t.parentNode;
-    if (!p || p.nodeType !== 1 || t.previousSibling) return;
+    if (!p || p.nodeType !== 1 || t.previousSibling) return null;
     var txt = t.nodeValue, m = txt && EMO.exec(txt);
-    if (!m) { if (p.hasAttribute('data-ca-e')) quitar(p); return; }
-    if (p.closest(FUERA)) return;
+    if (!m) return p.hasAttribute('data-ca-e') ? { p: p, quitar: true } : null;
+    if (p.closest(FUERA)) return null;
     var resto = txt.slice(m[0].length) + p.textContent.slice(txt.length);
     var solo = !resto.trim() && p.tagName === 'BUTTON';
-    if (!resto.trim() && !solo) return;                        // un emoji suelto que no es botón: es dato (foto), se deja
-    var cs = getComputedStyle(p);
-    if (/flex|grid/.test(cs.display)) { if (p.children.length) return; p.setAttribute('data-ca-fx', ''); }
+    if (!resto.trim() && !solo) return null;                   // un emoji suelto que no es botón: es dato (foto), se deja
+    var fx = false;
+    if (/flex|grid/.test(getComputedStyle(p).display)) { if (p.children.length) return null; fx = true; }
     var clave = Array.from(m[0].replace(/[️‍\s]/g, ''))[0] || '';
-    var nombre = ICONO[clave] || '';
-    p.setAttribute('data-ca-e', nombre);
-    if (nombre) p.style.setProperty('--ca-e-i', 'var(--ca-i-' + nombre + ')');
-    if (solo) p.setAttribute('data-ca-solo', '');
+    return { p: p, nombre: ICONO[clave] || '', solo: solo, fx: fx };
   }
-  function recorrer(n) {
-    if (n.nodeType === 3) return marcar(n);
-    if (n.nodeType !== 1) return;
-    tablasEn(n); campos(n);
-    var w = d.createTreeWalker(n, 4, null), t;
-    while ((t = w.nextNode())) marcar(t);
+  function aplicar(a) {
+    var p = a.p;
+    if (a.quitar) return quitar(p);
+    if (a.fx) p.setAttribute('data-ca-fx', '');
+    p.setAttribute('data-ca-e', a.nombre);
+    if (a.nombre) p.style.setProperty('--ca-e-i', 'var(--ca-i-' + a.nombre + ')');
+    if (a.solo) p.setAttribute('data-ca-solo', '');
+  }
+  function procesar(L) {
+    var ts = [], vistos = window.Set ? new Set() : null, i, j;
+    for (i = 0; i < L.length; i++) {
+      var n = L[i];
+      if (!n || (n.isConnected === false)) continue;
+      if (n.nodeType === 3) { if (!vistos || !vistos.has(n)) { if (vistos) vistos.add(n); ts.push(n); } continue; }
+      if (n.nodeType !== 1) continue;
+      tablasEn(n); campos(n);
+      var w = d.createTreeWalker(n, 4, null), t;
+      while ((t = w.nextNode())) { if (vistos) { if (vistos.has(t)) continue; vistos.add(t); } ts.push(t); }
+    }
+    for (i = 0; i < ts.length; i++) texto(ts[i]);
+    var acc = [];
+    for (i = 0; i < ts.length; i++) { var a = evaluar(ts[i]); if (a) acc.push(a); }
+    for (j = 0; j < acc.length; j++) aplicar(acc[j]);
   }
 
   /* ---- celular: carrito plegado / abierto ---- */
@@ -168,11 +182,11 @@
   var cola = [], pendiente = false;
   function vaciar() {
     pendiente = false; var L = cola; cola = [];
-    for (var i = 0; i < L.length; i++) if (L[i].isConnected) recorrer(L[i]);
+    procesar(L);
     cabecera(); mas();
   }
   function mirar() {
-    recorrer(d.body);
+    procesar([d.body]);
     new MutationObserver(function (ms) {
       for (var i = 0; i < ms.length; i++) {
         var m = ms[i];

@@ -1106,3 +1106,7 @@ html.calma .ca-po-fila[data-ca-d="cajeros"]{--pi:var(--ca-i-clientes)}
 html.calma .ca-po-fila[data-ca-d="caja"]{--pi:var(--ca-i-billetera)}
 html.calma .ca-po-fila[data-ca-d="inventario"]{--pi:var(--ca-i-paquete)}
 html.calma .ca-po-fila[data-ca-d="pantalla"]{--pi:var(--ca-i-pantalla)}
+
+/* Abrir turno: la tienda se lee en el encabezado */
+html.calma[data-ca-suc="angeles"] .apertura-card > div:nth-child(1) > div:nth-child(2)::before{content:"Los Ángeles · ";font-weight:800}
+html.calma[data-ca-suc="moravia"] .apertura-card > div:nth-child(1) > div:nth-child(2)::before{content:"Moravia · ";font-weight:800}
