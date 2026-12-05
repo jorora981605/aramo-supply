@@ -588,3 +588,13 @@ html.calma:not(.cx-on) .hour-head span,html.calma:not(.cx-on) .selected-day-head
 /* número en rojo solo con el día (o la semana) cerrado */
 html.calma .cx .fin-kpi.bad.ca-parcial>.fin-amount{color:var(--ar-tinta)}
 html.calma .cx .cx-cab:has(.cx-cifra) .cx-cifra.cx-t-mal.ca-parcial{color:var(--ca-heroe-tinta)}
+
+/* ajustes finales: la tira de la semana en compu, y últimos textos chicos */
+html.calma .cx .cx-semana{width:100%}
+html.calma .cx .cm-pg-l small,html.calma .cx .fin-alert small{font-size:13px}
+html.calma:not(.cx-on) #closure .week-picker,html.calma:not(.cx-on) #closure label.week-picker{font-size:13px}
+html.calma:not(.cx-on) #closure .payables-launcher{min-height:44px;font-size:14px}
+html.calma:not(.cx-on) .day-narrative li,html.calma:not(.cx-on) section li{font-size:max(13px,1em)}
+html.calma:not(.cx-on) .rubrica-day span,html.calma:not(.cx-on) .rubrica-day small,html.calma:not(.cx-on) .rubrica-weekcard-label,html.calma:not(.cx-on) .rubrica-weekcard-meta,
+html.calma:not(.cx-on) .rubrica-checklist-meta,html.calma:not(.cx-on) .rubrica-streak,html.calma:not(.cx-on) .rubrica-text small,html.calma:not(.cx-on) .rubrica-at,
+html.calma:not(.cx-on) .rubrica-auto-badge,html.calma:not(.cx-on) .rubrica-checklist-head small,html.calma:not(.cx-on) .rubrica-checklist-total small{font-size:13px}
