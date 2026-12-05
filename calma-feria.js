@@ -56,7 +56,7 @@ Calma.listo(function () {
 
   /* ───────────────────────── INICIO ───────────────────────── */
   function heroeDe(ini) {
-    var fr = ini.querySelector('.franja'), card = ini.querySelector('.pm-inicio .pm-card.oro:not(.suave),.pm-inicio .pm-card.gano,.pm-inicio .pm-card.verde');
+    var fr = ini.querySelector('.franja'), card = ini.querySelector('.pm-inicio .pm-card.oro:not(.suave),.pm-inicio .pm-card.gano,.pm-inicio .pm-card.verde,.pm-inicio .pm-card.regalo[data-act="perfil"]');
     var box = d.createElement('section');
     box.className = 'ca-fe-heroe';
     if (fr) { // un pedido en curso
@@ -77,15 +77,14 @@ Calma.listo(function () {
       var act = card.getAttribute('data-act') || 'pm-promos', id = card.getAttribute('data-id');
       var go = card.querySelector('.pm-go'), lab = go && !go.hasAttribute('aria-hidden') ? go.textContent.trim() : 'Ver mis premios';
       var b = card.querySelector('.pm-t b'), s = card.querySelector('.pm-t small');
+      var invita = card.classList.contains('regalo'); if (invita) lab = 'Crear mi cuenta'; // el invitado: su primer pedido va con regalo
       box.className += ' ca-fe-h-premio';
-      box.innerHTML = '<p class="ca-fe-sobre"><i></i>Para vos</p><h3 class="ca-fe-h-tit">' + (b ? b.innerHTML : '') + '</h3><p class="ca-fe-h-txt">' + (s ? s.innerHTML : '') + '</p>' +
+      box.innerHTML = '<p class="ca-fe-sobre"><i></i>' + (invita ? 'Tu primer pedido' : 'Para vos') + '</p><h3 class="ca-fe-h-tit">' + (b ? b.innerHTML : '') + '</h3><p class="ca-fe-h-txt">' + (s ? s.innerHTML : '') + '</p>' +
         '<button type="button" class="ca-fe-h-btn" data-act="' + esc(act) + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + '>' + esc(lab) + ico('siguiente', 20) + '</button>';
       card.classList.add('ca-fe-sr'); card.setAttribute('aria-hidden', 'true'); card.tabIndex = -1; // sigue en el texto de la página (lo lee el recorrido), pero no se ve
       return box;
     }
-    box.className += ' ca-fe-h-idle';
-    box.innerHTML = '<span class="ca-fe-h-ico">' + ico('canasta', 26) + '</span><div><h3 class="ca-fe-h-tit">¿Qué llevamos hoy?</h3><p class="ca-fe-h-txt">Elegí un pasillo o escribí tu lista. La pesamos frente a vos.</p></div>';
-    return box;
+    return null; // sin nada que contar: el buscador y las categorías ya invitan a elegir
   }
 
   function loDeSiempre(ini) {
@@ -136,6 +135,11 @@ Calma.listo(function () {
     }
     // la promesa (precio de la tienda · pagás lo que pesó · se repone) baja junto a las categorías
     var pr = ini.querySelector('.pm-promesa');
+    if (pr && !pr.querySelector('.ca-fe-pr-t')) { // una sola fila: «Nuestra promesa» (abre la hoja de siempre)
+      pr.classList.add('ca-fe-promesa');
+      var pt = d.createElement('span'); pt.className = 'ca-fe-pr-i'; pt.innerHTML = ico('escudo', 24); pr.insertBefore(pt, pr.firstChild);
+      var tx = d.createElement('span'); tx.className = 'ca-fe-pr-t'; tx.innerHTML = '<b>Nuestra promesa</b><small>Mismo precio que la tienda · pagás lo que pesó · si llega feo, se repone</small>'; pr.insertBefore(tx, pt.nextSibling);
+    }
     if (pr && menu) { var antes = menu.querySelector('.ca-fe-extra'); if (antes) menu.insertBefore(pr, antes); else menu.appendChild(pr); }
   }
   // «Pantalla» junto a Privacidad y Condiciones (lo arma mejorarHome después del inicio)
@@ -153,6 +157,13 @@ Calma.listo(function () {
       if (b.getAttribute('data-ca')) return; b.setAttribute('data-ca', '1');
       var k = b.getAttribute('data-k'), s = b.querySelector('span'), f = CAT_FOTO[k];
       if (s && f) { try { s.innerHTML = A.foto(f, '', 'ca-fe-cs-f'); } catch (e) {} }
+    });
+    mesa.querySelectorAll('.cat-switch').forEach(function (nav) {
+      if (!nav.querySelector('[data-k="recetas"]')) { // Recetas también es un pasillo
+        var r = d.createElement('button'); r.type = 'button'; r.className = 'cat-switch-btn ca-fe-cs-rec'; r.setAttribute('data-act', 'pasillo'); r.setAttribute('data-k', 'recetas'); r.setAttribute('data-ca', '1');
+        r.innerHTML = '<span>' + ico('libro', 22) + '</span><small>Recetas</small>'; nav.appendChild(r);
+      }
+      var on = nav.querySelector('.on'); if (on && !nav.getAttribute('data-vista')) { nav.setAttribute('data-vista', '1'); try { nav.scrollLeft = Math.max(0, on.offsetLeft - 16); } catch (e) {} }
     });
   }
 
@@ -196,6 +207,19 @@ Calma.listo(function () {
     }
   }
 
+  // «Precio al pesar» (sin precio todavía) en una línea; el código del pedido (A-XXXXX) nunca se parte
+  function detalles(raiz) {
+    raiz.querySelectorAll('.pt-p').forEach(function (e) { if (/^s*Precio al pesars*$/.test(e.textContent)) e.classList.add('ca-fe-pesar'); });
+    var w = d.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), L = [], n;
+    while ((n = w.nextNode())) { var pe = n.parentNode; if (pe && pe.closest && !pe.closest('script,style,textarea,input,.ca-fe-ref') && /[A-Z]-[A-Z0-9]{4,6}/.test(n.nodeValue) && pe.closest('.franja-cambio,.franja,.ca-fe-sobre,.mp-ref,.cot-kick')) L.push(n); }
+    L.forEach(function (t) {
+      var p = t.parentNode, s = t.nodeValue, rx = /[A-Z]-[A-Z0-9]{4,6}/g, frag = d.createDocumentFragment(), i = 0, m;
+      while ((m = rx.exec(s))) { if (m.index > i) frag.appendChild(d.createTextNode(s.slice(i, m.index))); var sp = d.createElement('span'); sp.className = 'ca-fe-ref'; sp.textContent = m[0]; frag.appendChild(sp); i = m.index + m[0].length; }
+      if (i < s.length) frag.appendChild(d.createTextNode(s.slice(i)));
+      p.replaceChild(frag, t);
+    });
+  }
+
   /* ───────────────────────── PROCESO ───────────────────────── */
   var trabajando = false;
   function procesarMesa() {
@@ -203,7 +227,7 @@ Calma.listo(function () {
     try {
       var p = d.body.dataset.pantalla;
       if (p === 'armar') { inicio(); procesarExtras(); } else if (p === 'cat') categoria(); else if (p === 'canasta') canasta(); else if (p === 'pedido') pedido();
-      iconizar(mesa);
+      iconizar(mesa); detalles(mesa);
     } catch (e) { try { console.warn('[calma-feria]', e); } catch (x) {} }
     trabajando = false;
   }
@@ -228,7 +252,9 @@ Calma.listo(function () {
         b.innerHTML = '<span class="e">' + ico('pantalla', 22) + '</span><span class="t"><b>Pantalla</b><small>Letra grande y diseño de la app</small></span><span class="go" aria-hidden="true">›</span>';
         t.after(b);
       });
-      iconizar(hoja);
+      var cp = hoja.querySelector('.perfil-acceso #tlCuentaPerfil'), cb = cp && cp.querySelector(':scope > b');
+      if (cp && cb && /Iniciar sesi/.test(cb.textContent)) cp.classList.add('ca-fe-sin-titulo'); // el título y el párrafo ya están arriba
+      iconizar(hoja); detalles(hoja);
     } catch (e) { try { console.warn('[calma-feria hoja]', e); } catch (x) {} }
     trabajando = false;
   }
@@ -240,7 +266,8 @@ Calma.listo(function () {
     '✖': 'cerrar', '❌': 'cerrar', '✕': 'cerrar', '✏': 'editar', '📷': 'foto', '🔔': 'aviso', '💬': 'mensaje', '🔐': 'candado', '🔒': 'candado', '🗺': 'ubicacion', '📲': 'telefono',
     '📞': 'telefono', '🧾': 'recibo', '🙏': 'sonrisa', '😍': 'laugh', '🙂': 'sonrisa', '😐': 'meh', '🔍': 'buscar', '🧑': 'persona', '👤': 'persona', '📨': 'enviar',
     '💸': 'efectivo', '⚠': 'alerta', '🔗': 'compartir', '💳': 'tarjeta', '📧': 'mensaje', '🚗': 'camion', '🚶': 'persona', '🏠': 'inicio', '🎉': 'brillo', '✨': 'brillo',
-    '👑': 'premio', '⏳': 'reloj', '❓': 'ayuda', '📤': 'enviar', '📥': 'recibo', '🔢': 'lista', '🙋': 'persona', '📱': 'telefono', '🛒': 'carrito'
+    '👑': 'premio', '⏳': 'reloj', '❓': 'ayuda', '📤': 'enviar', '📥': 'recibo', '🔢': 'lista', '🙋': 'persona', '📱': 'telefono', '🛒': 'carrito',
+    '🌙': 'luna', '☀': 'brillo', '📝': 'nota', '👉': 'siguiente', '🔀': 'repetir', '🥑': 'estrella'
   };
   var VS = String.fromCharCode(0xFE0F), ZW = String.fromCharCode(0x200D);
   var RX = new RegExp('(?:\\p{Extended_Pictographic}' + VS + '?(?:' + ZW + '\\p{Extended_Pictographic}' + VS + '?)*)|' + String.fromCharCode(0x2715), 'gu');
@@ -253,8 +280,15 @@ Calma.listo(function () {
     var m = c && String(c.className).match(/\b(?:c|rc)-(frutas|verduras|hierbas|raices|despensa)\b/);
     return CAT_ICO[m ? m[1] : 'verduras'] || 'hoja';
   }
+  function flechas(raiz) { // «‹ Volver…» y «✖ …» de los botones grandes: un ícono de trazo, no un carácter
+    if (!raiz.querySelectorAll) return;
+    raiz.querySelectorAll('.cot-b').forEach(function (b) {
+      var t = b.firstChild; if (t && t.nodeType === 3 && /^s*‹s*/.test(t.nodeValue)) { t.nodeValue = t.nodeValue.replace(/^s*‹s*/, ''); var sp = d.createElement('span'); sp.className = 'ca-fe-i'; sp.innerHTML = Calma.icono('atras', { t: 20 }); b.insertBefore(sp, t); }
+    });
+  }
   function iconizar(raiz) {
     if (!raiz || !raiz.nodeType) return;
+    flechas(raiz);
     var w = d.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), L = [], n;
     while ((n = w.nextNode())) { RX.lastIndex = 0; if (RX.test(n.nodeValue)) L.push(n); }
     RX.lastIndex = 0;
@@ -273,6 +307,10 @@ Calma.listo(function () {
       }
       RX.lastIndex = 0;
       if (i < s.length) frag.appendChild(d.createTextNode(s.slice(i)));
+      // un cuadro de ícono NUNCA queda vacío: si el emoji no tiene ícono propio, va uno de la casa
+      if (!puesto && !frag.textContent.trim() && p.children.length === 0) {
+        var sp2 = d.createElement('span'); sp2.className = 'ca-fe-i'; sp2.innerHTML = Calma.icono('estrella', { t: 20 }); frag.appendChild(sp2);
+      }
       p.replaceChild(frag, t);
     });
   }
