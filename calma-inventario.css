@@ -917,3 +917,220 @@ html.calma .loc6-ult{font-size:13px}
   html.calma .ci-prov-tiendas>span{flex-wrap:wrap}
 }
 @media (max-width:360px){html.calma .topbar .logo{display:none}}
+
+/* ---------- 13 · ARREGLOS DE LA REVISIÓN (héroe del Pedido, ventanas con pie fijo, cierre, avisos) ---------- */
+/* Ventanas de siempre: X arriba y una barra fija abajo con Listo / Cerrar / Guardar (la arma calma-inventario.js) */
+html.calma .overlay .modal{position:relative;padding:10px 18px 0!important}
+html.calma .overlay .modal-title{padding-right:56px}
+html.calma .ca-in-xw{position:sticky;top:0;z-index:7;height:0;overflow:visible}
+html.calma .ca-in-x{position:absolute;top:-2px;right:-8px;display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);touch-action:manipulation}
+html.calma .ca-in-x:active{transform:scale(.94)}
+html.calma .ca-in-pie{position:sticky;bottom:0;z-index:6;display:flex;gap:10px;margin:18px -18px 0;padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));background:var(--ar-fondo);box-shadow:var(--ca-s-pie)}
+html.calma .ca-in-pie .btn{flex:1;min-height:56px;margin:0;font-size:17px}
+html.calma .ca-in-pie .btn-o{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma .ca-in-pie--dos .btn-o{order:-1;flex:0 0 36%;background:transparent;box-shadow:inset 0 0 0 1.5px var(--ca-linea-2)}
+html.calma .ca-in-pie--dos .btn-g{flex:1}
+html.calma .overlay .modal > .btn:last-of-type{position:static}
+
+/* El héroe del Pedido: una franja baja; la acción de enviar y «Más» en una sola fila */
+html.calma .pdx-hero{margin:0 0 14px;padding:16px 18px 16px}
+html.calma .pdx-fecha{font-size:20px}
+html.calma .pdx-total strong{font-size:clamp(28px,8.5vw,36px)}
+html.calma .pdx-total span{margin-top:3px}
+html.calma .pd-sent-time{margin:8px 0 0;font-size:13px}
+html.calma .pdx-cuerpo{gap:12px;margin-top:12px}
+html.calma .pdx-col{gap:10px}
+html.calma .pdx-ley b{margin-top:1px;font-size:22px}
+html.calma .pdx-ley span small{display:none}
+html.calma .pdx-chips{padding-top:12px}
+html.calma .pdx-chip b{font-size:21px}
+html.calma .pdx-chip b em{font-size:14px}
+html.calma .pdx-chip span{margin-top:2px}
+html.calma .pdx-chip.pend .pdx-chip-l{margin:0 0 3px}
+html.calma .pdx-st>span{font-size:14px}
+html.calma .pdx-st>span b{font-size:16px}
+html.calma .pdx-chip.pend.urg{margin:0 6px;padding:7px 10px;border-radius:14px;background:rgba(255,214,102,.16);box-shadow:inset 0 0 0 1px rgba(255,226,154,.35)}
+html.calma .pdx-chip.pend.urg + .pdx-chip{border-left:0}
+html.calma .pdx-chip.pend.urg{border-left:0!important}
+html.calma .pdx-chip.pend.ok{margin:0 6px;padding:7px 10px}
+/* enviar uno por uno: botón del héroe de borde claro (la acción en verde es la de cada proveedor) */
+html.calma .pdx-col .pdx-cta{min-height:60px;padding:7px 8px;border-radius:18px;background:rgba(255,255,255,.1);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
+html.calma .pdx-col .pdx-cta-i{width:44px;height:44px;border-radius:14px;background:#fff;color:var(--ar-v800)}
+html.calma .pdx-col .pdx-cta-t b{font-size:17px;color:#fff}
+html.calma .pdx-col .pdx-cta-t small{color:var(--ca-heroe-tinta-2);font-size:13px}
+html.calma .pdx-col .pdx-cta-f{background:rgba(255,255,255,.18);color:#fff}
+html.calma .pdx-vacio .pdx-cta{background:#fff;box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
+html.calma .pdx-vacio .pdx-cta-i{background:var(--ar-v700);color:#fff}
+html.calma .pdx-vacio .pdx-cta-f{background:var(--ar-v50);color:var(--ar-v800)}
+html.calma .pdx-vacio .pdx-cta b{color:var(--ar-v900)}
+html.calma .pdx-vacio .pdx-cta small{color:var(--ar-n600)}
+html.calma .pdx-col:has(.ca-in-mas){display:grid;grid-template-columns:minmax(0,1fr) 56px;align-items:stretch;gap:10px}
+html.calma .pdx-col:has(.ca-in-mas) .pdx-chips{grid-column:1/-1}
+html.calma .pdx-col:has(.ca-in-mas) .pdx-cta{grid-column:1}
+html.calma .ca-in-mas{grid-column:2;display:grid;place-items:center;min-height:60px;padding:0;border:0;border-radius:18px;background:rgba(255,255,255,.14);color:#fff;touch-action:manipulation}
+html.calma .ca-in-mas[aria-expanded="true"]{background:rgba(255,255,255,.3)}
+html.calma .ca-in-mas ~ .pdx-acc2{grid-column:1/-1;display:none}
+html.calma #pedidoBody.ca-in-mas-on .ca-in-mas ~ .pdx-acc2{display:grid}
+html.calma .pdx-listo{min-height:56px}
+/* el PDF: un renglón bajo */
+html.calma .sx-pdf-btn{min-height:60px;margin:0 0 16px;padding:6px 14px 6px 10px}
+html.calma .sx-pdf-i{width:42px;height:42px}
+html.calma .sx-pdf-t b{font-size:16px}
+html.calma .sx-pdf-t small{font-size:14px}
+html.calma .pdx-barra-f{gap:10px;margin:0 0 12px}
+html.calma .pdx-filtros button{min-height:48px}
+/* «Lista a contactos» al pie: tarjeta como las demás, y en un pedido vacío no hace falta */
+html.calma .pd-contactos{width:min(1040px,calc(100% - 32px));margin:16px auto 8px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);overflow:hidden}
+html.calma #view-pedido:has(.pdx-hero.vacio) .pd-contactos{display:none}
+/* la insignia del Pedido: azul (por hacer), no naranja (que es Los Ángeles) */
+html.calma .nav-badge{background:var(--ar-pendiente);color:var(--ar-sobre-pendiente,#fff)}
+html.calma[data-theme="dark"] .nav-badge{color:#0b1530}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"] .nav-badge{color:#0b1530}}
+
+/* Un pedido por tienda: el nombre del producto nunca se parte, el basurero no le roba el sitio */
+html.calma .pd2-items{padding:8px 8px 12px 12px}
+html.calma .pd2-line{display:flex;align-items:center;gap:0}
+html.calma .pd2-line .sx-chip{flex:1;min-width:0;min-height:60px;padding:6px 6px 6px 10px;gap:8px}
+html.calma .pd2-line .sx-e{font-size:24px;flex:none}
+html.calma .pd2-line .sx-n{min-width:0;flex:1;overflow-wrap:normal;word-break:normal;hyphens:none}
+html.calma .pd2-line .sx-q{flex:none;padding:6px 10px}
+html.calma #pedidoBody .sx-line-del{flex:none;margin-left:2px}
+@media (max-width:360px){
+  html.calma .pd2-line .sx-chip{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"e n" "e q";row-gap:4px;padding:8px 8px 8px 10px}
+  html.calma .pd2-line .sx-e{grid-area:e;align-self:center}html.calma .pd2-line .sx-n{grid-area:n}html.calma .pd2-line .sx-q{grid-area:q;justify-self:start}
+}
+
+/* Un proveedor: sin triángulos de alarma en cada producto; nombre y cantidad centrados en el renglón */
+html.calma .prod-tile{align-items:center}
+html.calma .prod-tile:not(:has(.prod-tile-note-text)) .prod-tile-name{grid-row:1/3}
+html.calma .prod-tile-check:not(.sent){display:none}
+
+/* Cierre de compras: la plata se lee de un golpe */
+html.calma .ci-prov-tiendas>span{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:8px;row-gap:1px;white-space:normal}
+html.calma .ci-prov-tiendas>span>span{grid-column:2;white-space:nowrap}
+html.calma .ci-prov-tiendas>span>b{grid-column:1/-1;margin:0;font:800 19px/1.15 var(--ar-f-ui);white-space:nowrap;overflow:visible;text-overflow:clip}
+html.calma .ci-td{padding:14px 16px 14px 20px}
+html.calma .ci-td>span{overflow:visible;text-overflow:clip}
+html.calma .ci-td strong{white-space:normal;overflow:visible}
+html.calma .ci-td small{display:block;margin-top:6px;font-size:15px;color:var(--ar-tinta-2)}
+html.calma .ci-td .ci-td-p{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;column-gap:10px;row-gap:4px;margin-top:8px;font-size:15px}
+html.calma .ci-td .ci-td-p{text-align:right;font-variant-numeric:tabular-nums;font-weight:800}
+html.calma .ci-td .ci-td-p .ca-in-ic{display:inline-block;text-align:left;white-space:nowrap;font-weight:700}
+html.calma .ci-td .ci-td-p .ca-in-ic[data-n="efectivo"]::after{content:" Efectivo"}
+html.calma .ci-td .ci-td-p .ca-in-ic[data-n="tarjeta"]::after{content:" Tarjeta"}
+html.calma .ci-td .ci-td-p .ca-in-ic[data-n="sinpe"]::after{content:" SINPE"}
+html.calma .ci-td .ci-td-p .ca-in-ic .ic{margin-right:6px}
+html.calma .ci-tres span .ca-in-ic .ic{margin-right:4px}
+/* el pago elegido se ve de lejos: relleno y ✓; los demás, blancos lisos */
+html.calma .ci-pago button{box-shadow:var(--ca-s-1)}
+html.calma .ci-pago .on.efectivo,html.calma .ci-pago .on.tarjeta,html.calma .ci-pago .on.sinpe{background:var(--ar-v700);color:#fff;box-shadow:none}
+html.calma .ci-pago .on::after{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--ca-i-ok) center/contain no-repeat;mask:var(--ca-i-ok) center/contain no-repeat}
+html.calma[data-theme="dark"] .ci-pago .on.efectivo,html.calma[data-theme="dark"] .ci-pago .on.tarjeta,html.calma[data-theme="dark"] .ci-pago .on.sinpe{background:var(--ar-v600);color:#fff}
+html.calma .ci-gp.efectivo,html.calma .ci-gp.tarjeta,html.calma .ci-gp.sinpe{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1),inset 0 0 0 1.5px var(--ca-linea-2)}
+html.calma[data-theme="dark"] .ci-gp.efectivo,html.calma[data-theme="dark"] .ci-gp.tarjeta,html.calma[data-theme="dark"] .ci-gp.sinpe{background:var(--ar-sup);color:var(--ar-tinta)}
+/* la pastilla del paso actual: blanca con borde verde (el botón de abajo es la única pieza fuerte) */
+html.calma .ci-pasos .on,html.calma .ci-pasos button.on{background:var(--ar-sup);color:var(--ar-tinta);font-weight:800;box-shadow:inset 0 0 0 2px var(--ar-v600),var(--ca-s-1)}
+html.calma .ci-pasos .fin.on{box-shadow:inset 0 0 0 2px #0b6b6b,var(--ca-s-1)}
+/* el último paso tiene su propio color (turquesa) y el segundo toque es rojo */
+html.calma .ci-sig.guardar{background:linear-gradient(180deg,#14807f,#0b6b6b 80%);box-shadow:0 10px 22px -12px rgba(11,107,107,.7)}
+html.calma .ci-sig.guardar.seguro{background:linear-gradient(180deg,#d6402b,var(--ar-peligro) 80%);color:#fff;box-shadow:0 10px 22px -12px rgba(200,52,31,.7)}
+html.calma[data-theme="dark"] .ci-sig.guardar{background:linear-gradient(180deg,#14807f,#0a5c5c 80%)}
+html.calma[data-theme="dark"] .ci-sig.guardar.seguro{background:linear-gradient(180deg,#d6402b,#b8321f 80%)}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"] .ci-sig.guardar{background:linear-gradient(180deg,#14807f,#0a5c5c 80%)}html.calma[data-theme="auto"] .ci-sig.guardar.seguro{background:linear-gradient(180deg,#d6402b,#b8321f 80%)}}
+html.calma .ci-hero{background:var(--ca-heroe)}
+html.calma .ci-hero strong{white-space:normal;overflow:visible}
+/* cada producto del cierre ocupa menos */
+html.calma .ci-it{padding:12px 14px 10px}
+html.calma .ci-it-c{margin-top:8px}
+html.calma .ci-f{padding:6px 0 6px 12px;gap:6px 8px;background:transparent;box-shadow:inset 4px 0 0 var(--lf,var(--ar-v600))}
+html.calma .ci-f.moravia,html.calma .ci-f.angeles{background:transparent}
+html.calma .ci-f + .ci-f{margin-top:2px}
+html.calma .ci-f .ci-q{background:var(--ar-sup-2)}
+html.calma .ci-ped{margin-top:2px;font-size:13px;color:var(--ar-tinta-3)}
+html.calma .ci-ped:empty{display:none}
+/* los montos de plata nunca se cortan con «…» */
+html.calma .ci b,html.calma .ci em,html.calma .ci strong{text-overflow:clip}
+html.calma .ci-cab-tot b,html.calma .ci-prov-tot,html.calma .ci-tres b,html.calma .cit-chips b{overflow:visible;text-overflow:clip;white-space:nowrap}
+html.calma .ci-p{min-width:0}
+html.calma .ci-p input{min-width:0}
+html.calma .ci-pasos{padding-bottom:12px}
+html.calma .ci-cuerpo{padding-bottom:calc(44px + env(safe-area-inset-bottom,0px))}
+
+/* Productos y precios: «sin precio» en voz baja; en Ambos, dos pastillas con el color de cada tienda */
+html.calma .pr-ayuda{margin:0 0 12px;font-size:14px;line-height:1.45}
+html.calma .pv-ventas{gap:6px}
+html.calma .pv-venta{display:inline-flex;align-items:baseline;gap:8px;padding:3px 12px;border-radius:999px;background:color-mix(in srgb,var(--ar-v600) 12%,var(--ar-sup));text-align:right}
+html.calma .pv-venta.angeles{background:color-mix(in srgb,var(--ar-o500) 14%,var(--ar-sup))}
+html.calma .pv-venta small{font-size:13px}
+html.calma .pv-venta b{font-size:19px}
+html.calma .pv-venta b.ca-in-sp{font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .pv-venta b.ca-in-sp:only-child{color:var(--ar-tinta-3)}
+html.calma .leido-cfg-t small{font-size:14px}
+/* Pedido reiniciado: una franja clara y firme con la red de seguridad a la vista */
+html.calma .pd-undo{display:flex;align-items:center;gap:12px;margin:0 var(--ca-margen) 12px;padding:10px 10px 10px 16px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-2),inset 5px 0 0 var(--ar-v600);color:var(--ar-tinta);font:700 16px/1.35 var(--ar-f-ui)}
+html.calma .pd-undo::before{content:"";flex:none;width:22px;height:22px;background:var(--ar-v700);-webkit-mask:var(--ca-i-ok) center/contain no-repeat;mask:var(--ca-i-ok) center/contain no-repeat}
+html.calma .pd-undo button{min-height:48px;margin-left:auto;padding:0 18px;border:0;border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);color:#fff;box-shadow:var(--ca-s-primario);font:800 15px/1 var(--ar-f-ui)}
+/* Reiniciar: delicado, por eso su texto va en rojo suave */
+html.calma .inventory-reset-btn{color:var(--ar-peligro-tinta)}
+html.calma .inventory-reset-btn::before{background:var(--ar-peligro-tinta)}
+html.calma[data-theme="dark"] .ui-hoja--dialogo .ui-btn--peligro,html.calma[data-theme="dark"] .ui-hoja .ui-btn--peligro{background:#b8321f;color:#fff}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"] .ui-hoja--dialogo .ui-btn--peligro,html.calma[data-theme="auto"] .ui-hoja .ui-btn--peligro{background:#b8321f;color:#fff}}
+/* «Guardado ✓» en una pastilla chica, no un puntito */
+html.calma .saved-txt{top:calc(100% - 12px);right:18px;z-index:5;padding:5px 12px;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-2);font-size:0;line-height:1;color:var(--ar-tinta-2);pointer-events:none}
+html.calma .saved-txt::after{content:"Guardado ✓";font:700 13px/1 var(--ar-f-ui)}
+html.calma #syncDot{top:calc(14px + env(safe-area-inset-top,0px));right:30px}
+/* Avisos: arriba, nunca encima de los botones que hay que tocar (solo en las pantallas de Inventario) */
+html.calma:has(#view-pedido.active,#view-proveedores.active,#view-prov.active,#view-cierre.active,#view-productos.active,#view-config.active) .ui-avisos{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
+html.calma .sx-aviso{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-160%)}
+html.calma .sx-aviso.open{transform:translate(-50%,0)}
+/* Cierre guardado: el ✓ con su círculo verde y los tres botones de WhatsApp con un solo estilo */
+html.calma .ci-hecho-ok{background:var(--ar-v700);color:#fff}
+html.calma .ci-hecho-ok .pdx-i{stroke:#fff}
+html.calma .ci-wa3-b button{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma .ci-wa3-b .moravia{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:inset 0 5px 0 var(--ar-v600),var(--ca-s-1)}
+html.calma .ci-wa3-b .angeles{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:inset 0 5px 0 var(--ar-o500),var(--ca-s-1)}
+html.calma .ci-wa3-b .ambos{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:inset 0 5px 0 var(--ar-wa,#25d366),var(--ca-s-1)}
+/* Uno por uno: el mensaje deja ver que se baja y los botones respiran */
+html.calma .xc-msg{background:linear-gradient(var(--ar-sup) 30%,transparent) center top,linear-gradient(transparent,var(--ar-sup) 70%) center bottom,radial-gradient(farthest-side at 50% 0,rgba(16,40,28,.2),transparent) center top,radial-gradient(farthest-side at 50% 100%,rgba(16,40,28,.2),transparent) center bottom,var(--ar-sup);background-repeat:no-repeat;background-size:100% 36px,100% 36px,100% 12px,100% 12px;background-attachment:local,local,scroll,scroll}
+html.calma .xp-modal:has(.xc-top){padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+html.calma .xc-row{gap:10px;margin-top:12px}
+/* «Entendí N productos»: la acción de confirmar siempre a la vista, sobre la barra de abajo */
+html.calma .pv-parse{overflow:visible}
+html.calma .pv-parse-head{border-radius:var(--ca-r-tarjeta) var(--ca-r-tarjeta) 0 0}
+html.calma .pv-parse{padding-bottom:96px}
+html.calma .pv-parse-actions{position:fixed;left:50%;bottom:calc(var(--ca-in-nav) + 8px + env(safe-area-inset-bottom,0px));z-index:90;width:min(720px,100%);margin:0;padding:12px 16px;border-radius:var(--ca-r-tarjeta) var(--ca-r-tarjeta) 0 0;background:var(--ar-fondo);box-shadow:var(--ca-s-pie);transform:translateX(-50%)}
+html.calma .pv-pr{padding:10px 14px;gap:6px 8px}
+html.calma .pm-cat.on{background:var(--ar-v700);color:#fff}
+/* héroe: ajustes de alto */
+html.calma .pdx-hero{padding:14px 18px 14px}
+html.calma .pd-sent-time{margin:6px 0 0}
+html.calma .pdx-cuerpo{margin-top:10px;gap:10px}
+html.calma .pdx-col:has(.ca-in-mas) .pdx-cta-f{display:none}
+html.calma .pdx-col .pdx-cta{min-height:56px;gap:10px}
+html.calma .pdx-col .pdx-cta-t b{font-size:16px;line-height:1.15}
+html.calma .ca-in-mas{min-height:56px}
+html.calma .pdx-filtros{padding:3px}
+html.calma .pdx-filtros button{min-height:46px}
+html.calma .pdx-barra-f h3{margin:0}
+html.calma .pdx-barra-f{gap:8px;margin:0 0 10px}
+html.calma .pdx-fil-g{gap:8px}
+html.calma .sx-pdf-btn{min-height:56px;margin:0 0 14px}
+/* la cuenta de cada tienda: una columna ancha, el nombre y el total en la misma línea */
+html.calma .ci-tiendas{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+html.calma .ci-td{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px}
+html.calma .ci-td>span{grid-column:1}
+html.calma .ci-td strong{grid-column:2;grid-row:1;margin:0;font-size:26px;text-align:right}
+html.calma .ci-td small,html.calma .ci-td .ci-td-p{grid-column:1/-1}
+html.calma .ci-td small:empty{display:none}
+@media (min-width:760px){html.calma .ci-tiendas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+html.calma .ci-f .ci-q button{height:48px}
+html.calma .ci-f .ci-q input{height:48px}
+html.calma .ci-it{padding:10px 14px 8px}
+html.calma .ci-ped{margin-top:0;line-height:1.25}
+/* compu: en un proveedor basta UNA barra (Total y Listo); la de pestañas se esconde y el proveedor tiene su «← Proveedores» */
+@media (min-width:800px){
+  html.calma:has(#view-prov.active) .nav-bottom{display:none}
+  html.calma:has(#view-prov.active) #view-prov .wa-bar{bottom:0}
+  html.calma:has(#view-prov.active) #view-prov .scroll{padding-bottom:140px!important}
+}
