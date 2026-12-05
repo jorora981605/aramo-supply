@@ -1017,7 +1017,7 @@ html.calma .bm-table tr.bm-tr.nostock{background:var(--ar-sup);opacity:.7}
 html.calma .bm-kbd-hints{display:none}
 html.calma .bm-counter{padding:8px 16px}
 html.calma .bm-footer{padding:8px 16px 16px}
-html.calma .bm-footer > div:last-child{flex-direction:column-reverse;gap:6px}
+html.calma .bm-footer > div:last-child{flex-direction:column-reverse;gap:6px;width:100%}
 html.calma .bm-btn-ok{width:100%;white-space:nowrap;padding:0 14px}
 html.calma .bm-btn-esc{width:100%;background:transparent;box-shadow:none;padding:0 14px}
 }
