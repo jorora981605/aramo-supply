@@ -220,6 +220,12 @@
     a.querySelectorAll('.aj6-dos').forEach(function (g) {
       if (g.querySelector('input.ui-campo-in[type="text"], textarea')) g.classList.add('cai-uno');
     });
+    // «Descripción al compartir» es una frase larga: en una sola línea se corta. Pasa a caja de texto (mismo id y valor)
+    var dsc = a.querySelector('input#ajShareDesc');
+    if (dsc) {
+      var ta = d.createElement('textarea'); ta.className = 'ui-campo-in aj6-area'; ta.id = dsc.id; ta.rows = 2; ta.value = dsc.value; ta.placeholder = dsc.placeholder || '';
+      dsc.parentNode.replaceChild(ta, dsc);
+    }
     // las cajas de texto crecen con lo que dicen: nunca una última línea cortada a la mitad
     a.querySelectorAll('textarea.ui-campo-in').forEach(function (t) {
       var crecer = function () { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };

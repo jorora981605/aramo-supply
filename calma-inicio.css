@@ -321,6 +321,7 @@ html.calma .aj6 .ui-campo-in:focus{border-color:var(--ar-v600);box-shadow:var(--
 html.calma .aj6 .ui-campo-et{margin-bottom:6px;font:700 15px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
 html.calma .aj6 .ui-campo-ayuda{margin-top:6px;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .aj6 .aj6-area{min-height:112px}
+html.calma .aj6 #ajShareDesc{min-height:76px}
 html.calma .aj6 .aj6-txt{font:500 15px/1.5 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .aj6 .aj6-dos{gap:12px}
 html.calma .aj6 .aj6-dos.cai-uno{display:flex;flex-direction:column;gap:14px}
