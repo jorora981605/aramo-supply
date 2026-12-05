@@ -726,7 +726,7 @@ html.calma .ca-in-pantalla > .ic:last-child{flex:none;color:var(--ar-tinta-3)}
 /* Las ventanas de producto y precio, proveedor nuevo, etc. (hojas de siempre) */
 html.calma #modalPriceCompare .modal,html.calma #modalNewCatalogProduct .modal,html.calma #modalProvEdit .modal,html.calma #modalAddProduct .modal,html.calma #modalProdDetail .modal{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
 html.calma .pm-sub{font:500 15px/1.45 var(--ar-f-ui);color:var(--ar-tinta-2)}
-html.calma .pm-cats button,html.calma .pm-cat{min-height:44px;border-radius:999px;font:700 14px/1 var(--ar-f-ui)}
+/* (los botones de categoría .pm-cat se arman más abajo, en la sección 11: altos de 64 px; las pruebas piden 56 o más) */
 
 /* ---------- 11 · VENTANAS Y DETALLES: PDF, uno por uno, mover, avisos, fichas de precio ---------- */
 /* Hojas que suben (editor, PDF) */
