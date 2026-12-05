@@ -20,8 +20,8 @@
     '✨': 'brillo', '📊': 'grafico', '🔐': 'candado', '🛎': 'aviso', '🔔': 'aviso', '🔕': 'aviso-off', '😟': 'alerta', '📞': 'telefono',
     '💬': 'mensaje', '🚗': 'moto', '🛵': 'moto', '🛍': 'bolsa', '🔎': 'buscar', '📲': 'sinpe', '🖨': 'imprimir', '🔁': 'repetir',
     '⚖': 'balanza', '📱': 'telefono', '✏': 'editar', '📝': 'nota', '✅': 'ok', '⚠': 'alerta', '💵': 'efectivo', '🔀': 'repetir',
-    '🎁': 'regalo', '📍': 'ubicacion', '🚚': 'camion', '🍃': 'hoja', '🥇': 'premio', '🥈': 'premio', '🥉': 'premio', '🌱': 'hoja',
-    '🌿': 'hoja', '🌳': 'hoja', '🔌': 'nube', '🚶': 'persona', '🤖': 'rayo', '👁': 'ojo', '🙈': 'ojo', '🚫': 'cerrar', '⬇': 'bajar',
+    '🎁': 'regalo', '📍': 'ubicacion', '🚚': 'camion', '🍃': 'hoja', '🥇': 'premio', '🥈': 'premio', '🥉': 'premio', '🌱': 'semilla',
+    '🌿': 'brote', '🌳': 'arbol', '🔌': 'nube', '🚶': 'persona', '🤖': 'rayo', '👁': 'ojo', '🙈': 'ojo', '🚫': 'cerrar', '⬇': 'bajar',
     '📷': 'foto', '🎉': 'brillo', '🔗': 'compartir', '💡': 'info', '🗺': 'ubicacion', '🔒': 'candado', '👋': 'persona', '🛒': 'carrito',
     '✓': 'ok', '✔': 'ok', '✕': 'cerrar', '✖': 'cerrar', '↩︎': 'deshacer', '↩': 'deshacer', '‹': 'atras', '›': 'siguiente', '↵': 'siguiente',
     '⌫': 'retroceso', '⋯': 'mas', '＋': 'mas', '▾': 'bajar', '🏠': 'tienda', '🧺': 'canasta', '📡': 'nube', '📋': 'copiar', '👀': 'ojo',
@@ -192,6 +192,31 @@
       }
     }
 
+    // ── 7 · tercera revisión: ayuda técnica plegada y filas de cobros ──
+    function ayuda() {                                                    // «Cuenta de personal»: el texto técnico va detrás de una ayuda
+      sh.querySelectorAll('.mo-s').forEach(function (s) {
+        if (s.getAttribute('data-pe') || !s.querySelector('code')) return;
+        s.setAttribute('data-pe', '1');
+        var dt = d.createElement('details'), sm = d.createElement('summary');
+        dt.className = 'pe-ayuda'; sm.textContent = 'Ayuda para quien configura';
+        s.parentNode.insertBefore(dt, s); dt.appendChild(sm); dt.appendChild(s);
+      });
+    }
+    function filasCobro() {                                               // «hora · A-XXXX Nombre» pasa a nombre arriba y hora · id en gris abajo
+      d.querySelectorAll('#mostrador .mo-cobrable > span:first-child, #moSheet .mo-cobrable > span:first-child').forEach(function (sp) {
+        if (sp.getAttribute('data-pe')) return;
+        var b = sp.querySelector('b'); if (!b || sp.children.length !== 1) { sp.setAttribute('data-pe', '1'); return; }
+        var antes = '', nombre = '', n, hit = false;
+        for (n = sp.firstChild; n; n = n.nextSibling) { if (n === b) { hit = true; continue; } if (n.nodeType === 3) { if (hit) nombre += n.nodeValue; else antes += n.nodeValue; } }
+        nombre = nombre.trim(); if (!nombre) { sp.setAttribute('data-pe', '1'); return; }
+        var ref = b.textContent;
+        sp.setAttribute('data-pe', '1'); sp.textContent = '';
+        var a = d.createElement('span'); a.className = 'pe-cb-n'; a.textContent = nombre;
+        var c = d.createElement('small'); c.className = 'pe-cb-r'; c.textContent = (antes.replace(/[\s·]+$/, '') ? antes.replace(/[\s·]+$/, '') + ' · ' : '') + ref;
+        sp.appendChild(a); sp.appendChild(c);
+      });
+    }
+
     rotulo(); herramientas(); recorrer(mo);
     var ocupado = false;
     var obs = new MutationObserver(function (L) {
@@ -200,11 +225,11 @@
         L.forEach(function (r) {
           r.addedNodes.forEach(function (n) { if (n.nodeType === 1 || n.nodeType === 3) { var el = n.nodeType === 1 ? n : n.parentNode; if (el && el.closest && el.closest('#mostrador,#moSheet,#moToast,#moLight')) recorrer(n); } });
         });
-        rotulo(); herramientas(); pin(); cobro(); mapa(); fijar(); pesar();
+        rotulo(); herramientas(); pin(); cobro(); mapa(); ayuda(); filasCobro(); fijar(); pesar();
         obs.takeRecords();                      // lo que acabo de mover yo no cuenta
       } finally { ocupado = false; }
     });
     obs.observe(d.body, { childList: true, subtree: true });
-    pin(); cobro(); mapa(); fijar(); pesar(); recorrer(sh);
+    pin(); cobro(); mapa(); ayuda(); filasCobro(); fijar(); pesar(); recorrer(sh);
   });
 })();
