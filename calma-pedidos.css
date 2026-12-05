@@ -966,3 +966,24 @@ html.calma .mo-vi:has([data-mo="auto"]) input[type=number]{min-height:52px}
 
 /* 17 · los dos avisos de «cambió su pedido» de verdad son un solo bloque (el selector de la hoja con banda pesaba más) */
 html.calma .mo-sheet.banda .mo-cambio + .mo-acc-nota{margin-top:0;border:1px solid var(--ar-nota-borde);border-top:1px dashed var(--ar-nota-borde);border-radius:0 0 20px 20px;background:var(--ar-nota-fondo);box-shadow:none;color:var(--ar-nota-tinta)}
+
+/* 18 · Mandados del centro comercial (la nota del pedido trae un bloque; calma-pedidos.js lo parte en tarjeta + ficha) */
+/* la tarjeta: hermana del bloque de productos, mismo papel blanco que flota */
+html.calma .pe-mand{margin-top:12px;padding:16px 18px 14px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta)}
+html.calma .pe-mand-sobre{margin:0 0 2px;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma .pe-mand-lista{display:grid;margin:0;padding:0;list-style:none}
+html.calma .pe-mand-fila{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:12px 0}
+html.calma .pe-mand-fila + .pe-mand-fila{box-shadow:0 -1px 0 var(--ca-linea)}
+html.calma .pe-mand-fila .ca-ico{margin-top:1px}
+html.calma .pe-mand-t{display:block;min-width:0;padding-top:1px}
+html.calma .pe-mand-t b{display:block;font:var(--ca-t-tarjeta);color:var(--ar-tinta);text-wrap:balance}
+html.calma .pe-mand-t > span{display:block;margin-top:1px;font:var(--ca-t-cuerpo);color:var(--ar-tinta);overflow-wrap:anywhere}
+html.calma .pe-mand-crudo .pe-mand-t > span{margin-top:0;padding-top:10px;color:var(--ar-tinta-2)}
+html.calma .pe-mand-hasta{display:inline-flex;align-items:center;min-height:30px;margin-top:6px;padding:0 12px;border-radius:999px;background:var(--ts);color:var(--t);font:700 14px/1.2 var(--ar-f-ui);font-style:normal;font-variant-numeric:tabular-nums}
+html.calma .pe-mand-pie{display:flex;align-items:flex-start;gap:10px;margin:2px 0 0;padding-top:12px;box-shadow:0 -1px 0 var(--ca-linea);font:var(--ca-t-apoyo);color:var(--ar-tinta-2);text-wrap:pretty}
+html.calma .pe-mand-pie .ic{flex:none;margin-top:1px;color:var(--ar-tinta-3)}
+/* en Pesar va al pie de la lista, sin tanto aire */
+html.calma .pk-lista > .pe-mand{margin-top:6px;padding:14px 16px 12px;box-shadow:var(--ca-s-1)}
+/* la ficha de la lista: informativa, sin color de alarma */
+html.calma .mo-card .pe-mand-chip{display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;margin-top:8px;padding:5px 12px 5px 9px;border-radius:999px;background:var(--ts);color:var(--t);font:700 14px/1.25 var(--ar-f-ui)}
+html.calma .mo-card .pe-mand-chip .ic{flex:none}

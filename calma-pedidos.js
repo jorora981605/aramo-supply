@@ -7,6 +7,8 @@
 //   3 · Les da su tono a los botones de herramientas y suma la entrada «Pantalla» en «Más».
 //   4 · Cambia los emoji de la interfaz por íconos de trazo (los de comida son contenido y se quedan).
 //   5 · Deja la acción principal FIJA al pie en Pesar, Cobro, código de retiro, Tiquete y las hojas con «Guardar».
+//   6 · «Mandados del centro comercial»: si la nota del pedido trae ese bloque (lo arma La Feria), la hoja y Pesar lo muestran como una tarjeta
+//       con un renglón por local y la lista de pedidos pone la ficha «Con mandados». El texto real de la nota no se toca (solo cómo se ve).
 // Todo se rehace solo cuando la app repinta (MutationObserver), sin bucles: lo que ya está listo se salta.
 (function () {
   'use strict';
@@ -40,7 +42,7 @@
     var s = t.nodeValue, frag = d.createDocumentFragment(), ult = 0, m;
     while ((m = RE.exec(s))) {
       if (m.index > ult) frag.appendChild(d.createTextNode(s.slice(ult, m.index)));
-      frag.appendChild(aIcono(EMO[m[1]]));
+      var ic = aIcono(EMO[m[1]]); ic.setAttribute('data-e', m[0]); frag.appendChild(ic);   // data-e: el emoji de origen (para releer la nota tal cual la escribió el cliente)
       ult = m.index + m[0].length;
     }
     if (ult < s.length) frag.appendChild(d.createTextNode(s.slice(ult)));
@@ -54,6 +56,63 @@
     while ((n = w.nextNode())) L.push(n);
     L.forEach(tocarTexto);
   }
+
+
+  // ── Mandados del centro comercial · leer el bloque que La Feria deja dentro de la nota ──
+  // Misma lógica que Mand.leerBloque de calma-feria.js, más tolerante: sirve con saltos de línea y sin ellos (la nube los borra),
+  // y aguanta que la nota venga cortada al final (300 letras). Lo que no se lee bien se muestra tal cual, como texto.
+  var M_ENC = '[Mandados del centro comercial]';
+  var M_PIE = 'Se pagan aparte, con la factura del local.';
+  // Los locales (iguales a CENTRO de calma-feria.js): solo para el ícono y el tono. Un local que no esté aquí sale con ícono de bolsa.
+  var M_LOCALES = [
+    { nombre: 'Musmanni', que: 'pan', icono: 'pan', tono: 'ambar' },
+    { nombre: 'VetSmart', que: 'mascotas', icono: 'huella', tono: 'turquesa' },
+    { nombre: 'El Brujo', que: 'súper', icono: 'carrito', tono: 'morado' }
+  ];
+  function mNorm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function mLocal(nombre, que) {
+    var n = mNorm(nombre), q = mNorm(que);
+    for (var i = 0; i < M_LOCALES.length; i++) if (mNorm(M_LOCALES[i].nombre) === n) return M_LOCALES[i];
+    for (var j = 0; j < M_LOCALES.length; j++) if (mNorm(M_LOCALES[j].que) === q) return M_LOCALES[j];
+    return null;
+  }
+  // El final de un renglón puede venir con el encabezado del siguiente local cortado: «… - VetSm», «… - VetSmart (masc»
+  function mColaCortada(cola) {
+    var m = /\s-\s*$/.exec(cola);
+    if (m) return { texto: cola.slice(0, m.index), resto: cola.slice(m.index).trim() };
+    var ix = cola.lastIndexOf(' - '); if (ix < 0) return null;
+    var frag = cola.slice(ix + 3), f = mNorm(frag), cortada = false;
+    if (frag.length > 44 || frag.indexOf(':') >= 0) return null;
+    if (frag.indexOf('(') >= 0 && frag.indexOf(')') < 0) cortada = true;                    // «Nombre (masc»
+    else if (/^[^()]{1,40}\s\([^()]{1,24}\)$/.test(frag)) cortada = true;                    // «Nombre (mascotas)» sin los dos puntos
+    else if (f.length >= 2 && frag.indexOf('(') < 0) for (var i = 0; i < M_LOCALES.length; i++) if (mNorm(M_LOCALES[i].nombre).indexOf(f) === 0) cortada = true;   // «Vet»
+    return cortada ? { texto: cola.slice(0, ix).replace(/\s+$/, ''), resto: '- ' + frag } : null;
+  }
+  // → null si la nota no trae el bloque (o no se le lee ni un renglón). Si lo trae: { resto, filas:[{nombre,que,texto,tope}|{crudo}] }
+  function leerMandados(nota) {
+    var n = String(nota == null ? '' : nota), i = n.indexOf(M_ENC); if (i < 0) return null;
+    var resto = n.slice(0, i).replace(/\s+$/, ''), t = n.slice(i + M_ENC.length), despues = '', j = t.lastIndexOf(M_PIE);
+    var conPie = j >= 0;   // sin el pie, el último renglón pudo venir cortado: un «hasta ₡8» podría ser «₡8.000» a medias, así que no se parte
+    if (j >= 0) { despues = t.slice(j + M_PIE.length).trim(); t = t.slice(0, j); }
+    else for (var k = M_PIE.length - 1; k >= 2; k--) {                                       // el pie vino cortado: «… Se pagan apa»
+      if (t.slice(-k) === M_PIE.slice(0, k) && (t.length === k || /\s/.test(t.charAt(t.length - k - 1)))) { t = t.slice(0, t.length - k); break; }
+    }
+    var re = /(?:^|\s)-\s([^()\n]{1,40}?)\s\(([^()\n]{1,24})\):(?=\s|$)/g, marcas = [], m, filas = [];
+    while ((m = re.exec(t))) marcas.push({ ini: m.index, fin: re.lastIndex, nombre: m[1].trim(), que: m[2].trim() });
+    var pre = t.slice(0, marcas.length ? marcas[0].ini : t.length).trim();
+    if (pre) filas.push({ crudo: pre });
+    marcas.forEach(function (x, q) {
+      var cola = t.slice(x.fin, q + 1 < marcas.length ? marcas[q + 1].ini : t.length).replace(/^\s+|\s+$/g, ''), sobra = '';
+      if (q + 1 === marcas.length) { var cc = mColaCortada(cola); if (cc) { cola = cc.texto; sobra = cc.resto; } }
+      var h = (q + 1 === marcas.length && !conPie) ? null : cola.match(/^([\s\S]*?)\s·\s+hasta\s+(₡\d{1,3}(?:\.\d{3})*)\s*$/), texto = (h ? h[1] : cola).trim();
+      if (texto) filas.push({ nombre: x.nombre, que: x.que, texto: texto, tope: h ? h[2] : '' });
+      else filas.push({ crudo: (t.slice(x.ini, x.fin).trim() + ' ' + cola).trim() });
+      if (sobra) filas.push({ crudo: sobra });
+    });
+    if (despues) filas.push({ crudo: despues });
+    return filas.length ? { resto: resto, filas: filas } : null;
+  }
+  window.CalmaPedidosMandados = { leer: leerMandados };   // solo para las pruebas
 
   Calma.listo(function () {
     var mo = $('mostrador'), sh = $('moSheet');
@@ -217,6 +276,86 @@
       });
     }
 
+    // ── 8 · mandados del centro comercial: la nota se parte en «lo del cliente» y una tarjeta con un renglón por local ──
+    function piezas(raiz) {                                               // los textos y los emoji ya vueltos ícono (data-e), en orden
+      var L = [], w = d.createTreeWalker(raiz, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: function (n) {
+        if (n.nodeType === 3) return NodeFilter.FILTER_ACCEPT;
+        return n.classList.contains('pe-ico') && n.hasAttribute('data-e') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      } }), n;
+      while ((n = w.nextNode())) L.push({ n: n, s: n.nodeType === 3 ? n.nodeValue : n.getAttribute('data-e') });
+      return L;
+    }
+    function filaMandado(x) {
+      if (x.crudo != null) return '<li class="pe-mand-fila pe-mand-crudo ca-t-grafito"><span class="ca-ico ca-ico--suave">' + Calma.icono('nota', { t: 22 }) + '</span><span class="pe-mand-t"><span>' + Calma.esc(x.crudo) + '</span></span></li>';
+      var l = mLocal(x.nombre, x.que);
+      return '<li class="pe-mand-fila ca-t-' + (l ? l.tono : 'grafito') + '"><span class="ca-ico ca-ico--suave">' + Calma.icono(l ? l.icono : 'bolsa', { t: 22 }) + '</span>' +
+        '<span class="pe-mand-t"><b>' + Calma.esc(x.nombre) + '</b><span>' + Calma.esc(x.texto) + '</span>' + (x.tope ? '<em class="pe-mand-hasta">hasta ' + Calma.esc(x.tope) + '</em>' : '') + '</span></li>';
+    }
+    function tarjetaMandados(L) {
+      var c = d.createElement('section'); c.className = 'pe-mand'; c.setAttribute('aria-label', 'Mandados del centro comercial');
+      c.setAttribute('data-sig', JSON.stringify(L.filas));
+      c.innerHTML = '<p class="pe-mand-sobre">Mandados del centro comercial</p><ul class="pe-mand-lista">' + L.filas.map(filaMandado).join('') + '</ul>' +
+        '<p class="pe-mand-pie">' + Calma.icono('recibo', { t: 20 }) + '<span>Se cobran aparte, con la factura del local. No van en el total.</span></p>';
+      return c;
+    }
+    // Parte el texto de «raiz» en el bloque de mandados: deja en su lugar solo lo que viene ANTES (lo del cliente, con sus emoji) y devuelve la tarjeta.
+    function sacarMandados(raiz, quitarSiVacia) {
+      var P = piezas(raiz), S = P.map(function (p) { return p.s; }).join(''), ix = S.indexOf(M_ENC);
+      if (ix < 0) return null;
+      var L = leerMandados(S.slice(ix)); if (!L) return null;
+      var vacia = /📝\s*$/.test(S.slice(0, ix)), pos = 0, quedan = [];
+      P.forEach(function (p) {
+        var fin = pos + p.s.length;
+        if (pos >= ix) { if (p.n.parentNode) p.n.parentNode.removeChild(p.n); }
+        else { if (fin > ix) p.n.nodeValue = p.s.slice(0, ix - pos); quedan.push(p); }
+        pos = fin;
+      });
+      for (var i = quedan.length - 1; i >= 0; i--) {                       // de atrás para adelante: lo que sobra después de la nota (espacios, «·», el 📝 de una nota vacía)
+        var p = quedan[i];
+        if (p.n.nodeType === 1) { if (vacia && p.s === '📝') { p.n.remove(); continue; } break; }
+        var v = p.n.nodeValue.replace(vacia ? /\s*📝\s*$/ : /\s+$/, '');
+        if (vacia) v = v.replace(/[\s·]+$/, '');
+        p.n.nodeValue = v;
+        if (!v) { p.n.parentNode.removeChild(p.n); continue; }
+        break;
+      }
+      if (vacia && quitarSiVacia && !raiz.textContent.trim() && !raiz.querySelector('.pe-ico')) raiz.remove();
+      return tarjetaMandados(L);
+    }
+    function poner(card, ref) {                                            // la tarjeta va justo después de «ref»; si ya hay una igual no se repite
+      var sig = ref.nextElementSibling;
+      if (sig && sig.classList.contains('pe-mand')) { if (sig.getAttribute('data-sig') === card.getAttribute('data-sig')) return; sig.remove(); }
+      ref.insertAdjacentElement('afterend', card);
+    }
+    function mandados() {
+      // 1 · la hoja del pedido: la nota está debajo del total, dentro del bloque de productos
+      sh.querySelectorAll('.mo-blk > .mo-tot + .mo-s').forEach(function (nota) {
+        if (nota.textContent.indexOf('[Mandados') < 0 && !/\[Mandados/.test(piezas(nota).map(function (p) { return p.s; }).join(''))) return;
+        var blk = nota.parentNode, card = sacarMandados(nota, true);
+        if (card) poner(card, blk);
+      });
+      // 2 · Pesar: la nota viaja al pie de la lista
+      sh.querySelectorAll('.pk-pie').forEach(function (pie) {
+        if (pie.textContent.indexOf('[Mandados') < 0) return;
+        var card = sacarMandados(pie, false);
+        if (card) poner(card, pie);
+      });
+      // 3 · la lista de pedidos: la ficha «Con mandados»
+      var N = window.AramoNube;
+      if (!N || !N.get) return;
+      d.querySelectorAll('#mostrador .mo-card[data-id]').forEach(function (c) {
+        if (c.getAttribute('data-pe-m')) return;
+        var o = null; try { o = N.get(c.getAttribute('data-id')); } catch (e) {}
+        var si = !!(o && typeof o.nota === 'string' && leerMandados(o.nota));
+        c.setAttribute('data-pe-m', si ? '1' : '0');
+        if (!si) return;
+        var cuerpo = c.querySelector('.mo-card-i'); if (!cuerpo || cuerpo.querySelector('.pe-mand-chip')) return;
+        var chip = d.createElement('span'); chip.className = 'pe-mand-chip ca-t-indigo';
+        chip.innerHTML = Calma.icono('bolsa', { t: 18 }) + '<span>Con mandados</span>';
+        var faltas = cuerpo.querySelector('.mo-faltas'); if (faltas) cuerpo.insertBefore(chip, faltas); else cuerpo.appendChild(chip);
+      });
+    }
+
     rotulo(); herramientas(); recorrer(mo);
     var ocupado = false;
     var obs = new MutationObserver(function (L) {
@@ -225,11 +364,11 @@
         L.forEach(function (r) {
           r.addedNodes.forEach(function (n) { if (n.nodeType === 1 || n.nodeType === 3) { var el = n.nodeType === 1 ? n : n.parentNode; if (el && el.closest && el.closest('#mostrador,#moSheet,#moToast,#moLight')) recorrer(n); } });
         });
-        rotulo(); herramientas(); pin(); cobro(); mapa(); ayuda(); filasCobro(); fijar(); pesar();
+        rotulo(); herramientas(); pin(); cobro(); mapa(); ayuda(); filasCobro(); mandados(); fijar(); pesar();
         obs.takeRecords();                      // lo que acabo de mover yo no cuenta
       } finally { ocupado = false; }
     });
     obs.observe(d.body, { childList: true, subtree: true });
-    pin(); cobro(); mapa(); ayuda(); filasCobro(); fijar(); pesar(); recorrer(sh);
+    pin(); cobro(); mapa(); ayuda(); filasCobro(); recorrer(sh); mandados(); fijar(); pesar();
   });
 })();
