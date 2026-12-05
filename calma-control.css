@@ -274,7 +274,7 @@ html.calma .cx-hoja .cx-monto{border:1px solid var(--ar-borde-campo);border-radi
 html.calma .cx-hoja .cx-et{font:700 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .cx-hoja .cx-ayuda,html.calma .cx-hoja .cx-error{font-size:14px}
 html.calma .cx-hoja .cx-hoja-texto{font:var(--ca-t-cuerpo)}
-html.calma .cx-hoja .cx-chips{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+html.calma .cx-hoja .cx-chips{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
 html.calma .cx-hoja .cx-chip{min-height:48px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 15px/1.15 var(--ar-f-ui);touch-action:manipulation}
 html.calma .cx-hoja .cx-chip[aria-pressed="true"]{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
 html.calma .cx-hoja .cx-foto-btn{min-height:52px;border-radius:var(--ca-r-dentro);border-color:var(--ca-linea-2);font-size:15px}
@@ -724,7 +724,7 @@ html.calma .cx-hoja .cx-foto-x{top:-14px;right:-14px}
 
 /* Contar la plata: aire abajo para que el total flotante no tape la última fila, y título de una línea */
 html.calma .cx-contar .ui-hoja-cuerpo{padding-bottom:96px}
-html.calma .cx-contar .ui-hoja-tit{font-size:22px}
+html.calma .cx-contar .ui-hoja-tit{font-size:20px}
 html.calma .cx-contar .ui-hoja-sub{display:block}
 
 /* Compras vacío: el botón blanco va con aire sobre el verde fijo */
@@ -848,3 +848,7 @@ html.calma:not(.cx-on) .person-label input[type="color"]::-webkit-color-swatch-w
 html.calma:not(.cx-on) .person-label input[type="color"]::-webkit-color-swatch{border:0;border-radius:50%}
 html.calma:not(.cx-on) .icon-btn{border:0;border-radius:50%;background:var(--ar-sup-2);color:var(--ar-tinta);box-shadow:none}
 html.calma:not(.cx-on) #closure button[onclick="clSave()"]{border:0;background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);color:#fff;box-shadow:var(--ca-s-primario)}
+@media (max-width:359px){   /* letra grande: los siete días siguen midiendo 44 de ancho */
+  html.calma .cx .cx-dias{gap:2px;margin-inline:-8px}
+  html.calma .cx .cx-dia{min-width:44px}
+}
