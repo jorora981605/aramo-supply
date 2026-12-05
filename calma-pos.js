@@ -43,7 +43,7 @@
     '\u{1F4B2}': 'precio', '\u{1F6F5}': 'moto', '\u{1F4F2}': 'telefono', '✕': 'cerrar', '❌': 'cerrar', '⭐': 'estrella',
     '\u{1F6D2}': 'carrito', '\u{1F465}': 'clientes', '\u{1F4C4}': 'hoja', 'ℹ': 'info', '\u{1F514}': 'aviso', '\u{1F4DD}': 'nota',
     '\u{1F3EA}': 'tienda', '\u{1F4CD}': 'ubicacion', '\u{1F5A5}': 'pantalla', '\u{1F534}': 'alerta', '⌂': 'inicio', '▶': 'siguiente',
-    '⬇': 'bajar', '\u{1F4A1}': 'info', '\u{1F381}': 'regalo', '\u{1F517}': 'copiar' };
+    '⬇': 'bajar', '\u{1F4A1}': 'info', '\u{1F381}': 'regalo', '\u{1F517}': 'copiar', '\u{1F4F7}': 'qr' };
   // lugares donde el emoji es dato (foto del producto, categoría) o ya tiene su propio dibujo en el CSS
   var FUERA = '.product-card,.bm-tr,.sdrop-item,.ent-drop-item,.nav-icon,.logo-icon,.pm-modo-icon,.cart-empty-icon,.bm-search-icon,.search-icon,' +
     '.pw-logo,.pw-pill,.pp-boton,.cajero-card,.recharts-wrapper,.apertura-card > div:nth-child(1),.ca-po-pantalla,pre,textarea,select,option,input,script,style';
@@ -153,6 +153,10 @@
     if (INGLES.test(n)) n = n.replace(INGLES, function (w) { return DIAS[w] || MESES[w]; });
     INGLES.lastIndex = 0;
     if (/Tiquete — VTA-/.test(n) && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('modal-title')) n = n.replace(/Tiquete — VTA-\d+-(\d+)/, 'Tiquete $1');
+    var p = t.parentNode;
+    if (p && p.nodeType === 1 && p.closest && /^\s*(\u{1F4CD}|\u{1F4E6}|⚖|\u{1F9F4}|\u{1F4A7}|\u{1F9EA}|\u{1F95B}|\u{1F4CF})/u.test(n) &&
+        (p.closest('.pw-sucs') || (p.tagName === 'LABEL' && p.querySelector('input[name="unidad"]'))))
+      n = n.replace(/^\s*\S[\uFE0F\u200D]*\s*/u, '');   // tiendas y unidades: el ícono lo pone el CSS, no el emoji
     if (n !== v) t.nodeValue = n;
   }
   function campos(n) {
