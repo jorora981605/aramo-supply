@@ -40,36 +40,80 @@
           e.innerHTML = ico(sinNube ? 'sinNube' : 'buscar', 38);
           est.classList.add(sinNube ? 'ca-t-grafito' : 'ca-t-ambar');
         }
-        // 2 · Pieza de arriba con los datos del pedido
+        // 2 · Pieza de arriba: nombre, fecha y una sola línea de conteos
         var c = cont.querySelector('.cuerpo');
         if (c && !c.querySelector('.su-heroe')) {
           var para = c.querySelector('.para'), h1 = c.querySelector('h1'), cuando = c.querySelector('.cuando');
           if (para && h1 && cuando) {
+            // «2:42 p. m.» no se parte en dos renglones
+            cuando.textContent = cuando.textContent.replace(/(\d) ([ap])\. m\./i, '$1 $2. m.');
             var her = el('div', 'ca-heroe su-heroe');
             c.insertBefore(her, para);
             her.appendChild(para); her.appendChild(h1); her.appendChild(cuando);
-            var tiendas = [].slice.call(c.querySelectorAll('.tienda')), datos = [], total = 0, conLineas = [];
+            // un nombre largo baja de tamaño (nunca se corta): así la pieza no se come la pantalla
+            var largo = (h1.textContent || '').length;
+            her.classList.add(largo > 60 ? 'su-nom-3' : largo > 28 ? 'su-nom-2' : 'su-nom-1');
+            var tiendas = [].slice.call(c.querySelectorAll('.tienda')), total = 0, conLineas = [];
             tiendas.forEach(function (s) {
               var n = s.querySelectorAll('.lin').length; total += n;
-              if (n) conLineas.push({ nom: s.classList.contains('angeles') ? 'Los Ángeles' : 'Moravia', n: n });
+              if (n) conLineas.push({ ang: s.classList.contains('angeles'), nom: s.classList.contains('angeles') ? 'Los Ángeles' : 'Moravia', n: n });
             });
+            c.classList.toggle('su-una', tiendas.length === 1);
             if (total) {
-              if (conLineas.length > 1) { datos.push(['Productos', total]); conLineas.forEach(function (x) { datos.push([x.nom, x.n]); }); }
-              else { datos.push(['Productos', total]); datos.push(['Tienda', conLineas[0].nom]); }
-              var pie = el('div', 'ca-heroe-pie');
-              datos.forEach(function (d) { pie.appendChild(el('div', 'ca-heroe-dato', '<small>' + d[0] + '</small><b>' + d[1] + '</b>')); });
+              var pie = el('div', 'su-conteo');
+              pie.appendChild(el('span', '', '<b>' + total + '</b> ' + (total === 1 ? 'producto' : 'productos')));
+              conLineas.forEach(function (x) {
+                var sp = el('span', '', '<i class="su-pt ' + (x.ang ? 'angeles' : 'moravia') + '"></i>');
+                sp.appendChild(D.createTextNode(conLineas.length > 1 ? x.nom + ' ' : 'Para '));
+                var bb = el('b'); bb.textContent = conLineas.length > 1 ? x.n : x.nom; sp.appendChild(bb);
+                pie.appendChild(sp);
+              });
               her.appendChild(pie);
             }
           }
         }
-        // 3 · La acción principal queda fija al pie
-        D.body.classList.toggle('su-hay-accion', !!cont.querySelector('.acciones'));
+        // 2b · Encabezado de cada tienda: el nombre grande en una línea; «#1» y el conteo, chicos debajo
+        [].forEach.call(cont.querySelectorAll('.tienda h2'), function (h) {
+          if (h.getAttribute('data-ca')) return;
+          h.setAttribute('data-ca', '1');
+          var cuenta = h.querySelector('span'), tn = null, k;
+          for (k = 0; k < h.childNodes.length; k++) { if (h.childNodes[k].nodeType === 3) { tn = h.childNodes[k]; break; } }
+          if (!tn) return;
+          var txt = tn.nodeValue || '', m = txt.match(/\(#\s*(\d+)\)/);
+          var nom = txt.replace(/\(#\s*\d+\)/, '').replace(/^\s*ARAMO\s+/i, '').replace(/\s+/g, ' ').trim() || txt;
+          var ttl = el('div', 'su-ttl'), b1 = el('b', 'su-tn'), pq = el('small', 'su-tm');
+          b1.textContent = nom;
+          if (m) pq.appendChild(D.createTextNode('Tienda #' + m[1] + (cuenta ? ' · ' : '')));
+          if (cuenta) pq.appendChild(cuenta);
+          ttl.appendChild(b1); ttl.appendChild(pq);
+          h.replaceChild(ttl, tn);
+        });
+        // 2c · «Este pedido no trae productos»: un mensaje con ícono, no un campo de formulario
+        if (c) {
+          [].forEach.call(c.children, function (x) {
+            if (x.classList && x.classList.contains('cuando') && !x.getAttribute('data-ca')) {
+              x.setAttribute('data-ca', '1'); x.classList.add('su-vacio');
+              x.insertBefore(el('span', 'su-vacio-ico', ico('paquete', 30)), x.firstChild);
+            }
+          });
+        }
+        // 3 · La acción principal: fija al pie solo si hay algo que imprimir
+        var lineas = cont.querySelectorAll('.lin').length, acc = cont.querySelector('.acciones');
+        if (acc) {
+          acc.classList.toggle('su-fija', lineas > 0);
+          acc.classList.toggle('su-oculta', !lineas && !cont.querySelector('.nota'));
+        }
+        D.body.classList.toggle('su-hay-accion', !!acc && lineas > 0);
         // 4 · La invitación se pliega
         var inv = hoja.querySelector('.invita');
         if (inv && !inv.getAttribute('data-ca')) {
           inv.setAttribute('data-ca', '1');
           var h3 = inv.querySelector('h3');
           if (h3) {
+            var env = el('span', 'su-inv-t'), et = el('span', 'su-inv-et', 'Conocé ARAMO');
+            env.appendChild(et);
+            while (h3.firstChild) env.appendChild(h3.firstChild);
+            h3.appendChild(env);
             h3.setAttribute('role', 'button'); h3.setAttribute('tabindex', '0'); h3.setAttribute('aria-expanded', 'false');
             var alt = function () { var a = inv.classList.toggle('abierta'); h3.setAttribute('aria-expanded', a ? 'true' : 'false'); };
             h3.addEventListener('click', alt);
@@ -109,13 +153,13 @@
 
     function limpia(s) { return s.replace(/\s*🍃/g, '').replace(/\s+/g, ' ').trim(); }
 
-    // Barra de arriba: salida a La Feria · título · la otra página
+    // Barra de arriba: salida a La Feria y el título. La otra página queda al final, con su nombre.
     var otra = esPriv ? ['condiciones.html', 'Ver las condiciones de compra', 'recibo'] : ['privacidad.html', 'Ver el aviso de privacidad', 'escudo'];
     var barra = el('div', 'su-barra',
       '<div class="ca-barra">' +
       '<a class="ca-pastilla" href="canasta.html">' + ico('atras', 22) + 'La Feria</a>' +
       '<div class="ca-barra-centro"><b>' + (esPriv ? 'Privacidad' : 'Condiciones') + '</b><small>ARAMO</small></div>' +
-      '<a class="ca-redondo" href="' + otra[0] + '" aria-label="' + otra[1] + '" title="' + otra[1] + '">' + ico(otra[2], 22) + '</a>' +
+      '<span class="su-barra-resto" aria-hidden="true"></span>' +
       '</div>');
 
     // Héroe
@@ -123,13 +167,16 @@
     her.appendChild(el('p', 'ca-sobre', 'ARAMO · La Feria'));
     her.appendChild(h1);
     if (fecha) { fecha.className = 'su-act'; fecha.innerHTML = ico('fecha', 18) + '<span>' + fecha.innerHTML + '</span>'; her.appendChild(fecha); }
-    intro.forEach(function (p) { p.className = 'su-intro'; her.appendChild(p); });
 
     // Secciones
     var main = el('main', 'su-pagina');
     main.appendChild(barra);
     main.appendChild(her);
-    var indice = [];
+    var indice = [], tarjetaIntro = null;
+    if (intro.length) {
+      tarjetaIntro = el('section', 'su-sec su-lectura');
+      intro.forEach(function (p) { p.className = 'su-lead'; tarjetaIntro.appendChild(p); });
+    }
     secs.forEach(function (s, i) {
       var sec = el('section', 'su-sec'), id = 'seccion-' + (i + 1), nombre = limpia(s.h2.textContent);
       sec.id = id; indice.push([id, nombre]);
@@ -151,13 +198,16 @@
       det.appendChild(ol);
       main.appendChild(det);
     }
+    if (tarjetaIntro) main.insertBefore(tarjetaIntro, her.nextSibling);
     secs.forEach(function (s) { main.appendChild(s.sec); });
 
-    // Las hojas 🍃 del texto pasan a ser el ícono de hoja
+    // La hoja 🍃 queda solo en el título de la sección (como ícono); en medio de una frase se quita
     var w = D.createTreeWalker(main, NodeFilter.SHOW_TEXT, null), tn = [], x;
     while ((x = w.nextNode())) { if (x.nodeValue.indexOf('🍃') >= 0) tn.push(x); }
     tn.forEach(function (n) {
-      var partes = n.nodeValue.split('🍃'), fr = D.createDocumentFragment();
+      var enTitulo = n.parentNode && n.parentNode.tagName === 'H2';
+      if (!enTitulo) { n.nodeValue = n.nodeValue.replace(/\s*🍃/g, ''); return; }
+      var partes = n.nodeValue.replace(/\s*🍃/g, '🍃').split('🍃'), fr = D.createDocumentFragment();
       partes.forEach(function (p, i) {
         if (i) fr.appendChild(el('span', 'su-hoja', ico('hoja', 18)));
         if (p) fr.appendChild(D.createTextNode(p));
