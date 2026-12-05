@@ -758,3 +758,5 @@ html.calma.grande .linea{grid-template-areas:"e t pz" "q q q"}
 html.calma.grande .linea .step-q{justify-self:end}
 html.calma.grande .bq-hondo{grid-template-columns:minmax(0,1fr);grid-template-areas:"lab" "tot" "btn" "avi";row-gap:6px;padding:14px 14px 14px 18px}
 html.calma.grande .bq-pagar{max-width:none;width:100%}
+html.calma .segm button{text-overflow:clip;overflow-wrap:anywhere}
+html.calma.grande .segm.fac-tipo{display:grid;grid-template-columns:minmax(0,1fr)}
