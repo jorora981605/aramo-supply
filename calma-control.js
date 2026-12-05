@@ -26,13 +26,13 @@
     var inicio = q(pag, '.cx-volver-menu span');
     if (inicio) inicio.textContent = 'Inicio';
     var vol = q(pag, '.cx-volver-control span');
-    if (vol && /^Volver al Control$/.test(vol.textContent)) vol.textContent = 'Volver';
+    if (vol && /^Volver (al Control|a Compras)$/.test(vol.textContent)) vol.textContent = 'Volver';   // el nombre completo sigue en el aria-label
     var b = q(pag, '.cx-quien-b');
     if (b) {
       var s = q(b, 'span'), n = s ? s.textContent.trim() : '';
       var tiene = n && n !== 'Entrar';
       b.title = tiene ? 'Está usando el Control: ' + n + '. Tocá para cambiar de persona.' : 'Tocá para elegir quién usa el Control';
-      if (s && !tiene) s.textContent = 'Elegir persona';
+      if (s && !tiene) s.textContent = '¿Quién?';
       if (tiene) {
         var ini = d.createElement('i'); ini.className = 'ca-cx-ini'; ini.setAttribute('aria-hidden', 'true');
         ini.textContent = n.charAt(0).toUpperCase();
@@ -91,10 +91,26 @@
     }
     if (!resto.length) return;
     var mas = d.createElement('section'); mas.className = 'ca-cx-mas'; mas.setAttribute('aria-label', 'Más del Control');
-    mas.innerHTML = '<h2 class="ca-cx-mas-t">Más del Control</h2><div class="ca-cx-mas-l"></div>';
-    var lista = q(mas, '.ca-cx-mas-l');
-    resto.forEach(function (c) { lista.appendChild(c); });
-    var fila = q(pag, '.cx-fila.cx-mas'); if (fila) lista.appendChild(fila);
+    mas.innerHTML = '<h2 class="ca-cx-mas-t">Más del Control</h2>';
+    // agrupado: Dinero · Revisar · Socios (los mismos botones, solo cambian de lugar)
+    var GRUPOS = [['Dinero', ['fiados', 'finanzas']], ['Revisar', ['productos', 'desechos']], ['Socios', ['admin', 'bolsa']]];
+    var puestos = [];
+    GRUPOS.forEach(function (g) {
+      var items = g[1].map(function (v) { return resto.filter(function (c) { return c.getAttribute('data-v') === v; })[0]; }).filter(Boolean);
+      if (!items.length) return;
+      var h = d.createElement('h3'); h.className = 'ca-cx-mas-g'; h.textContent = g[0];
+      var l = d.createElement('div'); l.className = 'ca-cx-mas-l';
+      items.forEach(function (c) { l.appendChild(c); puestos.push(c); });
+      mas.appendChild(h); mas.appendChild(l);
+    });
+    var otros = resto.filter(function (c) { return puestos.indexOf(c) < 0; });
+    var fila = q(pag, '.cx-fila.cx-mas');
+    if (otros.length || fila) {
+      var l2 = d.createElement('div'); l2.className = 'ca-cx-mas-l';
+      otros.forEach(function (c) { l2.appendChild(c); });
+      if (fila) l2.appendChild(fila);
+      mas.appendChild(l2);
+    }
     cont.parentNode.insertBefore(mas, cont.nextSibling);
   }
 
@@ -157,9 +173,62 @@
   }
   function enMas(pag) {
     var l = q(pag, '.cx-lista'); if (!l) return;
-    l.insertAdjacentHTML('afterbegin', btnResumen());
     l.insertAdjacentHTML('beforeend', '<button type="button" class="cx-fila" data-calma="pantalla"><span class="cx-ico" aria-hidden="true">' + Calma.icono('pantalla', { t: 20 }) +
       '</span><span class="cx-fila-t"><b>Pantalla</b><small>Letra grande y diseño de la app</small></span>' + Calma.icono('siguiente', { t: 20 }) + '</button>');
+  }
+
+  /* ---------- Cada colón del día: si el día no se cerró, manda lo que entró (la ganancia se confirma al cerrar) ---------- */
+  function resultadoAbierto(pag) {
+    var f = diaElegido(); if (!f || cerrado(f)) return;
+    var cab = q(pag, '.cx-cab'), cifra = q(cab, '.cx-cifra'), pie = q(cab, '.cx-cab-pie');
+    var sec = qa(pag, '.cx-res'), eT = q(sec[0], 'h2 b'), sT = q(sec[1], 'h2 b');
+    if (!cifra || !eT) return;
+    cab.classList.add('ca-cx-abierto');
+    cifra.textContent = eT.textContent; cifra.classList.remove('cx-t-mal');
+    var esHoy = f === hoyISO();
+    if (pie) pie.textContent = (esHoy ? 'Lo que entró hoy' : 'Lo que entró ese día') + ' · la ganancia se confirma al cerrar el día';
+    var fin = q(pag, '.cx-res-fin'); if (!fin) return;
+    var h2 = q(fin, 'h2');
+    if (h2) Array.prototype.slice.call(h2.childNodes).forEach(function (n) { if (n.nodeType === 3 && /Qued/.test(n.textContent)) n.textContent = 'Ganancia hasta ahora'; });
+    var sub = q(fin, '.cz-fin-sub');
+    if (sub && sT) sub.textContent = 'Entró ' + eT.textContent + ' y se fue ' + sT.textContent + ' hasta ahora. Se confirma cuando se cierra el día.';
+  }
+
+  /* ---------- Ventas y Compras: un día a medias no se compara con un día normal; el POS en dos líneas ---------- */
+  function diaAbierto(pag) {
+    var f = diaElegido(); if (!f || cerrado(f)) return;
+    var cab = q(pag, '.cx-cab'); if (cab && q(cab, '.cm-vs')) cab.classList.add('ca-cx-abierto');
+    var sm = q(pag, '.cv-traer small');
+    if (sm) sm.textContent = sm.textContent.replace(/\s*·\s*se revisa en menos de 1 segundo/i, '').replace(/^Revisado/, 'Actualizado');
+  }
+
+  /* ---------- Caja sin contar: la cabeza no tiene cifra, así que no es héroe ---------- */
+  function sinCifra(pag) {
+    var cab = q(pag, '.cx-cab'), c = q(cab, '.cx-cifra');
+    if (c && /^[\s—–-]*$/.test(c.textContent)) cab.classList.add('ca-cx-sin');
+  }
+
+  /* ---------- Finanzas: a la vista el cierre del día y el de la semana; lo demás tras «Ver más» ---------- */
+  var finAbierto = false;
+  function finanzas(pag) {
+    var kb = q(pag, '.fin-kpi.bad'), ff = diaElegido();
+    if (kb && ff && !cerrado(ff)) kb.classList.add('ca-parcial');
+    // el aviso decía «550000 colones» siendo céntimos: ₡5 500
+    qa(pag, '.fin-alert li, .fin-alert span, .fin-alert p').forEach(function (el) {
+      var m = /Diferencia de caja:\s*(-?\d+)\s*colones/.exec(el.textContent);
+      if (m && el.children.length === 0) el.textContent = el.textContent.replace(m[0], 'Diferencia de caja: ' + mon(Number(m[1]) / 100));
+    });
+    var paneles = qa(pag, ':scope > .fin-panel'), k = -1;
+    paneles.forEach(function (p, i) { if (k < 0 && /LIQUIDEZ Y BANCOS/.test((q(p, '.fin-eyebrow') || {}).textContent || '')) k = i; });
+    if (k < 0) return;
+    var det = d.createElement('details'); det.className = 'ca-cx-vermas'; if (finAbierto) det.open = true;
+    det.innerHTML = '<summary><span>Ver más de Finanzas</span><small>Bancos, socios, movimientos, inventario y auditoría</small></summary><div class="ca-cx-vermas-c"></div>';
+    var c = q(det, '.ca-cx-vermas-c');
+    var desde = paneles[k], sig = desde, fin = [];
+    while (sig) { fin.push(sig); sig = sig.nextElementSibling; }
+    pag.insertBefore(det, desde);
+    fin.forEach(function (n) { c.appendChild(n); });
+    det.addEventListener('toggle', function () { finAbierto = det.open; });
   }
 
   function decorar() {
@@ -172,9 +241,11 @@
       if (v === 'inicio') { heroe(pag); inicio(pag); }
       else if (v === 'admin') resumenEnCierre(pag);
       else if (v === 'mas') enMas(pag);
-      else if (v === 'finanzas') { var kb = q(pag, '.fin-kpi.bad'), ff = diaElegido(); if (kb && ff && !cerrado(ff)) kb.classList.add('ca-parcial'); }
+      else if (v === 'finanzas') finanzas(pag);
+      else if (v === 'caja') sinCifra(pag);
+      else if (v === 'ingresos' || v === 'compras') diaAbierto(pag);
       else if (v === 'ganancia') { var kc = q(pag, '.cx-cifra.cx-t-mal'), fg = diaElegido(); if (kc && fg && clDateAdd(clMonday(fg), 6) >= hoyISO()) kc.classList.add('ca-parcial'); }
-      else if (v === 'resultado') { var fin = q(pag, '.cx-res-fin.neg'), f = diaElegido(); if (fin && f && !cerrado(f)) fin.classList.add('ca-parcial'); }
+      else if (v === 'resultado') { var fin = q(pag, '.cx-res-fin.neg'), f = diaElegido(); if (fin && f && !cerrado(f)) fin.classList.add('ca-parcial'); resultadoAbierto(pag); }
     } catch (e) { console.error(e); }
   }
 

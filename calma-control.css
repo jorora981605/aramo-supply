@@ -21,16 +21,6 @@ html.calma .cx .cx-pastilla:active{transform:scale(.96)}
 html.calma .cx .cx-volver-control span,html.calma .cx .cx-volver-menu span{white-space:nowrap;line-height:1}
 html.calma .cx .cx-quien b{font:800 17px/1.2 var(--ar-f-ui);color:var(--ar-tinta)}
 html.calma .cx .cx-quien small{font:600 13px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
-/* quien usa el Control: un redondo con su inicial (en compu, con el nombre al lado) */
-html.calma .cx .cx-quien-b{justify-self:end;width:48px;height:48px;padding:0;justify-content:center;background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
-html.calma .cx .cx-quien-b span{display:none}
-html.calma .cx .ca-cx-ini{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--ar-v700);color:#fff;font:800 17px/1 var(--ar-f-ui);font-style:normal}
-@media (min-width:760px){
-  html.calma .cx .cx-quien-b{width:auto;padding:0 16px 0 8px}
-  html.calma .cx .cx-quien-b:not(.ca-cx-con-nombre){padding:0 16px 0 12px}
-  html.calma .cx .cx-quien-b span{display:inline;overflow:visible;text-overflow:clip;font:700 15px/1 var(--ar-f-ui)}
-}
-
 /* ---------------------------------------------------------
    2 · Semana y días
    --------------------------------------------------------- */
@@ -539,11 +529,7 @@ html.calma:not(.cx-on) .insight-detail{border-radius:var(--ca-r-tarjeta)}
    --------------------------------------------------------- */
 @media (min-width:1024px){
   html.calma .cx .cx-pagina{max-width:1040px;padding-top:20px}
-  /* cada módulo con cifra: el héroe a la izquierda (se queda a la vista) y el detalle a la derecha */
-  html.calma .cx .cx-pagina:has(> .cx-cab .cx-cifra){display:grid;grid-template-columns:340px minmax(0,1fr);column-gap:28px;row-gap:0;align-items:start}
-  html.calma .cx .cx-pagina:has(> .cx-cab .cx-cifra) > *{grid-column:2}
-  html.calma .cx .cx-pagina:has(> .cx-cab .cx-cifra) > .cx-barra,html.calma .cx .cx-pagina:has(> .cx-cab .cx-cifra) > .cx-semana{grid-column:1/-1}
-  html.calma .cx .cx-pagina:has(> .cx-cab .cx-cifra) > .cx-cab{grid-column:1;grid-row:3/span 120;position:sticky;top:16px;margin-top:0}
+  /* cada módulo con cifra: el héroe arriba, a todo el ancho, y el detalle debajo */
   html.calma .cx .cx-cab:has(.cx-cifra) .cx-cifra{font-size:clamp(40px,4vw,52px)}
 
   html.calma .cx .cx-lista{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
@@ -598,3 +584,267 @@ html.calma:not(.cx-on) .day-narrative li,html.calma:not(.cx-on) section li{font-
 html.calma:not(.cx-on) .rubrica-day span,html.calma:not(.cx-on) .rubrica-day small,html.calma:not(.cx-on) .rubrica-weekcard-label,html.calma:not(.cx-on) .rubrica-weekcard-meta,
 html.calma:not(.cx-on) .rubrica-checklist-meta,html.calma:not(.cx-on) .rubrica-streak,html.calma:not(.cx-on) .rubrica-text small,html.calma:not(.cx-on) .rubrica-at,
 html.calma:not(.cx-on) .rubrica-auto-badge,html.calma:not(.cx-on) .rubrica-checklist-head small,html.calma:not(.cx-on) .rubrica-checklist-total small{font-size:13px}
+
+/* =========================================================
+   16 · Arreglos tras la revisión
+   ========================================================= */
+/* barra de arriba: Volver o Inicio a la izquierda, el nombre al centro y, a la derecha, quién usa el Control con su nombre (nunca un ícono solo) */
+html.calma .cx .cx-barra .cx-volver-control,html.calma .cx .cx-barra .cx-volver-menu{justify-self:start;min-width:0}
+html.calma .cx .cx-quien{min-width:0;text-align:center}
+html.calma .cx .cx-quien-b{justify-self:end;width:auto;min-width:0;height:48px;padding:0 16px 0 12px;gap:8px;justify-content:center;background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma .cx .cx-quien-b span{display:inline;max-width:none;overflow:visible;text-overflow:clip;white-space:nowrap;font:700 15px/1 var(--ar-f-ui)}
+html.calma .cx .cx-quien-b.ca-cx-con-nombre{padding:0 16px 0 6px}
+html.calma .cx .cx-quien-b.ca-cx-con-nombre > svg{display:none}
+html.calma .cx .ca-cx-ini{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--ar-v700);color:#fff;font:800 17px/1 var(--ar-f-ui);font-style:normal}
+@media (max-width:359px){   /* teléfono chico o letra grande: no hay sitio para el nombre, queda la inicial */
+  html.calma .cx .cx-quien-b{width:48px;padding:0}
+  html.calma .cx .cx-quien-b span{display:none}
+  html.calma .cx .cx-quien-b.ca-cx-con-nombre{padding:0}
+}
+
+/* semanas en barritas: la cifra de cada barra en dos renglones («373» / «mil»), sin pegarse a la vecina */
+html.calma .cx .cm-sem-d em,html.calma .cx .cx-barra-v{display:block;width:min-content;max-width:100%;margin:0 auto;white-space:normal;text-align:center;font:700 13px/1.1 var(--ar-f-ui);letter-spacing:0;word-break:keep-all}
+html.calma .cx .cm-sem-d em{min-height:29px}
+html.calma .cx .cx-barra-v{min-height:29px}
+html.calma .cx .cm-sem-c{height:150px}
+
+/* Cada colón del día: la tarjeta «Quedó» se lee (antes quedaba con letra blanca sobre blanco) */
+html.calma .cx .cx-res-fin{padding-block:0 4px;color:var(--ar-tinta)}
+html.calma .cx .cz-fin-sub{margin:0;padding:0 18px 14px 18px;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .cx .cx-res-fin.neg .cz-fin-sub{color:var(--ar-tinta-2)}
+html.calma .cx .cx-res-fin h2{min-height:64px}
+/* con el día a medias el número grande es lo que entró; la ganancia es una tarjeta calmada, no un aviso */
+html.calma .cx .cx-cab.ca-cx-abierto .cx-cifra{color:var(--ca-heroe-tinta)}
+html.calma .cx .cx-res-fin.ca-parcial{background:radial-gradient(260px 170px at 100% 0%,color-mix(in srgb,#0b6b6b 9%,var(--ar-sup)),transparent 72%),var(--ar-sup)}
+html.calma .cx .cx-res-fin.ca-parcial h2 i{background:color-mix(in srgb,#0b6b6b 12%,var(--ar-sup));color:#0b6b6b}
+/* dónde está la plata del día: nada se sale de su caja, aunque la letra sea grande */
+html.calma .cx .cz-lugares{grid-template-columns:minmax(0,1fr)}
+html.calma .cx .cz-lugar{min-width:0;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cx .cz-lugar-t{min-width:0;overflow-wrap:anywhere}
+html.calma .cx .cz-lugar-t b{font:var(--ca-t-tarjeta)}
+html.calma .cx .cz-lugar-t small{font:var(--ca-t-apoyo)}
+html.calma .cx .cz-lugar-t .cx-marca{display:block;width:fit-content;max-width:100%;height:auto;min-height:28px;padding:4px 10px;white-space:normal;line-height:1.3}
+html.calma .cx .cz-lugar-m{font:800 18px/1.2 var(--ar-f-ui)}
+html.calma .cx .cz-cuadra,html.calma .cx .cz-partes{border:0;border-radius:var(--ca-r-fila);box-shadow:var(--ca-s-1)}
+html.calma .cx .cz-partes{background:var(--ar-sup)}
+html.calma .cx .cz-cuadra.bien{background:var(--ar-v50)}
+html.calma .cx .cz-parte small{font-size:13px}
+
+/* con algo pendiente, el aviso es ámbar (no el verde de «todo bien») */
+html.calma .cx .cx-calma.ojo,html.calma .cx .cz-banner.ojo,html.calma .cx .cz-estado.ojo{background:var(--ar-ambar50);box-shadow:var(--ca-s-1)}
+html.calma .cx .cx-calma.ojo b,html.calma .cx .cx-calma.ojo small,html.calma .cx .cz-banner.ojo b,html.calma .cx .cz-banner.ojo small{color:var(--ar-ambar700)}
+html.calma .cx .cx-calma.ojo>span{background:var(--ar-ambar700);color:#fff}
+
+/* una sola pieza profunda: con héroe arriba, el botón principal va en verde suave */
+html.calma .cx .cx-pagina:has(.cx-heroe,.cx-cab:not(.ca-cx-sin) .cx-cifra) .cx-accion{background:var(--ar-v100);color:var(--ar-v900);box-shadow:var(--ca-s-1)}
+html.calma .cx .cx-pagina:has(.cx-heroe,.cx-cab:not(.ca-cx-sin) .cx-cifra) .cx-accion:hover{background:var(--ar-v100);filter:brightness(.98)}
+html.calma .cx .cx-pagina:has(.cx-heroe,.cx-cab:not(.ca-cx-sin) .cx-cifra) .cx-accion i{background:var(--ar-v700);color:#fff}
+html.calma .cx .cx-pagina:has(.cx-heroe,.cx-cab:not(.ca-cx-sin) .cx-cifra) .cx-pie .cx-accion{box-shadow:0 10px 24px -12px rgba(13,56,32,.35),0 0 0 1px color-mix(in srgb,var(--ar-v600) 22%,transparent)}
+/* Caja sin contar: la cabeza no tiene cifra, así que es solo un título (el verde queda para el botón) */
+html.calma .cx .cx-pagina .cx-cab.ca-cx-sin{padding:0;background:none;box-shadow:none;color:var(--ar-tinta)}
+html.calma .cx .cx-pagina .cx-cab.ca-cx-sin .cx-cifra{display:none}
+html.calma .cx .cx-pagina .cx-cab.ca-cx-sin .cx-sobre{color:var(--ar-tinta-3)}
+html.calma .cx .cx-pagina .cx-cab.ca-cx-sin .cx-tit{font:var(--ca-t-pantalla);color:var(--ar-tinta)}
+html.calma .cx .cx-pagina .cx-cab.ca-cx-sin .cx-cab-pie{color:var(--ar-tinta-2)}
+
+/* Ventas y Compras: un día a medias no se compara con un día normal; el POS en dos líneas */
+html.calma .cx .cx-cab.ca-cx-abierto .cx-cab-pie:has(.cm-vs){display:none}
+html.calma .cx .cv-pos{margin-bottom:6px}
+html.calma .cx .cv-traer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;margin:0 2px 14px;text-align:left}
+html.calma .cx .cv-traer small{order:-1;flex:1 1 auto;font:var(--ca-t-apoyo);color:var(--ar-tinta-3)}
+html.calma .cx .cv-traer .cx-enlace{flex:none;justify-content:flex-end}
+
+/* Inicio: «Más del Control» en tres grupos y con íconos neutros */
+html.calma .cx .ca-cx-mas-g{margin:16px 2px 8px;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma .cx .ca-cx-mas-t + .ca-cx-mas-g{margin-top:4px}
+html.calma .cx .ca-cx-mas-l + .ca-cx-mas-l{margin-top:12px}
+html.calma .cx .ca-cx-mas-l .cx-cuadro .cx-ico{background:var(--ar-sup-2);color:var(--ar-tinta-2)}
+html.calma .cx .ca-cx-mas-l .cx-num b{color:var(--ar-tinta)}
+html.calma .cx .ca-cx-mas-l .cx-cuadro[data-v="finanzas"] .cx-num small,html.calma .cx .ca-cx-mas-l .cx-cuadro[data-v="finanzas"].alerta .cx-num small{color:var(--ar-ambar700);font-weight:700}
+html.calma .cx .ca-cx-mas-l .cx-fila .cx-ico{background:var(--ar-sup-2);color:var(--ar-tinta-2)}
+
+/* Finanzas: botones con texto legible, inactivo en gris, y «Ver más» para lo de uso raro */
+html.calma .cx .fin-actions .ui-btn--primario{background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);color:#fff;box-shadow:var(--ca-s-primario)}
+html.calma .cx .fin-actions .ui-btn--primario:disabled,html.calma .cx .fin-actions .ui-btn:disabled{background:var(--ar-hundido);color:var(--ar-tinta-3);box-shadow:none;opacity:1;cursor:not-allowed}
+html.calma .cx .fin-actions .ui-btn--secundario{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma .cx .fin-actions .fin-muted{flex:1 1 200px}
+html.calma .cx .ca-cx-vermas{margin:0 0 12px}
+html.calma .cx .ca-cx-vermas > summary{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:64px;padding:12px 56px 12px 18px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);cursor:pointer;list-style:none;position:relative;touch-action:manipulation}
+html.calma .cx .ca-cx-vermas > summary::-webkit-details-marker{display:none}
+html.calma .cx .ca-cx-vermas > summary span{font:var(--ca-t-tarjeta);color:var(--ar-tinta)}
+html.calma .cx .ca-cx-vermas > summary small{font:var(--ca-t-apoyo);color:var(--ar-tinta-3)}
+html.calma .cx .ca-cx-vermas > summary::after{content:"";position:absolute;right:20px;top:50%;width:12px;height:12px;margin-top:-9px;border:solid var(--ar-tinta-3);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform var(--ar-m2) var(--ca-ease)}
+html.calma .cx .ca-cx-vermas[open] > summary::after{transform:rotate(-135deg);margin-top:-3px}
+html.calma .cx .ca-cx-vermas[open] > summary{margin-bottom:12px}
+html.calma .cx .fin-alert-warn ul{margin:6px 0 0;padding-left:20px}
+
+/* Gastos: los fijos en renglones bajos (ícono · nombre · monto) y el aviso rosa como una fila blanca */
+html.calma .cx .cg-tejas{grid-template-columns:minmax(0,1fr);gap:8px}
+html.calma .cx .cg-teja{display:grid;grid-template-columns:44px minmax(0,1fr) auto;grid-template-areas:"i n m" "i s m";align-items:center;gap:0 14px;min-height:68px;padding:10px 16px;text-align:left}
+html.calma .cx .cg-teja-i{grid-area:i;width:44px;height:44px;border-radius:var(--ca-r-ico)}
+html.calma .cx .cg-teja-n{grid-area:n;font:var(--ca-t-fuerte)}
+html.calma .cx .cg-teja-m{grid-area:m;font:800 18px/1.1 var(--ar-f-ui);text-align:right}
+html.calma .cx .cg-teja small{grid-area:s;font:var(--ca-t-apoyo)}
+html.calma .cx .cm-ir{border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cx .cm-ir-i{background:var(--ar-sup-2);color:var(--ar-tinta-2)}
+html.calma .cx .cm-ir-t b{font:var(--ca-t-fuerte)}
+html.calma .cx .cm-ir-t small{font:var(--ca-t-apoyo)}
+@media (min-width:760px){html.calma .cx .cg-tejas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Productos y Desechos: «Ver» como pastilla clara, pestañas como fichas, el aviso de desechos como nota ámbar */
+html.calma .cx .cm-rev-x{border:0;border-radius:var(--ca-r-fila);box-shadow:var(--ca-s-1)}
+html.calma .cx .cm-rev-t b{font:var(--ca-t-fuerte)}
+html.calma .cx .cm-rev-t small{font:var(--ca-t-apoyo)}
+html.calma .cx .cm-rev-x.mal .cm-rev-i{background:color-mix(in srgb,var(--ar-peligro) 10%,var(--ar-sup));color:var(--ar-peligro-tinta)}
+html.calma .cx .cm-rev-btn{min-height:48px;min-width:64px;background:var(--ar-sup-2);color:var(--ar-tinta);box-shadow:inset 0 0 0 1px var(--ca-linea-2)}
+html.calma .cx .cp-orden .cx-chip{min-height:48px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 14px/1.15 var(--ar-f-ui);touch-action:manipulation}
+html.calma .cx .cp-orden .cx-chip[aria-pressed="true"]{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
+html.calma .cx .cp2-impacto{padding:16px 18px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-ambar50);box-shadow:var(--ca-s-1);color:var(--ar-ambar700);text-align:left}
+html.calma .cx .cp2-impacto .cp2-impacto-t{color:var(--ar-ambar700);font:var(--ca-t-tarjeta)}
+html.calma .cx .cp2-impacto p{font:var(--ca-t-apoyo)}
+html.calma .cx .cp2-impacto .cx-enlace{color:var(--ar-ambar700)}
+
+/* Cierre: los tres socios en una sola tarjeta con tres renglones */
+html.calma .cx .cx-lista:has(> .cx-socio-r){gap:0;padding:4px 0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cx .cx-lista > .cx-socio-r{padding:10px 18px;border-radius:0;background:transparent;box-shadow:none}
+html.calma .cx .cx-lista > .cx-socio-r + .cx-socio-r{box-shadow:0 -1px 0 var(--ca-linea)}
+html.calma .cx .cx-socio-r .cx-socio-det{margin:2px 0 0;padding:0 0 0 62px;list-style:none;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .cx .cx-socio-r .cx-socio-det li{font:var(--ca-t-apoyo)}
+html.calma .cx .cx-socio-r .cx-socio-cab{border-bottom:0}
+
+/* Ventanitas: unidad, «Quitar», «Agregar otro producto» y la foto, con las mismas medidas que lo demás */
+html.calma .cx-hoja .cm-prod{padding:14px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup-2)}
+html.calma .cx-hoja .cm-prod .ui-campo-in,html.calma .cx-hoja .cm-p-u{min-height:48px;border-radius:var(--ca-r-dentro)}
+html.calma .cx-hoja select.cm-p-u{-webkit-appearance:none;appearance:none;padding-right:34px;background:var(--ar-sup) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;font:700 16px/1.2 var(--ar-f-ui)}
+html.calma .cx-hoja .cm-p-x{min-height:48px;min-width:72px;padding:0 14px;border:0;border-radius:var(--ca-r-dentro);background:transparent;color:var(--ar-peligro-tinta);font:700 15px/1 var(--ar-f-ui)}
+html.calma .cx-hoja .cm-otro,html.calma .cx-hoja #cmAdd{min-height:48px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 16px/1.2 var(--ar-f-ui)}
+html.calma .cx-hoja .cx-foto-prev{overflow:visible;width:80px;height:80px;border-radius:var(--ca-r-dentro);background:var(--ar-hundido)}
+html.calma .cx-hoja .cx-foto-prev img{width:100%;height:100%;border-radius:var(--ca-r-dentro);object-fit:cover;color:transparent;font-size:0;background:var(--ar-hundido) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21'/%3E%3C/svg%3E") center/28px no-repeat}
+html.calma .cx-hoja .cx-foto-x{top:-14px;right:-14px}
+
+/* Contar la plata: aire abajo para que el total flotante no tape la última fila, y título de una línea */
+html.calma .cx-contar .ui-hoja-cuerpo{padding-bottom:96px}
+html.calma .cx-contar .ui-hoja-tit{font-size:22px}
+html.calma .cx-contar .ui-hoja-sub{display:block}
+
+/* Compras vacío: el botón blanco va con aire sobre el verde fijo */
+html.calma .cx .cx-pagina .cx-vacio + .cx-segundo,html.calma .cx .cx-pagina .cx-vacio + .cm-otro{margin-top:16px}
+html.calma .cx .cx-pagina:has(.cx-pie){padding-bottom:156px}
+
+/* nada pegado al borde de la pantalla */
+html.calma .cx .cx-pagina{padding-inline:max(var(--ca-margen),env(safe-area-inset-left,0px)) max(var(--ca-margen),env(safe-area-inset-right,0px))}
+
+/* =========================================================
+   17 · Las hojas de siempre (Personal, Horarios, Cierre semanal) terminan de vestirse
+   ========================================================= */
+/* la barra: solo Inicio y Volver (el tercer botón «Control» sobraba) */
+html.calma:not(.cx-on) .ctl-barra{justify-content:space-between}
+html.calma:not(.cx-on) .ctl-mod{display:none}
+html.calma:not(.cx-on) .ctl-sencillo{margin-left:0}
+html.calma:not(.cx-on) .app,html.calma:not(.cx-on) main,html.calma:not(.cx-on) section.section{min-width:0;max-width:100%}
+html.calma:not(.cx-on) section.section > *{min-width:0}
+
+/* aviso verde/morado de arriba del cierre */
+html.calma:not(.cx-on) .ctl-puente{color:var(--ar-tinta-2);padding:14px 16px}
+html.calma:not(.cx-on) .ctl-puente b{color:var(--ar-tinta)}
+html.calma:not(.cx-on) .ctl-puente .ctl-live{padding:2px 10px;border-radius:999px;background:var(--ar-sup-2);color:var(--ar-tinta-2) !important;font-weight:800;margin:0 6px 0 0}
+
+/* Personal: una tarjeta por persona en teléfono (nada cortado) */
+@media (max-width:759px){
+  html.calma:not(.cx-on) #staff .table-wrap{padding:0;background:transparent;box-shadow:none;overflow:visible}
+  html.calma:not(.cx-on) #staff .table-wrap table,html.calma:not(.cx-on) #staff .table-wrap tbody{display:block;width:100%}
+  html.calma:not(.cx-on) #staff .table-wrap thead{display:none}
+  html.calma:not(.cx-on) #staff .table-wrap tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;margin:0 0 12px;padding:10px 18px 14px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+  html.calma:not(.cx-on) #staff .table-wrap td{display:block;min-width:0;padding:0;border:0;font-size:16px;text-align:left}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(1){grid-column:1;grid-row:1;align-self:center;padding:6px 0;font-size:19px}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(5){grid-column:2;grid-row:1;align-self:center;padding:2px 12px;border-radius:999px;background:var(--ar-v50);color:var(--ar-v800);font:700 14px/1.6 var(--ar-f-ui)}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(2),html.calma:not(.cx-on) #staff .table-wrap td:nth-child(3),html.calma:not(.cx-on) #staff .table-wrap td:nth-child(4){
+    display:flex;justify-content:space-between;align-items:baseline;gap:16px;grid-column:1/-1;padding:10px 0;border-top:1px solid var(--ca-linea);text-align:right}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(2){grid-row:2}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(3){grid-row:3}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(4){grid-row:4}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(2)::before{content:"Rol"}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(3)::before{content:"Tipo"}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(4)::before{content:"Costo por hora"}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(2)::before,html.calma:not(.cx-on) #staff .table-wrap td:nth-child(3)::before,html.calma:not(.cx-on) #staff .table-wrap td:nth-child(4)::before{flex:none;font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3);text-align:left}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(6){grid-column:1/-1;grid-row:5;display:flex;gap:10px;padding:8px 0 0;border-top:1px solid var(--ca-linea)}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(6) .btn{flex:1 1 auto;min-width:48px}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(6) .btn.danger{flex:0 0 56px}
+}
+
+/* Horarios: «Cuentas de la semana» como tarjeta blanca (ya no una caja negra), pagos en fichas */
+html.calma:not(.cx-on) .weekly-pay{margin-top:14px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);overflow:hidden}
+html.calma:not(.cx-on) .weekly-pay-head{padding:16px 18px;border-bottom:1px solid var(--ca-linea)}
+html.calma:not(.cx-on) .weekly-pay-head b{font:var(--ca-t-tarjeta)}
+html.calma:not(.cx-on) .weekly-pay-head small{font:var(--ca-t-apoyo);color:var(--ar-tinta-3)}
+html.calma:not(.cx-on) .pay-name-list{padding:14px}
+html.calma:not(.cx-on) .week-debts{margin:0 0 14px;border:0;background:transparent}
+html.calma:not(.cx-on) .week-debts h4{padding:0 4px 8px;background:transparent;color:var(--ar-tinta-3);font:var(--ca-t-sobre);letter-spacing:.08em}
+html.calma:not(.cx-on) .acc-headline,html.calma:not(.cx-on) .acc-group{border:0;background:transparent;margin:0 0 10px}
+html.calma:not(.cx-on) .acc-headline h5,html.calma:not(.cx-on) .acc-group h5{padding:6px 4px;border:0;background:transparent;font:800 16px/1.3 var(--ar-f-ui);text-transform:none;letter-spacing:0;color:var(--ar-tinta)}
+html.calma:not(.cx-on) .acc-headline h5 small,html.calma:not(.cx-on) .acc-group h5 small{font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma:not(.cx-on) .week-debt-row{padding:14px 16px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);margin:0 0 6px;font-size:16px}
+html.calma:not(.cx-on) .week-debt-row.week-debt-total{border:0;background:var(--ar-sup-2)}
+html.calma:not(.cx-on) .week-debt-row.clickable:hover{background:var(--ar-hundido)}
+html.calma:not(.cx-on) .week-debt-row .debt-hours{font-size:14px}
+html.calma:not(.cx-on) .week-debt-row .amount,html.calma:not(.cx-on) .acc-headline .week-debt-row .amount.debt,html.calma:not(.cx-on) .acc-group .week-debt-row .amount.debt{color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+html.calma:not(.cx-on) .acc-headline .week-debt-row .amount{font-size:20px}
+html.calma:not(.cx-on) .acc-breakdown-label{padding:8px 4px;border:0;background:transparent;font:var(--ca-t-sobre);letter-spacing:.08em;color:var(--ar-tinta-3)}
+html.calma:not(.cx-on) .pay-chip{min-height:48px;padding:0 16px;border:0;border-radius:999px;background:var(--ar-sup-2);box-shadow:none;color:var(--ar-tinta);font-size:15px}
+html.calma:not(.cx-on) .pay-chip .quick-total,html.calma:not(.cx-on) .pay-chip .quick-total.debt{color:var(--ar-tinta-2)}
+html.calma:not(.cx-on) .pay-chip.active{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
+html.calma:not(.cx-on) .pay-chip.active .quick-total,html.calma:not(.cx-on) .pay-chip.active .quick-total.debt{color:var(--ar-fondo)}
+html.calma:not(.cx-on) .pay-chip-add{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ca-linea-2);color:var(--ar-tinta-2)}
+
+/* Horarios: calendario de turnos con carril para rodar de lado y la columna de nombres fija */
+html.calma:not(.cx-on) .view-switch{width:100%;margin:16px 0 12px;padding:4px;border:0;border-radius:999px;background:var(--ar-hundido)}
+html.calma:not(.cx-on) .view-switch-btn{flex:1;min-height:44px;border-radius:999px;background:transparent;color:var(--ar-tinta-2);font:700 15px/1 var(--ar-f-ui)}
+html.calma:not(.cx-on) .view-switch-btn.active{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma:not(.cx-on) .day-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+html.calma:not(.cx-on) .day-tab{flex:0 0 auto;min-width:92px;min-height:56px;padding:8px 12px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:800 15px/1.2 var(--ar-f-ui)}
+html.calma:not(.cx-on) .day-tab small{margin-top:2px;font:600 13px/1.2 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma:not(.cx-on) .day-tab.active{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
+html.calma:not(.cx-on) .day-tab.active small{color:var(--ar-fondo);opacity:.8}
+html.calma:not(.cx-on) .selected-day-head h3{font:var(--ca-t-seccion);letter-spacing:-.01em}
+html.calma:not(.cx-on) .selected-day-head span{font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma:not(.cx-on) .selected-day-head{align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 10px}
+html.calma:not(.cx-on) .hour-calendar{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);scrollbar-width:thin;scrollbar-color:var(--ar-n300) transparent}
+html.calma:not(.cx-on) .hour-calendar::-webkit-scrollbar{height:10px}
+html.calma:not(.cx-on) .hour-calendar::-webkit-scrollbar-thumb{border-radius:999px;background:var(--ar-n300)}
+html.calma:not(.cx-on) .hour-head,html.calma:not(.cx-on) .person-hour-row{grid-template-columns:116px repeat(var(--hour-cols,13),44px);min-width:calc(116px + var(--hour-cols,13) * 44px)}
+html.calma:not(.cx-on) .hour-head{grid-template-columns:116px repeat(var(--hour-cols,13),44px) 44px;min-width:calc(160px + var(--hour-cols,13) * 44px);background:var(--ar-sup-2);color:var(--ar-tinta-2);font-size:13px}
+html.calma:not(.cx-on) .hour-head span{padding:8px 2px;line-height:1.15;border-right-color:var(--ca-linea)}
+html.calma:not(.cx-on) .hour-head span:first-child,html.calma:not(.cx-on) .person-label{position:sticky;left:0;z-index:3;background:var(--ar-sup);box-shadow:1px 0 0 var(--ca-linea)}
+html.calma:not(.cx-on) .hour-head span:first-child{background:var(--ar-sup-2)}
+html.calma:not(.cx-on) .person-label{font-size:15px;border-right:0}
+html.calma:not(.cx-on) .person-hour-row{min-height:48px}
+html.calma:not(.cx-on) .hour-cell{min-width:44px;min-height:48px;border-right-color:var(--ca-linea)}
+html.calma:not(.cx-on) .day-narrative{border-radius:var(--ca-r-fila)}
+
+/* Cierre semanal: tarjeta única, tabla de columnas parejas y una sola acción (Guardar cierre) */
+html.calma:not(.cx-on) #closure .weekly-sheet-shell{border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);overflow:hidden}
+html.calma:not(.cx-on) #closure .weekly-sheet-toolbar{padding:14px 16px;border-bottom:1px solid var(--ca-linea);background:transparent}
+html.calma:not(.cx-on) #closure .weekly-sheet-scroll{padding:0;border-radius:0;box-shadow:none;background:transparent;overflow-x:auto}
+html.calma:not(.cx-on) #closure .weekly-sheet.single-day,html.calma:not(.cx-on) #closure .weekly-sheet.compact{min-width:0;width:100%}
+html.calma:not(.cx-on) #closure .weekly-sheet.single-day col.label-col{width:36%}
+html.calma:not(.cx-on) #closure .weekly-sheet.single-day col.day-col{width:34%}
+html.calma:not(.cx-on) #closure .weekly-sheet.single-day col.total-col{width:30%}
+html.calma:not(.cx-on) #closure .weekly-sheet thead th{background:var(--ar-sup-2);color:var(--ar-tinta-3);font:800 13px/1.25 var(--ar-f-ui);text-transform:none;letter-spacing:0;white-space:normal;padding:10px 6px}
+html.calma:not(.cx-on) #closure .weekly-sheet th,html.calma:not(.cx-on) #closure .weekly-sheet td{height:48px;border-right-color:var(--ca-linea);border-bottom-color:var(--ca-linea)}
+html.calma:not(.cx-on) #closure .weekly-sheet.multi,html.calma:not(.cx-on) #closure .weekly-sheet:not(.single-day):not(.compact){min-width:700px}
+html.calma:not(.cx-on) #closure .weekly-sheet-scroll::-webkit-scrollbar{height:10px}
+html.calma:not(.cx-on) #closure .weekly-sheet-scroll::-webkit-scrollbar-thumb{border-radius:999px;background:var(--ar-n300)}
+html.calma:not(.cx-on) #closure .weekly-sheet .sheet-total div{font-size:15px;font-weight:800}
+html.calma:not(.cx-on) #closure .payables-launcher,html.calma:not(.cx-on) #closure .payables-head{display:flex;align-items:center;width:100%;min-height:56px;padding:0 18px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 16px/1.2 var(--ar-f-ui)}
+html.calma:not(.cx-on) #closure .payables-shell.receivables-shell .payables-head{background:var(--ar-sup);color:var(--ar-tinta)}
+html.calma:not(.cx-on) #closure .payables-shell{border:0;border-radius:var(--ca-r-fila);overflow:hidden;box-shadow:var(--ca-s-1)}
+html.calma:not(.cx-on) #closure .payables-head *{color:inherit}
+html.calma:not(.cx-on) #closure .cl-footer,html.calma:not(.cx-on) #closure .cl-notes{border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma:not(.cx-on) #scheduleGrid{grid-template-columns:minmax(0,1fr)}
+html.calma:not(.cx-on) #scheduleGrid > *{min-width:0}
+html.calma:not(.cx-on) .selected-day-panel{border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);padding:14px}
+html.calma:not(.cx-on) .person-label input[type="color"]{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none}
+html.calma:not(.cx-on) .person-label input[type="color"]::-webkit-color-swatch-wrapper{padding:11px}
+html.calma:not(.cx-on) .person-label input[type="color"]::-webkit-color-swatch{border:0;border-radius:50%}
+html.calma:not(.cx-on) .icon-btn{border:0;border-radius:50%;background:var(--ar-sup-2);color:var(--ar-tinta);box-shadow:none}
+html.calma:not(.cx-on) #closure button[onclick="clSave()"]{border:0;background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);color:#fff;box-shadow:var(--ca-s-primario)}
