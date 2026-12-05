@@ -90,25 +90,30 @@
         '<span class="cai-ok" aria-hidden="true">' + ic('ok', 28) + '</span>' +
         '<div class="cai-dia-tx"><p class="ca-sobre">Hoy · ' + esc(zona) + '</p>' +
         '<h2 class="ca-heroe-tit">Todo al día</h2>' +
-        '<p class="ca-heroe-txt">' + (activos > 0 ? 'Ningún pedido nuevo. ' + plural(activos, 'va en curso', 'van en curso') + '.' : 'No hay pedidos nuevos de clientes.') + '</p></div>' +
+        '<p class="ca-heroe-txt">' + (activos > 0 ? 'Ningún pedido nuevo. ' + plural(activos, 'va en curso', 'van en curso') + '.' : 'Sin pedidos de clientes.') + '</p></div>' +
         '</section>';
     }
 
     /* Las puertas */
     var dInv = '<span class="cai-dato"><strong>' + (prods ? plural(prods, 'producto', 'productos') : 'Pedido vacío') + '</strong>' +
       (porEnviar > 0 ? pastilla('az', 'reloj', porEnviar + ' por enviar') : (prods ? pastilla('ok', 'ok', 'Enviado') : '')) + '</span>';
-    var dFer = '<span class="cai-dato"><strong>' + (activos ? activos + ' en curso' : 'Sin pedidos') + '</strong><em>Caja web hoy ' + esc(cajaTxt) + '</em></span>';
+    var dFer = '<span class="cai-dato"><strong>' + (activos ? activos + ' en curso' : 'Sin pedidos') + '</strong>' + (+caja.n > 0 ? '<em>Caja web hoy ' + esc(cajaTxt) + '</em>' : '') + '</span>';
     var dPosC = '<span class="cai-dato"><em>Caja de ' + esc(zona) + '</em></span>';
     var dPosM = '<span class="cai-dato"><em>Cobrar rápido</em></span>';
-    var dCtl = '<span class="cai-dato"><strong>Cierres y gastos</strong></span>';
+    var dCtl = '<span class="cai-dato"><em>Cierres y gastos</em></span>';
     var puertas =
-      puerta({ k: 'surtido', n: 'Inventario', tono: 'tierra', i: 'camion', tecla: '1', aria: '1 · Abrir Inventario', dato: dInv, fotos: ['tomate', 'zanahoria'] }) +
+      puerta({ k: 'surtido', n: 'Inventario', tono: 'naranja', i: 'camion', tecla: '1', aria: '1 · Abrir Inventario', dato: dInv, fotos: ['tomate', 'zanahoria'] }) +
       puerta({ k: 'canasta', n: 'La Feria', tono: 'indigo', i: 'canasta', tecla: '2', aria: '2 · Abrir La Feria', dato: dFer, fotos: ['aguacate', 'banano'] }) +
-      '<div class="po6-pos2 dos cai-pos2" data-pos2>' +
-      puerta({ k: 'pos-compu', n: 'Computadora', kicker: 'ARAMO POS', tono: 'grafito', i: 'pantalla', tecla: '3', aria: 'Abrir ARAMO POS computadora', dato: dPosC, clase: 'po6-door--pos' }) +
-      puerta({ k: 'pos-celular', n: 'Celular', kicker: 'ARAMO POS', tono: 'grafito', i: 'telefono', aria: 'Abrir ARAMO POS celular', dato: dPosM, clase: 'po6-door--pos' }) +
+      '<div class="po6-pos2 dos cai-pos2" data-pos2><p class="cai-sobre-pos">ARAMO POS</p>' +
+      puerta({ k: 'pos-compu', n: 'Computadora', tono: 'grafito', i: 'pantalla', tecla: '3', aria: 'Abrir ARAMO POS computadora', dato: dPosC, clase: 'po6-door--pos' }) +
+      puerta({ k: 'pos-celular', n: 'Celular', tono: 'grafito', i: 'telefono', aria: 'Abrir ARAMO POS celular', dato: dPosM, clase: 'po6-door--pos' }) +
       '</div>' +
-      puerta({ k: 'control', n: 'Control', tono: 'azul', i: 'grafico', tecla: '4', aria: '4 · Abrir Control', dato: dCtl, clase: 'cai-puerta--ancha po6-door--control', oculta: true, flecha: true });
+      puerta({ k: 'control', n: 'Control', tono: 'azul', i: 'grafico', tecla: '4', aria: '4 · Abrir Control', dato: dCtl, clase: 'cai-puerta--ancha po6-door--control', oculta: true });
+
+    var nums = '<section class="cai-nums" aria-label="Hoy en números"><p class="ca-sobre">Hoy en números</p><ul>' +
+      '<li><span>Caja web hoy</span><b>' + esc(cajaTxt) + '</b></li>' +
+      '<li><span>Pedidos en curso</span><b>' + activos + '</b></li>' +
+      '<li><span>Productos por pedir</span><b>' + prods + '</b></li></ul></section>';
 
     var avisos = D.avisos6
       ? '<div class="cai-avisos" role="group" aria-label="Avisos"><span class="ca-ico ca-ico--suave ca-t-ambar">' + ic('aviso', 22) + '</span>' +
@@ -126,7 +131,7 @@
       '<div class="cai-hoy">' +
       '<div class="cai-saludo"><h1>' + esc(D.saludo) + '</h1><p><span>' + esc(D.fecha) + '</span>' +
       '<button type="button" class="cai-nube' + (D.nubeOn ? ' on' : '') + '" data-pu="compartir" data-nube title="Compartir La Feria"' + (D.nubeOn ? ' hidden' : '') + '><i></i>' + (D.nubeOn ? esc(D.nube) : 'Sin conexión') + '</button></p></div>' +
-      hoy + avisos + '</div>' +
+      hoy + avisos + nums + '</div>' +
       '<div class="cai-puertas">' + puertas + '</div>' +
       '</div>';
   }
@@ -187,11 +192,15 @@
     pan.type = 'button'; pan.setAttribute('data-calma', 'pantalla');
     var zona = f.tienda && f.tienda.querySelector('em') ? f.tienda.querySelector('em').textContent : '';
     var sub = el('p', 'cai-aj-sub'); sub.textContent = zona ? 'Este equipo trabaja en ' + zona + '.' : '';
-    var mas = el('button', 'cai-mas', '<span>Más ajustes</span>' + ic('bajar', 20));
+    // «Más ajustes»: una fila como las demás (ícono, nombre, qué trae y flecha), no un botón aparte
+    var mas = el('button', 'ui-lista-fila cai-mas', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('mas', 22) + '</span><span>Más ajustes<small>Hojas, legales y avanzado</small></span>' + ic('bajar', 20));
     mas.type = 'button'; mas.setAttribute('aria-expanded', String(masAbierto)); mas.setAttribute('aria-controls', 'caiMas');
-    var masL = lista([f.programa, f.compartir, f.clave, sw, f.actualizar, f.legales, f.avanzado]); masL.id = 'caiMas'; masL.classList.add('cai-mas-lista'); masL.hidden = !masAbierto;
-    mas.addEventListener('click', function () { masAbierto = !masAbierto; masL.hidden = !masAbierto; mas.setAttribute('aria-expanded', String(masAbierto)); });
-    var nodos = [tit, sub, grupo('Este equipo'), lista([f.tienda, f.tema, f.avisos, pan]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio]), mas, masL, ver];
+    var masL = lista([f.programa, sw, f.actualizar, f.legales, f.avanzado]); masL.id = 'caiMas'; masL.classList.add('cai-mas-lista'); masL.hidden = !masAbierto;
+    mas.addEventListener('click', function () {
+      masAbierto = !masAbierto; masL.hidden = !masAbierto; mas.setAttribute('aria-expanded', String(masAbierto));
+      if (masAbierto) setTimeout(function () { try { masL.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
+    });
+    var nodos = [tit, sub, grupo('Este equipo'), lista([f.tienda, f.tema, f.avisos, pan, f.clave]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio, f.compartir]), lista([mas]), masL, ver];
     a.replaceChildren.apply(a, nodos.filter(Boolean));
     a.setAttribute('data-cai', 'lista');
   }
@@ -206,6 +215,15 @@
     a.querySelectorAll('[data-mo="tienda-gps"]').forEach(function (b) {
       var txt = b.textContent.trim(), nuevo = /actualizar/i.test(txt) ? 'Actualizar ubicación' : 'Guardar ubicación aquí';
       b.innerHTML = ic('ubicacion', 20) + '<span>' + nuevo + '</span>'; b.title = txt;
+    });
+    // dos campos lado a lado solo si son cortos (números, horas, claves): los de texto largo van uno debajo del otro
+    a.querySelectorAll('.aj6-dos').forEach(function (g) {
+      if (g.querySelector('input.ui-campo-in[type="text"], textarea')) g.classList.add('cai-uno');
+    });
+    // las cajas de texto crecen con lo que dicen: nunca una última línea cortada a la mitad
+    a.querySelectorAll('textarea.ui-campo-in').forEach(function (t) {
+      var crecer = function () { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+      t.addEventListener('input', crecer); requestAnimationFrame(crecer); setTimeout(crecer, 120);
     });
     if (!c || c.querySelector('.ui-opciones')) return;
     var hijos = [].slice.call(c.children), cards = [], cur = null, guardar = null;
@@ -260,6 +278,16 @@
     if (esComp) {
       var btns = dentro.querySelector('.mo-btns'), ver = dentro.querySelector('a.mo-btn.w');
       if (btns && ver) { btns.appendChild(ver); ver.removeAttribute('style'); ver.textContent = 'Ver como cliente'; }
+    }
+    if (esComp) {
+      // «Pedidos por WhatsApp»: una línea clara; el detalle de la nube queda tras «Más información»
+      var bw = [].slice.call(dentro.querySelectorAll('.mo-blk')).filter(function (b) { var h = b.querySelector('h4'); return h && /por WhatsApp/i.test(h.textContent); })[0];
+      if (bw) {
+        var dts = el('details', 'cai-tecnico', '<summary>Más información</summary>');
+        [].slice.call(bw.querySelectorAll('.mo-s')).forEach(function (p) { dts.appendChild(p); });
+        var l1 = el('p', 'mo-s', 'Los clientes te mandan el pedido por WhatsApp.');
+        bw.appendChild(l1); bw.appendChild(dts);
+      }
     }
     dentro.querySelectorAll('.mo-s').forEach(function (p) {
       if (/supabase\.com/i.test(p.textContent) && !p.closest('details')) {
