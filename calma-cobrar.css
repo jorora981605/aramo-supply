@@ -405,7 +405,7 @@ html.calma .cb-menu [data-h="bascula"],html.calma .cb-menu [data-h="descuentos"]
 html.calma .cb-menu [data-h="nube"],html.calma .cb-menu [data-calma="pantalla"]{min-height:60px;padding:8px 12px;gap:10px;box-shadow:var(--ca-s-1)}
 html.calma .cb-menu [data-h="bascula"]>.ic,html.calma .cb-menu [data-h="descuentos"]>.ic,html.calma .cb-menu [data-h="suelto"]>.ic,html.calma .cb-menu [data-h="completo"]>.ic,
 html.calma .cb-menu [data-h="nube"]>.ic,html.calma .cb-menu [data-calma="pantalla"]>.ic{width:40px;height:40px;padding:9px}
-html.calma .cb-menu [data-h="bascula"] small,html.calma .cb-menu [data-h="descuentos"] small,html.calma .cb-menu [data-h="suelto"] small,html.calma .cb-menu [data-h="completo"] small,
+html.calma .cb-menu [data-h="descuentos"] small,html.calma .cb-menu [data-h="suelto"] small,html.calma .cb-menu [data-h="completo"] small,
 html.calma .cb-menu [data-h="nube"] small,html.calma .cb-menu [data-calma="pantalla"] small{display:none}
 html.calma .cb-menu [data-h="bascula"] b,html.calma .cb-menu [data-h="descuentos"] b,html.calma .cb-menu [data-h="suelto"] b,html.calma .cb-menu [data-h="completo"] b,
 html.calma .cb-menu [data-h="nube"] b,html.calma .cb-menu [data-calma="pantalla"] b{font:700 16px/1.2 var(--ar-f-ui)}
@@ -475,3 +475,7 @@ html.liviano.calma .cb-ped.nuevo,html.liviano.calma .cb-vuelto{animation:none}
   html.calma .cb-menu b{overflow-wrap:anywhere}
 }
 html.calma .cb-menu b{overflow-wrap:break-word}
+/* la báscula sí dice su estado («Conectada · el peso entra solo») en una línea chica */
+html.calma .cb-menu [data-h="bascula"]{grid-column:1/-1;order:5}
+html.calma .cb-menu [data-h="bascula"] small{display:block;font:500 14px/1.3 var(--ar-f-ui)}
+html.calma .cb-menu [data-h="bascula"]>.ic{width:44px;height:44px;padding:10px}
