@@ -24,7 +24,7 @@
     '🌿': 'brote', '🌳': 'arbol', '🔌': 'nube', '🚶': 'persona', '🤖': 'rayo', '👁': 'ojo', '🙈': 'ojo', '🚫': 'cerrar', '⬇': 'bajar',
     '📷': 'foto', '🎉': 'brillo', '🔗': 'compartir', '💡': 'info', '🗺': 'ubicacion', '🔒': 'candado', '👋': 'persona', '🛒': 'carrito',
     '✓': 'ok', '✔': 'ok', '✕': 'cerrar', '✖': 'cerrar', '↩︎': 'deshacer', '↩': 'deshacer', '‹': 'atras', '›': 'siguiente', '↵': 'siguiente',
-    '⌫': 'retroceso', '⋯': 'mas', '＋': 'mas', '▾': 'bajar', '🏠': 'tienda', '🧺': 'canasta', '📡': 'nube', '📋': 'copiar', '👀': 'ojo',
+    '⌫': 'retroceso', '⋯': 'mas', '＋': 'mas', '▾': 'bajar', '🏠': 'tienda', '🧺': 'canasta', '🧑‍🌾': 'persona', '📡': 'nube', '📋': 'copiar', '👀': 'ojo',
     '🔊': 'aviso', '💸': 'efectivo', '👤': 'persona', '🟠': 'mensaje', '⏱': 'reloj', '⏰': 'reloj', '📅': 'fecha', '🔥': 'rayo', '📥': 'buzon',
     '👑': 'premio', '📦': 'paquete', '🌐': 'nube', '🤝': 'persona', '🧯': 'alerta', '📈': 'sube', '🔝': 'sube'
   };
@@ -203,7 +203,7 @@
       });
     }
     function filasCobro() {                                               // «hora · A-XXXX Nombre» pasa a nombre arriba y hora · id en gris abajo
-      d.querySelectorAll('#mostrador .mo-cobrable > span:first-child, #moSheet .mo-cobrable > span:first-child').forEach(function (sp) {
+      d.querySelectorAll('#mostrador .mo-cobrable[data-mo="cobrar"] > span:first-child, #moSheet .mo-cobrable[data-mo="ver-tiq"] > span:first-child, #moSheet .mo-cobrable[data-mo="cobrar"] > span:first-child').forEach(function (sp) {
         if (sp.getAttribute('data-pe')) return;
         var b = sp.querySelector('b'); if (!b || sp.children.length !== 1) { sp.setAttribute('data-pe', '1'); return; }
         var antes = '', nombre = '', n, hit = false;

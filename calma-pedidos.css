@@ -912,9 +912,12 @@ html.calma .mo-prem .tg .pe-ico{width:24px;height:24px}
 html.calma .mo-prem .tg{width:52px;height:52px;align-self:end}
 
 /* 11 · Clientes: nombre, luego «nivel · hojas · pedidos · cuándo» parejo, y el monto a la derecha */
-html.calma .mo-cli .t b{display:block}
-html.calma .mo-cli .t small{font-size:13px;text-wrap:balance}
-html.calma .mo-cli .v{align-self:center;white-space:nowrap}
+html.calma .mo-cli{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:1px;text-align:left}
+html.calma .mo-cli .t{display:contents}
+html.calma .mo-cli .mo-av{grid-column:1;grid-row:1/3}
+html.calma .mo-cli .t b{display:block;grid-column:2;grid-row:1;align-self:end}
+html.calma .mo-cli .t small{grid-column:2/4;grid-row:2;align-self:start;font-size:13px}
+html.calma .mo-cli .v{grid-column:3;grid-row:1;align-self:end;white-space:nowrap}
 
 /* 15 · Cuenta de personal: la ayuda técnica espera plegada; «Crear cuenta» es un enlace aparte */
 html.calma .pe-ayuda{margin-top:12px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
