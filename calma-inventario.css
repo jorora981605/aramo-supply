@@ -907,3 +907,4 @@ html.calma .pd-contactos>summary::-webkit-details-marker{display:none}
 /* En compu, un proveedor se centra en una sola columna */
 html.calma #view-prov .prov-topbar,html.calma #view-prov .pp-tools{width:min(var(--ca-ancho),100%);align-self:center;margin-inline:auto}
 html.calma #view-prov .pp-more{align-self:center}
+html.calma .loc6-ult{font-size:13px}
