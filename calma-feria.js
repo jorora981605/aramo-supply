@@ -209,12 +209,14 @@ Calma.listo(function () {
 
   // «Precio al pesar» (sin precio todavía) en una línea; el código del pedido (A-XXXXX) nunca se parte
   function detalles(raiz) {
-    raiz.querySelectorAll('.pt-p').forEach(function (e) { if (/^s*Precio al pesars*$/.test(e.textContent)) e.classList.add('ca-fe-pesar'); });
+    raiz.querySelectorAll('.pt-p').forEach(function (e) { if (e.textContent.trim() === 'Precio al pesar') e.classList.add('ca-fe-pesar'); });
+    var RF = /(?<![A-Za-z0-9])[A-Z]-[A-Z0-9]{4,6}(?![A-Za-z0-9])/g;
     var w = d.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), L = [], n;
-    while ((n = w.nextNode())) { var pe = n.parentNode; if (pe && pe.closest && !pe.closest('script,style,textarea,input,.ca-fe-ref') && /[A-Z]-[A-Z0-9]{4,6}/.test(n.nodeValue) && pe.closest('.franja-cambio,.franja,.ca-fe-sobre,.mp-ref,.cot-kick')) L.push(n); }
+    while ((n = w.nextNode())) { var pe = n.parentNode; RF.lastIndex = 0; if (pe && pe.closest && !pe.closest('script,style,textarea,input,.ca-fe-ref') && RF.test(n.nodeValue) && pe.closest('.franja-cambio,.franja,.ca-fe-sobre,.mp-ref,.cot-kick')) L.push(n); }
     L.forEach(function (t) {
-      var p = t.parentNode, s = t.nodeValue, rx = /[A-Z]-[A-Z0-9]{4,6}/g, frag = d.createDocumentFragment(), i = 0, m;
-      while ((m = rx.exec(s))) { if (m.index > i) frag.appendChild(d.createTextNode(s.slice(i, m.index))); var sp = d.createElement('span'); sp.className = 'ca-fe-ref'; sp.textContent = m[0]; frag.appendChild(sp); i = m.index + m[0].length; }
+      var p = t.parentNode, s = t.nodeValue, frag = d.createDocumentFragment(), i = 0, m;
+      RF.lastIndex = 0;
+      while ((m = RF.exec(s))) { if (m.index > i) frag.appendChild(d.createTextNode(s.slice(i, m.index))); var sp = d.createElement('span'); sp.className = 'ca-fe-ref'; sp.textContent = m[0]; frag.appendChild(sp); i = m.index + m[0].length; }
       if (i < s.length) frag.appendChild(d.createTextNode(s.slice(i)));
       p.replaceChild(frag, t);
     });
@@ -280,10 +282,10 @@ Calma.listo(function () {
     var m = c && String(c.className).match(/\b(?:c|rc)-(frutas|verduras|hierbas|raices|despensa)\b/);
     return CAT_ICO[m ? m[1] : 'verduras'] || 'hoja';
   }
-  function flechas(raiz) { // «‹ Volver…» y «✖ …» de los botones grandes: un ícono de trazo, no un carácter
+  function flechas(raiz) { // «‹ Volver…» de los botones grandes: un ícono de trazo, no un carácter
     if (!raiz.querySelectorAll) return;
     raiz.querySelectorAll('.cot-b').forEach(function (b) {
-      var t = b.firstChild; if (t && t.nodeType === 3 && /^s*‹s*/.test(t.nodeValue)) { t.nodeValue = t.nodeValue.replace(/^s*‹s*/, ''); var sp = d.createElement('span'); sp.className = 'ca-fe-i'; sp.innerHTML = Calma.icono('atras', { t: 20 }); b.insertBefore(sp, t); }
+      var t = b.firstChild; if (t && t.nodeType === 3 && t.nodeValue.trim().charAt(0) === String.fromCharCode(0x2039)) { t.nodeValue = t.nodeValue.trim().slice(1).trim(); var sp = d.createElement('span'); sp.className = 'ca-fe-i'; sp.innerHTML = Calma.icono('atras', { t: 20 }); b.insertBefore(sp, t); }
     });
   }
   function iconizar(raiz) {

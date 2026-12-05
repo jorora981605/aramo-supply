@@ -233,10 +233,10 @@ html.calma .legal-foot a,html.calma .ca-fe-pantalla{display:inline-flex;align-it
 
 /* ───────────── 4 · categoría y productos ───────────── */
 html.calma .cat-banda{display:flex;align-items:center;gap:14px;margin:4px 0 12px;padding:0;border-radius:0;background:none;color:var(--ar-tinta);text-shadow:none}
-html.calma .atras{display:inline-flex;align-items:center;gap:6px;flex:none;width:auto;height:48px;min-width:48px;padding:0 16px 0 10px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui)}
-html.calma .atras svg{width:22px;height:22px}
-html.calma .atras::after{content:"Volver"}
-html.calma .cat-banda .atras{background:var(--ar-sup);color:var(--ar-tinta)}
+html.calma button.atras{display:inline-flex;align-items:center;gap:6px;flex:none;width:auto;height:48px;min-width:48px;padding:0 16px 0 10px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui)}
+html.calma button.atras svg{width:22px;height:22px}
+html.calma button.atras::after{content:"Volver"}
+html.calma .cat-banda button.atras{background:var(--ar-sup);color:var(--ar-tinta)}
 html.calma .cb-t h2{font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta)}
 html.calma .cb-t small{margin-top:2px;font:600 14px var(--ar-f-ui);color:var(--ar-tinta-3);opacity:1}
 html.calma .sub-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:4px 0 14px}
@@ -796,8 +796,8 @@ html.calma .listo-b:disabled::after{background:color-mix(in srgb,var(--ar-tinta)
 html.calma .cat-switch{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;margin:0 -16px 14px;padding:4px 16px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html.calma .cat-switch::-webkit-scrollbar{display:none}
 html.calma .cat-switch-btn{flex:none}
-html.calma .atras{width:48px;padding:0;justify-content:center}
-html.calma .atras::after{content:none}
+html.calma button.atras{width:48px;padding:0;justify-content:center}
+html.calma button.atras::after{content:none}
 html.calma .sub-cab{flex-wrap:nowrap;gap:12px}
 html.calma .sub-cab h2{flex:1}
 html.calma .cat-banda{gap:12px}
@@ -880,3 +880,13 @@ html.calma .sello small{font:600 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2
   html.calma .big-step button{width:60px;height:60px}
   html.calma .big-step .cant input{height:64px;font-size:38px}
 }
+html.calma .pm-promesa.ca-fe-promesa>.ca-fe-pr-t{display:block;flex:1;min-height:0;padding:0;border-radius:0;background:none;box-shadow:none;text-align:left;font:inherit}
+html.calma .pm-promesa.ca-fe-promesa>.ca-fe-pr-i{display:grid;place-items:center;flex:none;min-height:48px;width:48px;padding:0;border-radius:var(--ca-r-ico);background:var(--ts);box-shadow:none;color:var(--ca-fe-verde)}
+html.calma .cot-luego{margin-top:10px}
+html.calma .comprobante-grid b{text-wrap:balance}
+html.calma .legal-check{display:block;position:relative;padding:16px 16px 16px 58px}
+html.calma .legal-check input{position:absolute;left:16px;top:16px}
+/* al volver, la pantalla recibe la clase «atras» (para su animación) y la regla del botón redondo de feria.css la achicaba a 52 px: se le quita */
+html.calma #tlMesa.atras{width:auto;height:auto;border:0;border-radius:0;background:none;box-shadow:none}
+html.calma body[data-pantalla="armar"] #tlMesa.atras,html.calma body[data-pantalla="cat"] #tlMesa.atras,html.calma body[data-pantalla="pedido"] #tlMesa.atras{display:block}
+html.calma body[data-pantalla="pedido"] #tlMesa.atras{display:flex}
