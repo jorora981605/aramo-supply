@@ -960,7 +960,7 @@ html.calma[data-theme="dark"] .pp-banda-e{--tf:color-mix(in srgb,var(--ar-peligr
 
 /* 7 · Vitrina: el producto ocupa menos alto (los tres botones se reparten una fila de 44, con su rótulo al lado del ícono) */
 html.calma .mo-vi:has([data-mo="auto"]){gap:6px 10px;padding:10px 0}
-html.calma .mo-vi:has([data-mo="auto"]) .tg{flex:1 1 0;flex-direction:row;gap:6px;width:auto;min-width:0;height:44px;padding:0 8px}
+html.calma .mo-vi:has([data-mo="auto"]) .tg{flex:1 1 84px;flex-direction:row;gap:6px;width:auto;min-width:84px;height:44px;padding:0 8px}
 html.calma .mo-vi:has([data-mo="auto"]) .tg .pe-ico{width:20px;height:20px}
 html.calma .mo-vi:has([data-mo="auto"]) input[type=number]{min-height:52px}
 
