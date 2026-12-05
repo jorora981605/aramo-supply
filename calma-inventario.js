@@ -81,6 +81,7 @@
     if (!m || m.getAttribute('data-ca-in')) return;
     m.setAttribute('data-ca-in', '1');
     var ov = m.closest('.overlay');
+    if (ov && ov.classList.contains('xp-ov')) return;   // la ficha de cantidad y «uno por uno» ya traen su X y su pie
     // los botones del final (Listo, Cerrar, Guardar…) juntos en una barra pegada al fondo
     var hijos = [].slice.call(m.children), fin = [];
     for (var i = hijos.length - 1; i >= 0; i--) { if (hijos[i].classList.contains('btn')) fin.unshift(hijos[i]); else break; }
@@ -147,6 +148,8 @@
   function marcas(raiz) {
     var l = (raiz.matches && raiz.matches('.pv-venta b') ? [raiz] : []).concat([].slice.call(raiz.querySelectorAll ? raiz.querySelectorAll('.pv-venta b') : []));
     l.forEach(function (b) { if (/^sin precio$/i.test((b.textContent || '').trim())) b.classList.add('ca-in-sp'); });
+    var ps = document.getElementById('provSearch');
+    if (ps && ps.getAttribute('placeholder') === 'Buscar producto…') ps.setAttribute('placeholder', 'Buscar');
     var s = raiz.querySelector ? raiz.querySelector('.leido-cfg-t small') : null;
     if (s && /^Al final del WhatsApp va un enlace/.test(s.textContent)) s.textContent = 'Cuando lo abren, te aviso con la hora.';
   }

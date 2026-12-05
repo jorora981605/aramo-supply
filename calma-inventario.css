@@ -1134,3 +1134,11 @@ html.calma .ci-ped{margin-top:0;line-height:1.25}
   html.calma:has(#view-prov.active) #view-prov .wa-bar{bottom:0}
   html.calma:has(#view-prov.active) #view-prov .scroll{padding-bottom:140px!important}
 }
+/* letra grande / teléfonos angostos: el nombre del producto y su precio van en dos renglones */
+@media (max-width:360px){
+  html.calma .ci-it-n{flex-wrap:wrap}
+  html.calma .ci-it-n b{flex:1 1 calc(100% - 44px)}
+  html.calma .ci-it-n .ci-p{width:100%;flex:1 1 100%}
+  html.calma .pdx-st>span{white-space:nowrap}
+}
+html.calma .overlay .modal-title{display:flex;align-items:center;min-height:48px}
