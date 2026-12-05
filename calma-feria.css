@@ -893,3 +893,80 @@ html.calma #tlMesa.atras{width:auto;height:auto;border:0;border-radius:0;backgro
 html.calma body[data-pantalla="armar"] #tlMesa.atras,html.calma body[data-pantalla="cat"] #tlMesa.atras,html.calma body[data-pantalla="pedido"] #tlMesa.atras{display:block}
 html.calma body[data-pantalla="pedido"] #tlMesa.atras{display:flex}
 html.calma .pt:not(.in) .pt-p.ca-fe-pesar{align-items:flex-start;padding:2px 0 0 2px;min-height:46px}
+
+/* ───────────── 14 · mandados del centro comercial (solo Los Ángeles) ───────────── */
+/* la tarjeta del Inicio y la entrada de «Tu canasta»: una fila tranquila, nunca un héroe */
+html.calma .ca-ce-inicio{margin:20px 0 0}
+html.calma .ca-ce-canasta{margin:12px 0}
+html.calma .ca-ce-entrada{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;margin:0;padding:14px 16px;border:0;border-radius:var(--ca-r-tarjeta);
+  background:radial-gradient(240px 130px at 100% 0%,var(--ts),transparent 74%),var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:var(--ca-t-cuerpo);text-align:left;cursor:pointer;touch-action:manipulation;
+  transition:transform var(--ar-m1) var(--ca-ease)}
+html.calma .ca-ce-entrada:active{transform:scale(.99)}
+html.calma .ca-ce-ico{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:var(--ca-r-ico);background:var(--ts);color:var(--t)}
+html.calma .ca-ce-t{display:block;flex:1;min-width:0}
+html.calma .ca-ce-t b{display:block;font:var(--ca-t-tarjeta);color:var(--ar-tinta);text-wrap:balance}
+html.calma .ca-ce-t small{display:block;margin-top:2px;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .ca-ce-pil{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--ts);color:var(--t);font:700 14px/1 var(--ar-f-ui)}
+/* dentro de «Tu canasta», antes de enviar: discreta (no pide más atención que el botón de enviar) */
+html.calma .ca-ce-chica{min-height:64px;padding:10px 14px;background:transparent;box-shadow:none;border:1.5px dashed var(--ca-linea-2)}
+html.calma .ca-ce-chica .ca-ce-ico{width:44px;height:44px}
+/* lo encargado, en una tarjeta con sus locales */
+html.calma .ca-ce-lleno{padding:16px 16px 14px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .ca-ce-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 2px}
+html.calma .ca-ce-sobre{margin:0;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma .ca-ce-otro{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:48px;padding:0 14px 0 10px;border:0;border-radius:999px;background:transparent;color:var(--ar-tinta);font:700 14px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .ca-ce-lista{display:grid;margin:0;padding:0;list-style:none}
+html.calma .ca-ce-fila{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:start;padding:12px 0}
+html.calma .ca-ce-fila+.ca-ce-fila{box-shadow:0 -1px 0 var(--ca-linea)}
+html.calma .ca-ce-fila-t{min-width:0;padding-top:1px}
+html.calma .ca-ce-fila-t b{display:block;font:var(--ca-t-tarjeta);color:var(--ar-tinta)}
+html.calma .ca-ce-fila-t>span{display:block;margin-top:1px;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2);overflow-wrap:anywhere}
+html.calma .ca-ce-hasta{display:inline;font-weight:700;color:var(--ar-tinta);white-space:nowrap}
+html.calma .ca-ce-acc{grid-column:2;display:flex;flex-wrap:wrap;gap:8px}
+html.calma .ca-ce-acc button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border:0;border-radius:999px;background:var(--ar-sup-2);color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .ca-ce-acc button:active,html.calma .ca-ce-otro:active{transform:scale(.97)}
+html.calma .ca-ce-pago,html.calma .ca-ce-aviso{display:flex;align-items:flex-start;gap:10px;margin:10px 0 0;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .ca-ce-pago .ic{flex:none;margin-top:1px;color:var(--ar-tinta-3)}
+html.calma .ca-ce-aviso{padding:12px 14px;border-radius:16px;background:var(--ar-nota-fondo);color:var(--ar-nota-tinta)}
+html.calma .ca-ce-aviso .ic{flex:none;margin-top:1px}
+html.calma .ca-ce-notalim{margin:8px 4px 0;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+/* «Tu pedido»: lo que se encargó, en una tarjetita */
+html.calma .ca-ce-pedido{order:6;margin:0 0 12px;padding:16px 16px 14px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .ca-ce-pedido .ca-ce-sobre{margin-bottom:2px}
+
+/* la hoja */
+html.calma .ca-ce-hoja .ca-hoja-cuerpo{padding-bottom:0}
+html.calma .ca-ce-intro{margin:0 4px 16px;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2);text-wrap:pretty}
+html.calma .ca-ce-intro--local{display:flex;align-items:center;gap:12px;margin:14px 0 18px;color:var(--ar-tinta)}
+html.calma .ca-ce-intro--local .ca-ico{width:44px;height:44px}
+html.calma .ca-ce-intro--local b{font-weight:800}
+html.calma .ca-ce-local{min-height:76px}
+html.calma .ca-ce-local .ca-fila-t small{overflow-wrap:anywhere}
+html.calma .ca-ce-marca{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:32px;padding:0 12px 0 8px;border-radius:999px;background:var(--ts);color:var(--t);font:700 14px/1 var(--ar-f-ui)}
+html.calma .ca-ce-ya .ca-fila-t small{color:var(--ar-tinta)}
+html.calma .ca-ce-volver{margin:2px 0 0}
+html.calma .ca-ce-et{display:block;margin:20px 4px 8px;font:var(--ca-t-fuerte);color:var(--ar-tinta)}
+html.calma .ca-ce-et small{font:var(--ca-t-apoyo);color:var(--ar-tinta-3)}
+html.calma .ca-ce-intro--local+.ca-ce-et{margin-top:6px}
+html.calma .ca-ce-texto{display:block;box-sizing:border-box;width:100%;min-height:132px;margin:0;padding:14px 16px;border:1.5px solid var(--ar-borde-campo);border-radius:18px;background:var(--ar-sup);color:var(--ar-tinta);font:500 17px/1.5 var(--ar-f-ui);resize:none;overflow-wrap:anywhere}
+html.calma .ca-ce-texto::placeholder,html.calma .ca-ce-tope input::placeholder{color:var(--ar-tinta-3);opacity:1}
+html.calma .ca-ce-texto:focus{outline:none;border-color:var(--ar-primario);box-shadow:0 0 0 4px color-mix(in srgb,var(--ar-primario) 18%,transparent)}
+html.calma .ca-ce-cuenta{min-height:0;margin:6px 6px 0;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .ca-ce-cuenta:empty{display:none}
+html.calma .ca-ce-cuenta.ca-ce-tope-ya{color:var(--ar-nota-tinta);font-weight:700}
+html.calma .ca-ce-ideas{gap:8px}
+html.calma .ca-ce-ideas .ca-chip{min-height:48px;padding:0 16px;font-size:15px}
+html.calma .ca-ce-tope{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 16px;border-radius:16px;background:var(--ar-sup);border:1.5px solid var(--ar-borde-campo)}
+html.calma .ca-ce-tope:focus-within{border-color:var(--ar-primario);box-shadow:0 0 0 4px color-mix(in srgb,var(--ar-primario) 18%,transparent)}
+html.calma .ca-ce-tope>span{flex:none;font:800 18px/1 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ca-ce-tope input{flex:1;min-width:0;height:52px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;outline:none;color:var(--ar-tinta);font:700 18px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .ca-ce-apoyo{margin:8px 6px 0;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .ca-ce-error{margin:12px 6px 0;font:var(--ca-t-fuerte);color:var(--ar-nota-tinta)}
+html.calma .ca-ce-error[hidden]{display:none}
+/* el botón de abajo se queda a la vista aunque la hoja se desplace */
+html.calma .ca-ce-pie{position:sticky;bottom:0;display:grid;gap:4px;margin:16px -16px 0;padding:14px 16px calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,var(--ar-fondo) 26%)}
+html.calma .ca-ce-boton{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin:0;padding:0 20px;border:0;border-radius:var(--ca-r-boton);color:#fff;font:700 17px/1.15 var(--ar-f-ui);cursor:pointer;touch-action:manipulation;
+  background:var(--ca-fe-boton);box-shadow:var(--ca-s-primario);transition:transform var(--ar-m1) var(--ca-ease)}
+html.calma .ca-ce-boton:active{transform:scale(.985)}
+html.calma .ca-ce-sec{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:0;padding:0 16px;border:0;border-radius:var(--ca-r-boton);background:transparent;color:var(--ar-tinta-2);font:700 15px/1.15 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .ca-ce-sec:active{transform:scale(.985)}

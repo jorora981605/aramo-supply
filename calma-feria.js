@@ -8,6 +8,29 @@
 //   · Cambia los emojis de interfaz por íconos de trazo (los de comida sin foto, por un ícono suave de su pasillo).
 //   · Todo es idempotente: si la app repinta, se vuelve a acomodar; nunca se tocan los ganchos (data-act, ids).
 // Datos: solo lee lo que la app YA calcula (window.FeriaApp, window.AramoNube). No guarda nada ni cambia lógica.
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════
+   MANDADOS DEL CENTRO COMERCIAL · los locales (el ÚNICO lugar donde se cambian) · SOLO Los Ángeles
+   Los nombres son de prueba hasta que el dueño hable con los vecinos. Sin horarios, teléfonos ni logos.
+     id      · llave corta (no se cambia una vez que hay pedidos)
+     nombre  · cómo se llama el local (sale en la hoja y en la nota del pedido)
+     que     · una palabra: qué es (sale en la nota: «Musmanni (pan)»)
+     sub     · frase corta bajo el nombre en la hoja
+     icono   · nombre de ícono de Calma.icono (pan · huella · carrito · bolsa …)
+     tono    · ambar · turquesa · morado · azul · indigo · rosa · tierra …
+     ideas   · 3 a 5 sugerencias de un toque
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+var CENTRO = {
+  titulo: 'Mandados del centro comercial',
+  locales: [
+    { id: 'pan', nombre: 'Musmanni', que: 'pan', sub: 'Pan y repostería', icono: 'pan', tono: 'ambar',
+      ideas: ['Baguette', 'Pan cuadrado', 'Bollitos', 'Pan dulce', 'Queque'] },
+    { id: 'mascotas', nombre: 'VetSmart', que: 'mascotas', sub: 'Cosas para tu mascota', icono: 'huella', tono: 'turquesa',
+      ideas: ['Comida para perro', 'Comida para gato', 'Arena para gato', 'Premios para perro'] },
+    { id: 'super', nombre: 'El Brujo', que: 'súper', sub: 'Minisúper', icono: 'carrito', tono: 'morado',
+      ideas: ['Leche', 'Huevos', 'Arroz', 'Café', 'Papel higiénico'] }
+  ]
+};
 Calma.listo(function () {
   'use strict';
   var A = window.FeriaApp, N = window.AramoNube, d = document;
@@ -231,6 +254,7 @@ Calma.listo(function () {
       // «Tu canasta» sale completa y quieta al instante: si la pantalla anterior seguía con su animación de entrada, se le quita
       if (p === 'canasta') mesa.classList.remove('adelante', 'atras', 'fade');
       if (p === 'armar') { inicio(); procesarExtras(); } else if (p === 'cat') categoria(); else if (p === 'canasta') canasta(); else if (p === 'pedido') pedido();
+      try { Mand.sinc(p); } catch (e) { try { console.warn('[calma-feria mandados]', e); } catch (x) {} }
       iconizar(mesa); detalles(mesa);
     } catch (e) { try { console.warn('[calma-feria]', e); } catch (x) {} }
     trabajando = false;
@@ -318,6 +342,389 @@ Calma.listo(function () {
       p.replaceChild(frag, t);
     });
   }
+
+  /* ───────────────────────── MANDADOS DEL CENTRO COMERCIAL ─────────────────────────
+     Solo con Los Ángeles. Lo que el cliente encarga se guarda en el aparato (aramo_calma_mandados) y viaja como TEXTO
+     dentro de la NOTA del pedido, en un bloque al final. Nada de columnas, tablas ni nube nueva.
+       · notaFinal(nota, est)      arma la nota que se envía (idempotente: quita el bloque viejo antes de poner el nuevo)
+       · AramoNube.crear           se envuelve aquí: es el único punto por donde sale un pedido nuevo (canasta.js no se toca)
+       · AramoNube.guardarSuscripcion  se envuelve para que el pedido semanal NO repita los mandados
+     La nota que el cliente ve y edita (C.nota) nunca lleva el bloque. */
+  var Mand = (function () {
+    var KEY = 'aramo_calma_mandados';
+    var ENC = '[Mandados del centro comercial]';
+    var PIE = 'Se pagan aparte, con la factura del local.';
+    var NOTA_MAX = 300;   // lo que acepta la nube: supabase-taller-validaciones.sql → aramo_texto(nota, 300)
+    var BLOQUE_MAX = 240; // lo que puede medir el bloque; al cliente le quedan ≥ 57 letras para su propia nota
+    var ESP = ' ';        // la nube borra los saltos de línea de la nota: con este espacio antes de cada salto, sin saltos igual se lee
+    var SEP = ESP + '\n\n';
+    var TOPE_MAX = 999999;
+    var vista = null, hojaEl = null;
+
+    function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+    function pesos(n) { return '₡' + String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+    function local(id) { for (var i = 0; i < CENTRO.locales.length; i++) if (CENTRO.locales[i].id === id) return CENTRO.locales[i]; return null; }
+    function minusc(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+
+    /* ── lo guardado en el aparato ── */
+    function leer() {
+      var e = null; try { e = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (x) {}
+      if (!e || typeof e !== 'object') e = {};
+      if (!e.items || typeof e.items !== 'object') e.items = {};
+      if (!e.bor || typeof e.bor !== 'object') e.bor = {};
+      return e;
+    }
+    function guardar(e) { try { localStorage.setItem(KEY, JSON.stringify(e)); } catch (x) {} }
+    function borrarTodo() { try { localStorage.removeItem(KEY); } catch (x) {} }
+
+    /* ── el texto del bloque ── */
+    function limpioTexto(t) {
+      return String(t == null ? '' : t).replace(/[<>]/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
+        .split(/[\r\n]+/).map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(', ').replace(/,\s*,/g, ',').trim();
+    }
+    function lineaDe(l, m) { return '- ' + l.nombre + ' (' + l.que + '): ' + m.texto + (m.tope ? ' · hasta ' + pesos(m.tope) : ''); }
+    // El bloque, línea por línea:
+    //   [Mandados del centro comercial]
+    //   - Musmanni (pan): 1 baguette, 6 bollitos
+    //   - VetSmart (mascotas): comida perro adulto 2 kg · hasta ₡8.000
+    //   Se pagan aparte, con la factura del local.
+    function bloque(est) {
+      var L = [];
+      CENTRO.locales.forEach(function (l) { var m = est.items[l.id]; if (m && m.texto) L.push(lineaDe(l, m)); });
+      if (!L.length) return '';
+      return ENC + ESP + '\n' + L.join(ESP + '\n') + ESP + '\n' + PIE;
+    }
+    // Lo guardado puede venir viejo o a mano: se deja limpio y dentro del tope
+    function ajustar(est) {
+      var limpio = { items: {}, bor: est.bor || {} };
+      CENTRO.locales.forEach(function (l) {
+        var m = est.items[l.id]; if (!m || typeof m !== 'object') return;
+        var t = limpioTexto(m.texto), tope = Math.max(0, Math.min(TOPE_MAX, Math.floor(+m.tope || 0)));
+        if (!t) return;
+        var libre = libres(limpio, l.id, tope); if (t.length > libre) t = t.slice(0, Math.max(0, libre)).replace(/[\s,;]+$/, '');
+        if (t) limpio.items[l.id] = { texto: t, tope: tope };
+      });
+      return limpio;
+    }
+    // Cuántas letras puede tener el texto de ESTE local (lo que ya ocupan el encabezado, el pie y los otros locales se descuenta)
+    function libres(est, id, tope) {
+      var c = { items: {} }, k;
+      for (k in est.items) if (k !== id) c.items[k] = est.items[k];
+      c.items[id] = { texto: 'x', tope: tope || 0 };
+      return Math.max(0, BLOQUE_MAX - bloque(c).length + 1);
+    }
+    function recortar(t, n) {
+      if (n <= 0) return '';
+      if (t.length <= n) return t;
+      var c = t.slice(0, n - 1), sp = c.lastIndexOf(' ');
+      if (sp > n * 0.6) c = c.slice(0, sp);
+      return c.replace(/[\s,;.:\-]+$/, '') + '…';
+    }
+    function sinBloque(nota) {
+      var n = String(nota == null ? '' : nota), i = n.indexOf(ENC);
+      return i < 0 ? n : n.slice(0, i).replace(/\s+$/, '');
+    }
+    // La nota que se envía = la nota del cliente + (si hay) una línea en blanco + el bloque. Sin mandados y sin bloque viejo: la misma nota, letra por letra.
+    function notaFinal(nota, est) {
+      var base = sinBloque(nota), b = bloque(est);
+      if (!b) return base;
+      var lugar = NOTA_MAX - b.length - SEP.length;
+      if (base.length > lugar) base = recortar(base, lugar);
+      return base ? base + SEP + b : b;
+    }
+    // Lo que el cliente alcanza a escribir en su propia nota cuando hay mandados
+    function lugarNota(est) { var b = bloque(est); return b ? Math.max(0, NOTA_MAX - b.length - SEP.length) : NOTA_MAX; }
+
+    /* ── ¿es Los Ángeles? ── */
+    function esLA(k) {
+      var s = null; try { s = k && A.suc(k); } catch (e) {}
+      if (!s) return false;
+      var n = norm((s.k || '') + ' ' + (s.zona || '') + ' ' + (s.n || ''));
+      return n.indexOf('angeles') >= 0 || n.indexOf('lasr') >= 0;
+    }
+    function habilitado() { try { return !A.C.cambio && esLA(A.C.retiro.suc); } catch (e) { return false; } }
+    function seUne() { try { return !!A.unir(); } catch (e) { return false; } }
+
+    /* ── envolver AramoNube.crear y guardarSuscripcion (los dos únicos puntos de salida) ── */
+    function alEnviar(id, antes) {
+      var fin = function () { try { if (N.rechazo && N.rechazo(id)) { guardar(antes); } } catch (e) {} sincTodo(); };
+      try { Promise.resolve(N.esperarEnvio(id)).then(fin, fin); } catch (e) { fin(); }
+    }
+    if (typeof N.crear === 'function' && !N.crear.__calmaMandados) {
+      var crear0 = N.crear;
+      N.crear = function (o) {
+        var antes = null;
+        try {
+          if (o && typeof o === 'object' && esLA(o.sucursal)) {
+            var est = ajustar(leer()), n2 = notaFinal(o.nota, est);
+            if (n2 !== o.nota) o = Object.assign({}, o, { nota: n2 });
+            if (bloque(est)) { antes = leer(); borrarTodo(); }
+          }
+        } catch (e) { try { console.warn('[calma-feria mandados]', e); } catch (x) {} }
+        var r = crear0.call(this, o);
+        if (antes && r && r.id) alEnviar(r.id, antes);
+        return r;
+      };
+      N.crear.__calmaMandados = true;
+    }
+    if (typeof N.guardarSuscripcion === 'function' && !N.guardarSuscripcion.__calmaMandados) {
+      var sus0 = N.guardarSuscripcion;
+      N.guardarSuscripcion = function (dd) {
+        try {
+          if (dd && dd.data && typeof dd.data.nota === 'string' && dd.data.nota.indexOf(ENC) >= 0) dd = Object.assign({}, dd, { data: Object.assign({}, dd.data, { nota: sinBloque(dd.data.nota) }) });
+        } catch (e) {}
+        return sus0.call(this, dd);
+      };
+      N.guardarSuscripcion.__calmaMandados = true;
+    }
+
+    /* ── leer el bloque de una nota (para mostrarlo en «Tu pedido») ── */
+    function leerBloque(nota) {
+      var n = String(nota || ''), i = n.indexOf(ENC); if (i < 0) return null;
+      var t = n.slice(i + ENC.length), j = t.lastIndexOf(PIE); if (j >= 0) t = t.slice(0, j);
+      var re = /(?:^|\s)-\s([^()\n]{1,40}?)\s\(([^()\n]{1,24})\):\s/g, marcas = [], m;
+      while ((m = re.exec(t))) marcas.push({ ini: m.index, fin: re.lastIndex, nombre: m[1].trim(), que: m[2].trim() });
+      if (!marcas.length) return null;
+      return marcas.map(function (x, k) {
+        var cola = t.slice(x.fin, k + 1 < marcas.length ? marcas[k + 1].ini : t.length).replace(/\s+$/, '');
+        var h = cola.match(/^([\s\S]*?)\s·\s+hasta\s+(₡[\d.]+)\s*$/);
+        return { nombre: x.nombre, que: x.que, texto: (h ? h[1] : cola).trim(), tope: h ? h[2] : '' };
+      });
+    }
+    function porNombre(nombre) { var n = norm(nombre); for (var i = 0; i < CENTRO.locales.length; i++) if (norm(CENTRO.locales[i].nombre) === n) return CENTRO.locales[i]; return null; }
+
+    /* ── piezas de pantalla ── */
+    function nombresHay(est) { return CENTRO.locales.filter(function (l) { return est.items[l.id] && est.items[l.id].texto; }); }
+    function unirNombres(L) {
+      var n = L.map(function (l) { return l.nombre; });
+      return n.length < 2 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1];
+    }
+    function htmlEntrada(est, chica) {
+      var hay = nombresHay(est);
+      var tit = hay.length ? 'Mandados anotados' : '¿Algo más del centro comercial?';
+      var sub = hay.length ? esc(unirNombres(hay)) + ' · se pagan al recibir' : (chica ? 'Pan, mascotas o súper, en el mismo viaje.' : 'Pan, mascotas o súper: te lo traemos en el mismo viaje.');
+      return '<button type="button" class="ca-ce-entrada ca-t-indigo' + (hay.length ? ' ca-ce-hay' : '') + (chica ? ' ca-ce-chica' : '') + '" data-ca-ce="abrir">' +
+        '<span class="ca-ce-ico">' + ico(hay.length ? 'ok' : 'bolsa', 24) + '</span>' +
+        '<span class="ca-ce-t"><b>' + tit + '</b><small>' + sub + '</small></span>' +
+        '<span class="ca-ce-pil">' + (hay.length ? 'Cambiar' : 'Agregar') + '</span></button>';
+    }
+    function textoLocal(m) { return esc(m.texto) + (m.tope ? ' <span class="ca-ce-hasta">· hasta ' + esc(pesos(m.tope)) + '</span>' : ''); }
+    function htmlBloque(est) {
+      var hay = nombresHay(est), unir = seUne(), largo = false;
+      try { largo = String(A.C.nota || '').trim().length > lugarNota(est); } catch (e) {}
+      var filas = hay.map(function (l) {
+        var m = est.items[l.id];
+        return '<li class="ca-ce-fila ca-t-' + l.tono + '"><span class="ca-ico ca-ico--suave">' + ico(l.icono, 24) + '</span>' +
+          '<span class="ca-ce-fila-t"><b>' + esc(l.nombre) + '</b><span>' + textoLocal(m) + '</span></span>' +
+          '<span class="ca-ce-acc"><button type="button" data-ca-ce="local" data-id="' + esc(l.id) + '">Cambiar</button>' +
+          '<button type="button" data-ca-ce="quitar" data-id="' + esc(l.id) + '">Quitar</button></span></li>';
+      }).join('');
+      return '<div class="ca-ce-cab"><p class="ca-ce-sobre">Mandados</p><button type="button" class="ca-ce-otro" data-ca-ce="abrir">' + ico('mas', 18) + 'Otro local</button></div>' +
+        '<ul class="ca-ce-lista">' + filas + '</ul>' +
+        '<p class="ca-ce-pago">' + ico('recibo', 20) + '<span>Se pagan aparte al recibir, con la factura del local. Sin recargo. El total de tu pedido no cambia.</span></p>' +
+        (unir ? '<p class="ca-ce-aviso">' + ico('info', 20) + '<span>Con este pedido sumado al que ya tenés abierto no viajan. Tocá «Prefiero un pedido aparte» y salen juntos.</span></p>' : '') +
+        (largo ? '<p class="ca-ce-aviso">' + ico('info', 20) + '<span>Tu nota es larga: al enviar se acorta para que quepan los mandados.</span></p>' : '');
+    }
+    // pone, cambia o quita UNA pieza dentro de la pantalla (idempotente: si no cambió nada, no toca el DOM)
+    function asegura(clase, tag, firma, html, colocar) {
+      var viejo = mesa.querySelector('.' + clase);
+      if (!firma) { if (viejo) viejo.remove(); return; }
+      if (viejo && viejo.getAttribute('data-sig') === firma) return;
+      var el = d.createElement(tag); el.className = clase; el.setAttribute('data-sig', firma); el.innerHTML = html;
+      if (viejo) viejo.replaceWith(el); else if (!colocar(el)) return;
+    }
+    function sincInicio() {
+      var est = ajustar(leer()), nav = $('tlPasillos');
+      var ver = habilitado() && !seUne() && !!nav;
+      asegura('ca-ce-inicio', 'section', ver ? 'i|' + JSON.stringify(est.items) : '', htmlEntrada(est, false), function (el) { nav.insertAdjacentElement('afterend', el); return true; });
+    }
+    function sincCanasta() {
+      var est = ajustar(leer()), hay = nombresHay(est).length, ok = habilitado();
+      var ancla = mesa.querySelector('.canasta-preview') || $('tlSecBloques');
+      var largo = ''; try { largo = String(A.C.nota || '').trim().length > lugarNota(est) ? 'L' : ''; } catch (e) {}
+      var unir = seUne();
+      var firma = !ok || !ancla ? '' : hay ? 'b|' + JSON.stringify(est.items) + '|' + largo + (unir ? 'U' : '') : (unir ? '' : 'v');
+      asegura('ca-ce-canasta', 'section', firma, hay ? htmlBloque(est) : htmlEntrada(est, true), function (el) { ancla.insertAdjacentElement('afterend', el); return true; });
+      var cc = mesa.querySelector('.ca-ce-canasta'); if (cc) cc.classList.toggle('ca-ce-lleno', hay > 0);
+    }
+    // En «Canasta» (la lista con la nota): la nota ya no admite tanto, y se avisa con calma
+    function sincLista() {
+      var inp = $('tlNota'); if (!inp) return;
+      var est = ajustar(leer()), lug = lugarNota(est), ver = habilitado() && !seUne() && nombresHay(est).length > 0;
+      var g = inp.closest('.grupo'), viejo = mesa.querySelector('.ca-ce-notalim');
+      if (!ver) { if (inp.hasAttribute('data-ca-ce-ml')) { inp.removeAttribute('maxlength'); inp.removeAttribute('data-ca-ce-ml'); } if (viejo) viejo.remove(); return; }
+      if (inp.getAttribute('data-ca-ce-ml') !== String(lug)) { inp.setAttribute('maxlength', String(lug)); inp.setAttribute('data-ca-ce-ml', String(lug)); }
+      var txt = 'Con los mandados, tu nota admite hasta ' + lug + ' letras.';
+      if (viejo && viejo.getAttribute('data-sig') === txt) return;
+      var p = d.createElement('p'); p.className = 'ca-ce-notalim'; p.setAttribute('data-sig', txt); p.textContent = txt;
+      if (viejo) viejo.replaceWith(p); else if (g) g.insertAdjacentElement('afterend', p);
+    }
+    // En «Tu pedido»: el bloque de la nota, como una tarjetita tranquila
+    function sincPedido() {
+      var cuerpo = mesa.querySelector('.mp-cuerpo'); if (!cuerpo) return;
+      var o = null; try { o = A.C && A.C.actual && N.get(A.C.actual); } catch (e) {}
+      var L = o ? leerBloque(o.nota) : null;
+      var firma = L ? 'p|' + JSON.stringify(L) : '';
+      var html = '';
+      if (L) {
+        html = '<p class="ca-ce-sobre">Mandados del centro comercial</p><ul class="ca-ce-lista">' + L.map(function (x) {
+          var l = porNombre(x.nombre);
+          return '<li class="ca-ce-fila ca-t-' + (l ? l.tono : 'grafito') + '"><span class="ca-ico ca-ico--suave">' + ico(l ? l.icono : 'bolsa', 24) + '</span>' +
+            '<span class="ca-ce-fila-t"><b>' + esc(x.nombre) + '</b><span>' + esc(x.texto) + (x.tope ? ' <span class="ca-ce-hasta">· hasta ' + esc(x.tope) + '</span>' : '') + '</span></span></li>';
+        }).join('') + '</ul><p class="ca-ce-pago">' + ico('recibo', 20) + '<span>Se pagan aparte al recibir, con la factura del local. Sin recargo.</span></p>';
+      }
+      asegura('ca-ce-pedido', 'section', firma, html, function (el) {
+        var det = cuerpo.querySelector('#tlDetalle,.mp-detalle'), seg = cuerpo.querySelector('.seguir');
+        if (det) det.insertAdjacentElement('beforebegin', el); else if (seg) seg.insertAdjacentElement('beforebegin', el); else cuerpo.appendChild(el);
+        return true;
+      });
+    }
+    function sinc(p) {
+      if (p === 'armar') sincInicio();
+      else if (p === 'canasta') sincCanasta();
+      else if (p === 'lista') sincLista();
+      else if (p === 'pedido') sincPedido();
+    }
+    function sincTodo() { try { sinc(d.body.dataset.pantalla); } catch (e) { try { console.warn('[calma-feria mandados]', e); } catch (x) {} } }
+
+    /* ── la hoja: primero los locales, después lo que se quiere de uno ── */
+    function htmlLista(est) {
+      var hay = nombresHay(est).length;
+      var filas = CENTRO.locales.map(function (l) {
+        var m = est.items[l.id];
+        return '<button type="button" class="ca-fila ca-ce-local ca-t-' + l.tono + (m ? ' ca-ce-ya' : '') + '" data-ca-ce="local" data-id="' + esc(l.id) + '">' +
+          '<span class="ca-ico">' + ico(l.icono, 24) + '</span>' +
+          '<span class="ca-fila-t"><b>' + esc(l.nombre) + '</b><small>' + (m ? textoLocal(m) : esc(l.sub)) + '</small></span>' +
+          (m ? '<span class="ca-ce-marca">' + ico('ok', 18) + 'Anotado</span>' : ico('siguiente', 20)) + '</button>';
+      }).join('');
+      return '<p class="ca-ce-intro">Elegí un local y escribí qué querés. Te lo compramos allá y llega en el mismo viaje.</p>' +
+        '<div class="ca-lista">' + filas + '</div>' +
+        '<p class="ca-ce-pago">' + ico('recibo', 20) + '<span>Se pagan aparte al recibir, con la factura del local. Sin recargo. El total de tu pedido no cambia.</span></p>' +
+        '<div class="ca-ce-pie"><button type="button" class="ca-ce-boton" data-ca-ce="cerrar">' + (hay ? 'Listo' : 'Cerrar') + '</button></div>';
+    }
+    function htmlLocal(l, est) {
+      var ya = est.items[l.id], b = est.bor[l.id] || ya || { texto: '', tope: 0 };
+      var tope = +b.tope || 0, texto = String(b.texto || '');
+      var chips = l.ideas.map(function (t, i) { return '<button type="button" class="ca-chip" aria-pressed="false" data-ca-ce="idea" data-i="' + i + '">' + esc(t) + '</button>'; }).join('');
+      return '<button type="button" class="ca-pastilla ca-ce-volver" data-ca-ce="lista">' + ico('atras', 20) + 'Locales</button>' +
+        '<p class="ca-ce-intro ca-ce-intro--local ca-t-' + l.tono + '"><span class="ca-ico ca-ico--suave">' + ico(l.icono, 24) + '</span><span>Te lo compramos en <b>' + esc(l.nombre) + '</b> y llega con tu pedido.</span></p>' +
+        '<label class="ca-ce-et" for="caCeTexto">Escribilo como en una lista de papel</label>' +
+        '<textarea id="caCeTexto" class="ca-ce-texto" rows="4" autocomplete="off" placeholder="Ej.: ' + esc(l.ideas.slice(0, 2).map(minusc).join(', ')) + '">' + esc(texto) + '</textarea>' +
+        '<p class="ca-ce-cuenta" id="caCeCuenta" role="status" aria-live="polite"></p>' +
+        '<p class="ca-ce-et">Un toque para sumar</p><div class="ca-chips ca-ce-ideas">' + chips + '</div>' +
+        '<label class="ca-ce-et" for="caCeTope">Gastar hasta <small>opcional</small></label>' +
+        '<div class="ca-ce-tope"><span aria-hidden="true">₡</span><input id="caCeTope" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="Sin tope" value="' + (tope ? esc(String(tope).replace(/\B(?=(\d{3})+(?!\d))/g, '.')) : '') + '"></div>' +
+        '<p class="ca-ce-apoyo">Es lo máximo que querés gastar. Se paga aparte, con la factura del local.</p>' +
+        '<p class="ca-ce-error" id="caCeError" role="alert" hidden>Escribí qué querés que te traigamos.</p>' +
+        '<div class="ca-ce-pie"><button type="button" class="ca-ce-boton" data-ca-ce="agregar">' + (ya ? 'Guardar cambios' : 'Agregar al pedido') + '</button>' +
+        (ya ? '<button type="button" class="ca-ce-sec" data-ca-ce="quitar" data-id="' + esc(l.id) + '" data-vuelve="1">Quitar de mi pedido</button>' : '') + '</div>';
+    }
+    function pintarHoja(id) {
+      if (!hojaEl) return;
+      var est = ajustar(leer()), l = id ? local(id) : null;
+      var cab = hojaEl.querySelector('.ca-hoja-cab h2'), cu = hojaEl.querySelector('.ca-hoja-cuerpo');
+      vista = l ? l.id : null;
+      est.bor = leer().bor;
+      cab.textContent = l ? '¿Qué te traemos de ' + l.nombre + '?' : CENTRO.titulo;
+      hojaEl.setAttribute('aria-label', cab.textContent);
+      cu.innerHTML = l ? htmlLocal(l, est) : htmlLista(est);
+      cu.scrollTop = 0;
+      if (l) { actualizarLocal(); if (!Calma.esTel()) { var ta = $('caCeTexto'); if (ta) try { ta.focus({ preventScroll: true }); } catch (e) {} } }
+    }
+    function abrir(id) {
+      if (!habilitado()) return;
+      if (hojaEl) { pintarHoja(id || null); return; }
+      hojaEl = Calma.hoja(CENTRO.titulo, '', { clase: 'ca-ce-hoja', alCerrar: function () { hojaEl = null; vista = null; sincTodo(); } });
+      pintarHoja(id || null);
+    }
+    function cerrarHoja() { if (hojaEl) Calma.cerrar(); }
+
+    // lo que hay escrito ahora en la hoja de un local
+    function estadoLocal() {
+      var ta = $('caCeTexto'), tp = $('caCeTope'); if (!ta || !vista) return null;
+      return { id: vista, texto: ta.value, tope: Math.min(TOPE_MAX, parseInt(String(tp ? tp.value : '').replace(/\D/g, ''), 10) || 0) };
+    }
+    function actualizarLocal() {
+      var e = estadoLocal(); if (!e) return;
+      var ta = $('caCeTexto'), est = ajustar(leer()), lib = libres(est, e.id, e.tope);
+      ta.maxLength = lib;
+      var resta = lib - ta.value.length, cu = $('caCeCuenta');
+      if (cu) {
+        cu.textContent = resta < 0 ? 'Se pasa por ' + (-resta) + ' letras. Quitá algo para que quepa en el pedido.' : resta === 0 ? 'Llegaste al tope de lo que cabe en un pedido. Para más, hacé otro pedido.' : resta <= 60 ? 'Te caben ' + resta + ' letras más.' : '';
+        cu.classList.toggle('ca-ce-tope-ya', resta <= 0);
+      }
+      var bajo = norm(ta.value);
+      hojaEl.querySelectorAll('[data-ca-ce="idea"]').forEach(function (b) {
+        var t = CENTRO.locales.filter(function (x) { return x.id === e.id; })[0].ideas[+b.getAttribute('data-i')];
+        b.setAttribute('aria-pressed', String(bajo.split(/\s*,\s*/).indexOf(norm(t)) >= 0));
+      });
+    }
+    function borrador() {
+      var e = estadoLocal(); if (!e) return;
+      var est = leer(); est.bor[e.id] = { texto: e.texto, tope: e.tope }; guardar(est);
+    }
+    function sumarIdea(i) {
+      var ta = $('caCeTexto'), l = local(vista); if (!ta || !l) return;
+      var t = l.ideas[i], v = ta.value.replace(/\s+$/, ''), partes = v ? v.split(/\s*,\s*/) : [], k = -1;
+      partes.forEach(function (p, n) { if (norm(p) === norm(t)) k = n; });
+      if (k >= 0) { partes.splice(k, 1); ta.value = partes.join(', '); }
+      else {
+        var nuevo = v ? v.replace(/[,\s]+$/, '') + ', ' + minusc(t) : t;
+        if (nuevo.length > ta.maxLength) { actualizarLocal(); var cu = $('caCeCuenta'); if (cu) { cu.textContent = 'Llegaste al tope de lo que cabe en un pedido. Para más, hacé otro pedido.'; cu.classList.add('ca-ce-tope-ya'); } return; }
+        ta.value = nuevo;
+      }
+      var er = $('caCeError'); if (er) er.hidden = true;
+      actualizarLocal(); borrador();
+    }
+    function agregar() {
+      var e = estadoLocal(), l = e && local(e.id); if (!l) return;
+      var t = limpioTexto(e.texto);
+      if (!t) { var er = $('caCeError'); if (er) er.hidden = false; var ta = $('caCeTexto'); if (ta) ta.focus(); return; }
+      if (t.length > libres(ajustar(leer()), l.id, e.tope)) { actualizarLocal(); var ta2 = $('caCeTexto'); if (ta2) ta2.focus(); return; }
+      var est = leer(); est.items[l.id] = { texto: t, tope: e.tope }; delete est.bor[l.id];
+      est = Object.assign({}, est, { items: ajustar(est).items }); guardar(est);
+      pintarHoja(null); sincTodo();
+    }
+    function quitar(id, vuelve) {
+      var l = local(id); if (!l) return;
+      var est = leer(), antes = est.items[id], bor = est.bor[id];
+      delete est.items[id]; delete est.bor[id]; guardar(est);
+      sincTodo();
+      if (vuelve && hojaEl) pintarHoja(null);
+      if (antes && !hojaEl) { // con la hoja abierta no hay aviso: la lista ya muestra que se quitó
+        try {
+          A.toast('Quitamos lo de ' + l.nombre, { txt: 'Deshacer', fn: function () { var e2 = leer(); e2.items[id] = antes; if (bor) e2.bor[id] = bor; guardar(e2); sincTodo(); if (hojaEl && vista == null) pintarHoja(null); } });
+        } catch (x) {}
+      }
+    }
+
+    d.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest && e.target.closest('[data-ca-ce]'); if (!b) return;
+      e.preventDefault();
+      var a = b.getAttribute('data-ca-ce'), id = b.getAttribute('data-id');
+      if (a === 'abrir') abrir(null);
+      else if (a === 'local') abrir(id);
+      else if (a === 'lista') { borrador(); pintarHoja(null); }
+      else if (a === 'cerrar') cerrarHoja();
+      else if (a === 'idea') sumarIdea(+b.getAttribute('data-i'));
+      else if (a === 'agregar') agregar();
+      else if (a === 'quitar') quitar(id, b.getAttribute('data-vuelve') === '1');
+    });
+    d.addEventListener('input', function (e) {
+      var t = e.target; if (!t || !hojaEl || !hojaEl.contains(t)) return;
+      if (t.id === 'caCeTexto') {
+        if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[ \t]*[\r\n]+[ \t]*/g, ', '); // Enter = coma, como en una lista
+      } else if (t.id === 'caCeTope') {
+        var dig = t.value.replace(/\D/g, '').slice(0, 6); t.value = dig ? dig.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+      } else return;
+      var er = $('caCeError'); if (er) er.hidden = true;
+      actualizarLocal(); borrador();
+    });
+
+    return { sinc: sinc, sincTodo: sincTodo, notaFinal: notaFinal, bloque: bloque, leerBloque: leerBloque, abrir: abrir, esLA: esLA, NOTA_MAX: NOTA_MAX, BLOQUE_MAX: BLOQUE_MAX };
+  })();
+  window.CalmaFeria = window.CalmaFeria || {}; window.CalmaFeria.mandados = Mand; // solo para las pruebas
+
 
   /* ───────────────────────── Observadores ───────────────────────── */
   function conBarra() { html.classList.toggle('ca-fe-barra', !!barra && !barra.classList.contains('hide')); }
