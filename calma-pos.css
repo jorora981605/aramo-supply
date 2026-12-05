@@ -826,3 +826,6 @@ html.calma .page-container h1{font:var(--ca-t-pantalla)!important;letter-spacing
 html.calma .page-container [style*="color: rgb(136, 136, 136)"]{color:var(--ar-tinta-3)!important}
 html.calma .page-container div[style*="border-radius: 16px"][style*="solid rgb(224, 224, 224)"]{border:0!important;border-radius:var(--ca-r-tarjeta)!important;box-shadow:var(--ca-s-1)!important}
 html.calma .page-container [style*="color: rgb(85, 85, 85)"][style*="text-transform: uppercase"]{font:var(--ca-t-sobre)!important;letter-spacing:.08em!important;color:var(--ar-tinta-3)!important}
+
+/* «Monto directo» / «Por denominaciones»: si el texto baja de renglón (letra grande, celular) la pastilla crece */
+html.calma .btn-modo-apertura{height:auto;min-height:44px;padding:10px 18px;line-height:1.15}
