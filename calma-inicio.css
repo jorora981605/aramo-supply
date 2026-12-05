@@ -58,6 +58,7 @@ html.calma .cai .cai-heroe .ca-heroe-tit{margin:2px 0 0;font:700 28px/1.1 var(--
 html.calma .cai .cai-heroe--dia{flex-direction:row;align-items:center;gap:16px;padding:18px 20px}
 html.calma .cai .cai-dia-tx{min-width:0}
 html.calma .cai .cai-heroe--dia .ca-heroe-txt{margin-top:4px}
+html.calma .cai .cai-heroe--dia .ca-sobre{margin-bottom:4px}
 html.calma .cai .cai-heroe--nuevo{background:radial-gradient(300px 190px at 100% 0%,rgba(255,150,80,.42),transparent 70%),var(--ca-heroe);
   box-shadow:var(--ca-s-heroe),inset 0 0 0 1.5px rgba(255,185,138,.55)}
 html.calma .cai .cai-heroe--nuevo .cai-cifra b{font-size:clamp(56px,17vw,76px)}
@@ -244,7 +245,8 @@ html.calma .aj6[data-cai="form"],html.calma .aj6[data-cai="viejo"]{overflow:hidd
 html.calma .aj6[data-cai="form"] > .aj6-campos,html.calma .cai-rollo-in{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:4px 16px 10px}
 html.calma .aj6[data-cai="form"] > .aj6-campos{display:flex;flex-direction:column;gap:12px}
 html.calma .aj6-tit{margin:2px 56px 0 0;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta)}
-html.calma .aj6[data-cai="lista"] > .aj6-tit{margin-top:12px}
+html.calma .aj6[data-cai="lista"] > .aj6-tit{position:sticky;top:0;z-index:3;margin:0 -16px;padding:14px 72px 12px 16px;background:var(--ar-fondo)}
+html.calma .aj6[data-cai="lista"] > .aj6-tit::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--ar-fondo),transparent);pointer-events:none}
 html.calma .aj6[data-cai="form"] > .aj6-tit{margin:10px 0 8px}
 html.calma .cai-aj-sub{margin:6px 0 0;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2)}
 html.calma .cai-aj-sub:empty{display:none}
@@ -302,12 +304,11 @@ html.calma .aj6 .ui-opcion.on{background:color-mix(in srgb,var(--ar-primario) 10
 /* Destinatarios de SINPE: nombre y quitar en una fila, número debajo */
 html.calma .aj6 .aj6-sd{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;margin-top:0}
 html.calma .aj6 .aj6-sd > .ui-campo-in:nth-child(2){grid-column:1/-1}
-html.calma .aj6 .aj6-sd-x,html.calma .cai-rollo .mo-prem .tg{grid-column:2;grid-row:1;width:52px;height:52px;min-width:0;min-height:52px;padding:0;font-size:0;border:0;border-radius:14px;background:var(--ar-sup-2);box-shadow:none;color:var(--ar-tinta-2)}
+html.calma .aj6 .aj6-sd-x,html.calma .aj6 .cai-card .aj6-sd-x,html.calma .cai-rollo .mo-prem .tg{grid-column:2;grid-row:1;width:52px;height:52px;min-width:0;min-height:52px;padding:0;font-size:0!important;border:0;border-radius:14px;background:var(--ar-sup-2);box-shadow:none;color:var(--ar-tinta-2)}   /* !important: «.cai-card .ui-btn--secundario» fija font y gana en especificidad */
 html.calma .aj6 .aj6-sd-x::before,html.calma .cai-rollo .mo-prem .tg::before{content:"";display:block;width:20px;height:20px;margin:auto;background:currentColor;-webkit-mask:var(--ca-i-cerrar) center/contain no-repeat;mask:var(--ca-i-cerrar) center/contain no-repeat}
 html.calma .aj6 #ajSdLista{display:flex;flex-direction:column;gap:12px}
 /* Guardar: pegado al pie de la lista de campos; una franja de papel lo separa de lo que corre debajo */
-html.calma .aj6-guardar{position:sticky;bottom:0;z-index:2;width:100%;margin-top:4px;box-shadow:var(--ca-s-primario)}
-html.calma .aj6-guardar::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:-14px;bottom:-10px;background:linear-gradient(to bottom,transparent,var(--ar-fondo) 14px)}
+html.calma .aj6-guardar{position:sticky;bottom:0;z-index:2;width:100%;margin-top:4px;box-shadow:var(--ca-s-primario),0 0 0 10px var(--ar-fondo),0 -10px 14px 10px var(--ar-fondo)}
 
 /* Programa de hojas y Compartir La Feria (la hoja de antes, vestida igual; su contenido va en un rollo que se desplaza) */
 html.calma .cai-rollo > .cai-vuelta{margin-bottom:4px}
