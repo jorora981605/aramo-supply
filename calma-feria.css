@@ -111,7 +111,7 @@ html.calma .franja::before{content:"";flex:none;width:10px;height:10px;margin-ri
 html.calma .franja span{flex:1;min-width:0}
 html.calma .franja i{font:400 26px/1 var(--ar-f-ui);color:var(--ar-tinta-3)}
 html.calma .ca-fe-oculta{display:none!important}
-html.calma .ca-fe-sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+html.calma .ca-fe-sr{position:absolute!important;left:0;width:100%;min-height:48px;opacity:0;pointer-events:none;overflow:hidden}
 html.calma .franja-cambio{margin:8px 0 12px;padding:14px 16px;border-radius:var(--ca-r-fila);background:color-mix(in srgb,var(--ar-nota-borde,#b07a00) 12%,var(--ar-sup));color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
 html.calma .franja-cambio b{font:800 17px/1.25 var(--ar-f-ui)}
 html.calma .franja-cambio small{font:500 14px/1.35 var(--ar-f-ui);opacity:1;color:var(--ar-tinta-2)}
