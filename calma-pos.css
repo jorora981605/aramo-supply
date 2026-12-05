@@ -667,15 +667,16 @@ html.calma [data-ca-e]::first-letter{font-size:0}
 html.calma [data-ca-e]::before{content:"";float:left;width:1.1em;height:1.1em;margin:.08em .45em 0 0;background:currentColor;
   -webkit-mask:var(--ca-e-i) center/contain no-repeat;mask:var(--ca-e-i) center/contain no-repeat}
 html.calma [data-ca-e=""]::before{display:none}
-html.calma span[data-ca-e],html.calma button[data-ca-e],html.calma a[data-ca-e],html.calma b[data-ca-e]{display:inline-block}
-html.calma [data-ca-fx]{display:block}
+/* (!important: el programa pone display en línea en varios botones) */
+html.calma span[data-ca-e],html.calma button[data-ca-e],html.calma a[data-ca-e],html.calma b[data-ca-e]{display:inline-block!important}
+html.calma [data-ca-fx]{display:block!important}
 /* botones que quedan solo con el ícono (✏️ ⚙️ 🗑️ ✕): el emoji se esconde entero y el ícono va al centro */
-html.calma [data-ca-solo]{font-size:0!important;line-height:0!important;display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0!important}
+html.calma [data-ca-solo]{font-size:0!important;line-height:0!important;display:inline-grid!important;place-items:center;min-width:44px;min-height:44px;padding:0!important}
 html.calma [data-ca-solo]::before{float:none;display:block;width:20px;height:20px;margin:0}
 html.calma [data-ca-solo][data-ca-e=""]::before{display:none}
 /* los botones anchos y centrados llevan el texto solo: la forma ya dice qué hacen */
 html.calma .btn-abrir[data-ca-e]::before,html.calma .btn-cobrar[data-ca-e]::before,html.calma .pos-cobrar > .btn-ghost[data-ca-e]::before,
-html.calma .pw-sucs [data-ca-e]::before,html.calma .pw-menu [data-ca-e]::before,html.calma .apertura-card > div:nth-child(1) [data-ca-e]::before,
+html.calma .pw-sucs [data-ca-e]::before,html.calma .pw-menu .pw-m-salir[data-ca-e]::before,html.calma .apertura-card > div:nth-child(1) [data-ca-e]::before,
 html.calma .pm-btn-cobrar[data-ca-e]::before,html.calma .pos-right > div:last-child > button[data-ca-e]::before{display:none}
 
 /* ---------------------------------------------------------
@@ -685,3 +686,61 @@ html.calma [style*="font-size: 10px"],html.calma [style*="font-size: 10.5px"],ht
 html.calma [style*="font-size: 12px"],html.calma [style*="font-size: 12.5px"]{font-size:13px!important}
 html.calma button.badge{min-height:44px;padding:0 14px;cursor:pointer}
 html.calma .table td{font-size:14px}
+
+/* ---------------------------------------------------------
+   15 · EN EL CELULAR (≤ 820 px): barra de abajo calmada, una fila propia para estado / Pedidos / Pantalla, listas en una columna
+   El POS de la compu también se abre en el celular: nada se monta sobre el carrito ni sobre «Cobrar».
+   --------------------------------------------------------- */
+@media (max-width:820px){
+html.calma .sidebar{height:64px;background:var(--ar-sup);box-shadow:0 -1px 0 var(--ca-linea),0 -10px 28px -16px rgba(20,26,22,.28)}
+html.calma .sidebar-nav{display:flex;gap:2px;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));align-items:stretch}
+html.calma .nav-link{flex:1 0 92px;min-height:56px;padding:4px 4px;gap:2px;border-radius:var(--ca-r-dentro);font:700 13px/1.15 var(--ar-f-ui);
+  white-space:normal;text-overflow:clip;overflow:visible;text-align:center}
+html.calma .nav-link .nav-icon{width:30px;height:28px;border-radius:10px;background:transparent}
+html.calma .nav-link .nav-icon::before{width:22px;height:22px}
+html.calma .nav-link.active{background:var(--ar-v50)}
+html.calma .nav-link.active .nav-icon{background:var(--ar-v700)}
+html.calma .app-main{height:calc(100dvh - 64px - 60px)}
+html.calma .pos-layout{height:calc(100dvh - 64px - 60px)}
+html.calma .pos-right{border-top:0;box-shadow:0 -1px 0 var(--ca-linea),0 -12px 30px -22px rgba(20,26,22,.24);border-radius:var(--ca-r-tarjeta) var(--ca-r-tarjeta) 0 0}
+/* la fila de abajo: estado a la izquierda, Pedidos y Pantalla (solo ícono) a la derecha */
+html.calma .pw-pill{left:12px;bottom:72px}
+html.calma .pp-boton{left:auto;right:68px;bottom:72px;min-height:48px;gap:0;padding:0 8px;font-size:0}
+html.calma .pp-boton b{margin-left:4px;font-size:13px}
+html.calma .ca-po-pantalla{left:auto;right:12px;bottom:72px;gap:0;padding:0 8px}
+html.calma .ca-po-pantalla > span{display:none}
+html.calma .pw-menu{bottom:124px}
+html.calma .pw-notas{bottom:124px}
+html.calma .pw-toast{bottom:128px}
+/* con una ventana abierta, esa fila se esconde (estorbaba a «Cancelar» y a «Cobrar») */
+html.calma body:has(.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.ent-overlay) .ca-po-pantalla,
+html.calma body:has(.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.ent-overlay) .pp-boton,
+html.calma body:has(.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.ent-overlay) .pw-pill:not(.mal){display:none}
+/* buscador y accesos: una sola fila */
+html.calma .pos-search-bar{padding:12px 12px 2px}
+html.calma .pos-search-bar > div:nth-child(2) > button:first-child > span{display:none}
+html.calma .pos-search-bar > div:nth-child(2){flex-wrap:nowrap;margin-top:10px!important}
+html.calma .pos-search-bar > div:nth-child(2) > button{padding:0 12px!important;white-space:nowrap}
+html.calma .pos-left > div:nth-child(2){padding:8px 12px!important;overflow-x:auto}
+html.calma .pos-products{padding:6px 12px 12px}
+html.calma .product-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+html.calma .cart-empty-icon{display:none}
+/* abrir turno: quién vende en una columna (los nombres ya no se parten en dos) */
+html.calma .apertura-card div[style*="repeat(3, 1fr)"]{grid-template-columns:1fr!important}
+html.calma .cajero-card{flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 14px;text-align:left}
+html.calma .cajero-card > div:nth-child(3){margin-left:auto}
+html.calma .apertura-card > div:nth-child(1){padding:20px 20px 0!important}
+html.calma .apertura-card > div:nth-child(2){padding:12px 18px 14px!important}
+html.calma .apertura-card > div:last-child{padding:4px 18px 20px!important}
+}
+
+/* ---------------------------------------------------------
+   16 · TABLAS Y BARRAS DE HERRAMIENTAS que no cabían en 1366 px
+   --------------------------------------------------------- */
+@media (min-width:821px){
+html.calma .page{padding:22px 20px 28px}
+html.calma .table th{padding:12px 8px}
+html.calma .table td{padding:11px 8px}
+html.calma .table th:first-child,html.calma .table td:first-child{padding-left:16px}
+html.calma .inventario-toolbar select,html.calma .inventario-toolbar .form-select{min-width:240px;padding-right:40px}
+}
