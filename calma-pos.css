@@ -694,7 +694,7 @@ html.calma .table td{font-size:14px}
 @media (max-width:820px){
 html.calma .sidebar{height:64px;background:var(--ar-sup);box-shadow:0 -1px 0 var(--ca-linea),0 -10px 28px -16px rgba(20,26,22,.28)}
 html.calma .sidebar-nav{display:flex;gap:2px;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));align-items:stretch}
-html.calma .nav-link{flex:1 0 92px;min-height:56px;padding:4px 4px;gap:2px;border-radius:var(--ca-r-dentro);font:700 13px/1.15 var(--ar-f-ui);
+html.calma .nav-link{flex:1 1 0;min-width:0;min-height:56px;padding:4px 4px;gap:2px;border-radius:var(--ca-r-dentro);font:700 13px/1.15 var(--ar-f-ui);
   white-space:normal;text-overflow:clip;overflow:visible;text-align:center}
 html.calma .nav-link{color:var(--ar-tinta-2)}
 html.calma .nav-link.active{background:var(--ar-v50);color:var(--ar-v800);font-weight:800;box-shadow:none}
@@ -722,8 +722,6 @@ html.calma .ca-po-pantalla > span{display:none}
 html.calma .pw-menu{bottom:124px}
 html.calma .pw-notas{bottom:124px}
 html.calma .pw-toast{bottom:128px}
-/* con una ventana abierta, esa fila se esconde (estorbaba a «Cancelar» y a «Cobrar») */
-html.calma body:has(.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.ent-overlay) .pw-pill:not(.mal){display:none}
 /* buscador y accesos: una sola fila */
 html.calma .pos-search-bar{padding:12px 12px 2px}
 html.calma .pos-search-bar > div:nth-child(2) > button:first-child > span{display:none}
@@ -829,3 +827,196 @@ html.calma .page-container [style*="color: rgb(85, 85, 85)"][style*="text-transf
 
 /* «Monto directo» / «Por denominaciones»: si el texto baja de renglón (letra grande, celular) la pastilla crece */
 html.calma .btn-modo-apertura{height:auto;min-height:44px;padding:10px 18px;line-height:1.15}
+
+
+/* =========================================================
+   20 · CELULAR, SEGUNDA PASADA (revisión del crítico)
+   ========================================================= */
+@media (max-width:820px){
+/* --- barra de abajo: 4 destinos y «Más» --- */
+html.calma .sidebar-nav .nav-link:nth-child(n+5):not(.ca-po-mas){display:none}
+html.calma .ca-po-mas{--ni:var(--ca-i-menu);appearance:none;border:0;background:transparent;cursor:pointer}
+html.calma .sidebar-nav:has(.nav-link.active:nth-child(n+5)) .ca-po-mas{background:var(--ar-v50);color:var(--ar-v800);font-weight:800}
+html.calma .sidebar-nav:has(.nav-link.active:nth-child(n+5)) .ca-po-mas .nav-icon{background:var(--ar-v700);color:#fff;box-shadow:var(--ca-s-primario)}
+html.calma .ca-po-pantalla{display:none}
+
+/* --- carrito: plegado (renglón de resumen + Cobrar) y abierto (hoja con la lista) --- */
+html.calma .pos-right{max-height:none;flex:none}
+html.calma .pos-cart-header{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html.calma .pos-cart-header > div{flex:1;min-width:0}
+html.calma .pos-cart-header::after{content:"";flex:none;width:36px;height:36px;border-radius:50%;background:var(--ar-sup-2)}
+html.calma .pos-cart-header{position:relative}
+html.calma .pos-cart-header::before{content:"";position:absolute;right:26px;top:50%;width:12px;height:12px;margin-top:-9px;border:solid var(--ar-tinta-2);border-width:0 2.5px 2.5px 0;
+  transform:rotate(-135deg);transition:transform .22s var(--ca-ease);z-index:1}
+html.calma.ca-po-carrito .pos-cart-header::before{transform:rotate(45deg);margin-top:-14px}
+html.calma .pos-cart-title{font-size:18px}
+html.calma .pos-cart-info{margin-top:1px}
+html.calma .pos-right > .tiq-bar,html.calma .pos-right > .pos-cart-body,html.calma .pos-right > .pos-totales,html.calma .pos-right > div:last-child:not(.pos-cobrar):not(.pos-cart-header){display:none}
+html.calma .pos-cobrar{padding:6px 12px 10px;border-top:0}
+html.calma.ca-po-carrito .pos-right{max-height:76dvh}
+html.calma.ca-po-carrito .pos-right > .tiq-bar{display:flex}
+html.calma.ca-po-carrito .pos-right > .pos-cart-body,html.calma.ca-po-carrito .pos-right > .pos-totales{display:block}
+html.calma.ca-po-carrito .pos-right > div:last-child:not(.pos-cobrar){display:block}
+html.calma.ca-po-carrito .pos-right > .pos-cart-body{min-height:96px}
+
+/* --- buscador: sin atajos de teclado en el celular --- */
+html.calma .search-wrapper div[style*="border-top: 1px solid rgb(240, 240, 240)"]{display:none}
+
+/* --- ventanas de dos columnas (cierre del turno): una sola columna que se desplaza --- */
+html.calma .modal > div[style*="grid-template-columns: 1fr 370px"]{display:block!important;overflow-y:auto!important;overscroll-behavior:contain}
+html.calma .modal > div[style*="grid-template-columns: 1fr 370px"] > div{overflow:visible!important;border-right:0!important;padding:16px 16px 8px!important}
+html.calma .modal > div[style*="grid-template-columns: 1fr 370px"] > div + div{padding-top:4px!important;border-top:1px solid var(--ca-linea)!important}
+html.calma .denominaciones-grid{grid-template-columns:minmax(0,1fr)!important;gap:16px}
+html.calma .den-row{gap:6px}
+html.calma .den-input{width:72px;min-width:0}
+html.calma .den-sub{width:auto;min-width:84px}
+
+/* --- abrir turno --- */
+html.calma .apertura-card{max-width:calc(100vw - 20px)!important}
+html.calma .apertura-card > div:nth-child(1) > div:nth-child(2){font-size:13px!important;text-wrap:balance}
+html.calma .apertura-card .cajero-card{padding:8px 12px;min-height:56px}
+html.calma .apertura-card .cajero-card > div:first-child{width:40px!important;height:40px!important;font-size:15px!important}
+html.calma body:not(:has(.cajero-card.sel)) .btn-abrir:disabled{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px}
+html.calma body:not(:has(.cajero-card.sel)) .btn-abrir:disabled::after{content:"Escogé tu usuario arriba";font:600 13px/1.2 var(--ar-f-ui);opacity:.9}
+html.calma .apertura-card div[style*="grid-template-columns: 1fr 1fr"]{grid-template-columns:minmax(0,1fr)!important}
+
+/* --- estado de la caja: siempre a la vista. Sin internet, solo lectura o cobrando con otro aparato: letras y color propio --- */
+html.calma .pw-pill:not(.ok) b,html.calma .pw-pill.ok:not([title$="Guardado"]) b{display:none}
+html.calma .pw-pill:not(.ok) span,html.calma .pw-pill.ok:not([title$="Guardado"]) span{display:inline;white-space:nowrap;font:700 14px/1.1 var(--ar-f-ui)}
+html.calma .pw-pill{max-width:calc(100vw - 92px)}
+html.calma .pw-pill.off{background:var(--ar-nota-fondo);color:var(--ar-nota-tinta)}
+html.calma .pw-pill.lee{background:#e8f0fb;color:#17487f}
+html.calma .pw-pill.sube{background:var(--ar-sup);color:#17487f}
+html.calma .pw-pill.ok:not([title$="Guardado"]){background:var(--ar-v50);color:var(--ar-v800)}
+html.calma .pw-pill.mal{background:var(--ar-peligro-suave);color:var(--ar-peligro-tinta)}
+/* con una ventana abierta, el estado sube arriba de todo (si todo está guardado no hace falta) */
+html.calma body:has(.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.ent-overlay,.apertura-card) .pw-pill{top:10px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);min-height:36px;max-width:calc(100vw - 24px);box-shadow:var(--ca-s-2)}
+html.calma body:has(.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.ent-overlay,.apertura-card) .pw-pill.ok[title$="Guardado"]{display:none}
+/* fecha y hora de la ventana del turno: sin dejar «m.» sola */
+html.calma .modal [style*="font-weight: 700; font-size: 13px"]{text-wrap:balance}
+
+/* --- cuadro de pedidos de La Feria: una sola capa flotante a la vez, por encima de la barra de abajo --- */
+html.calma .pw-feria:not(.chico){bottom:72px;max-height:calc(100dvh - 150px)}
+html.calma .pw-feria.chico{bottom:124px;left:12px}
+html.calma body:has(.pw-feria:not(.chico)) .pw-notas,
+html.calma body:has(.pw-feria:not(.chico)) .pp-boton{display:none}
+html.calma body:has(.pw-feria:not(.chico)) .pw-pill{top:10px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);min-height:36px;max-width:calc(100vw - 24px);box-shadow:var(--ca-s-2)}
+html.calma body:has(.pw-feria:not(.chico)) .pw-pill.ok[title$="Guardado"]{display:none}
+}
+
+
+/* la papelera de las filas: contorno gris; rojo solo al tocarla (el rojo es solo peligro de verdad) */
+html.calma .table-actions .btn-danger{border:1px solid var(--ca-linea-2);background:transparent;box-shadow:none;color:var(--ar-tinta-2)}
+html.calma .table-actions .btn-danger:hover,html.calma .table-actions .btn-danger:active,html.calma .table-actions .btn-danger:focus-visible{border-color:var(--ar-peligro);background:var(--ar-peligro-suave);color:var(--ar-peligro-tinta)}
+
+/* =========================================================
+   21 · TABLAS COMO TARJETAS EN EL CELULAR (las celdas traen su título en data-ca-l, lo pone calma-pos.js)
+   ========================================================= */
+@media (max-width:820px){
+html.calma .table-wrapper{overflow:visible}
+html.calma .card:has(> .table-wrapper){background:transparent;box-shadow:none;border-radius:0}
+html.calma .table{display:block;border-collapse:separate}
+html.calma .table thead{display:none}
+html.calma .table tbody{display:grid;gap:10px}
+html.calma .table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;align-items:start;padding:14px 16px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup)!important;box-shadow:var(--ca-s-1)}
+html.calma .table tbody td{display:block;min-width:0;max-width:none!important;padding:0!important;border:0;text-align:left!important;font-size:15px;overflow-wrap:anywhere}
+html.calma .table tbody td[data-ca-l]::before{content:attr(data-ca-l);display:block;margin-bottom:2px;font:var(--ca-t-sobre);font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma .table tbody td[colspan]{grid-column:1/-1}
+html.calma .table tbody td:first-child{grid-column:1/-1;font-weight:800}
+html.calma .table tbody td:has(.table-actions),html.calma .table tbody td:has(button){grid-column:1/-1}
+html.calma .table tbody td:has(.table-actions)::before{display:none}
+html.calma .table .table-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+html.calma .table .table-actions .btn{min-width:48px;min-height:48px}
+
+/* Inventario: nombre grande, categoría y estado, stock y precio, código y unidad, y los botones. Lo demás se ve en «Editar». */
+html.calma .table[data-ca-t^="código-"] tbody td{order:9}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Nombre"]{order:1;grid-column:1/-1;font-size:18px;font-weight:800;line-height:1.25;color:var(--ar-tinta)}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Nombre"]::before{display:none}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Categoría"]{order:2;grid-column:auto}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Estado"]{order:3}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Stock"]{order:4;font-size:20px;font-weight:800}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Con IVA"]{order:5;font-size:20px;font-weight:800;color:var(--ar-tinta)}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Con IVA"]::before{content:"Precio con IVA"}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Código"]{order:6;grid-column:auto;font-weight:600}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Unidad"]{order:7}
+html.calma .table[data-ca-t^="código-"] td:last-child{order:10}
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Sin IVA"],html.calma .table[data-ca-t^="código-"] td[data-ca-l="Costo"],html.calma .table[data-ca-t^="código-"] td[data-ca-l="IVA"],
+html.calma .table[data-ca-t^="código-"] td[data-ca-l="Mín."],html.calma .table[data-ca-t^="código-"] td[data-ca-l="CABYS"]{display:none}
+html.calma .table[data-ca-t^="código-"] tr.stock-critico{box-shadow:var(--ca-s-1),inset 4px 0 0 var(--ar-rojo600)}
+
+/* Reportes: Top productos (# · producto · cantidad · total) y Stock bajo */
+html.calma .table[data-ca-t="#-4"] tbody tr{grid-template-columns:28px minmax(0,1fr) auto;padding:12px 14px;gap:2px 10px;align-items:center}
+html.calma .table[data-ca-t="#-4"] td:first-child{grid-column:1;font-weight:700;color:var(--ar-tinta-3)}
+html.calma .table[data-ca-t="#-4"] td::before{display:none!important}
+html.calma .table[data-ca-t="#-4"] td[data-ca-l="Producto"]{grid-column:2;font-weight:800}
+html.calma .table[data-ca-t="#-4"] td[data-ca-l="Total"]{grid-column:3;grid-row:1;font-weight:800;text-align:right!important}
+html.calma .table[data-ca-t="#-4"] td[data-ca-l="Cantidad"]{grid-column:2/-1;font-size:14px;color:var(--ar-tinta-2)}
+html.calma .table[data-ca-t="#-4"] td[data-ca-l="Cantidad"]::after{content:" vendido";color:var(--ar-tinta-3)}
+html.calma .table[data-ca-t="producto-5"] tbody tr{grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 14px}
+html.calma .table[data-ca-t="producto-5"] td[data-ca-l="Producto"]{grid-column:1/3}
+html.calma .table[data-ca-t="producto-5"] td[data-ca-l="Estado"]{grid-column:3;grid-row:1;text-align:right!important}
+html.calma .table[data-ca-t="producto-5"] td[data-ca-l="Estado"]::before{display:none}
+html.calma .table[data-ca-t="producto-5"] td:not(:first-child):not([data-ca-l="Estado"]){grid-column:auto}
+
+/* Ventas del Día (Folio · Arts · Hora · Total) y Facturación y Promociones: título arriba y los datos en dos columnas */
+html.calma .table[data-ca-t="folio-4"] tbody tr{grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 14px;cursor:pointer}
+html.calma .table[data-ca-t="nombre-7"] td[data-ca-l="Producto"],html.calma .table[data-ca-t="nombre-7"] td[data-ca-l="Vigencia"]{grid-column:1/-1}
+
+/* Reportes: el periodo en dos por dos y las fechas debajo */
+html.calma .reportes-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html.calma .reportes-filtros > span{grid-column:1/-1;margin:2px 0 0!important;text-align:center;font-size:14px!important}
+html.calma .reportes-filtros .btn{min-height:48px;white-space:normal;line-height:1.2}
+/* Facturación: las dos pestañas lado a lado y el texto baja de renglón */
+html.calma .page > div[style*="display: flex; gap: 8px; margin-bottom: 16px"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+html.calma .page > div[style*="display: flex; gap: 8px; margin-bottom: 16px"] > button{height:auto;min-height:56px;padding:8px 10px;white-space:normal;line-height:1.2;text-align:center;justify-content:center}
+html.calma .alert{font-size:14px;line-height:1.45}
+/* tres cuadros de cifras: una sola fila compacta */
+html.calma .grid-3:has(> .stat-card:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
+html.calma .grid-3:has(> .stat-card:nth-child(3):last-child) > .stat-card{padding:12px 10px}
+html.calma .grid-3:has(> .stat-card:nth-child(3):last-child) .stat-value{font-size:26px}
+
+/* Historial de ventas: título, fecha y botones sin pisarse; la lista primero, el detalle debajo */
+html.calma .modal > div[style*="background: var(--verde-oscuro)"]{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t x" "d a";align-items:center;gap:2px 10px;padding:16px 16px 10px!important}
+html.calma .modal > div[style*="background: var(--verde-oscuro)"] > div{display:contents}
+html.calma .modal > div[style*="background: var(--verde-oscuro)"] > div:first-child > div:first-child{grid-area:t}
+html.calma .modal > div[style*="background: var(--verde-oscuro)"] > div:first-child > div:nth-child(2){grid-area:d;align-self:center}
+html.calma .modal > div[style*="background: var(--verde-oscuro)"] > div:last-child > button:first-child{grid-area:a}
+html.calma .modal > div[style*="background: var(--verde-oscuro)"] > div:last-child > button:last-child{grid-area:x;justify-self:end}
+html.calma .modal > div[style*="grid-template-columns: 1fr 430"]{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);overflow:hidden}
+html.calma .modal > div[style*="grid-template-columns: 1fr 430"] > div{min-height:0;overflow:hidden!important;border-right:0!important}
+html.calma .modal > div[style*="grid-template-columns: 1fr 430"] > div:last-child:has([style*="font-size: 52px"]){display:none!important}
+html.calma .modal > div[style*="grid-template-columns: 1fr 430"] > div:first-child > div:nth-child(1) > div[style*="margin-top: 10"]{flex-wrap:wrap}
+html.calma .modal > div[style*="grid-template-columns: 1fr 430"] select.form-select{flex:1 1 100%!important}
+html.calma .modal > div[style*="grid-template-columns: 1fr 430"]:has(> div:last-child:not(:has([style*="font-size: 52px"]))){grid-template-rows:minmax(150px,40%) minmax(0,1fr)}
+html.calma .modal > div[style*="grid-template-columns: 1fr 430"] > div:last-child:not(:has([style*="font-size: 52px"])){border-top:1px solid var(--ca-linea-2);overflow-y:auto!important}
+}
+
+/* tiquete de la venta: recibo de 42 columnas con letra de 11 px (la regla de arriba lo subía a 13 y se cortaba Total); en letra grande se desplaza de lado */
+html.calma .modal-sm pre{font-size:11px!important;line-height:1.5!important;width:300px!important;max-width:none!important;flex:none}
+html.calma .modal-sm div:has(> pre){overflow-x:auto;justify-content:flex-start!important}
+html.calma .modal-sm div:has(> pre) > pre{margin-inline:auto!important}
+
+@media (max-width:820px){
+/* Búsqueda F10: tarjetas (nombre, precio, categoría y stock), sin atajos de teclado, Aceptar al pie */
+html.calma .bm-top{padding:14px 16px 8px}
+html.calma .bm-hint{display:none}
+html.calma .bm-table-wrap{padding:0 12px}
+html.calma .bm-table{display:block}
+html.calma .bm-table thead{display:none}
+html.calma .bm-table tbody{display:grid;gap:8px}
+html.calma .bm-table tr.bm-tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 14px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .bm-table tr.bm-tr td{display:block;padding:0;border:0}
+html.calma .bm-table tr.bm-tr td.bm-td-nombre{grid-column:1;grid-row:1;font-size:17px;line-height:1.25}
+html.calma .bm-table tr.bm-tr td.bm-td-precio{grid-column:2;grid-row:1;text-align:right}
+html.calma .bm-table tr.bm-tr td.bm-td-cat{grid-column:1;grid-row:2;font-size:14px}
+html.calma .bm-table tr.bm-tr td.bm-td-sok,html.calma .bm-table tr.bm-tr td.bm-td-s0{grid-column:2;grid-row:2;text-align:right;font-size:14px;font-weight:700}
+html.calma .bm-table tr.bm-tr.sel{background:var(--ar-v50);box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--ar-v600)}
+html.calma .bm-table tr.bm-tr.sel td:first-child{border-left:0}
+html.calma .bm-table tr.bm-tr.nostock{background:var(--ar-sup);opacity:.7}
+html.calma .bm-kbd-hints{display:none}
+html.calma .bm-counter{padding:8px 16px}
+html.calma .bm-footer{padding:8px 16px 16px}
+html.calma .bm-footer > div:last-child{flex-direction:row-reverse;gap:8px}
+html.calma .bm-btn-ok{flex:1;white-space:nowrap;padding:0 14px}
+html.calma .bm-btn-esc{flex:none;background:transparent;box-shadow:none;padding:0 14px}
+}

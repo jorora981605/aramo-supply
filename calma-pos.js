@@ -6,6 +6,9 @@
 //   2) crea el botón «Pantalla» (data-calma="pantalla") que abre la hoja de letra grande y diseño
 //   3) marca con data-ca-e los textos que empiezan con un emoji de interfaz (recibo, lápiz, tuerca…) para que el CSS
 //      cambie ese emoji por un ícono de trazo. Solo agrega atributos: nunca cambia el texto ni mueve nada del programa.
+//   4) celular: carrito plegado/abierto (clase ca-po-carrito en <html>), botón «Más» al final de la barra de abajo (hoja con el resto
+//      de los destinos y «Pantalla»), y etiquetas data-ca-l en las celdas de las tablas para verlas como tarjetas.
+//   5) textos: números con basura de decimales (19.000000000000004) a 3 decimales y días/meses en inglés → español (solo lo que se ve).
 (function () {
   'use strict';
   var d = document, h = d.documentElement;
@@ -49,6 +52,7 @@
     p.removeAttribute('data-ca-e'); p.removeAttribute('data-ca-solo'); p.removeAttribute('data-ca-fx'); p.style.removeProperty('--ca-e-i');
   }
   function marcar(t) {
+    texto(t);
     var p = t.parentNode;
     if (!p || p.nodeType !== 1 || t.previousSibling) return;
     var txt = t.nodeValue, m = txt && EMO.exec(txt);
@@ -68,13 +72,100 @@
   function recorrer(n) {
     if (n.nodeType === 3) return marcar(n);
     if (n.nodeType !== 1) return;
+    tablasEn(n); campos(n);
     var w = d.createTreeWalker(n, 4, null), t;
     while ((t = w.nextNode())) marcar(t);
   }
+
+  /* ---- celular: carrito plegado / abierto ---- */
+  var TEL = window.matchMedia ? window.matchMedia('(max-width:820px)') : { matches: false };
+  d.addEventListener('click', function (e) {
+    if (!TEL.matches || !e.target.closest) return;
+    var cab = e.target.closest('.pos-cart-header');
+    if (cab) { h.classList.toggle('ca-po-carrito'); cab.setAttribute('aria-expanded', h.classList.contains('ca-po-carrito') ? 'true' : 'false'); }
+  });
+  window.addEventListener('hashchange', function () { h.classList.remove('ca-po-carrito'); });
+  function cabecera() {
+    var q = TEL.matches && d.querySelector('.pos-search-bar input[placeholder^="Buscar producto o"]');
+    if (q) q.setAttribute('placeholder', 'Buscar o escanear');
+    var c = d.querySelector('.pos-cart-header');
+    if (c && !c.hasAttribute('role')) { c.setAttribute('role', 'button'); c.setAttribute('tabindex', '0'); c.setAttribute('aria-expanded', 'false'); c.setAttribute('aria-label', 'Carrito: tocá para abrir o cerrar la lista'); }
+  }
+  d.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('pos-cart-header') && TEL.matches) { e.preventDefault(); e.target.click(); }
+  });
+
+  /* ---- celular: «Más» al final de la barra de abajo ---- */
+  function mas() {
+    var nav = d.querySelector('.sidebar-nav');
+    if (!nav || nav.querySelector('.ca-po-mas')) return;
+    var b = d.createElement('button');
+    b.type = 'button'; b.className = 'nav-link ca-po-mas';
+    b.innerHTML = '<span class="nav-icon"></span>Más';
+    nav.appendChild(b);
+  }
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.ca-po-mas');
+    if (!b) return;
+    var L = Array.prototype.slice.call(d.querySelectorAll('.sidebar-nav .nav-link:not(.ca-po-mas)')).slice(4), html = '';
+    for (var i = 0; i < L.length; i++) {
+      var ref = L[i].getAttribute('href') || '';
+      html += '<a class="ca-po-fila" href="' + window.Calma.esc(ref) + '" data-ca-d="' + window.Calma.esc(ref.replace('#/', '')) + '"><i></i><span>' + window.Calma.esc(L[i].textContent.trim()) + '</span></a>';
+    }
+    html += '<button type="button" class="ca-po-fila" data-calma="pantalla" data-ca-d="pantalla"><i></i><span>Pantalla</span><small>Letra grande y diseño de la app</small></button>';
+    var hoja = window.Calma.hoja('Más', '<div class="ca-po-filas">' + html + '</div>');
+    if (hoja) hoja.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('a.ca-po-fila')) window.Calma.cerrar(); });
+  });
+
+  /* ---- tablas como tarjetas en el celular: cada celda sabe su título ---- */
+  function tabla(t) {
+    var ths = Array.prototype.map.call(t.querySelectorAll('thead th'), function (x) { return x.textContent.trim(); });
+    if (!ths.length) return;
+    t.setAttribute('data-ca-t', ths[0].toLowerCase().replace(/[^a-z#áéíóúñ]+/g, '') + '-' + ths.length);
+    var F = t.querySelectorAll('tbody tr');
+    for (var i = 0; i < F.length; i++) fila(F[i], ths);
+  }
+  function fila(tr, ths) {
+    if (tr.hasAttribute('data-ca-f')) return;
+    var T = tr.children;
+    for (var i = 0; i < T.length; i++) if (!(T[i].colSpan > 1) && ths[i]) T[i].setAttribute('data-ca-l', ths[i]);
+    tr.setAttribute('data-ca-f', '');
+  }
+  function tablasEn(n) {
+    if (n.nodeType !== 1) return;
+    if (n.tagName === 'TR' || n.tagName === 'TBODY') { var t = n.closest('table'); if (t) tabla(t); return; }
+    if (n.tagName === 'TABLE') return tabla(n);
+    var L = n.querySelectorAll ? n.querySelectorAll('table') : [];
+    for (var i = 0; i < L.length; i++) tabla(L[i]);
+  }
+
+  /* ---- textos: decimales de más y fechas en inglés ---- */
+  var DIAS = { Monday: 'Lunes', Tuesday: 'Martes', Wednesday: 'Miércoles', Thursday: 'Jueves', Friday: 'Viernes', Saturday: 'Sábado', Sunday: 'Domingo' };
+  var MESES = { January: 'enero', February: 'febrero', March: 'marzo', April: 'abril', May: 'mayo', June: 'junio', July: 'julio', August: 'agosto',
+    September: 'septiembre', October: 'octubre', November: 'noviembre', December: 'diciembre' };
+  var RUIDO = /(\d+)\.(\d{7,})/g, INGLES = /\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December)\b/g;
+  function redondo(_, a, b) { var v = Number(a + '.' + b); return isFinite(v) ? String(Number(v.toFixed(3))) : _; }
+  function texto(t) {
+    var v = t.nodeValue; if (!v) return;
+    var n = v;
+    if (RUIDO.test(n)) n = n.replace(RUIDO, redondo);
+    RUIDO.lastIndex = 0;
+    if (INGLES.test(n)) n = n.replace(INGLES, function (w) { return DIAS[w] || MESES[w]; });
+    INGLES.lastIndex = 0;
+    if (/Tiquete — VTA-/.test(n) && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('modal-title')) n = n.replace(/Tiquete — VTA-\d+-(\d+)/, 'Tiquete $1');
+    if (n !== v) t.nodeValue = n;
+  }
+  function campos(n) {
+    if (n.nodeType !== 1) return;
+    var L = n.matches && n.matches('.adj-input') ? [n] : (n.querySelectorAll ? n.querySelectorAll('.adj-input') : []);
+    for (var i = 0; i < L.length; i++) if (/\.\d{7,}/.test(L[i].value) && d.activeElement !== L[i]) L[i].value = String(Number(Number(L[i].value).toFixed(3)));
+  }
+
   var cola = [], pendiente = false;
   function vaciar() {
     pendiente = false; var L = cola; cola = [];
     for (var i = 0; i < L.length; i++) if (L[i].isConnected) recorrer(L[i]);
+    cabecera(); mas();
   }
   function mirar() {
     recorrer(d.body);
@@ -91,6 +182,7 @@
   window.Calma.listo(function () {
     ponerTienda();
     boton();
+    cabecera(); mas();
     mirar();
     // la tienda se escoge un instante después de abrir: se vuelve a leer unos segundos
     var n = 0, t = setInterval(function () { ponerTienda(); if (++n > 40 || tienda()) clearInterval(t); }, 500);
