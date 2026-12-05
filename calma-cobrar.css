@@ -546,3 +546,19 @@ html.calma .cb-cab-n.ca-co-dup b::before{content:"Datos del cliente";font:800 16
 /* en la cantidad el aviso sube bajo la barra: no tapa el teclado */
 html.calma #cb[data-vista="cantidad"]~.cb-aviso{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
 html.calma .cb-metodo.fiado.on,html.calma .cb-metodo.desecho.on{padding-right:36px}
+html.calma .cb-cab-n.ca-co-dup b{white-space:nowrap}
+html.calma .cb-body .pw-sucs{grid-template-columns:minmax(0,1fr)}   /* «Tienda Los Ángeles» no cabe al lado: una debajo de la otra */
+html.calma .cb-body .pw-sucs .pw-btn{min-height:76px}
+/* los 7 días: cada uno mide 44 px o más; si la letra es grande la fila se corre de lado */
+html.calma .cb-dias{grid-template-columns:repeat(7,minmax(44px,1fr));gap:3px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+html.calma .cb-dias::-webkit-scrollbar{display:none}
+/* pantallas angostas y letra grande: el nombre de la tienda no baja de renglón, la cabecera de la cuenta puede bajar, «Más» en una columna */
+html.calma .cb-estado b{white-space:nowrap}
+html.calma .cb-cab{flex-wrap:wrap;row-gap:8px}
+@media (max-width:370px){
+  html.calma .cb-barra{column-gap:6px}
+  html.calma .cb-hueco{display:none}
+  html.calma .cb-busca input{font-size:19px}
+  html.calma .cb-menu{grid-template-columns:minmax(0,1fr)}
+  html.calma .cb-menu button{grid-column:1/-1}
+}
