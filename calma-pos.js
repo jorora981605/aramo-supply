@@ -107,10 +107,10 @@
   d.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.ca-po-mas');
     if (!b) return;
-    var L = Array.prototype.slice.call(d.querySelectorAll('.sidebar-nav .nav-link:not(.ca-po-mas)')).slice(4), html = '';
+    var L = Array.prototype.slice.call(d.querySelectorAll('.sidebar-nav .nav-link:not(.ca-po-mas)')).slice(TEL.matches ? 4 : 99), html = '';
     for (var i = 0; i < L.length; i++) {
       var ref = L[i].getAttribute('href') || '';
-      html += '<a class="ca-po-fila" href="' + window.Calma.esc(ref) + '" data-ca-d="' + window.Calma.esc(ref.replace('#/', '')) + '"><i></i><span>' + window.Calma.esc(L[i].textContent.trim()) + '</span></a>';
+      html += '<a class="ca-po-fila" href="' + window.Calma.esc(ref) + '" data-ca-d="' + window.Calma.esc(ref.replace('#/', '')) + '"><i></i><span>' + window.Calma.esc(Array.prototype.filter.call(L[i].childNodes, function (x) { return x.nodeType === 3; }).map(function (x) { return x.nodeValue; }).join('').trim()) + '</span></a>';
     }
     html += '<button type="button" class="ca-po-fila" data-calma="pantalla" data-ca-d="pantalla"><i></i><span>Pantalla</span><small>Letra grande y diseño de la app</small></button>';
     var hoja = window.Calma.hoja('Más', '<div class="ca-po-filas">' + html + '</div>');
