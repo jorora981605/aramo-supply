@@ -47,7 +47,10 @@ html.calma ::-webkit-scrollbar-thumb:hover{background:rgba(20,26,22,.3)}
    --------------------------------------------------------- */
 @media (min-width:821px){
 html.calma .sidebar{width:var(--ca-po-ancho);background:var(--ar-sup);box-shadow:1px 0 0 var(--ca-linea),8px 0 32px -18px rgba(20,26,22,.18);overflow-y:auto}
-html.calma .sidebar-logo{display:flex;align-items:center;gap:12px;padding:20px 18px 16px;border-bottom:0;text-align:left}
+html.calma .sidebar-logo{display:grid;grid-template-columns:46px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:12px;row-gap:0;padding:20px 18px 16px;border-bottom:0;text-align:left}
+html.calma .sidebar-logo .logo-icon{grid-row:1 / span 2;align-self:center}
+html.calma .sidebar-logo h1{align-self:end}
+html.calma .sidebar-logo .logo-sub{align-self:start;white-space:normal}
 html.calma .sidebar-logo .logo-icon{display:grid;place-items:center;flex:none;width:46px;height:46px;margin:0;border-radius:var(--ca-r-ico);
   font-size:0;line-height:0;filter:none;color:#fff;
   background:linear-gradient(145deg,color-mix(in srgb,var(--ar-v700) 78%,#fff),var(--ar-v700));box-shadow:var(--ca-s-primario)}
@@ -97,7 +100,7 @@ html.calma .chart-title{font:800 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
    5 · BOTONES, CAMPOS, TABLAS, AVISOS (las piezas genéricas del programa)
    --------------------------------------------------------- */
 html.calma .btn{min-height:44px;padding:0 18px;border-radius:var(--ca-r-boton);font:700 15px/1.15 var(--ar-f-ui);transition:background .2s var(--ca-ease),box-shadow .2s var(--ca-ease),transform .12s}
-html.calma .btn-sm{min-height:40px;padding:0 14px;font-size:14px}
+html.calma .btn-sm{min-height:44px;padding:0 14px;font-size:14px}
 html.calma .btn-lg,html.calma .btn-xl{min-height:52px;font-size:16px;border-radius:var(--ca-r-boton)}
 html.calma .btn-primary{color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);box-shadow:var(--ca-s-primario)}
 html.calma .btn-primary:hover:not(:disabled){background:linear-gradient(180deg,var(--ar-v700),var(--ar-v800))}
@@ -189,13 +192,13 @@ html.calma .pos-cart-title{font:var(--ca-t-seccion);letter-spacing:-.01em;color:
 html.calma .pos-cart-info{margin-top:2px;font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2);font-variant-numeric:tabular-nums}
 /* pestañas de tiquetes */
 html.calma .tiq-bar{gap:8px;padding:2px 14px 10px;background:transparent;border-bottom:0}
-html.calma .tiq-tab{min-height:44px;padding:0 6px 0 14px;gap:6px;border:0;border-radius:999px;background:var(--ar-sup-2);box-shadow:none;
+html.calma .tiq-tab{min-height:44px;padding:0 6px 0 14px;gap:2px;border:0;border-radius:999px;background:var(--ar-sup-2);box-shadow:none;
   color:var(--ar-tinta-2);font:700 14px/1 var(--ar-f-ui)}
 html.calma .tiq-tab:hover{background:var(--ar-hundido);color:var(--ar-tinta);border:0}
 html.calma .tiq-tab.tiq-active{background:var(--ar-tinta);color:var(--ar-fondo);border:0;box-shadow:none}
 html.calma .tiq-dot{width:8px;height:8px;background:var(--ar-v400)}
 html.calma .tiq-nm{max-width:140px}
-html.calma .tiq-edit-btn,html.calma .tiq-close{width:36px;height:36px;border-radius:50%;background:transparent;color:inherit;font-size:16px;opacity:.7}
+html.calma .tiq-edit-btn,html.calma .tiq-close{width:44px;height:44px;margin:0 -4px 0 -4px;border-radius:50%;background:transparent;color:inherit;font-size:16px;opacity:.7}
 html.calma .tiq-edit-btn:hover,html.calma .tiq-close:hover{background:rgba(127,127,127,.22);opacity:1;color:inherit}
 html.calma .tiq-edit{width:140px;min-height:36px;font-size:14px;border-radius:10px}
 html.calma .tiq-add{width:44px;height:44px;margin-left:0;border:0;border-radius:50%;background:var(--ar-sup-2);color:var(--ar-tinta);font-size:24px;font-weight:500}
@@ -326,7 +329,6 @@ html.calma .den-total-row{font:800 16px/1.2 var(--ar-f-ui);color:var(--ar-tinta)
 /* el emoji del principio de un botón de acción se esconde (el texto sigue igual; la forma lo dice) */
 html.calma .btn-abrir,html.calma .btn-cobrar,html.calma .pos-cobrar > .btn-ghost{display:block;text-align:center}
 html.calma .btn-cobrar::first-letter,html.calma .pos-cobrar > .btn-ghost::first-letter{font-size:0}
-html.calma .pm-btn-cobrar::first-letter{font-size:0}
 
 /* ---------------------------------------------------------
    9 · VENTANAS (cobrar, buscador, ventas del día, producto común…): hoja de papel sobre un velo suave
@@ -429,7 +431,7 @@ html.calma .bm-search-icon::before{content:"";display:block;width:22px;height:22
 html.calma .bm-search-in{min-height:58px;padding:0 48px 0 54px;border-radius:20px;background:var(--ar-sup);box-shadow:var(--ca-s-1);font:700 18px/1.2 var(--ar-f-ui);color:var(--ar-tinta)}
 html.calma .bm-search-in::placeholder{color:var(--ar-tinta-3);font-weight:500}
 html.calma .bm-search-in:focus{box-shadow:var(--ca-s-1),var(--ar-foco)}
-html.calma .bm-search-clear{width:36px;height:36px;right:12px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font-size:14px}
+html.calma .bm-search-clear{width:44px;height:44px;right:8px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font-size:14px}
 html.calma .bm-empty-icon{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--ar-sup-2);color:var(--ar-tinta-3);font-size:0}
 html.calma .bm-empty-icon::before{content:"";width:34px;height:34px;background:currentColor;-webkit-mask:var(--ca-i-buscar) center/contain no-repeat;mask:var(--ca-i-buscar) center/contain no-repeat}
 html.calma .bm-empty{color:var(--ar-tinta-3)}
@@ -569,9 +571,9 @@ html.calma .pw-spin{border-color:var(--ar-v100);border-top-color:var(--ar-v600)}
 /* ---------------------------------------------------------
    11 · ESTADO DE LA NUBE, MENÚ, AVISOS (siempre a la vista, abajo a la izquierda)
    --------------------------------------------------------- */
-html.calma .pw-pill{left:12px;bottom:12px;gap:8px;min-height:44px;max-width:calc(var(--ca-po-ancho) - 24px);padding:0 14px 0 6px;border:0;
+html.calma .pw-pill{left:12px;bottom:12px;gap:6px;min-height:44px;max-width:none;padding:0 12px 0 5px;border:0;
   background:var(--ar-sup);box-shadow:var(--ca-s-2);color:var(--ar-tinta);font:700 14px/1 var(--ar-f-ui)}
-html.calma .pw-pill b{padding:5px 10px;background:var(--ar-v700);font:800 13px/1.1 var(--ar-f-ui)}
+html.calma .pw-pill b{padding:6px 9px;background:var(--ar-v700);font:800 13px/1.1 var(--ar-f-ui)}
 html.calma .pw-pill[title^="Los"] b{background:var(--ar-o600)}
 html.calma .pw-pill.sube,html.calma .pw-pill.off,html.calma .pw-pill.lee,html.calma .pw-pill.mal{color:var(--ar-tinta)}
 html.calma .pw-pill.sube b,html.calma .pw-pill.off b,html.calma .pw-pill.lee b,html.calma .pw-pill.mal b{background:var(--ar-v700)}
@@ -654,3 +656,32 @@ html.calma .ca-po-pantalla{position:fixed;left:12px;bottom:124px;z-index:2147481
 html.calma .ca-po-pantalla > i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ar-sup-2);color:var(--ar-tinta-2)}
 html.calma .ca-po-pantalla:hover{background:var(--ar-sup-2)}
 html.calma.pp-abierto .ca-po-pantalla{display:none}
+
+/* ---------------------------------------------------------
+   13 · EMOJIS DE LA INTERFAZ → ÍCONOS DE TRAZO
+   calma-pos.js marca con data-ca-e (y --ca-e-i con el ícono) los textos que EMPIEZAN con un emoji de interfaz.
+   El emoji se esconde por la primera letra y el ícono entra por ::before (a la izquierda, en flotante).
+   Las fotos de producto (emojis de comida) no se marcan.
+   --------------------------------------------------------- */
+html.calma [data-ca-e]::first-letter{font-size:0}
+html.calma [data-ca-e]::before{content:"";float:left;width:1.1em;height:1.1em;margin:.08em .45em 0 0;background:currentColor;
+  -webkit-mask:var(--ca-e-i) center/contain no-repeat;mask:var(--ca-e-i) center/contain no-repeat}
+html.calma [data-ca-e=""]::before{display:none}
+html.calma span[data-ca-e],html.calma button[data-ca-e],html.calma a[data-ca-e],html.calma b[data-ca-e]{display:inline-block}
+html.calma [data-ca-fx]{display:block}
+/* botones que quedan solo con el ícono (✏️ ⚙️ 🗑️ ✕): el emoji se esconde entero y el ícono va al centro */
+html.calma [data-ca-solo]{font-size:0!important;line-height:0!important;display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0!important}
+html.calma [data-ca-solo]::before{float:none;display:block;width:20px;height:20px;margin:0}
+html.calma [data-ca-solo][data-ca-e=""]::before{display:none}
+/* los botones anchos y centrados llevan el texto solo: la forma ya dice qué hacen */
+html.calma .btn-abrir[data-ca-e]::before,html.calma .btn-cobrar[data-ca-e]::before,html.calma .pos-cobrar > .btn-ghost[data-ca-e]::before,
+html.calma .pw-sucs [data-ca-e]::before,html.calma .pw-menu [data-ca-e]::before,html.calma .apertura-card > div:nth-child(1) [data-ca-e]::before,
+html.calma .pm-btn-cobrar[data-ca-e]::before,html.calma .pos-right > div:last-child > button[data-ca-e]::before{display:none}
+
+/* ---------------------------------------------------------
+   14 · LETRA Y TOQUES: lo que el programa fija en línea (10 a 12,5 px) sube a 13 px; lo que se toca mide 44 como mínimo
+   --------------------------------------------------------- */
+html.calma [style*="font-size: 10px"],html.calma [style*="font-size: 10.5px"],html.calma [style*="font-size: 11px"],html.calma [style*="font-size: 11.5px"],
+html.calma [style*="font-size: 12px"],html.calma [style*="font-size: 12.5px"]{font-size:13px!important}
+html.calma button.badge{min-height:44px;padding:0 14px;cursor:pointer}
+html.calma .table td{font-size:14px}
