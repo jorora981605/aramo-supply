@@ -51,8 +51,31 @@ Calma.listo(function () {
     });
   }
 
-  // avisos que flotan
-  function avisos() { limpiar(d.getElementById('cbAviso')); limpiar(d.getElementById('pwToast')); }
+  // «Elegir local»: sin siglas («Tienda LASR» → «Tienda Los Ángeles»)
+  function locales() {
+    d.querySelectorAll('#pwCapa .pw-sucs .pw-btn').forEach(function (a) {
+      var m = a.querySelector('small'); if (!m) return;
+      var zona = (a.getAttribute('href') || '').indexOf('angeles') >= 0 ? 'Los Ángeles' : 'Moravia';
+      if (m.textContent !== 'Tienda ' + zona) m.textContent = 'Tienda ' + zona;
+    });
+  }
+
+  // avisos que flotan; un error de red se dice en español sencillo
+  function avisos() {
+    var a = d.getElementById('cbAviso');
+    if (a) textos(a, function (v) { return /Failed to fetch|NetworkError|Load failed/i.test(v); }).forEach(function (t) {
+      t.nodeValue = t.nodeValue.replace(/Failed to fetch|NetworkError[^.]*|Load failed/i, 'no hay internet. Probá otra vez');
+    });
+    limpiar(a); limpiar(d.getElementById('pwToast'));
+  }
+
+  // la cuenta se llama igual en la pastilla de arriba y en la cabecera: la cabecera dice qué se edita, no repite el nombre
+  function cabecera() {
+    var on = d.querySelector('#cbCuentas .cb-cta.on b'), n = d.querySelector('#cb .cb-cab-n');
+    if (!n) return;
+    var b = n.querySelector('b'), igual = !!(on && b && b.textContent.trim() === on.textContent.trim());
+    if (n.classList.contains('ca-co-dup') !== igual) n.classList.toggle('ca-co-dup', igual);
+  }
 
   // «¿Cómo se vende?» y «¿De qué departamento?»: íconos en vez de emojis
   var ICO_OP = { unidad: 'manzana', kg: 'balanza', caja: 'paquete', verduleria: 'canasta', bodega: 'bolsa' };
@@ -98,7 +121,7 @@ Calma.listo(function () {
     if (s && h.getAttribute('data-suc') !== s) h.setAttribute('data-suc', s);
   }
 
-  function afinar() { tienda(); avisos(); menuNube(); capa(); opciones(); envio(); mas(); cobrado(); }
+  function afinar() { tienda(); avisos(); menuNube(); capa(); locales(); opciones(); envio(); mas(); cobrado(); cabecera(); }
 
   var programado = false;
   function pronto() {

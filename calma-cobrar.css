@@ -12,12 +12,12 @@
 /* ── 0 · Fichas del área ───────────────────────────────────── */
 html.calma{
   --ca-co-sinpe:#0b6b6b;           /* SINPE: turquesa (el naranja es de la tienda Los Ángeles) */
-  --ca-co-tierra:#7a4a2b;          /* desecho: tierra */
+  --ca-co-tierra:var(--ar-peligro-tinta); /* desecho: lo que se pierde, en rojo (el nombre «tierra» es de antes) */
   --ca-co-azul:#1d55a3;            /* pedidos de La Feria y «esperando»: azul = por hacer */
   --ca-co-wa:#128c4a;              /* WhatsApp: solo el trazo, nunca un bloque */
   --ca-co-suc:var(--ar-n400);      /* color de la tienda (se pone abajo según data-suc) */
 }
-html.calma[data-theme="dark"]{--ca-co-sinpe:#6fd0c8;--ca-co-tierra:#dcb394;--ca-co-azul:#8fb8f5;--ca-co-wa:#5ed08c;color-scheme:dark}
+html.calma[data-theme="dark"]{--ca-co-sinpe:#6fd0c8;--ca-co-azul:#8fb8f5;--ca-co-wa:#5ed08c;color-scheme:dark}
 html.calma[data-suc="moravia"]{--ca-co-suc:var(--ar-moravia)}
 html.calma[data-suc="angeles"]{--ca-co-suc:var(--ar-angeles)}
 
@@ -53,6 +53,7 @@ html.calma .cb-estado span{grid-column:1/-1;grid-row:2;justify-self:center;max-w
   border-radius:999px;background:color-mix(in srgb,var(--t) 11%,var(--ar-sup));color:var(--t);font:700 14px/1.25 var(--ar-f-ui);text-align:center}
 html.calma .cb-estado i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--t);color:var(--t);animation:none}
 html.calma .cb-estado.ok{--t:var(--ar-v700)}
+html.calma .cb-estado.ok span{min-height:24px;padding:0 6px;background:transparent;font-size:14px}
 html.calma .cb-estado.sube{--t:var(--ca-co-azul)}
 html.calma .cb-estado.off{--t:var(--ar-ambar700)}
 html.calma .cb-estado.lee{--t:var(--ca-co-azul)}
@@ -72,7 +73,7 @@ html.calma .cb-vista[data-v="venta"] .cb-cuerpo{display:flex;flex-direction:colu
 html.calma .cb-vista[data-v="venta"] .cb-cuerpo>*{flex:none}
 html.calma .cb-vista[data-v="venta"] #cbAlerta{order:0}
 html.calma .cb-vista[data-v="venta"] .cb-busca{order:1}
-html.calma .cb-vista[data-v="venta"] #cbPedidos{order:2;margin-top:12px}
+html.calma .cb-vista[data-v="venta"] #cbPedidos{order:2;margin-top:16px}
 html.calma .cb-vista[data-v="venta"] #cbPedidos:empty{margin:0}
 html.calma .cb-vista[data-v="venta"] #cbCuentas{order:3}
 html.calma .cb-vista[data-v="venta"] #cbRes{order:4}
@@ -100,11 +101,14 @@ html.calma .cb-pedidos-bar{min-height:52px;margin:0 0 8px;padding:0 14px 0 10px;
 html.calma .cb-pedidos-bar .cb-pedidos-t{color:var(--ar-tinta)}
 html.calma .cb-pedidos-ic{width:36px;height:36px;border-radius:12px;background:color-mix(in srgb,var(--ca-co-azul) 12%,var(--ar-sup));color:var(--ca-co-azul)}
 html.calma .cb-pedidos-bar b{min-height:30px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;background:var(--ar-hundido);color:var(--ar-tinta-2);font:800 14px/1 var(--ar-f-ui)}
-html.calma .cb-pedidos-bar.hay{background:color-mix(in srgb,var(--ca-co-azul) 9%,var(--ar-sup));box-shadow:var(--ca-s-1),inset 0 0 0 1.5px color-mix(in srgb,var(--ca-co-azul) 38%,transparent)}
-html.calma .cb-pedidos-bar.hay b{background:var(--ca-co-azul);color:#fff}
-html.calma[data-theme="dark"] .cb-pedidos-bar.hay b{color:#0b1220}
+/* sin pedidos nuevos la fila es un renglón tranquilo (sin color); con pedidos solo el contador lleva azul */
+html.calma .cb-pedidos-bar:not(.hay){min-height:48px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--ca-linea-2);color:var(--ar-tinta-2);font:700 16px/1 var(--ar-f-ui)}
+html.calma .cb-pedidos-bar:not(.hay) .cb-pedidos-ic{width:32px;height:32px;background:var(--ar-hundido);color:var(--ar-tinta-2)}
+html.calma .cb-pedidos-bar:not(.hay) .cb-pedidos-t{color:var(--ar-tinta-2)}
+html.calma .cb-pedidos-bar:not(.hay) b{min-height:0;padding:0;background:transparent;color:var(--ar-tinta-2);font-weight:700}
+html.calma .cb-pedidos-bar.hay b{background:color-mix(in srgb,var(--ca-co-azul) 14%,var(--ar-sup));color:var(--ca-co-azul)}
 html.calma .cb-pedidos-bar>.ic:last-child{color:var(--ar-tinta-3)}
-html.calma .cb-ped{margin:0 0 8px;padding:10px 10px 10px 12px;border:0;border-radius:var(--ca-r-fila);box-shadow:var(--ca-s-1)}
+html.calma .cb-ped{margin:0 0 4px;padding:10px 10px 10px 12px;border:0;border-radius:var(--ca-r-fila);box-shadow:var(--ca-s-1)}
 html.calma .cb-ped.nuevo{background:var(--ar-sup);box-shadow:var(--ca-s-1),inset 0 0 0 1.5px color-mix(in srgb,var(--ca-co-azul) 38%,transparent);animation:caCoEntra .3s var(--ca-ease) both}
 html.calma #cbPedidos .cb-ped:nth-of-type(n+2){display:none}   /* el resto está en «Pedidos»: así el buscador no se empuja */
 html.calma .cb-ped-ic,html.calma .cb-ped:not(.nuevo) .cb-ped-ic{width:44px;height:44px;border-radius:var(--ca-r-ico);background:color-mix(in srgb,var(--ca-co-azul) 12%,var(--ar-sup));color:var(--ca-co-azul)}
@@ -117,8 +121,11 @@ html.calma[data-theme="dark"] .cb-ped-b,html.calma[data-theme="dark"] .cb-ped:no
 /* cuentas abiertas: pastillas; «Añadir factura» es un texto tranquilo, no una barra punteada */
 html.calma .cb-cuentas{margin:6px calc(var(--ca-margen)*-1) 0;padding:4px var(--ca-margen) 6px;gap:8px}
 html.calma .cb-cta{min-height:48px;padding:0 16px;border-radius:999px;font:700 15px/1 var(--ar-f-ui);box-shadow:var(--ca-s-1)}
-html.calma .cb-cta.on{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
-html.calma .cb-cta.on span{color:color-mix(in srgb,var(--ar-fondo) 78%,transparent)}
+html.calma .cb-cta.on{background:color-mix(in srgb,var(--ar-v700) 9%,var(--ar-sup));color:var(--ar-v700);box-shadow:var(--ca-s-1),inset 0 0 0 2px color-mix(in srgb,var(--ar-v700) 60%,transparent)}
+html.calma .cb-cta.on span{color:var(--ar-tinta-2)}
+html.calma[data-theme="dark"] .cb-cta.on{color:var(--ar-v300)}
+/* las facturas abiertas bajan de renglón (nada cortado a la derecha); los 7 días sí se corren de lado */
+html.calma #cbCuentas:not(.cb-cuentas--dias){flex-wrap:wrap;overflow:visible;margin:10px 0 0;padding:0}
 html.calma .cb-cta.mas{border:0;background:transparent;box-shadow:inset 0 0 0 1.5px var(--ca-linea-2);color:var(--ar-tinta-2)}
 html.calma .cb-cta.cb-anadir{width:auto;justify-content:flex-start;padding:0 16px 0 12px}
 html.calma .cb-cuentas--dias .cb-cta{min-height:48px}
@@ -186,8 +193,7 @@ html.calma .cb-principal.cb-b-mandar{background:var(--ca-heroe);box-shadow:var(-
 html.calma .cb-principal.cb-b-mandar>i{color:var(--ar-v700)}
 html.calma .cb-principal.cb-b-espera{background:color-mix(in srgb,var(--ca-co-azul) 11%,var(--ar-sup));box-shadow:var(--ca-s-1),inset 0 0 0 1.5px color-mix(in srgb,var(--ca-co-azul) 40%,transparent);color:var(--ar-tinta)}
 html.calma .cb-principal.cb-b-espera .cb-pila small{color:var(--ar-tinta-2)}
-html.calma .cb-principal.cb-b-espera>i{background:var(--ca-co-azul);color:#fff}
-html.calma[data-theme="dark"] .cb-principal.cb-b-espera>i{color:#0b1220}
+html.calma .cb-principal.cb-b-espera>i{background:color-mix(in srgb,var(--ca-co-azul) 14%,var(--ar-sup));color:var(--ca-co-azul)}
 html.calma .cb-segundo{min-height:56px;border-radius:var(--ca-r-boton);box-shadow:var(--ca-s-1);font:700 16px/1.2 var(--ar-f-ui)}
 html.calma .cb-segundo.cb-mal{color:var(--ar-peligro-tinta)}
 html.calma .cb-segundo.cb-wa{background:color-mix(in srgb,var(--ca-co-wa) 11%,var(--ar-sup));color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
@@ -232,12 +238,14 @@ html.calma .cb-modo,html.calma .cb-vista[data-v="cantidad"] .cb-modo{min-height:
 html.calma .cb-modo.on,html.calma .cb-vista[data-v="cantidad"] .cb-modo.on{background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-v700)}
 html.calma[data-theme="dark"] .cb-modo.on,html.calma[data-theme="dark"] .cb-vista[data-v="cantidad"] .cb-modo.on{color:var(--ar-v300)}
 html.calma .cb-tecla,html.calma .cb-vista[data-v="cantidad"] .cb-tecla{height:clamp(52px,7.6dvh,64px);border-radius:var(--ca-r-dentro);box-shadow:var(--ca-s-1);font:700 26px/1 var(--ar-f-ui)}
+/* en la cantidad el teclado ocupa el alto que sobra (4 filas, de 46 a 64 px) y «Listo» va debajo: nada se monta */
+html.calma .cb-vista[data-v="cantidad"] .cb-teclas{flex:1 1 auto;min-height:202px;max-height:274px;gap:6px;grid-template-rows:repeat(4,minmax(46px,1fr))}
+html.calma .cb-vista[data-v="cantidad"] .cb-tecla{height:auto;min-height:46px}
 html.calma .cb-tecla--ch{font-size:21px}
 html.calma .cb-tecla--b{background:var(--ar-hundido);box-shadow:none}
 html.calma .cb-tecla.on,html.calma .cb-tecla:active{background:var(--cb-pulsa);transform:scale(.96)}
-html.calma .cb-vista[data-v="cantidad"] .cb-teclas{gap:8px}
 /* «Listo» siempre a la vista, aunque el teléfono sea bajito y la pantalla corra */
-html.calma .cb-vista[data-v="cantidad"] .cb-principal{position:sticky;bottom:0;min-height:60px;margin-top:2px;border-radius:22px;
+html.calma .cb-vista[data-v="cantidad"] .cb-principal{position:sticky;bottom:0;min-height:60px;margin-top:auto;border-radius:22px;
   box-shadow:var(--ca-s-heroe),0 0 0 6px var(--ar-fondo),0 10px 0 6px var(--ar-fondo)}
 html.calma .cb-vista[data-v="cantidad"] .cb-cant{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 
@@ -250,7 +258,12 @@ html.calma .cb-vista[data-v="cobrar"] .cb-hero-n{margin-top:6px;font:var(--ca-t-
 html.calma .cb-vista[data-v="cobrar"] .cb-hero-s{margin-top:6px;font:600 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
 /* totales, descuentos y fiados: el héroe profundo de siempre */
 html.calma .cb-hero{margin:4px 0 14px;padding:20px 22px;border-radius:var(--ca-r-heroe);background:var(--ca-heroe);box-shadow:var(--ca-s-heroe)}
-html.calma .cb-hero--fiado{background:var(--ca-heroe-noche)}
+/* fiados: tarjeta clara con acento verde (la pieza profunda queda para la acción) */
+html.calma .cb-hero--fiado{border-radius:var(--ca-r-tarjeta);color:var(--ar-tinta);box-shadow:var(--ca-s-1);
+  background:radial-gradient(260px 170px at 100% 0%,color-mix(in srgb,var(--ar-v700) 11%,var(--ar-sup)),transparent 72%),var(--ar-sup)}
+html.calma .cb-hero.cb-hero--fiado .cb-hero-quien.quieto{color:var(--ar-tinta-3)}
+html.calma .cb-hero--fiado .cb-hero-n{color:var(--ar-tinta)}
+html.calma .cb-hero--fiado .cb-hero-s{color:var(--ar-tinta-2)}
 html.calma .cb-hero-n{font:var(--ca-t-cifra)}
 html.calma .cb-hero-quien.quieto{font:var(--ca-t-sobre);letter-spacing:.08em;color:var(--ca-heroe-tinta-2)}
 html.calma .cb-hero-s{font:500 15px/1.35 var(--ar-f-ui)}
@@ -280,7 +293,14 @@ html.calma .cb-metodo.tarjeta{--m:var(--ca-co-azul)}
 html.calma .cb-metodo.fiado{--m:var(--cb-am)}
 html.calma .cb-metodo.desecho{--m:var(--ca-co-tierra)}
 html.calma[data-theme="dark"] .cb-metodo.efectivo{--m:var(--ar-v300)}
-html.calma .cb-metodo.on{background:var(--ms);box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--mb);color:var(--m)}
+html.calma .cb-metodo{position:relative}
+html.calma .cb-metodo.on{background:var(--ms);box-shadow:var(--ca-s-1),inset 0 0 0 2.5px var(--m);color:var(--m)}
+/* lo elegido lleva borde grueso del color de su significado y una marca de check */
+html.calma .cb-metodo.on::after{content:"";position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;background:var(--m)}
+html.calma .cb-metodo.on::before{content:"";position:absolute;top:8px;right:8px;z-index:1;width:20px;height:20px;background:#fff;
+  -webkit-mask:var(--ca-i-ok) center/13px no-repeat;mask:var(--ca-i-ok) center/13px no-repeat}
+html.calma .cb-metodo.fiado.on::after,html.calma .cb-metodo.fiado.on::before,html.calma .cb-metodo.desecho.on::after,html.calma .cb-metodo.desecho.on::before{top:50%;right:10px;margin-top:-10px}
+html.calma[data-theme="dark"] .cb-metodo.on::before{background:#0b1220}
 html.calma .cb-metodo.on b{color:var(--m)}
 html.calma .cb-billetes{gap:10px}
 html.calma .cb-billete{min-height:56px;padding:0 16px;border:0;border-radius:var(--ca-r-dentro);box-shadow:var(--ca-s-1);font:800 17px/1 var(--ar-f-ui)}
@@ -307,12 +327,14 @@ html.calma .cb-fiado small{font:700 13px/1.2 var(--ar-f-ui)}
 html.calma .cb-fiado-quien.falta{background:var(--cb-o-s);color:var(--ar-peligro-tinta);box-shadow:inset 0 0 0 1.5px var(--cb-o-b)}
 html.calma .cb-fiado-quien small{font:700 13px/1.2 var(--ar-f-ui);opacity:.9}
 html.calma .cb-fiado-quien b{font:800 16px/1.2 var(--ar-f-ui)}
-html.calma .cb-fiado-quien-b{min-width:88px;min-height:48px;padding:0 16px;border-radius:999px;background:var(--ar-tinta);color:var(--ar-fondo);font:800 15px/1 var(--ar-f-ui)}
-html.calma .cb-fiado-quien.falta .cb-fiado-quien-b{background:var(--ar-peligro);color:#fff}
-html.calma[data-theme="dark"] .cb-fiado-quien.falta .cb-fiado-quien-b{color:#1a0805}
+html.calma .cb-fiado-quien-b{min-width:88px;min-height:48px;padding:0 16px;border-radius:999px;background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1),inset 0 0 0 1.5px var(--ca-linea-2);font:800 15px/1 var(--ar-f-ui)}
+html.calma .cb-fiado-quien.falta .cb-fiado-quien-b{background:var(--ar-sup);color:var(--ar-peligro-tinta);box-shadow:var(--ca-s-1),inset 0 0 0 1.5px var(--cb-o-b)}
 html.calma .cb-fiado-falta{border:0;border-radius:var(--ca-r-fila);background:var(--cb-o-s);box-shadow:inset 0 0 0 1.5px var(--cb-o-b)}
-html.calma .cb-fiado-falta b{color:var(--ar-peligro-tinta)}
-html.calma .cb-fiado-falta small{font:500 15px/1.35 var(--ar-f-ui)}
+html.calma .cb-fiado-falta{gap:10px;padding:12px 14px}
+html.calma .cb-fiado-falta b{display:flex;align-items:flex-start;gap:8px;color:var(--ar-peligro-tinta);font:800 16px/1.3 var(--ar-f-ui)}
+html.calma .cb-fiado-falta b::before{content:"";flex:none;width:22px;height:22px;background:currentColor;-webkit-mask:var(--ca-i-alerta) center/contain no-repeat;mask:var(--ca-i-alerta) center/contain no-repeat}
+html.calma .cb-fiado-falta small{display:none}   /* la razón ya está en la línea de arriba */
+html.calma .cb-fiado-falta .cb-segundo{margin-top:0}
 /* desecho */
 html.calma .cb-desecho-linea{padding:12px;border-radius:var(--ca-r-dentro);box-shadow:var(--ca-s-1)}
 html.calma .cb-desecho-linea-t b{font:800 16px/1.2 var(--ar-f-ui)}
@@ -479,3 +501,48 @@ html.calma .cb-menu b{overflow-wrap:break-word}
 html.calma .cb-menu [data-h="bascula"]{grid-column:1/-1;order:5}
 html.calma .cb-menu [data-h="bascula"] small{display:block;font:500 14px/1.3 var(--ar-f-ui)}
 html.calma .cb-menu [data-h="bascula"]>.ic{width:44px;height:44px;padding:10px}
+
+/* ── 15 · Arreglos de la revisión ──────────────────────────── */
+/* cantidad en pantallas bajitas (teléfonos chicos, letra grande, compu 1366×768): todo cabe y el teclado queda entero sobre «Listo» */
+@media (max-height:800px){
+  html.calma .cb-vista[data-v="cantidad"] .cb-barra{padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:4px;row-gap:0}
+  html.calma .cb-vista[data-v="cantidad"] .cb-estado span{min-height:24px;padding:2px 12px;font-size:13px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant{gap:6px;padding-top:2px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant-p{min-height:44px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-plato.gr{width:44px;height:44px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-plato.gr i{font-size:26px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant-n{font-size:21px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-unis{padding:3px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-uni{min-height:44px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant-field{padding:6px 8px;gap:2px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant-field .cb-visor{min-height:62px;padding:0 4px;gap:2px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant-field .cb-visor-n{font-size:clamp(36px,10.5vw,48px)}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant-field .cb-visor-s{min-height:20px;font-size:14px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant-field .cb-visor-s b{font-size:21px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant-field.cb-precio{min-height:44px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-bascula{min-height:44px;padding-block:4px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-modos{min-height:50px;padding:3px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-modo{min-height:44px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-principal{min-height:54px}
+  html.calma .cb-vista[data-v="cantidad"] .cb-cant{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Cobrar: «Paga en dos partes» va justo debajo de los métodos (a la vista, también en la compu) */
+html.calma .cb-vista[data-v="cobrar"] .cb-cuerpo{display:flex;flex-direction:column}
+html.calma .cb-vista[data-v="cobrar"] .cb-cuerpo>*{flex:none;order:0}
+html.calma .cb-vista[data-v="cobrar"] .cb-cuerpo>.cb-metodos{order:3}
+html.calma .cb-vista[data-v="cobrar"] .cb-cuerpo>.cb-enlace{order:4;align-self:flex-start;margin-top:4px;min-height:48px;padding:0 14px;border-radius:999px;color:var(--ar-v700)}
+html.calma[data-theme="dark"] .cb-vista[data-v="cobrar"] .cb-cuerpo>.cb-enlace{color:var(--ar-v300)}
+html.calma .cb-vista[data-v="cobrar"] .cb-cuerpo>#cbPanel{order:5}
+@media (max-height:800px){
+  html.calma .cb-vista[data-v="cobrar"] .cb-hero{padding:12px 18px 14px;margin-bottom:10px}
+  html.calma .cb-vista[data-v="cobrar"] .cb-hero-n{font-size:clamp(40px,12vw,50px)}
+  html.calma .cb-vista[data-v="cobrar"] .cb-op{min-height:52px;padding-block:6px}
+  html.calma .cb-vista[data-v="cobrar"] .cb-h2{margin:14px 0 8px}
+  html.calma .cb-vista[data-v="cobrar"] .cb-metodo{padding-top:10px;padding-bottom:8px}
+}
+html.calma .cb-cab-n.ca-co-dup b{font-size:0;line-height:0}
+html.calma .cb-cab-n.ca-co-dup b::before{content:"Datos del cliente";font:800 16px/1.15 var(--ar-f-ui)}
+/* en la cantidad el aviso sube bajo la barra: no tapa el teclado */
+html.calma #cb[data-vista="cantidad"]~.cb-aviso{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
+html.calma .cb-metodo.fiado.on,html.calma .cb-metodo.desecho.on{padding-right:36px}
