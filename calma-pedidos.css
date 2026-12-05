@@ -678,3 +678,197 @@ html.calma .mo-vi button.t{min-height:48px;display:block}
 html.calma .mo-hit{max-width:104px}
 html.calma .mo-hit em{max-width:92px;white-space:normal;overflow:visible;text-overflow:clip;text-align:center}
 html.calma .mo-field + .mo-btn,html.calma .mo-sw + .mo-btn,html.calma .mo-blk > .mo-btn.w{margin-top:14px}
+/* ---------------------------------------------------------
+   5 · REVISIÓN DEL CRÍTICO (2ª pasada): estado y urgencia a la vista, Pesar / Cobro / Código / Tiquete sin pie que tape
+   --------------------------------------------------------- */
+
+/* 1 · El estado del pedido se lee a un metro: franja de 6 px del color del estado + pastilla grande */
+html.calma .mo-banda{overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--pe-ef) 10%,transparent),transparent 150px)}
+html.calma .mo-banda::after{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--pe-ef)}
+html.calma .mo-banda small{display:inline-flex;max-width:calc(100% - 56px);padding:8px 14px;border-radius:999px;background:color-mix(in srgb,var(--pe-ef) 15%,var(--ar-sup));color:var(--pe-e);font:800 15px/1.2 var(--ar-f-ui);letter-spacing:.04em}
+html.calma .mo-banda small::before{width:12px;height:12px;box-shadow:none}
+
+/* 2 · Lo urgente se ve: borde completo del color del estado + pastilla roja con lo que falta */
+html.calma .mo-main:has(.mo-fila.f-nuevo.on){--pe-ef:#1d55a3}
+html.calma .mo-main:has(.mo-fila.f-alistando.on){--pe-ef:#b07a00}
+html.calma .mo-main:has(.mo-fila.f-listo.on){--pe-ef:#0b6b6b}
+html.calma[data-theme="dark"] .mo-main:has(.mo-fila.f-nuevo.on){--pe-ef:#8fb8f5}
+html.calma[data-theme="dark"] .mo-main:has(.mo-fila.f-alistando.on){--pe-ef:#f0d27a}
+html.calma[data-theme="dark"] .mo-main:has(.mo-fila.f-listo.on){--pe-ef:#6fd0c8}
+html.calma .mo-card.urg{box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--pe-ef)}
+html.calma .mo-card.urg.marcado{box-shadow:var(--ca-s-1),inset 0 0 0 3px var(--pe-azul-f)}
+html.calma .mo-card.urg .mo-card-i > small:nth-of-type(2){display:flex;width:fit-content;max-width:100%;margin-top:8px;padding:6px 12px;border-radius:999px;background:var(--ar-peligro-suave);color:var(--ar-peligro-tinta);font:800 15px/1.25 var(--ar-f-ui)}
+html.calma .mo-card.urg .mo-card-i > small.tarde:nth-of-type(2){background:var(--ar-peligro);color:#fff}
+
+/* 3 · Pesar: título de un renglón, lista con su propio rodar, UNA sola acción profunda a la vez */
+html.calma .mo-sheet.ancho > .mo-kick{display:flex;align-items:center;gap:8px;margin:2px 0 8px;padding-right:56px;color:var(--ar-tinta);font:800 18px/1.3 var(--ar-f-ui);letter-spacing:0;text-transform:none}
+html.calma .mo-sheet.ancho > .mo-kick .pe-ico{width:22px;height:22px;color:var(--ar-tinta-2)}
+html.calma .mo-sheet.ancho .pk-lista{padding:8px 2px 4px;border-top:1px solid var(--ca-linea)}
+html.calma .pk-fila.on{box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--pe-tono)}
+html.calma .pk-pie{padding:6px 6px 2px}
+html.calma .pe-pk-imp{display:flex;justify-content:center;padding:2px 0 4px}
+html.calma .pe-pk-imp .mo-q{margin:0}
+/* mientras falten productos el botón de abajo es de contorno y «Siguiente» es el que manda */
+html.calma .ca-fijo .mo-btn.p.pe-falta{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--ca-linea-2)}
+/* todo pesado: se esconden el teclado y «Siguiente»; un renglón se toca para corregir */
+html.calma .pk.pe-todo .pk-actual,html.calma .pk.pe-todo .pk-pad,html.calma .pk.pe-todo .pk-acc{display:none}
+html.calma .pk.pe-todo .pk-lista::after{content:"Tocá un renglón si querés corregir un peso.";display:block;padding:6px 8px 2px;color:var(--ar-tinta-2);font:500 14px/1.4 var(--ar-f-ui);text-align:center}
+html.calma .pk.pe-todo .pk-panel{padding-top:4px}
+html.calma .pk.pe-todo .pk-total b{color:var(--pe-turq-f)}
+html.calma[data-theme="dark"] .pk.pe-todo .pk-total b{color:var(--pe-turq-c)}
+/* letra grande: el total espera a que se termine, el pie se achica */
+html.grande.calma .pk:not(.pe-todo) .pk-total{display:none}
+html.grande.calma .mo-sheet.ancho > .ca-fijo .mo-btn.p{min-height:52px;font-size:16px}
+html.grande.calma .mo-sheet.ancho .pk-lista{min-height:136px}
+html.grande.calma .mo-sheet.ancho > .mo-kick{font-size:17px}
+@media (min-width:860px){
+  html.calma .pk-pad button{min-height:56px}
+  html.calma .mo-sheet.ancho > .ca-fijo{display:flex;flex-direction:column;align-items:flex-end;margin:4px -16px 0}
+  html.calma .mo-sheet.ancho > .ca-fijo .mo-btn.p{width:min(420px,100%)}
+  html.calma .mo-sheet.ancho > .ca-fijo .ca-fijo-q{align-self:flex-end;width:min(420px,100%)}
+}
+
+/* 4 · Tiquete: Imprimir y Enviar viven en el pie, de un renglón */
+html.calma .ca-fijo > .ca-fijo-2{margin-bottom:8px}
+html.calma .ca-fijo > .ca-fijo-2 .mo-btn{min-height:52px;padding:0 10px;font:700 16px/1.2 var(--ar-f-ui)}
+html.calma .ca-fijo > .ca-fijo-2.pe-pin{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}
+html.calma .ca-fijo > .ca-fijo-2.pe-pin .mo-btn{padding:0 8px;font-size:15px}
+
+/* 5 · Código de retiro: casillas con contorno, la activa con la luz de la tienda */
+html.calma .mo-pin{gap:10px;margin:10px 0}
+html.calma .mo-pin span{width:60px;height:68px;border:2px solid color-mix(in srgb,var(--ar-tinta) 30%,transparent);background:var(--ar-sup)}
+html.calma .mo-pin span.f{border-color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma .mo-pin span:first-child:not(.f),html.calma .mo-pin span.f + span:not(.f){border-color:var(--pe-tono);box-shadow:var(--ca-s-1),0 0 0 4px color-mix(in srgb,var(--pe-tono) 20%,transparent)}
+html.calma .mo-pin.mal span,html.calma .mo-pin.mal span.f{border-color:var(--ar-peligro);box-shadow:var(--ca-s-1)}
+html.calma .mo-pad button{min-height:52px}
+
+/* 6 · Cobro: el recibo se pliega en el teléfono, el vuelto y «Entregar ahora» suben sobre el pie */
+html.calma .pe-cob-izq,html.calma .pe-cob-der{display:contents}
+html.calma .pe-tk-sum{display:none}
+@media (max-width:899px){
+  html.calma .pe-tk-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;margin:-6px 0 0;padding:0;border:0;background:none;color:var(--ar-tinta-2);font:700 15px/1.2 var(--ar-f-ui);text-align:left;touch-action:manipulation}
+  html.calma .pe-tk-sum .pe-ico{width:20px;height:20px;transition:transform 200ms var(--ca-ease)}
+  html.calma .pe-tk-sum[aria-expanded="true"] .pe-ico{transform:rotate(180deg)}
+  html.calma .mo-ticket.pe-plegado .l:not(.t),html.calma .mo-ticket.pe-plegado hr{display:none}
+  html.calma .mo-ticket.pe-plegado{padding-bottom:12px}
+}
+html.calma .mo-vuelto{margin-top:10px;padding:8px 18px}
+html.calma .mo-vuelto b{font-size:clamp(34px,10vw,44px)}
+html.calma .mo-vuelto.mal b{font-size:20px}
+@media (min-width:900px){
+  html.calma .mo-sheet:has(.pe-cob-izq){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);column-gap:24px;align-content:start}
+  html.calma .mo-sheet:has(.pe-cob-izq) > .mo-grip,html.calma .mo-sheet:has(.pe-cob-izq) > .ca-fijo{grid-column:1/-1}
+  html.calma .pe-cob-izq{display:block;grid-column:1;grid-row:2}
+  html.calma .pe-cob-der{display:block;grid-column:2;grid-row:2}
+  html.calma .pe-cob-der > .mo-kick:first-child{margin-top:6px}
+  html.calma .mo-sheet:has(.pe-cob-izq) > .ca-fijo{grid-row:3}
+}
+/* ---------------------------------------------------------
+   6 · REVISIÓN (continuación): hoja, tablero y barra de arriba
+   --------------------------------------------------------- */
+
+/* 7 · «Confirmar SINPE» es un botón (mueve plata) y «Falta el comprobante» se lee */
+html.calma .mo-cuerpo > .mo-btn.w[data-mo="pagado"]{margin:12px 0 0!important;min-height:56px;border-radius:var(--ca-r-boton);background:var(--ar-sup);box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--pe-azul-f);color:var(--pe-azul-f);font:800 17px/1.2 var(--ar-f-ui)}   /* el viejo trae margin-bottom en línea */
+html.calma[data-theme="dark"] .mo-cuerpo > .mo-btn.w[data-mo="pagado"]{color:var(--pe-azul-c);box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--pe-azul-c)}
+html.calma .mo-cuerpo > .mo-btn.w[data-mo="pagado"] .pe-ico{width:24px;height:24px}
+html.calma .mo-cuerpo > .mo-faltas{margin:0 0 12px}
+html.calma .mo-cuerpo > .mo-faltas .mo-falta{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;font:800 16px/1.25 var(--ar-f-ui)}
+html.calma .mo-cuerpo > .mo-faltas .mo-falta::before{content:"";flex:none;width:20px;height:20px;background:currentColor;-webkit-mask:var(--ca-i-alerta) center/contain no-repeat;mask:var(--ca-i-alerta) center/contain no-repeat}
+html.calma .mo-comp{margin:12px 0 0;padding:12px}
+html.calma .mo-comp-img{width:88px;height:88px;border-radius:14px}
+html.calma .mo-comp-img .pe-ico{width:36px;height:36px;color:var(--ar-tinta-3)}
+html.calma .mo-comp-t small{font:600 14px/1.35 var(--ar-f-ui);color:var(--pe-azul-f)}
+html.calma[data-theme="dark"] .mo-comp-t small{color:var(--pe-azul-c)}
+html.calma .mo-acc-nota + .mo-comp{margin-top:12px}
+
+/* 8 · Los dos avisos de «cambió su pedido» son un solo bloque ámbar */
+html.calma .mo-cambio:has(+ .mo-acc-nota){margin-bottom:0;border-bottom:0;border-radius:20px 20px 0 0}
+html.calma .mo-cambio + .mo-acc-nota{margin-top:0;border:1px solid var(--ar-nota-borde);border-top:1px dashed var(--ar-nota-borde);border-radius:0 0 20px 20px;background:var(--ar-nota-fondo);box-shadow:none;color:var(--ar-nota-tinta)}
+html.calma #moToast.ui-avisos--arriba,html.calma #moToast .ui-avisos--arriba{top:calc(4px + env(safe-area-inset-top,0px))}
+html.calma #moToast .ui-aviso{min-height:44px;padding:8px 14px;font:600 15px/1.3 var(--ar-f-ui)}
+
+/* 9 · Espera del cliente: nada profundo, un solo renglón de enlaces */
+html.calma .mo-espera{min-height:52px;padding:8px 14px;border-radius:18px;background:var(--ar-nota-fondo);box-shadow:none;color:var(--ar-nota-tinta)}
+html.calma .mo-espera b{font:800 17px/1.25 var(--ar-f-ui)}
+html.calma .mo-espera small{color:var(--ar-nota-tinta);font:500 14px/1.35 var(--ar-f-ui)}
+html.calma .mo-pie-q{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px}
+html.calma .mo-pie-q .mo-q{min-height:44px}
+
+/* 10 · Regalos: una tarjeta ámbar, arriba de todo, que no se confunde con la lista */
+html.calma .pp-regalos{border:2px solid var(--ar-nota-borde);background:var(--ar-nota-fondo)}
+html.calma .pp-regalos h4{color:var(--ar-nota-tinta)}
+html.calma .pp-regalos li small,html.calma .pp-r-l{color:var(--ar-nota-tinta)}
+html.calma .pp-r-e{background:var(--ar-sup)}
+html.calma .pp-ok{padding:6px 12px;font:800 14px/1.3 var(--ar-f-ui)}
+html.calma .pe-mapa-d{margin-top:10px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
+html.calma .pe-mapa-d > summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 14px;color:var(--ar-tinta);font:800 16px/1.3 var(--ar-f-ui);cursor:pointer;list-style:none}
+html.calma .pe-mapa-d > summary::-webkit-details-marker{display:none}
+html.calma .pe-mapa-d > summary::after{content:"";width:20px;height:20px;background:var(--ar-tinta-3);-webkit-mask:var(--ca-i-bajar) center/contain no-repeat;mask:var(--ca-i-bajar) center/contain no-repeat;transition:transform 200ms var(--ca-ease)}
+html.calma .pe-mapa-d[open] > summary::after{transform:rotate(180deg)}
+html.calma .pe-mapa-d > .mo-mapa{margin:0 10px 10px}
+
+/* 11 · Tablero: lo que urge va primero; el aviso de «llegó feo» es de un renglón */
+html.calma #moAlarma{order:1}html.calma #moAhora{order:2}html.calma #moReclamos{order:3}html.calma #moAvisos{order:4}
+html.calma #moTabs{order:5}
+html.calma .pp-banda{min-height:56px;padding:8px 10px 8px 12px;gap:12px}
+html.calma .pp-banda-e{width:38px;height:38px;--tf:var(--ar-peligro)}
+html.calma .pp-banda-e::before{width:22px;height:22px}
+html.calma .pp-banda-t small{display:none}
+html.calma .pp-banda-t b{font:800 15px/1.3 var(--ar-f-ui)}
+html.calma .pp-banda i{width:28px;height:28px}
+
+/* 12 · Los tres estados son tres botones de tarjeta */
+html.calma .mo-tabs{gap:10px;padding:0;border-radius:0;background:transparent;box-shadow:none}
+html.calma .mo-fila{position:relative;min-height:88px;border-radius:20px;background:var(--ar-sup);box-shadow:var(--ca-s-1);font-size:16px}
+html.calma .mo-fila::after{content:"";position:absolute;top:10px;right:10px;width:16px;height:16px;background:var(--ar-tinta-3);-webkit-mask:var(--ca-i-siguiente) center/contain no-repeat;mask:var(--ca-i-siguiente) center/contain no-repeat}
+html.calma .mo-fila.on{background:color-mix(in srgb,var(--pe-ef) 10%,var(--ar-sup));box-shadow:var(--ca-s-1),inset 0 0 0 2.5px var(--pe-ef)}
+html.calma .mo-fila.on::after{background:var(--pe-ef)}
+
+/* 13 y 14 · Herramientas: una fila de 4 + «Más»; «Más» es suave, no una pieza profunda */
+html.calma .mo .mo-herr:not(.mo-mas){grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+html.calma .mo .mo-herr:not(.mo-mas) button{flex-direction:column;justify-content:center;gap:8px;min-height:96px;padding:12px 4px;text-align:center;font:700 14px/1.2 var(--ar-f-ui)}
+html.calma .mo .mo-herr:not(.mo-mas) button[data-mo="mas"]{flex-direction:row;min-height:56px;gap:10px;font-size:16px}
+html.calma .mo .mo-herr:not(.mo-mas) button[data-mo="mas"] > b{width:36px;height:36px;background:var(--ar-sup-2);color:var(--ar-tinta-2);box-shadow:none}
+html.calma .mo .mo-herr:not(.mo-mas) button[data-mo="reiniciar"]{margin-left:6px}
+html.calma .mo .mo-herr.mo-mas::before{content:"Más herramientas";display:block;padding:16px 16px 6px;color:var(--ar-tinta-3);font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase}
+@media (min-width:760px){
+  html.calma .mo .mo-herr:not(.mo-mas){grid-template-columns:repeat(5,minmax(0,1fr))}
+  html.calma .mo .mo-herr:not(.mo-mas) button{flex-direction:row;justify-content:flex-start;gap:10px;min-height:64px;padding:8px 12px;text-align:left}
+  html.calma .mo .mo-herr:not(.mo-mas) button[data-mo="mas"]{grid-column:auto;min-height:64px}
+  html.calma .mo .mo-herr:not(.mo-mas) button > b{width:40px;height:40px}
+}
+@media (min-width:1000px){
+  html.calma .mo .mo-herr:not(.mo-mas){grid-template-columns:repeat(4,minmax(0,1fr))}
+  html.calma .mo .mo-herr:not(.mo-mas) button[data-mo="caja"]{display:none}   /* la Caja ya está a la derecha; el botón sigue en la pantalla para quien lo busque por teclado */
+}
+
+/* 15 · Los Ángeles: el naranja de la tienda, sin mezclar con café */
+html.calma body[data-pe-tienda="angeles"]{
+  --pe-heroe:radial-gradient(520px 260px at 92% -10%,rgba(255,164,99,.46),transparent 62%),linear-gradient(160deg,var(--ar-o600) 0%,var(--ar-o700) 80%);
+  --pe-sombra:0 1px 0 rgba(255,255,255,.16) inset,0 16px 36px -10px rgba(163,66,14,.5),0 4px 10px -2px rgba(163,66,14,.2);
+}
+html.calma[data-theme="dark"] body[data-pe-tienda="angeles"]{
+  --pe-heroe:radial-gradient(520px 260px at 92% -10%,rgba(255,164,99,.34),transparent 62%),linear-gradient(160deg,#c95410 0%,#a3420e 80%);
+}
+html.calma[data-theme="dark"] .mo-urge .mo-gran{background:#f4ecdf}
+@media (prefers-color-scheme:dark){
+  html.calma[data-theme="auto"] body[data-pe-tienda="angeles"]{--pe-heroe:radial-gradient(520px 260px at 92% -10%,rgba(255,164,99,.34),transparent 62%),linear-gradient(160deg,#c95410 0%,#a3420e 80%)}
+  html.calma[data-theme="auto"] .mo-urge .mo-gran{background:#f4ecdf}
+}
+html.calma body[data-pe-tienda="angeles"] .mo-urge-n small{color:rgba(255,255,255,.92)}
+html.calma .mo-lugar small::before{width:10px;height:10px}
+/* «Activá los avisos»: una franja baja y tranquila */
+html.calma .mo .mo-activar{min-height:44px;padding:4px 14px;gap:10px;border-radius:14px;background:transparent;box-shadow:none;box-shadow:inset 0 0 0 1px var(--ca-linea-2)}
+html.calma .mo-activar > span:first-child{width:32px;height:32px;border-radius:10px;--tf:var(--ar-n600)}
+html.calma .mo-activar > span:first-child::before{width:18px;height:18px}
+html.calma .mo .mo-activar b{font:600 15px/1.3 var(--ar-f-ui)}
+
+/* 16 · Barra de arriba: el nombre y la tienda con aire, el botón redondo con su ícono */
+html.calma .mo-lugar{gap:4px}
+html.calma .mo-lugar small{padding:3px 12px 3px 10px;border-radius:999px;background:var(--pe-tono-suave)}
+@media (max-width:639px){
+  html.calma .mo-top .pu-nube{position:relative}
+  html.calma .mo-top .pu-nube::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--ca-i-telefono) center/contain no-repeat;mask:var(--ca-i-telefono) center/contain no-repeat}
+  html.calma .mo-top .pu-nube i{position:absolute;right:8px;bottom:8px;width:12px;height:12px;border:2px solid var(--ar-sup)}
+  html.calma .mo-top .pu-nube.on i{box-shadow:none}
+}

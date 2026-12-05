@@ -92,26 +92,104 @@
       var pie = null;
       // Tiquete: «Entregar con código» (o «Listo») es lo principal
       if (sh.querySelector('.mo-tiq')) {
-        var ent = sh.querySelector('[data-mo="entregar"]'), ok = sh.querySelector('.mo-tiq ~ [data-mo="cerrar"]');
-        if (ent) { pie = d.createElement('div'); pie.className = 'ca-fijo'; pie.appendChild(ent); if (ok) { var q = d.createElement('div'); q.className = 'ca-fijo-q'; q.appendChild(aQuieto(ok)); pie.appendChild(q); } }
-        else if (ok) { ok.className = 'mo-btn p'; ok.removeAttribute('style'); pie = d.createElement('div'); pie.className = 'ca-fijo'; pie.appendChild(ok); }
+        var ent = sh.querySelector('[data-mo="entregar"]'), ok = sh.querySelector('.mo-tiq ~ [data-mo="cerrar"]'), dos = sh.querySelector('.mo-tiq ~ .mo-btns');
+        pie = d.createElement('div'); pie.className = 'ca-fijo';
+        if (dos) {                                    // «Imprimir» y «Enviar» van en el pie, a la mano
+          var fila = d.createElement('div'); fila.className = 'ca-fijo-2';
+          while (dos.firstChild) { if (dos.firstChild.nodeType === 1) fila.appendChild(dos.firstChild); else dos.removeChild(dos.firstChild); }
+          dos.remove(); pie.appendChild(fila);
+          var wa = fila.querySelector('[data-mo="wa-tiq"]');
+          if (wa) { wa.setAttribute('aria-label', 'Enviar al cliente'); for (var n = wa.lastChild; n; n = n.previousSibling) { if (n.nodeType === 3 && /Enviar al cliente/.test(n.nodeValue)) { n.nodeValue = n.nodeValue.replace('Enviar al cliente', 'Enviar'); break; } } }
+        }
+        if (ent) { pie.appendChild(ent); if (ok) { var q = d.createElement('div'); q.className = 'ca-fijo-q'; q.appendChild(aQuieto(ok)); pie.appendChild(q); } }
+        else if (ok) { ok.className = 'mo-btn p'; ok.removeAttribute('style'); pie.appendChild(ok); }
+        if (!pie.firstChild) pie = null;
       } else if (sh.querySelector('#moPin')) {
         // Código de retiro: el teclado es la acción; abajo quedan «Volver» y «Entregar sin código»
         var bt = sh.querySelector('.mo-btns');
-        if (bt) { pie = d.createElement('div'); pie.className = 'ca-fijo'; var g = d.createElement('div'); g.className = 'ca-fijo-2'; while (bt.firstChild) g.appendChild(bt.firstChild); bt.remove(); pie.appendChild(g); }
+        if (bt) { pie = d.createElement('div'); pie.className = 'ca-fijo'; var g = d.createElement('div'); g.className = 'ca-fijo-2 pe-pin'; while (bt.firstChild) g.appendChild(bt.firstChild); bt.remove(); pie.appendChild(g); }
       } else {
         for (var i = 0; i < PRIMARIOS.length && !pie; i++) {
           var b = sh.querySelector('[data-mo="' + PRIMARIOS[i] + '"]'); if (!b) continue;
           pie = d.createElement('div'); pie.className = 'ca-fijo'; b.removeAttribute('style'); pie.appendChild(b);
           if (PRIMARIOS[i] === 'pk-listo') {          // «Ver pedido» e «Imprimir lista» quedan como enlaces debajo
             var q2 = d.createElement('div'); q2.className = 'ca-fijo-q';
-            ['pk-volver', 'imprimir'].forEach(function (k) { var x = sh.querySelector('[data-mo="' + k + '"]'); if (x) q2.appendChild(aQuieto(x)); });
+            var vv = sh.querySelector('[data-mo="pk-volver"]'); if (vv) q2.appendChild(aQuieto(vv));
+            var imp = sh.querySelector('[data-mo="imprimir"]'), lis = sh.querySelector('.pk-lista');   // «Imprimir lista» se va al final de la lista: el pie queda más bajo
+            if (imp && lis) { var w = d.createElement('div'); w.className = 'pe-pk-imp'; w.appendChild(aQuieto(imp)); lis.appendChild(w); }
             var vac = sh.querySelector('.pk-panel > .mo-btns'); if (vac && !vac.children.length) vac.remove();
             pie.appendChild(q2);
           }
         }
       }
       if (pie) sh.appendChild(pie);
+    }
+
+    // ── 6 · revisión: Pesar, código de retiro, cobro ──
+    var corrigiendo = false, tkAbierto = false;
+    sh.addEventListener('click', function (e) {
+      var t = e.target; if (!t || !t.closest) return;
+      if (t.closest('[data-mo="pk-fila"]') && sh.querySelector('.pk.pe-todo')) corrigiendo = true;   // tocar un renglón con todo pesado = querer corregir
+      var tg = t.closest('.pe-tk-sum');
+      if (tg) { tkAbierto = !tkAbierto; var tk0 = tg.closest('.mo-ticket'); if (tk0) tk0.classList.toggle('pe-plegado', !tkAbierto); tg.setAttribute('aria-expanded', String(tkAbierto)); }
+    }, true);
+    d.addEventListener('keydown', function (e) { if (sh.querySelector('.pk.pe-todo') && /^[0-9.,]$/.test(e.key)) corrigiendo = true; }, true);
+
+    function pesar() {
+      var pk = sh.querySelector('.pk');
+      if (!pk || !sh.classList.contains('ancho')) { corrigiendo = false; return; }
+      var k = sh.querySelector(':scope > .mo-kick');
+      if (k && !k.getAttribute('data-pe')) {
+        var m = /Pesar en caja\s*·\s*([^·]+?)\s*·\s*([^·]+?)\s*(?:·|$)/.exec(k.textContent);
+        if (m) {
+          k.setAttribute('title', k.textContent.trim()); k.setAttribute('data-pe', '1'); k.textContent = '';
+          k.appendChild(aIcono('balanza'));
+          var sp = d.createElement('span'); sp.textContent = 'Pesar · ' + m[2].split(/\s+/).slice(0, 2).join(' '); k.appendChild(sp);
+        }
+      }
+      var filas = pk.querySelectorAll('.pk-fila'), todo = filas.length > 0;
+      filas.forEach(function (f) { if (!f.classList.contains('ok') && !f.classList.contains('no')) todo = false; });
+      if (!todo) corrigiendo = false; else if (sh.querySelector('.pk-pantalla.escribiendo')) corrigiendo = true;
+      pk.classList.toggle('pe-todo', todo && !corrigiendo);
+      var l = sh.querySelector('[data-mo="pk-listo"]'); if (l) l.classList.toggle('pe-falta', /Terminar/.test(l.textContent));
+    }
+    function pin() {
+      if (!$('moPin')) return;
+      var h = sh.querySelector('.mo-h'), k = sh.querySelector('.mo-kick');
+      if (h && k && !h.getAttribute('data-pe')) {
+        var m = /^(\S+)\s·\s(.+)$/.exec(h.textContent.trim());
+        if (m) { h.setAttribute('data-pe', '1'); h.textContent = m[2]; k.textContent = k.textContent.trim() + ' · ' + m[1]; }
+      }
+    }
+    function mapa() {
+      sh.querySelectorAll('.mo-mapa').forEach(function (m) {            // el mapa del Uber espera detrás de «Ver el mapa»
+        if (!m.parentNode || m.parentNode.classList.contains('pe-mapa-d')) return;
+        var dt = d.createElement('details'), sm = d.createElement('summary'); dt.className = 'pe-mapa-d'; sm.textContent = 'Ver el mapa';
+        m.parentNode.insertBefore(dt, m); dt.appendChild(sm); dt.appendChild(m);
+      });
+    }
+    function cobro() {
+      var b = sh.querySelector('[data-mo="cobrar-ok"]');
+      if (b && b.lastChild && b.lastChild.nodeType === 3 && /·\s*vuelto/.test(b.lastChild.nodeValue)) b.lastChild.nodeValue = b.lastChild.nodeValue.replace(/\s*·\s*vuelto.*$/, '');   // el vuelto ya está en su tarjeta
+      var tk = sh.querySelector('.mo-ticket');
+      if (!tk || !sh.querySelector('.mo-metodos')) return;
+      if (!tk.querySelector('.pe-tk-sum')) {
+        var n = tk.querySelectorAll('.l:not(.t)').length, bt = d.createElement('button');
+        bt.type = 'button'; bt.className = 'pe-tk-sum'; bt.setAttribute('aria-expanded', String(tkAbierto));
+        var sp = d.createElement('span'); sp.textContent = 'Ver el detalle (' + n + ')'; bt.appendChild(sp); bt.appendChild(aIcono('bajar'));
+        tk.insertBefore(bt, tk.firstChild); tk.classList.toggle('pe-plegado', !tkAbierto);
+      }
+      if (!sh.querySelector('.pe-cob-izq')) {                      // en compu: recibo a la izquierda, cobro a la derecha
+        var kids = Array.prototype.slice.call(sh.children), a = null;
+        for (var i = 0; i < kids.length; i++) if (kids[i].classList.contains('mo-kick')) { a = i; break; }
+        var z = kids.indexOf(tk);
+        if (a !== null && z > a) {
+          var izq = d.createElement('div'), der = d.createElement('div'); izq.className = 'pe-cob-izq'; der.className = 'pe-cob-der';
+          sh.insertBefore(izq, kids[a]); sh.insertBefore(der, kids[a]);
+          for (var j = a; j <= z; j++) izq.appendChild(kids[j]);
+          for (var j2 = z + 1; j2 < kids.length; j2++) if (!kids[j2].classList.contains('ca-fijo')) der.appendChild(kids[j2]);
+        }
+      }
     }
 
     rotulo(); herramientas(); recorrer(mo);
@@ -122,11 +200,11 @@
         L.forEach(function (r) {
           r.addedNodes.forEach(function (n) { if (n.nodeType === 1 || n.nodeType === 3) { var el = n.nodeType === 1 ? n : n.parentNode; if (el && el.closest && el.closest('#mostrador,#moSheet,#moToast,#moLight')) recorrer(n); } });
         });
-        rotulo(); herramientas(); fijar();
+        rotulo(); herramientas(); pin(); cobro(); mapa(); fijar(); pesar();
         obs.takeRecords();                      // lo que acabo de mover yo no cuenta
       } finally { ocupado = false; }
     });
     obs.observe(d.body, { childList: true, subtree: true });
-    fijar(); recorrer(sh);
+    pin(); cobro(); mapa(); fijar(); pesar(); recorrer(sh);
   });
 })();
