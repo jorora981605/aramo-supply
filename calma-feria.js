@@ -228,6 +228,8 @@ Calma.listo(function () {
     if (trabajando) return; trabajando = true;
     try {
       var p = d.body.dataset.pantalla;
+      // «Tu canasta» sale completa y quieta al instante: si la pantalla anterior seguía con su animación de entrada, se le quita
+      if (p === 'canasta') mesa.classList.remove('adelante', 'atras', 'fade');
       if (p === 'armar') { inicio(); procesarExtras(); } else if (p === 'cat') categoria(); else if (p === 'canasta') canasta(); else if (p === 'pedido') pedido();
       iconizar(mesa); detalles(mesa);
     } catch (e) { try { console.warn('[calma-feria]', e); } catch (x) {} }

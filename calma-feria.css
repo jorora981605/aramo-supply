@@ -817,8 +817,10 @@ html.calma .ca-fe-h-premio .ca-fe-h-tit{font-size:26px}
 html.calma .ca-fe-pesar{font:600 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
 
 /* las líneas de la canasta: con nota o en pantalla angosta, la cantidad baja a su renglón y el nombre respira */
-html.calma .linea:has(.li-n){grid-template-areas:"e t pz" "q q q"}
-html.calma .linea:has(.li-n) .step-q{justify-self:end}
+@media (max-width:600px){
+  html.calma .linea:has(.li-n){grid-template-areas:"e t pz" "q q q"}
+  html.calma .linea:has(.li-n) .step-q{justify-self:end}
+}
 html.calma .li-n{display:block;width:fit-content;max-width:100%;margin-top:6px;font-size:14px}
 @media (max-width:400px){
   html.calma .linea{grid-template-areas:"e t pz" "q q q"}
@@ -890,3 +892,4 @@ html.calma .legal-check input{position:absolute;left:16px;top:16px}
 html.calma #tlMesa.atras{width:auto;height:auto;border:0;border-radius:0;background:none;box-shadow:none}
 html.calma body[data-pantalla="armar"] #tlMesa.atras,html.calma body[data-pantalla="cat"] #tlMesa.atras,html.calma body[data-pantalla="pedido"] #tlMesa.atras{display:block}
 html.calma body[data-pantalla="pedido"] #tlMesa.atras{display:flex}
+html.calma .pt:not(.in) .pt-p.ca-fe-pesar{align-items:flex-start;padding:2px 0 0 2px;min-height:46px}
