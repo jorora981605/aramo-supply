@@ -87,27 +87,23 @@
         '</section>';
     } else {
       hoy = '<section class="cai-heroe ca-heroe cai-heroe--dia" aria-label="Hoy">' +
-        '<p class="ca-sobre">Hoy · ' + esc(zona) + '</p>' +
-        '<span class="cai-ok" aria-hidden="true">' + ic('ok', 30) + '</span>' +
+        '<span class="cai-ok" aria-hidden="true">' + ic('ok', 28) + '</span>' +
+        '<div class="cai-dia-tx"><p class="ca-sobre">Hoy · ' + esc(zona) + '</p>' +
         '<h2 class="ca-heroe-tit">Todo al día</h2>' +
-        '<p class="ca-heroe-txt">' + (activos > 0 ? 'Ningún pedido nuevo. ' + plural(activos, 'va en curso', 'van en curso') + '.' : 'No hay pedidos nuevos de clientes.') + '</p>' +
-        '<div class="ca-heroe-pie cai-datos">' +
-        '<div class="ca-heroe-dato"><small>Por enviar</small><b>' + porEnviar + '</b></div>' +
-        '<div class="ca-heroe-dato"><small>En curso</small><b>' + activos + '</b></div>' +
-        '<div class="ca-heroe-dato"><small>Caja web</small><b>' + esc(cajaTxt) + '</b></div>' +
-        '</div></section>';
+        '<p class="ca-heroe-txt">' + (activos > 0 ? 'Ningún pedido nuevo. ' + plural(activos, 'va en curso', 'van en curso') + '.' : 'No hay pedidos nuevos de clientes.') + '</p></div>' +
+        '</section>';
     }
 
     /* Las puertas */
     var dInv = '<span class="cai-dato"><strong>' + (prods ? plural(prods, 'producto', 'productos') : 'Pedido vacío') + '</strong>' +
-      (porEnviar > 0 ? pastilla('az', 'reloj', porEnviar + ' por enviar') : (prods ? pastilla('ok', 'ok', 'Enviado') : '<em>Nada por pedir</em>')) + '</span>';
+      (porEnviar > 0 ? pastilla('az', 'reloj', porEnviar + ' por enviar') : (prods ? pastilla('ok', 'ok', 'Enviado') : '')) + '</span>';
     var dFer = '<span class="cai-dato"><strong>' + (activos ? activos + ' en curso' : 'Sin pedidos') + '</strong><em>Caja web hoy ' + esc(cajaTxt) + '</em></span>';
     var dPosC = '<span class="cai-dato"><em>Caja de ' + esc(zona) + '</em></span>';
     var dPosM = '<span class="cai-dato"><em>Cobrar rápido</em></span>';
-    var dCtl = '<span class="cai-dato"><strong>Cierres y gastos</strong><em>Los Ángeles</em></span>';
+    var dCtl = '<span class="cai-dato"><strong>Cierres y gastos</strong></span>';
     var puertas =
-      puerta({ k: 'surtido', n: 'Inventario', tono: 'naranja', i: 'camion', tecla: '1', aria: '1 · Abrir Inventario', dato: dInv, fotos: ['tomate', 'zanahoria'] }) +
-      puerta({ k: 'canasta', n: 'La Feria', tono: 'verde', i: 'canasta', tecla: '2', aria: '2 · Abrir La Feria', dato: dFer, fotos: ['aguacate', 'banano'] }) +
+      puerta({ k: 'surtido', n: 'Inventario', tono: 'tierra', i: 'camion', tecla: '1', aria: '1 · Abrir Inventario', dato: dInv, fotos: ['tomate', 'zanahoria'] }) +
+      puerta({ k: 'canasta', n: 'La Feria', tono: 'indigo', i: 'canasta', tecla: '2', aria: '2 · Abrir La Feria', dato: dFer, fotos: ['aguacate', 'banano'] }) +
       '<div class="po6-pos2 dos cai-pos2" data-pos2>' +
       puerta({ k: 'pos-compu', n: 'Computadora', kicker: 'ARAMO POS', tono: 'grafito', i: 'pantalla', tecla: '3', aria: 'Abrir ARAMO POS computadora', dato: dPosC, clase: 'po6-door--pos' }) +
       puerta({ k: 'pos-celular', n: 'Celular', kicker: 'ARAMO POS', tono: 'grafito', i: 'telefono', aria: 'Abrir ARAMO POS celular', dato: dPosM, clase: 'po6-door--pos' }) +
@@ -129,7 +125,7 @@
       '<div class="cai-cuerpo">' +
       '<div class="cai-hoy">' +
       '<div class="cai-saludo"><h1>' + esc(D.saludo) + '</h1><p><span>' + esc(D.fecha) + '</span>' +
-      '<button type="button" class="cai-nube' + (D.nubeOn ? ' on' : '') + '" data-pu="compartir" data-nube title="Compartir La Feria"><i></i>' + esc(D.nube) + '</button></p></div>' +
+      '<button type="button" class="cai-nube' + (D.nubeOn ? ' on' : '') + '" data-pu="compartir" data-nube title="Compartir La Feria"' + (D.nubeOn ? ' hidden' : '') + '><i></i>' + (D.nubeOn ? esc(D.nube) : 'Sin conexión') + '</button></p></div>' +
       hoy + avisos + '</div>' +
       '<div class="cai-puertas">' + puertas + '</div>' +
       '</div>';
@@ -159,7 +155,7 @@
      3 · AJUSTES (hoja #moSheet). Se reacomoda lo que puerta.js ya dibujó: los nodos se MUEVEN (con sus
      escuchas y ids), no se recrean; así Guardar y los interruptores siguen siendo los de siempre.
      ───────────────────────────────────────────────────────────────────────────── */
-  var TONOS = { tienda: 'verde', tema: 'ambar', avisos: 'azul', clave: 'morado', actualizar: 'turquesa', contacto: 'verde', horario: 'turquesa', pagos: 'azul', envio: 'naranja', programa: 'rosa', compartir: 'indigo', legales: 'tierra', avanzado: 'grafito' };
+  var TONOS = {};                       // un solo tono (gris) para los íconos de Ajustes: el color queda para tiendas y estados
   var masAbierto = false;
   function el(tag, cls, html) { var e = d.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function lista(arr) { var l = el('div', 'ui-lista'); arr.forEach(function (x) { if (x) l.appendChild(x); }); return l; }
@@ -173,14 +169,21 @@
     }
   }
 
+  // «Tienda de este equipo · Moravia»: el valor baja a un renglón debajo del título, así ningún título se parte
+  function valorDebajo(fila) {
+    if (!fila) return;
+    var em = fila.querySelector(':scope > em'), tx = fila.querySelector(':scope > span:not(.cai-fico)');
+    if (!em || !tx || tx.querySelector('.cai-val')) return;
+    var v = el('small', 'cai-val'); v.textContent = em.textContent; tx.appendChild(v); em.remove();
+  }
   function ajPrincipal(a) {
     var tit = a.querySelector('.aj6-tit'), grupos = a.querySelectorAll(':scope > .ui-grupo-tit'), ver = a.querySelector('.aj6-ver');
     var nomTienda = grupos[1] ? grupos[1].textContent : 'La tienda';
     var f = {}; a.querySelectorAll('[data-sec]').forEach(function (b) { f[b.getAttribute('data-sec')] = b; });
     var sw = a.querySelector('.aj6-fila-sw');
-    Object.keys(f).forEach(function (k) { conIcono(f[k], TONOS[k] || 'verde'); });
+    Object.keys(f).forEach(function (k) { conIcono(f[k], TONOS[k] || 'grafito'); valorDebajo(f[k]); });
     conIcono(sw, 'grafito');
-    var pan = el('button', 'ui-lista-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-verde">' + ic('letra', 22) + '</span><span>Pantalla<small>Letra grande y diseño de la app</small></span>' + ic('siguiente', 20));
+    var pan = el('button', 'ui-lista-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('letra', 22) + '</span><span>Pantalla<small>Letra grande y diseño de la app</small></span>' + ic('siguiente', 20));
     pan.type = 'button'; pan.setAttribute('data-calma', 'pantalla');
     var zona = f.tienda && f.tienda.querySelector('em') ? f.tienda.querySelector('em').textContent : '';
     var sub = el('p', 'cai-aj-sub'); sub.textContent = zona ? 'Este equipo trabaja en ' + zona + '.' : '';
@@ -199,6 +202,11 @@
   function ajForm(a) {
     var c = a.querySelector('.aj6-campos'); a.setAttribute('data-cai', 'form');
     sinEmoji(a);
+    // «Guardar ubicación»: un renglón y un pin de mapa (no el ícono de tienda)
+    a.querySelectorAll('[data-mo="tienda-gps"]').forEach(function (b) {
+      var txt = b.textContent.trim(), nuevo = /actualizar/i.test(txt) ? 'Actualizar ubicación' : 'Guardar ubicación aquí';
+      b.innerHTML = ic('ubicacion', 20) + '<span>' + nuevo + '</span>'; b.title = txt;
+    });
     if (!c || c.querySelector('.ui-opciones')) return;
     var hijos = [].slice.call(c.children), cards = [], cur = null, guardar = null;
     function nueva(titulo) {
@@ -225,15 +233,35 @@
     while ((n = w.nextNode())) { EMOJI.lastIndex = 0; if (EMOJI.test(n.nodeValue)) L.push(n); }
     L.forEach(function (n) { EMOJI.lastIndex = 0; n.nodeValue = n.nodeValue.replace(EMOJI, ''); });
   }
+  // De dónde se abrió «Programa de hojas»: de Ajustes (vuelve a Ajustes) o de la lista de clientes (vuelve a clientes)
+  var origenPrograma = 'ajustes';
+  d.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-mo="programa"],[data-mo="aj-sec"]');
+    if (!t) return;
+    if (t.getAttribute('data-mo') === 'programa') origenPrograma = 'clientes';
+    else if (t.getAttribute('data-sec') === 'programa') origenPrograma = 'ajustes';
+  }, true);
   function hojaVieja(sh) {
-    var esProg = !!sh.querySelector('#lgAct'), esComp = !!sh.querySelector('.mo-qr');
+    var esProg = !!sh.querySelector('#lgAct'), esComp = !!sh.querySelector('.mo-qr, .mo-code');
     if (!esProg && !esComp) return;
     if (sh.querySelector('.cai-vuelta')) return;
-    var x = sh.querySelector('.mo-x'), b = el('button', 'aj6-volver cai-vuelta', ic('atras', 20) + 'Ajustes');
-    b.type = 'button'; b.setAttribute('data-mo', 'ajustes-app');
-    if (x && x.nextSibling) sh.insertBefore(b, x.nextSibling); else sh.appendChild(b);
+    var x = sh.querySelector('.mo-x'), aClientes = esProg && origenPrograma === 'clientes';
+    var b = el('button', 'aj6-volver cai-vuelta', ic('atras', 20) + (aClientes ? 'Clientes' : 'Ajustes'));
+    b.type = 'button'; b.setAttribute('data-mo', aClientes ? 'clientes' : 'ajustes-app');
     sinEmoji(sh);
-    sh.querySelectorAll('.mo-s').forEach(function (p) {
+    // lo de adentro va en un rollo que se desplaza; la ✕ queda siempre a la vista
+    var rollo = el('div', 'aj6 cai-rollo'); rollo.setAttribute('data-cai', 'viejo');
+    var hijos = [].slice.call(sh.children).filter(function (n) { return n !== x && !n.classList.contains('mo-grip'); });
+    var dentro = el('div', 'cai-rollo-in');
+    rollo.appendChild(b); rollo.appendChild(dentro); hijos.forEach(function (n) { dentro.appendChild(n); });
+    sh.appendChild(rollo);
+    // «Volver a clientes» repetía la salida de arriba: queda solo la pastilla
+    var volver = dentro.querySelector('button.mo-btn[data-mo="clientes"]'); if (esProg && volver) volver.remove();
+    if (esComp) {
+      var btns = dentro.querySelector('.mo-btns'), ver = dentro.querySelector('a.mo-btn.w');
+      if (btns && ver) { btns.appendChild(ver); ver.removeAttribute('style'); ver.textContent = 'Ver como cliente'; }
+    }
+    dentro.querySelectorAll('.mo-s').forEach(function (p) {
       if (/supabase\.com/i.test(p.textContent) && !p.closest('details')) {
         var dt = el('details', 'cai-tecnico', '<summary>Para quien arma el sistema</summary>');
         p.parentNode.insertBefore(dt, p); dt.appendChild(p);

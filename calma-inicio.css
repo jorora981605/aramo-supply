@@ -32,6 +32,9 @@ html.calma .cai .cai-saludo h1{font:var(--ca-t-pantalla);letter-spacing:-.015em;
 html.calma .cai .cai-saludo p{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin-top:4px;font:500 16px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .cai .cai-nube{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:0;padding:0 4px 0 0;border:0;background:none;color:var(--ar-tinta-2);
   font:700 14px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .cai .cai-nube[hidden]{display:none}
+html.calma .cai .cai-nube:not(.on){color:var(--ar-peligro-tinta)}
+html.calma .cai .cai-nube:not(.on) i{background:var(--ar-peligro)}
 html.calma .cai .cai-nube i{width:9px;height:9px;border-radius:50%;background:var(--ar-n400)}
 html.calma .cai .cai-nube.on i{background:var(--ar-hecho);box-shadow:0 0 0 4px color-mix(in srgb,var(--ar-hecho) 18%,transparent)}
 
@@ -40,7 +43,7 @@ html.calma .cai .cai-heroe{position:relative;display:flex;flex-direction:column;
 html.calma .cai .cai-heroe .ca-sobre{display:flex;align-items:center;gap:8px}
 html.calma .cai .cai-pulso{flex:none;width:9px;height:9px;border-radius:50%;background:#ffb98a;box-shadow:0 0 0 0 rgba(255,185,138,.55);animation:caInPulso 2s ease-out infinite}
 @keyframes caInPulso{0%{box-shadow:0 0 0 0 rgba(255,185,138,.55)}70%,100%{box-shadow:0 0 0 10px rgba(255,185,138,0)}}
-html.calma .cai .cai-cifra{display:flex;align-items:baseline;gap:12px;margin-top:10px}
+html.calma .cai .cai-cifra{display:flex;align-items:baseline;gap:12px;margin-top:8px}
 html.calma .cai .cai-cifra b{font:var(--ca-t-cifra);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 html.calma .cai .cai-cifra span{font:700 26px/1.1 var(--ar-f-display);letter-spacing:-.01em;text-wrap:balance}
 html.calma .cai .cai-heroe .ca-heroe-txt{margin-top:8px;font:500 16px/1.45 var(--ar-f-ui)}
@@ -49,12 +52,15 @@ html.calma .cai .cai-atender{display:flex;align-items:center;justify-content:spa
   box-shadow:0 10px 22px -12px rgba(0,0,0,.45);transition:transform var(--ar-m1) var(--ca-ease)}
 html.calma .cai .cai-atender:active{transform:scale(.985)}
 html.calma[data-theme="dark"] .cai .cai-atender{color:#0f4226}
-html.calma .cai .cai-ok{display:grid;place-items:center;width:48px;height:48px;margin-top:12px;border-radius:50%;background:var(--ca-heroe-vidrio);color:var(--ca-heroe-tinta);animation:caListo 520ms var(--ar-ease-resorte) both}
-html.calma .cai .cai-heroe .ca-heroe-tit{margin:12px 0 0;font:700 30px/1.1 var(--ar-f-display);letter-spacing:-.015em}
-html.calma .cai .cai-datos{margin-top:16px}
-html.calma .cai .cai-datos .ca-heroe-dato{padding:0 8px}
-html.calma .cai .cai-datos .ca-heroe-dato small{font:600 14px/1.3 var(--ar-f-ui)}
-html.calma .cai .cai-datos .ca-heroe-dato b{margin-top:3px;font:800 22px/1.15 var(--ar-f-ui)}
+html.calma .cai .cai-ok{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;background:var(--ca-heroe-vidrio);color:var(--ca-heroe-tinta);animation:caListo 520ms var(--ar-ease-resorte) both}
+html.calma .cai .cai-heroe .ca-heroe-tit{margin:2px 0 0;font:700 28px/1.1 var(--ar-f-display);letter-spacing:-.015em}
+/* «Todo al día»: una franja baja (check · mensaje); «hay pedidos nuevos»: la pieza se carga de calidez */
+html.calma .cai .cai-heroe--dia{flex-direction:row;align-items:center;gap:16px;padding:18px 20px}
+html.calma .cai .cai-dia-tx{min-width:0}
+html.calma .cai .cai-heroe--dia .ca-heroe-txt{margin-top:4px}
+html.calma .cai .cai-heroe--nuevo{background:radial-gradient(300px 190px at 100% 0%,rgba(255,150,80,.42),transparent 70%),var(--ca-heroe);
+  box-shadow:var(--ca-s-heroe),inset 0 0 0 1.5px rgba(255,185,138,.55)}
+html.calma .cai .cai-heroe--nuevo .cai-cifra b{font-size:clamp(56px,17vw,76px)}
 
 /* La franja de avisos: una fila blanca de la misma familia (no una tarjeta azul aparte) */
 html.calma .cai .cai-avisos{display:flex;align-items:center;gap:10px;padding:10px 6px 10px 12px;border-radius:20px;background:var(--ar-sup);box-shadow:var(--ca-s-1)}
@@ -63,6 +69,8 @@ html.calma .cai .cai-avisos-t{flex:1;min-width:0}
 html.calma .cai .cai-avisos-t b{display:block;font:800 16px/1.2 var(--ar-f-ui);color:var(--ar-tinta)}
 html.calma .cai .cai-avisos-t small{display:block;margin-top:2px;font:500 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .cai .cai-avisos .ui-btn--s{min-height:44px;padding:0 14px}
+/* con pedidos nuevos, «Atender» es la única acción fuerte: «Activar» baja a enlace */
+html.calma .cai .cai-hoy:has(.cai-heroe--nuevo) .cai-avisos .ui-btn--primario{background:none;box-shadow:none;color:var(--ar-primario);text-decoration:underline;text-underline-offset:3px}
 html.calma .cai .cai-avisos .ui-btn-ico{flex:none;width:44px;height:44px;color:var(--ar-tinta-3)}
 
 /* Las puertas: cuadros de una misma familia, cada uno con su dato */
@@ -90,7 +98,7 @@ html.calma .cai .cai-fotos img{width:60px;height:60px;object-fit:contain;filter:
 html.calma .cai .cai-fotos img + img{margin-left:-22px;margin-top:10px}
 html.calma .cai .cai-puerta kbd{display:none}
 /* Control (solo Los Ángeles): una fila ancha */
-html.calma .cai .cai-puerta--ancha{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:80px;padding:14px 16px}
+html.calma .cai .cai-puerta--ancha{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:92px;padding:16px}
 html.calma .cai .cai-puerta--ancha .cai-puerta-tx{flex:1;margin-top:0}
 html.calma .cai .cai-puerta--ancha .cai-dato{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin-top:2px}
 html.calma .cai .cai-ir{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:color-mix(in srgb,var(--ar-tinta) 6%,transparent);color:var(--ar-tinta-2)}
@@ -98,53 +106,41 @@ html.calma .cai .cai-ir{display:grid;place-items:center;flex:none;width:32px;hei
 /* POS: dos mitades de una misma puerta */
 html.calma .cai .cai-pos2 .cai-puerta{min-height:136px}
 
-/* ── Compu: el Inicio cabe en 1366×768 sin desplazarse. A la izquierda «Hoy»; a la derecha las puertas en rejilla ── */
+/* ── Compu: a la izquierda «Hoy» (con su altura natural); a la derecha las puertas, tarjetas parejas ── */
 @media (min-width:1024px){
-  html.calma .pu-in.cai{padding:20px 48px 28px;gap:16px}
+  html.calma .pu-in.cai{padding:20px 48px 32px;gap:16px}
   html.calma .cai .cai-cab{min-height:60px}
-  html.calma .cai .cai-cuerpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(330px,5fr) 7fr;gap:24px;align-items:stretch}
-  html.calma .cai .cai-hoy{min-height:0}
-  html.calma .cai .cai-heroe{flex:1;padding:26px}
-  html.calma .cai .cai-heroe .cai-datos{margin-top:auto;padding-top:16px}
-  html.calma .cai .cai-heroe .ca-heroe-txt{margin-bottom:22px}
-  html.calma .cai .cai-atender{margin-top:auto}
-  html.calma .cai .cai-puertas{gap:16px;grid-auto-rows:minmax(150px,1fr);align-content:stretch}
-  html.calma .cai .cai-pos2{grid-auto-rows:1fr}
+  html.calma .cai .cai-cuerpo{flex:none;display:grid;grid-template-columns:minmax(340px,4fr) 8fr;gap:28px;align-items:start}
+  html.calma .cai .cai-heroe{padding:26px}
+  html.calma .cai .cai-heroe--dia{flex-direction:column;align-items:flex-start;gap:0}
+  html.calma .cai .cai-heroe--dia .cai-ok{margin-bottom:14px}
+  html.calma .cai .cai-heroe--nuevo .cai-atender{margin-top:20px}
+  html.calma .cai .cai-puertas{gap:16px}
   html.calma .cai .cai-pos2{gap:16px}
-  html.calma .cai .cai-puerta{padding:20px;min-height:0}
-  html.calma .cai .cai-pos2 .cai-puerta{min-height:0}
-  html.calma .cai .cai-puerta--ancha{min-height:0}
-  html.calma .cai .cai-nom{font-size:22px}
+  html.calma .cai .cai-puerta,html.calma .cai .cai-pos2 .cai-puerta{padding:20px;min-height:164px}
+  html.calma .cai .cai-puerta--ancha{min-height:96px}
+  html.calma .cai .cai-nom{font-size:20px}
+  html.calma .cai .cai-dato strong{font-size:16px}
+  html.calma .cai .cai-dato em{font-size:15px}
   html.calma .cai .cai-puerta-ico{width:52px;height:52px}
-  html.calma .cai .cai-fotos{top:auto;right:12px;bottom:10px}
-  html.calma .cai .cai-fotos img{width:104px;height:104px}
-  html.calma .cai .cai-fotos img + img{margin-left:-34px;margin-top:-18px}
+  html.calma .cai .cai-fotos{top:auto;right:14px;bottom:12px}
+  html.calma .cai .cai-fotos img{width:96px;height:96px}
+  html.calma .cai .cai-fotos img + img{margin-left:-32px;margin-top:-16px}
   html.calma .cai .cai-puerta kbd{display:inline-grid;place-items:center;position:absolute;right:16px;top:16px;min-width:28px;height:28px;padding:0 6px;border-radius:8px;
     background:var(--ar-sup-2);box-shadow:inset 0 0 0 1px var(--ca-linea-2);color:var(--ar-tinta-3);font:700 14px/1 var(--ar-f-ui)}
   html.calma .cai .cai-puerta--ancha kbd{position:static;margin-left:auto}
-  /* un dibujo grande y suave en las puertas sin fotos, para que no queden vacías */
-  html.calma .cai .cai-puerta--deco::after{content:"";position:absolute;right:-6px;bottom:-12px;width:112px;height:112px;pointer-events:none;
-    background:color-mix(in srgb,var(--t) 9%,transparent);-webkit-mask:var(--cai-i) center/contain no-repeat;mask:var(--cai-i) center/contain no-repeat}
+  /* un dibujo suave y COMPLETO en las puertas sin fotos, para que no queden vacías */
+  html.calma .cai .cai-puerta--deco::after{content:"";position:absolute;right:18px;bottom:16px;width:72px;height:72px;pointer-events:none;
+    background:color-mix(in srgb,var(--t) 11%,transparent);-webkit-mask:var(--cai-i) center/contain no-repeat;mask:var(--cai-i) center/contain no-repeat}
   html.calma .cai .cai-puerta--ancha::after{display:none}
-  html.calma .cai .cai-puertas{grid-template-rows:1fr 1fr}
-  html.calma .cai .cai-puertas:has(.cai-puerta--ancha:not([hidden])){grid-template-rows:1fr 1fr 96px}
-  html.calma .cai .cai-puertas > .cai-puerta--ancha{align-self:stretch}
-  /* «Hoy» en la compu: los tres datos como renglones grandes, abajo */
-  html.calma .cai .cai-datos{display:grid;gap:0;border-top:0;padding-top:0}
-  html.calma .cai .cai-datos .ca-heroe-dato{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 2px;text-align:left}
-  html.calma .cai .cai-datos .ca-heroe-dato + .ca-heroe-dato{border-left:0;border-top:1px solid var(--ca-heroe-linea)}
-  html.calma .cai .cai-datos .ca-heroe-dato small{font:600 16px/1.3 var(--ar-f-ui)}
-  html.calma .cai .cai-datos .ca-heroe-dato b{margin:0;font:800 28px/1.1 var(--ar-f-ui)}
 }
 @media (min-width:1024px) and (max-height:800px){
-  html.calma .pu-in.cai{padding-top:14px;padding-bottom:20px;gap:12px}
+  html.calma .pu-in.cai{padding-top:12px;padding-bottom:20px;gap:12px}
   html.calma .cai .cai-saludo h1{font-size:28px}
-  html.calma .cai .cai-puertas{grid-auto-rows:minmax(132px,1fr);gap:12px}
-  html.calma .cai .cai-pos2{gap:12px}
-  html.calma .cai .cai-puerta{padding:16px}
+  html.calma .cai .cai-puertas,html.calma .cai .cai-pos2{gap:12px}
+  html.calma .cai .cai-puerta,html.calma .cai .cai-pos2 .cai-puerta{padding:18px;min-height:150px}
+  html.calma .cai .cai-puerta--ancha{min-height:84px}
   html.calma .cai .cai-fotos img{width:84px;height:84px}
-  html.calma .cai .cai-puertas:has(.cai-puerta--ancha:not([hidden])){grid-template-rows:1fr 1fr 84px}
-  html.calma .cai .cai-datos .ca-heroe-dato{padding:10px 2px}
 }
 /* Teléfono angosto (y letra grande): todo cabe sin cortarse */
 @media (max-width:380px){
@@ -180,12 +176,14 @@ html.calma .loc6 .loc-op{--t:var(--ar-v700);--tf:var(--ar-v700);min-height:80px;
 html.calma .loc6 .loc-op.angeles{--t:var(--ar-o700);--tf:var(--ar-o600)}
 html.calma .loc6 .loc-op.todas{--t:var(--ar-n800);--tf:var(--ar-grafito)}
 html.calma .loc6 .loc-op + .loc-op{border-top:0}
-html.calma .loc6 .loc-op:hover,html.calma .loc6 .loc-op.elegida{background:var(--ar-sup);box-shadow:var(--ca-s-2)}
+html.calma .loc6 .loc-op:hover{background:var(--ar-sup);box-shadow:var(--ca-s-2)}
 html.calma .loc6 .loc-op:active{transform:scale(.985);background:var(--ar-sup)}
 html.calma .loc6 .loc-op:focus{outline:none}
 html.calma .loc6 .loc-op:focus-visible{outline:none}
 html.calma.cai-teclado .loc6 .loc-op:focus-visible{outline:3px solid var(--ar-foco-c);outline-offset:3px}
-html.calma .loc6 .loc-op.ult,html.calma .loc6 .loc-op.elegida{box-shadow:0 0 0 2px var(--tf),var(--ca-s-1)}
+/* la elegida: fondo suave del tono de su tienda y una marca; sin aros gruesos (igual en el selector de tienda y en el de Inventario) */
+html.calma .loc6 .loc-op.ult,html.calma .loc6 .loc-op.elegida{background:color-mix(in srgb,var(--tf) 9%,var(--ar-sup));box-shadow:var(--ca-s-1)}
+html.calma .loc6 .loc-op.todas.ult{background:color-mix(in srgb,var(--ar-n500) 11%,var(--ar-sup))}
 html.calma .loc6-ico{width:52px;height:52px;border-radius:var(--ca-r-ico)}
 html.calma .loc6 .loc-t b{font:800 19px/1.25 var(--ar-f-ui)}
 html.calma .loc6 .loc-t small{margin-top:2px;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
@@ -231,18 +229,31 @@ html.calma #scopePicker .loc6 .scope-picker-title{margin-top:0;font:var(--ca-t-s
 }
 
 /* ═════════════════════════════════════════════════════════════════════════
-   3 · AJUSTES  (lo de adentro de la hoja #moSheet; el marco de la hoja es del área Pedidos)
+   3 · AJUSTES  (lo de adentro de la hoja #moSheet; el marco —esquinas, fondo, ✕— es del área Pedidos)
+   La hoja de Ajustes tiene SIEMPRE la misma altura y NO se desplaza ella: la ✕ queda quieta y lo de adentro corre.
+     lista corta  → todo corre bajo el título;  formulario → arriba «‹ Ajustes» y el título quietos, corren los campos
    ═════════════════════════════════════════════════════════════════════════ */
-html.calma .aj6{gap:0;padding-bottom:8px;font-family:var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .mo-sheet:has(.aj6){display:flex;flex-direction:column;height:92dvh;padding-top:6px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));overflow:hidden}
+html.calma .mo-sheet:has(.aj6) .mo-grip{display:none}
+html.calma .aj6{flex:1;min-height:0;gap:0;padding-bottom:0;font-family:var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .aj6 > *{flex:none}
+html.calma .aj6[data-cai="lista"]{overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:0 16px 8px}
+html.calma .aj6[data-cai="lista"]::after{content:"";flex:none;position:sticky;bottom:-8px;height:28px;margin:-28px -16px -8px;pointer-events:none;background:linear-gradient(transparent,var(--ar-fondo))}
+html.calma .aj6[data-cai="lista"] > :last-child{margin-bottom:32px}
+html.calma .aj6[data-cai="form"],html.calma .aj6[data-cai="viejo"]{overflow:hidden}
+html.calma .aj6[data-cai="form"] > .aj6-campos,html.calma .cai-rollo-in{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:4px 16px 10px}
+html.calma .aj6[data-cai="form"] > .aj6-campos{display:flex;flex-direction:column;gap:12px}
 html.calma .aj6-tit{margin:2px 56px 0 0;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta)}
+html.calma .aj6[data-cai="lista"] > .aj6-tit{margin-top:12px}
+html.calma .aj6[data-cai="form"] > .aj6-tit{margin:10px 0 8px}
 html.calma .cai-aj-sub{margin:6px 0 0;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2)}
 html.calma .cai-aj-sub:empty{display:none}
 html.calma .aj6 .ui-grupo-tit{margin:26px 4px 10px;font:var(--ca-t-sobre);letter-spacing:.08em;color:var(--ar-tinta-3)}
 html.calma .aj6 .ui-lista{border-radius:var(--ca-r-tarjeta);box-shadow:var(--ca-s-1)}
 html.calma .aj6 .ui-lista-fila{min-height:68px;gap:12px;padding:10px 14px;font:700 16px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
 html.calma .aj6 .ui-lista-fila + .ui-lista-fila{border-top:0;box-shadow:inset 0 1px 0 var(--ca-linea)}
-html.calma .aj6 .ui-lista-fila small{margin-top:1px;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
-html.calma .aj6 .ui-lista-fila > em{max-width:38%;overflow:visible;text-overflow:clip;white-space:normal;text-align:right;font:600 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .aj6 .ui-lista-fila small{display:block;margin-top:1px;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .aj6 .ui-lista-fila .cai-val{font-weight:600}
 html.calma .aj6 .ui-lista-fila > .ic:last-child{color:var(--ar-tinta-3)}
 html.calma .aj6 button.ui-lista-fila:active{background:var(--ar-sup-2)}
 html.calma .aj6 .cai-fico{width:44px;height:44px;border-radius:var(--ca-r-ico)}
@@ -257,14 +268,15 @@ html.calma .aj6 .cai-mas-lista{margin-top:12px}
 html.calma .aj6 .cai-mas-lista[hidden]{display:none}
 html.calma .aj6-ver{margin:24px 0 0;font:500 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3);text-align:center}
 
-/* Cada sección: «‹ Ajustes» en pastilla, campos en tarjetas, Guardar al pie y siempre igual */
-html.calma .aj6-volver,html.calma .cai-vuelta{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:48px;margin:0 0 6px;padding:0 18px 0 10px;border:0;border-radius:999px;
+/* Cada sección: «‹ Ajustes» en pastilla (a la altura de la ✕), campos en tarjetas, Guardar al pie y siempre igual */
+html.calma .aj6-volver,html.calma .cai-vuelta{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:48px;margin:6px 0 0;padding:0 18px 0 10px;border:0;border-radius:999px;
   background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
 html.calma .aj6-volver .ic{color:var(--ar-tinta-2)}
-html.calma .aj6-campos{gap:12px;margin-top:14px}
 html.calma .aj6 .cai-card{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
 html.calma .aj6 .cai-card > .cai-tit,html.calma .aj6-campos .cai-tit{margin:0;font:var(--ca-t-tarjeta);letter-spacing:0;text-transform:none;color:var(--ar-tinta)}
 html.calma .aj6 .cai-card .aj6-sw{min-height:52px;padding:0;border-radius:0;background:none;box-shadow:none}
+html.calma .aj6 .cai-card > .aj6-sw:not(:last-child){padding-bottom:14px;border-bottom:1px solid var(--ca-linea)}
+html.calma .aj6 .cai-card > * + .aj6-sw{padding-top:14px;border-top:1px solid var(--ca-linea)}
 html.calma .aj6 .aj6-sw > span:first-child{font:700 16px/1.3 var(--ar-f-ui)}
 html.calma .aj6 .aj6-sw small{font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .aj6 .ui-campo-in{min-height:52px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);font:500 16px/1.3 var(--ar-f-ui)}
@@ -274,44 +286,62 @@ html.calma .aj6 .ui-campo-ayuda{margin-top:6px;font:500 14px/1.35 var(--ar-f-ui)
 html.calma .aj6 .aj6-area{min-height:112px}
 html.calma .aj6 .aj6-txt{font:500 15px/1.5 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .aj6 .aj6-dos{gap:12px}
+/* dos campos lado a lado: la etiqueta, el campo y la ayuda quedan en la misma línea aunque una etiqueta use dos renglones */
+@supports (grid-template-rows:subgrid){
+  html.calma .aj6 .aj6-dos{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto;gap:0 12px}
+  html.calma .aj6 .aj6-dos > .ui-campo{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;align-content:start}
+}
 html.calma .aj6 .ui-btn--l{min-height:56px}
+/* botones secundarios dentro de una tarjeta: gris suave con borde fino, para que se vean como botones */
+html.calma .aj6 .cai-card .ui-btn--secundario{border:0;background:var(--ar-sup-2);box-shadow:inset 0 0 0 1px var(--ca-linea-2);color:var(--ar-tinta);font:700 16px/1.2 var(--ar-f-ui)}
+html.calma .aj6 .cai-card .ui-btn--secundario:active{background:var(--ar-hundido)}
 html.calma .aj6 .ui-opciones{gap:10px}
-html.calma .aj6 .ui-opcion{min-height:68px;border-radius:var(--ca-r-fila);font:700 17px/1.25 var(--ar-f-ui)}
+html.calma .aj6 .ui-opcion{min-height:68px;border:0;border-radius:var(--ca-r-fila);box-shadow:var(--ca-s-1);font:700 17px/1.25 var(--ar-f-ui)}
 html.calma .aj6 .ui-opcion small{font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
-html.calma .aj6 .ui-opcion.on{box-shadow:0 0 0 2px var(--ar-primario)}
-/* Destinatarios de SINPE: nombre y número en dos renglones, no apretados */
-html.calma .aj6 .aj6-sd{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px}
-html.calma .aj6 .aj6-sd > .ui-campo-in:nth-child(2){grid-column:1}
-html.calma .aj6 .aj6-sd-x{grid-column:2;grid-row:1/3;align-self:stretch;min-height:0;padding:0;font-size:0;border-radius:14px}
-html.calma .aj6 .aj6-sd-x::before{content:"";display:block;width:20px;height:20px;margin:auto;background:currentColor;-webkit-mask:var(--ca-i-cerrar) center/contain no-repeat;mask:var(--ca-i-cerrar) center/contain no-repeat}
-html.calma .aj6 #ajSdLista{display:flex;flex-direction:column;gap:10px}
-/* Guardar: pegado al pie de la hoja, siempre en el mismo lugar */
-html.calma .aj6-guardar{position:sticky;bottom:-8px;z-index:2;width:100%;margin-top:4px;box-shadow:var(--ca-s-primario),0 0 0 8px var(--ar-fondo),0 -18px 0 8px var(--ar-fondo)}
+html.calma .aj6 .ui-opcion.on{background:color-mix(in srgb,var(--ar-primario) 10%,var(--ar-sup));box-shadow:var(--ca-s-1)}
+/* Destinatarios de SINPE: nombre y quitar en una fila, número debajo */
+html.calma .aj6 .aj6-sd{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;margin-top:0}
+html.calma .aj6 .aj6-sd > .ui-campo-in:nth-child(2){grid-column:1/-1}
+html.calma .aj6 .aj6-sd-x,html.calma .cai-rollo .mo-prem .tg{grid-column:2;grid-row:1;width:52px;height:52px;min-width:0;min-height:52px;padding:0;font-size:0;border:0;border-radius:14px;background:var(--ar-sup-2);box-shadow:none;color:var(--ar-tinta-2)}
+html.calma .aj6 .aj6-sd-x::before,html.calma .cai-rollo .mo-prem .tg::before{content:"";display:block;width:20px;height:20px;margin:auto;background:currentColor;-webkit-mask:var(--ca-i-cerrar) center/contain no-repeat;mask:var(--ca-i-cerrar) center/contain no-repeat}
+html.calma .aj6 #ajSdLista{display:flex;flex-direction:column;gap:12px}
+/* Guardar: pegado al pie de la lista de campos; una franja de papel lo separa de lo que corre debajo */
+html.calma .aj6-guardar{position:sticky;bottom:0;z-index:2;width:100%;margin-top:4px;box-shadow:var(--ca-s-primario)}
+html.calma .aj6-guardar::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:-14px;bottom:-10px;background:linear-gradient(to bottom,transparent,var(--ar-fondo) 14px)}
 
-/* Programa de hojas y Compartir La Feria (la hoja de antes, vestida igual) */
-html.calma #moSheet:has(#lgAct) .mo-kick,html.calma #moSheet:has(.mo-qr) .mo-kick{margin:6px 0 0;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
-html.calma #moSheet:has(#lgAct) .mo-h,html.calma #moSheet:has(.mo-qr) .mo-h{margin:2px 56px 0 0;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta)}
-html.calma #moSheet:has(#lgAct) .mo-s,html.calma #moSheet:has(.mo-qr) .mo-s{margin-top:6px;font:500 15px/1.5 var(--ar-f-ui);color:var(--ar-tinta-2)}
-html.calma #moSheet:has(#lgAct) .mo-blk,html.calma #moSheet:has(.mo-qr) .mo-blk{margin-top:12px;padding:16px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
-html.calma #moSheet:has(#lgAct) .mo-blk h4,html.calma #moSheet:has(.mo-qr) .mo-blk h4{margin:0 0 10px;font:var(--ca-t-tarjeta);letter-spacing:0;text-transform:none;color:var(--ar-tinta)}
-html.calma #moSheet:has(#lgAct) .mo-sw{min-height:52px;font:700 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
-html.calma #moSheet:has(#lgAct) .mo-sw input[type=checkbox]{flex:none;width:28px;height:28px;accent-color:var(--ar-primario)}
-html.calma #moSheet:has(#lgAct) .mo-niveles small{font-size:13px}
-html.calma #moSheet:has(#lgAct) .mo-niveles span{font-size:14px}
-html.calma #moSheet:has(#lgAct) .mo-field{font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
-html.calma #moSheet:has(#lgAct) .mo-field input{min-height:52px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);font:500 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
-html.calma #moSheet:has(#lgAct) .mo-prem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 52px;gap:8px;align-items:end}
-html.calma #moSheet:has(#lgAct) .mo-prem .mo-field:first-child{grid-column:1/-1;grid-row:1}
-html.calma #moSheet:has(#lgAct) .mo-prem .tg{grid-column:3;grid-row:2;width:100%;min-height:52px;padding:0;font-size:0;border:0;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta-2)}
-html.calma #moSheet:has(#lgAct) .mo-prem .tg::before{content:"";display:block;width:20px;height:20px;margin:auto;background:currentColor;-webkit-mask:var(--ca-i-cerrar) center/contain no-repeat;mask:var(--ca-i-cerrar) center/contain no-repeat}
-html.calma #moSheet:has(#lgAct) .mo-prem + .mo-prem{margin-top:14px;padding-top:14px;border-top:1px solid var(--ca-linea)}
-html.calma #moSheet:has(#lgAct) .mo-btn,html.calma #moSheet:has(.mo-qr) .mo-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-sup);
-  box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 16px/1.15 var(--ar-f-ui);text-decoration:none}
-html.calma #moSheet:has(#lgAct) .mo-btn.p,html.calma #moSheet:has(.mo-qr) .mo-btn.p{background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);box-shadow:var(--ca-s-primario);color:#fff}
-html.calma #moSheet:has(.mo-qr) .mo-qr{width:min(100%,260px);margin:16px auto 0;padding:14px;border-radius:var(--ca-r-tarjeta);background:#fff;box-shadow:var(--ca-s-1)}
-html.calma #moSheet:has(.mo-qr) .mo-code{display:block;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font:600 14px/1.4 var(--ar-f-ui);word-break:break-all}
-html.calma #moSheet:has(.mo-qr) .mo-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-html.calma #moSheet:has(.mo-qr) .mo-btn.w{margin-top:10px}
+/* Programa de hojas y Compartir La Feria (la hoja de antes, vestida igual; su contenido va en un rollo que se desplaza) */
+html.calma .cai-rollo > .cai-vuelta{margin-bottom:4px}
+html.calma .cai-rollo .mo-kick{margin:10px 0 0;padding:0;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma .cai-rollo .mo-h{margin:2px 0 0;padding:0;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta)}
+html.calma .cai-rollo .mo-s{margin-top:6px;font:500 15px/1.5 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .cai-rollo .mo-blk{margin-top:12px;padding:16px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cai-rollo .mo-blk h4{margin:0 0 10px;font:var(--ca-t-tarjeta);letter-spacing:0;text-transform:none;color:var(--ar-tinta)}
+html.calma .cai-rollo .mo-sw{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;font:700 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+/* la casilla cuadrada se vuelve interruptor, igual que en el resto de Ajustes */
+html.calma .cai-rollo .mo-sw input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:52px;height:32px;margin:0;border-radius:999px;background:var(--ar-borde-campo);cursor:pointer;transition:background-color var(--ar-m2)}
+html.calma .cai-rollo .mo-sw input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform var(--ar-m2) var(--ar-ease)}
+html.calma .cai-rollo .mo-sw input[type=checkbox]:checked{background:var(--ar-primario)}
+html.calma .cai-rollo .mo-sw input[type=checkbox]:checked::after{transform:translateX(20px)}
+html.calma .cai-rollo .mo-sw input[type=checkbox]:focus-visible{outline:3px solid var(--ar-foco-c);outline-offset:2px}
+/* niveles: fichas suaves con un solo punto de color */
+html.calma .cai-rollo .mo-niveles{gap:8px}
+html.calma .cai-rollo .mo-niveles span{gap:4px;padding:12px 4px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);color:var(--ar-tinta);font:700 14px/1.2 var(--ar-f-ui)}
+html.calma .cai-rollo .mo-niveles b{display:block;width:12px;height:12px;border-radius:50%;background:var(--n1);font-size:0}
+html.calma .cai-rollo .mo-niveles small{font:500 13px/1.2 var(--ar-f-ui);opacity:1;color:var(--ar-tinta-2)}
+html.calma .cai-rollo .mo-field{font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .cai-rollo .mo-field input{min-height:52px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);font:500 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .cai-rollo .mo-prem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 52px;gap:8px;align-items:end;padding:0;border:0}
+html.calma .cai-rollo .mo-prem .mo-field:first-child{grid-column:1/-1;grid-row:1}
+html.calma .cai-rollo .mo-prem .tg{grid-column:3;grid-row:2}
+html.calma .cai-rollo .mo-prem + .mo-prem{margin-top:14px;padding-top:14px;border-top:1px solid var(--ca-linea)}
+html.calma .cai-rollo .mo-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-sup-2);
+  box-shadow:inset 0 0 0 1px var(--ca-linea-2);color:var(--ar-tinta);font:700 16px/1.15 var(--ar-f-ui);text-decoration:none;text-align:center}
+html.calma .cai-rollo .mo-btn.p{background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);box-shadow:var(--ca-s-primario);color:#fff}
+html.calma .cai-rollo .mo-qr{width:min(100%,240px);margin:16px auto 0;padding:14px;border-radius:var(--ca-r-tarjeta);background:#fff;box-shadow:var(--ca-s-1)}
+html.calma .cai-rollo .mo-code{display:block;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font:600 14px/1.4 var(--ar-f-ui);word-break:break-all}
+/* Compartir: «Mandar por WhatsApp» solo y a lo ancho; «Copiar» y «Ver como cliente» en una fila */
+html.calma .cai-rollo .mo-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+html.calma .cai-rollo .mo-btns .mo-btn.p{grid-column:1/-1;order:-1}
 html.calma .cai-tecnico{margin-top:8px;font:500 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .cai-tecnico > summary{min-height:44px;display:flex;align-items:center;font:700 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2);cursor:pointer}
 
