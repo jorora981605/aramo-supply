@@ -372,3 +372,441 @@
     pin(); cobro(); mapa(); ayuda(); filasCobro(); recorrer(sh); mandados(); fijar(); pesar();
   });
 })();
+
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════
+   MENSAJES DE WHATSAPP PARA EL CLIENTE · todos los textos están aquí (2026-12-13)
+   Cambiá las palabras entre comillas. Cada renglón es una línea del mensaje. Lo que va entre {llaves} se llena solo:
+     {nombre} nombre de pila · {tienda} «ARAMO Moravia» / «LASR Los Ángeles» · {ref} número del pedido · {total} total en colones
+     {entrega} «Lo recogés hoy a las 3:40 p. m.» o «Te lo llevamos …» · {hora} «hoy a las 3:40 p. m.» · {sinpe} cómo pagar por SINPE
+     {motivo} por qué no se pudo · {envio_nota} « (incluye ₡1.750 del envío)» · {enlace} el enlace para seguir el pedido
+   Si una {llave} no tiene dato (por ejemplo no hay SINPE que cobrar), ese renglón no sale. Sin emojis, de vos y cortos.
+   Lo usan «Anotar pedido» y «Avisarle por WhatsApp» (los bloques de abajo).
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  var TEXTOS = {
+    anotado: {
+      titulo: 'Pedido anotado',
+      texto: 'Hola {nombre}, te anotamos tu pedido {ref} en {tienda}.\nTotal aproximado: {total}. Te lo confirmamos cuando lo pesemos.\n{entrega}\nPodés ver cómo va aquí: {enlace}'
+    },
+    aceptado: {
+      titulo: 'Ya aceptaste su pedido',
+      texto: 'Hola {nombre}, de {tienda}: ya aceptamos tu pedido {ref} y lo estamos alistando.\n{entrega}\nPodés ver cómo va aquí: {enlace}'
+    },
+    cotizacion: {
+      titulo: 'Ya le pesaste el pedido',
+      texto: 'Hola {nombre}, de {tienda}: ya pesamos tu pedido {ref}.\nEl total es {total}{envio_nota}.\nRevisalo y confirmalo aquí: {enlace}'
+    },
+    listo_recoger: {
+      titulo: 'Su pedido está listo para recoger',
+      texto: 'Hola {nombre}, tu pedido {ref} ya está listo en {tienda}. Podés pasar a recogerlo.\nTotal: {total}.\n{sinpe}\nDetalle: {enlace}'
+    },
+    listo_domicilio: {
+      titulo: 'Su pedido está listo',
+      texto: 'Hola {nombre}, tu pedido {ref} ya está listo en {tienda} y en un rato sale hacia tu casa.\nTotal: {total}.\n{sinpe}\nDetalle: {enlace}'
+    },
+    camino: {
+      titulo: 'Su pedido va en camino',
+      texto: 'Hola {nombre}, tu pedido {ref} de {tienda} ya va en camino.\nPodés verlo aquí: {enlace}'
+    },
+    cancelado: {
+      titulo: 'No se pudo hacer su pedido',
+      texto: 'Hola {nombre}, de {tienda}: no pudimos preparar tu pedido {ref}.\nMotivo: {motivo}\nDisculpá la molestia. Si querés, escribinos y lo resolvemos.\n{enlace}'
+    }
+  };
+
+  var N = function () { return window.AramoNube; };
+  function dig(t) { return String(t || '').replace(/\D/g, '').replace(/^506(?=\d{8}$)/, ''); }
+  function fmtTel(t) { var x = dig(t); return x.length === 8 ? x.slice(0, 4) + '-' + x.slice(4) : x; }
+  function telOk(o) { return !!(o && o.cliente && dig(o.cliente.tel).length === 8); }
+  function pila(nombre) {
+    var p = String(nombre || '').trim().split(/\s+/)[0] || '';
+    return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : '';
+  }
+  function tiendaDe(o) {
+    var n = N(), t = n.tienda(), s = (t.sucursales || []).filter(function (x) { return x.k === o.sucursal; })[0] || {};
+    return [s.n || t.nombre || 'ARAMO', s.zona || ''].join(' ').replace(/\s+/g, ' ').trim();
+  }
+  function cuando(iso) {
+    var d = new Date(iso); if (isNaN(d)) return '';
+    var h = d.toLocaleTimeString('es-CR', { hour: 'numeric', minute: '2-digit' }), a = new Date(), b = new Date(d);
+    a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0);
+    var n = Math.round((b - a) / 864e5);
+    return (n === 0 ? 'hoy' : n === 1 ? 'mañana' : 'el ' + d.toLocaleDateString('es-CR', { weekday: 'long', day: 'numeric', month: 'long' })) + ' a las ' + h;
+  }
+  function llenar(pl, datos) {
+    return pl.split('\n').map(function (l) {
+      var vacio = false;
+      var r = l.replace(/\{(\w+)\}/g, function (_, k) { var v = datos[k]; if (v == null || v === '') { vacio = true; return ''; } return v; });
+      return vacio ? null : r;
+    }).filter(function (l) { return l !== null; }).join('\n');
+  }
+  function datosDe(o) {
+    var n = N(), env = o.retiro && o.retiro.envio, hora = o.retiro && o.retiro.at ? cuando(o.retiro.at) : '';
+    var sinpe = '';
+    if (o.pago && o.pago.metodo === 'sinpe' && o.pago.estado !== 'verificado' && !o.cobro) {
+      var sp = n.sinpeDe(o.sucursal) || {}, num = fmtTel(sp.numero);
+      if (num) sinpe = 'Pagás por SINPE Móvil al ' + num + (sp.nombre ? ' (' + sp.nombre + ')' : '') + ' con la descripción ' + o.ref + '.';
+    }
+    return {
+      nombre: pila(o.cliente && o.cliente.nombre), tienda: tiendaDe(o), ref: o.ref, total: n.colones(n.totalDe(o)),
+      hora: hora, entrega: hora ? (env ? 'Te lo llevamos ' : 'Lo recogés ') + hora + '.' : '',
+      sinpe: sinpe, motivo: String(o.motivo || (o.rechazo && o.rechazo.motivo) || '').trim(),
+      envio_nota: env && +env.costo ? ' (incluye ' + n.colones(env.costo) + ' del envío)' : '',
+      enlace: n.enlace('canasta.html', 'e', o)
+    };
+  }
+  // Qué mensaje le toca a un pedido según cómo está AHORA (para el botón de la hoja)
+  function tipoActual(o) {
+    if (!o || o.prueba) return '';
+    var n = N(), env = o.retiro && o.retiro.envio, fase = n.faseDe ? n.faseDe(o) : '';
+    if (o.estado === 'cancelado') return 'cancelado';
+    if (o.estado === 'nuevo') return o.anotado || (o.marketing && o.marketing.source === 'tienda') ? 'anotado' : '';
+    if (o.estado === 'alistando') return fase === 'confirmacion' ? 'cotizacion' : 'aceptado';
+    if (o.estado === 'listo') return fase === 'confirmacion' ? 'cotizacion' : env ? (env.uber ? 'camino' : 'listo_domicilio') : 'listo_recoger';
+    return '';
+  }
+  function armar(tipo, o) {
+    var t = TEXTOS[tipo]; if (!t || !o) return null;
+    return llenar(t.texto, datosDe(o));
+  }
+  function abrirWA(o, texto) {
+    var url = N().wa(o.cliente.tel, texto), w = window.open(url, '_blank');
+    if (w) { try { w.opener = null; } catch (e) {} } else location.href = url;
+  }
+  window.CalmaPedidosMensajes = { TEXTOS: TEXTOS, armar: armar, tipoActual: tipoActual, telOk: telOk, abrirWA: abrirWA, pila: pila, fmtTel: fmtTel, dig: dig, tiendaDe: tiendaDe, cuando: cuando };
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════
+   ANOTAR PEDIDO · el pedido de quien llama o escribe por WhatsApp (2026-12-13)
+   Un botón «Anotar pedido» en el tablero abre una pantalla de tres pasos:
+     1 · ¿De quién es? (nombre y teléfono; se puede escoger a alguien que ya pidió)
+     2 · Los productos: La Feria de siempre en «modo tienda» (calma-anotar.html, dentro de un marco). Es el MISMO camino de los
+         pedidos de los clientes (buscador, lista escrita, canasta, entrega, pago, AramoNube.crear y las reglas de la nube),
+         pero en un aparato de mentira: nada del cliente anotado queda en este aparato y el pedido sale como de un invitado.
+     3 · «Pedido anotado»: el botón para mandarle por WhatsApp su enlace de seguimiento (no se manda nada solo).
+   El pedido queda marcado: o.anotado = {por, at, via} (calma-feria.js) y aquí se ve como «Anotado por la tienda».
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  var d = document, $ = function (id) { return d.getElementById(id); }, MSG = function () { return window.CalmaPedidosMensajes; };
+  var esc = Calma.esc, ico = function (n, t) { return Calma.icono(n, { t: t || 22 }); };
+
+  function anotado(o) { return !!(o && (o.anotado || (o.marketing && o.marketing.source === 'tienda'))); }
+  function quien() {   // igual que quienAtiende() de puerta.js: «mauricio · Moravia», o «Pedidos Moravia» si no hay cuenta de personal
+    var N = window.AramoNube, a = (N.authEstado && N.authEstado()) || {}, lg = $('moLugar'), zona = '';
+    try { zona = (lg ? lg.textContent : '').replace(/^\s*Pedidos\s*/i, '').trim().replace(/^Ambas tiendas$/i, ''); } catch (e) {}
+    var who = a.personal && a.email ? String(a.email).split('@')[0] : '';
+    return who ? (who + (zona ? ' · ' + zona : '')) : ('Pedidos' + (zona ? ' ' + zona : ''));
+  }
+  function tiendaPantalla() { var t = d.body.getAttribute('data-pe-tienda'); return t === 'angeles' ? 'angeles' : t === 'todas' ? 'todas' : 'moravia'; }
+
+  Calma.listo(function () {
+    var N = window.AramoNube, mo = $('mostrador'), hoy = $('moHoy');
+    if (!N || !mo || !hoy) return;
+
+    /* ── la entrada, a la vista (no en «Más») ── */
+    function entrada() {
+      if ($('caAnEntrada')) return;
+      var b = d.createElement('div'); b.id = 'caAnEntrada'; b.className = 'ca-an-entrada';
+      b.innerHTML = '<button type="button" class="ca-an-btn ca-t-verde" data-calma-anotar="1"><span class="ca-ico ca-ico--suave">' + ico('mas', 24) + '</span>' +
+        '<span class="ca-an-btn-t"><b>Anotar pedido</b><small>De quien llamó o escribió</small></span>' + ico('siguiente', 20) + '</button>';
+      hoy.insertAdjacentElement('afterend', b);
+    }
+    entrada();
+
+    /* ── clientes que ya pidieron (para no escribir de más) ── */
+    var hist = null, histT = 0;
+    function cargarHist() {
+      if (hist && Date.now() - histT < 60000) return; histT = Date.now();
+      try { N.historial().then(function (L) { hist = L; pintarSug(); }).catch(function () {}); } catch (e) {}
+    }
+    function clientes() {
+      var m = {}, L = (hist || []).concat(N.lista());
+      L.forEach(function (o) {
+        if (!o || o.prueba || o.borrado || !o.cliente) return;
+        var t = MSG().dig(o.cliente.tel); if (t.length !== 8) return;
+        var c = m[t] || (m[t] = { tel: t, nombre: o.cliente.nombre, ult: o.created || '', peds: {} });
+        c.peds[o.id] = o;
+        if (Date.parse(o.created || 0) >= Date.parse(c.ult || 0)) { c.ult = o.created; c.nombre = o.cliente.nombre; }
+      });
+      return Object.keys(m).map(function (t) {
+        var c = m[t], peds = Object.keys(c.peds).map(function (k) { return c.peds[k]; }), cu = null;
+        try { cu = N.cuentaCliente(peds); } catch (e) {}
+        return { tel: c.tel, nombre: c.nombre, ult: c.ult, n: peds.length, hojas: cu ? cu.saldo : 0 };
+      }).sort(function (a, b) { return Date.parse(b.ult || 0) - Date.parse(a.ult || 0); });
+    }
+    function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
+
+    /* ── la pantalla ── */
+    var S = { paso: 'quien', nombre: '', tel: '', via: '', suc: 'moravia', cesta: 0, listoUna: false, orden: null, marco: null, previo: null };
+    var cont = null;
+    function abrir() {
+      if (cont) return;
+      cont = d.createElement('div'); cont.id = 'caAn'; cont.className = 'ca-an'; cont.setAttribute('role', 'dialog'); cont.setAttribute('aria-modal', 'true'); cont.setAttribute('aria-label', 'Anotar pedido');
+      d.body.appendChild(cont); d.body.classList.add('ca-an-abierto');
+      S = { paso: 'quien', nombre: '', tel: '', via: '', suc: tiendaPantalla() === 'angeles' ? 'angeles' : 'moravia', cesta: 0, orden: null, marco: null };
+      cargarHist(); pintar();
+    }
+    function cerrar(sinPreguntar) {
+      if (!cont) return;
+      if (!sinPreguntar && S.paso === 'feria' && S.cesta > 0 && !confirm('¿Cerrar sin guardar el pedido de ' + (S.nombre.split(' ')[0] || 'este cliente') + '? Lo que armaste se pierde.')) return;
+      try { if (S.marco) S.marco.src = 'about:blank'; } catch (e) {}
+      cont.remove(); cont = null; S.marco = null; d.body.classList.remove('ca-an-abierto');
+    }
+    function barra(izq, tit, sub) {
+      return '<header class="ca-an-barra">' + izq + '<div class="ca-an-barra-t"><b>' + esc(tit) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div><span class="ca-an-barra-v" aria-hidden="true"></span></header>';
+    }
+    var pillCerrar = '<button type="button" class="ca-an-pill" data-an="cerrar">' + ico('cerrar', 20) + '<span>Cerrar</span></button>';
+    function valido() { return S.nombre.trim().length >= 2 && MSG().dig(S.tel).length === 8; }
+    function sucNombre(k) { var t = N.tienda(), s = (t.sucursales || []).filter(function (x) { return x.k === k; })[0] || {}; return [s.n, s.zona].filter(Boolean).join(' '); }
+
+    function pintar() {
+      if (!cont) return;
+      if (S.paso === 'quien') return pintarQuien();
+      if (S.paso === 'feria') return pintarFeria();
+      pintarListo();
+    }
+    function pintarQuien() {
+      var todas = tiendaPantalla() === 'todas';
+      cont.innerHTML = barra(pillCerrar, 'Anotar pedido', 'Paso 1 de 2 · el cliente') +
+        '<div class="ca-an-cuerpo"><div class="ca-an-col">' +
+        '<h2 class="ca-an-tit">¿De quién es el pedido?</h2><p class="ca-an-sub">Escribí el nombre y el teléfono, o escogé a alguien que ya pidió.</p>' +
+        '<div class="ca-an-campos"><label class="ca-an-campo"><span>Nombre</span><input id="caAnNom" type="text" autocomplete="off" autocapitalize="words" placeholder="Ana Rojas" value="' + esc(S.nombre) + '"></label>' +
+        '<label class="ca-an-campo"><span>Teléfono</span><input id="caAnTel" type="tel" inputmode="tel" autocomplete="off" placeholder="8888-7777" maxlength="14" value="' + esc(S.tel) + '"></label></div>' +
+        '<div class="ca-an-sug" id="caAnSug"></div>' +
+        (todas ? '<p class="ca-an-sobre">¿De cuál tienda?</p><div class="ca-an-chips" role="group" aria-label="Tienda">' +
+          ['moravia', 'angeles'].map(function (k) { return '<button type="button" class="ca-an-chip-b' + (S.suc === k ? ' on' : '') + '" data-an="suc" data-k="' + k + '" aria-pressed="' + (S.suc === k) + '">' + esc(sucNombre(k)) + '</button>'; }).join('') + '</div>' : '') +
+        '<p class="ca-an-sobre">¿Cómo llegó? <em>(opcional)</em></p><div class="ca-an-chips" role="group" aria-label="Cómo llegó">' +
+        [['llamada', 'Por llamada', 'telefono'], ['whatsapp', 'Por WhatsApp', 'mensaje']].map(function (x) { return '<button type="button" class="ca-an-chip-b' + (S.via === x[0] ? ' on' : '') + '" data-an="via" data-k="' + x[0] + '" aria-pressed="' + (S.via === x[0]) + '">' + ico(x[2], 18) + esc(x[1]) + '</button>'; }).join('') + '</div>' +
+        '</div></div><div class="ca-an-pie"><div class="ca-an-col"><button type="button" class="ca-an-ir" data-an="seguir"' + (valido() ? '' : ' disabled') + '>Seguir con los productos' + ico('siguiente', 22) + '</button></div></div>';
+      pintarSug();
+      var n = $('caAnNom'); if (n && !S.nombre) setTimeout(function () { try { n.focus(); } catch (e) {} }, 60);
+    }
+    function pintarSug() {
+      var el = $('caAnSug'); if (!el || S.paso !== 'quien') return;
+      var q = norm(S.nombre), t = MSG().dig(S.tel), L = clientes();
+      if (q || t) L = L.filter(function (c) { return (!q || norm(c.nombre).indexOf(q) >= 0) && (!t || c.tel.indexOf(t) >= 0); });
+      if (L.length === 1 && c0(L[0])) { el.innerHTML = ''; return; }   // ya escribió justo a ese cliente
+      L = L.slice(0, 5);
+      el.innerHTML = L.length ? '<p class="ca-an-sobre">' + (q || t ? 'Clientes que coinciden' : 'Pidieron hace poco') + '</p>' + L.map(function (c) {
+        return '<button type="button" class="ca-an-cli" data-an="cli" data-tel="' + esc(c.tel) + '" data-nom="' + esc(c.nombre) + '"><span class="ca-an-cli-i">' + esc((c.nombre || '?').charAt(0).toUpperCase()) + '</span><span class="ca-an-cli-t"><b>' + esc(c.nombre) + '</b><small>' +
+          esc(MSG().fmtTel(c.tel)) + ' · ' + c.n + (c.n === 1 ? ' pedido' : ' pedidos') + (c.hojas ? ' · ' + c.hojas + ' hojas' : '') + '</small></span></button>';
+      }).join('') : '';
+    }
+    function c0(c) { return norm(c.nombre) === norm(S.nombre) && c.tel === MSG().dig(S.tel); }
+    function refrescarIr() { var b = cont && cont.querySelector('[data-an="seguir"]'); if (b) b.disabled = !valido(); }
+
+    function pintarFeria() {
+      var url = 'calma-anotar.html?n=' + encodeURIComponent(S.nombre.trim()) + '&t=' + encodeURIComponent(MSG().dig(S.tel)) + '&s=' + S.suc + '&q=' + encodeURIComponent(quien()) + (S.via ? '&v=' + S.via : '');
+      var pill = '<button type="button" class="ca-an-pill" data-an="cliente">' + ico('atras', 20) + '<span>Cliente</span></button>';
+      cont.innerHTML = barra(pill, S.nombre.trim().split(/\s+/)[0] + ' · ' + MSG().fmtTel(S.tel), 'Paso 2 de 2 · ' + sucNombre(S.suc)) +
+        '<div class="ca-an-marco-caja"><iframe class="ca-an-marco" title="Productos del pedido" src="' + esc(url) + '"></iframe><div class="ca-an-guardando" id="caAnGuardando" hidden><span class="ca-an-giro" aria-hidden="true"></span><b>Guardando el pedido…</b></div></div>';
+      S.marco = cont.querySelector('iframe');
+    }
+    function pintarListo() {
+      var o = S.orden, nom = MSG().pila(o.cliente.nombre), tel = MSG().telOk(o);
+      var tot = N.colones(N.totalDe(o)), pend = N.estadoEnvio && N.estadoEnvio(o.id) === 'pendiente';
+      cont.innerHTML = barra(pillCerrar, 'Pedido anotado', MSG().tiendaDe(o)) +
+        '<div class="ca-an-cuerpo"><div class="ca-an-col ca-an-ok">' +
+        '<span class="ca-ico ca-ico--l ca-t-verde" aria-hidden="true">' + ico('ok', 30) + '</span><h2 class="ca-an-tit">Pedido anotado</h2>' +
+        '<p class="ca-an-sub">' + esc(o.cliente.nombre) + ' · ' + esc(MSG().fmtTel(o.cliente.tel)) + '</p>' +
+        '<div class="ca-an-resumen"><div><small>Pedido</small><b>' + esc(o.ref) + '</b></div><div><small>Total aprox.</small><b>' + esc(tot) + '</b></div><div><small>' + (o.retiro && o.retiro.envio ? 'Entrega' : 'Retiro') + '</small><b>' + esc(MSG().cuando(o.retiro.at).replace(/^el /, '')) + '</b></div></div>' +
+        (pend ? '<p class="ca-an-aviso">Quedó guardado en este teléfono. Se manda a la tienda cuando vuelva la conexión.</p>' : '') +
+        '<p class="ca-an-aviso ca-an-aviso--n">Ya está en Nuevos, como cualquier pedido. Acá no se regala nada solo: el regalo de primer pedido y la raspadita son para cuando el cliente pide desde su teléfono.</p>' +
+        '</div></div><div class="ca-an-pie"><div class="ca-an-col">' +
+        (tel ? '<button type="button" class="ca-an-ir" data-an="wa">' + ico('mensaje', 22) + 'Mandarle el enlace a ' + esc(nom) + '</button>' : '<p class="ca-an-aviso">Sin un teléfono de 8 números no se puede mandar el enlace.</p>') +
+        '<div class="ca-an-dos"><button type="button" class="ca-an-sec" data-an="ver">Abrir el pedido</button><button type="button" class="ca-an-sec" data-an="otro">Anotar otro</button></div></div></div>';
+    }
+    function terminar(m) {
+      var o = m.orden; if (!o || !o.id) return;
+      try { if (m.enviado) N.importar(o); else N.crear(o); } catch (e) { try { console.warn('[anotar]', e); } catch (x) {} }
+      S.orden = N.get(o.id) || o; S.paso = 'listo';
+      var g = $('caAnGuardando'); if (g) g.hidden = true;
+      pintar();
+    }
+
+    /* ── lo que llega de La Feria en modo tienda ── */
+    window.addEventListener('message', function (e) {
+      if (!cont || !S.marco || e.source !== S.marco.contentWindow || e.origin !== location.origin) return;
+      var m = e.data; if (!m || m.aramo !== 'anotar') return;
+      if (m.tipo === 'cesta') S.cesta = +m.n || 0;
+      else if (m.tipo === 'enviando') { var g0 = $('caAnGuardando'); if (g0) g0.hidden = false; }
+      else if (m.tipo === 'anotado') terminar(m);
+      else if (m.tipo === 'rechazado') { var g = $('caAnGuardando'); if (g) g.hidden = true; }
+    });
+
+    /* ── toques ── */
+    d.addEventListener('click', function (e) {
+      var t = e.target; if (!t || !t.closest) return;
+      if (t.closest('[data-calma-anotar]')) { e.preventDefault(); abrir(); return; }
+      var b = t.closest('#caAn [data-an]'); if (!b) return;
+      var a = b.getAttribute('data-an');
+      if (a === 'cerrar') cerrar(S.paso !== 'feria');
+      else if (a === 'cliente') { if (S.cesta > 0 && !confirm('Si cambiás de cliente, lo que armaste se pierde. ¿Seguir?')) return; try { if (S.marco) S.marco.src = 'about:blank'; } catch (x) {} S.paso = 'quien'; pintar(); }
+      else if (a === 'suc') { S.suc = b.getAttribute('data-k'); pintar(); }
+      else if (a === 'via') { var k = b.getAttribute('data-k'); S.via = S.via === k ? '' : k; pintar(); }
+      else if (a === 'cli') { S.nombre = b.getAttribute('data-nom'); S.tel = MSG().fmtTel(b.getAttribute('data-tel')); pintar(); }
+      else if (a === 'seguir') { if (!valido()) return; S.paso = 'feria'; S.cesta = 0; pintar(); }
+      else if (a === 'wa') { var o = S.orden; if (o && MSG().telOk(o)) MSG().abrirWA(o, MSG().armar('anotado', o)); }
+      else if (a === 'ver') { var id = S.orden && S.orden.id; cerrar(true); if (id) { var c = d.querySelector('#mostrador .mo-card[data-id="' + id + '"],#mostrador .mo-urge-i[data-id="' + id + '"]'); if (c) c.click(); } }
+      else if (a === 'otro') { try { if (S.marco) S.marco.src = 'about:blank'; } catch (x) {} S = { paso: 'quien', nombre: '', tel: '', via: S.via, suc: S.suc, cesta: 0, orden: null, marco: null }; pintar(); }
+    });
+    d.addEventListener('input', function (e) {
+      var t = e.target; if (!cont || !t) return;
+      if (t.id === 'caAnNom') { S.nombre = t.value; }
+      else if (t.id === 'caAnTel') { S.tel = t.value.replace(/[^\d\s-]/g, ''); if (S.tel !== t.value) t.value = S.tel; }
+      else return;
+      pintarSug(); refrescarIr();
+    });
+    d.addEventListener('keydown', function (e) {
+      if (!cont) return;
+      if (e.key === 'Escape') { e.stopPropagation(); cerrar(S.paso !== 'feria'); }
+      else if (e.key === 'Enter' && S.paso === 'quien' && e.target && /^caAn(Nom|Tel)$/.test(e.target.id) && valido()) { e.preventDefault(); var b = cont.querySelector('[data-an="seguir"]'); if (b) b.click(); }
+    }, true);
+
+    /* ── «Anotado por la tienda»: ficha en la lista, en «Lo que urge» y en la hoja del pedido ── */
+    var ocupado = false;
+    function marcas() {
+      d.querySelectorAll('#mostrador .mo-card[data-id]').forEach(function (c) {
+        if (c.querySelector('.ca-an-chip')) return;
+        var o = null; try { o = N.get(c.getAttribute('data-id')); } catch (e) {}
+        if (!anotado(o)) return;
+        var cuerpo = c.querySelector('.mo-card-i'); if (!cuerpo) return;
+        cuerpo.insertAdjacentHTML('beforeend', '<span class="ca-an-chip ca-t-verde">' + ico('telefono', 18) + '<span>Anotado por la tienda</span></span>');
+      });
+      d.querySelectorAll('#mostrador .mo-urge-i[data-id]').forEach(function (c) {
+        if (c.querySelector('.ca-an-chip')) return;
+        var o = null; try { o = N.get(c.getAttribute('data-id')); } catch (e) {}
+        if (!anotado(o)) return;
+        var cuerpo = c.querySelector('.mo-urge-n'); if (cuerpo) cuerpo.insertAdjacentHTML('beforeend', '<span class="ca-an-chip ca-an-chip--h">' + ico('telefono', 18) + '<span>Anotado por la tienda</span></span>');
+      });
+      var sh = $('moSheet'), banda = sh && sh.querySelector('.mo-banda small'), cuerpoH = sh && sh.querySelector('.mo-cuerpo');
+      if (banda && cuerpoH && !cuerpoH.querySelector('.ca-an-nota')) {
+        var r = /A-[A-Z0-9]{5}/.exec(banda.textContent || ''), o2 = null;
+        if (r) { try { o2 = N.lista().filter(function (x) { return x.ref === r[0]; })[0]; } catch (e) {} }
+        if (anotado(o2)) {
+          var a = o2.anotado || {}, partes = [a.por || '', a.via === 'llamada' ? 'por llamada' : a.via === 'whatsapp' ? 'por WhatsApp' : '', a.at ? new Date(a.at).toLocaleTimeString('es-CR', { hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean);
+          var nota = d.createElement('div'); nota.className = 'ca-an-nota ca-t-verde';
+          nota.innerHTML = '<span class="ca-ico ca-ico--suave ca-ico--s">' + ico('telefono', 20) + '</span><span><b>Anotado por la tienda</b>' + (partes.length ? '<small>' + esc(partes.join(' · ')) + '</small>' : '') + '</span>';
+          cuerpoH.insertBefore(nota, cuerpoH.firstChild);
+        }
+      }
+    }
+    var obs = new MutationObserver(function () {
+      if (ocupado) return; ocupado = true;
+      try { marcas(); entrada(); obs.takeRecords(); } finally { ocupado = false; }
+    });
+    obs.observe(mo, { childList: true, subtree: true });
+    obs.observe($('moSheet') || d.body, { childList: true, subtree: true });
+    marcas();
+    window.CalmaPedidosAnotar = { abrir: abrir, cerrar: cerrar, anotado: anotado };
+  });
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════
+   AVISARLE POR WHATSAPP · un toque, con el mensaje ya escrito (2026-12-13)
+   Justo después de que ESTE aparato cambia un pedido (lo acepta, le manda el total nuevo después de pesar, lo deja listo,
+   pide el viaje o lo rechaza) sale una tarjeta tranquila arriba: «Avisarle a Ana». Un toque abre WhatsApp con el mensaje
+   (los textos están en el bloque «MENSAJES DE WHATSAPP» de arriba); la persona le da enviar. No hace nada sola:
+   si no se toca, se va a los 14 segundos. Sin un teléfono de 8 números no se ofrece.
+   En la hoja del pedido hay un botón «Avisarle a Ana» para volver a mandarlo, y los botones 💬 de la hoja (que ya existían)
+   usan estos mismos textos. Se sabe que el cambio fue de este aparato por el renglón de la bitácora (by «tienda», dev = N.DEV).
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  var d = document, $ = function (id) { return d.getElementById(id); }, MSG = function () { return window.CalmaPedidosMensajes; };
+  var esc = Calma.esc, ico = function (n, t) { return Calma.icono(n, { t: t || 22 }); };
+  var TIPO_DE = { aceptado: 'aceptado', 'cot-enviada': 'cotizacion', uber: 'camino', rechazado: 'cancelado' };   // lo que dice la bitácora → qué mensaje
+  var LS = 'aramo_calma_avisos', DURA = 14000;
+
+  function leer() { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } }
+  function marcar(id, tipo) {
+    var m = leer(), lim = Date.now() - 3 * 864e5; Object.keys(m).forEach(function (k) { if (m[k] < lim) delete m[k]; });
+    m[id + '|' + tipo] = Date.now(); try { localStorage.setItem(LS, JSON.stringify(m)); } catch (e) {}
+  }
+  function hora(ms) { return new Date(ms).toLocaleTimeString('es-CR', { hour: 'numeric', minute: '2-digit' }); }
+
+  Calma.listo(function () {
+    var N = window.AramoNube; if (!N || !MSG()) return;
+    var desde = Date.now() - 2000, vistos = {}, tarjeta = null, reloj = 0;
+
+    function quitar() { clearTimeout(reloj); if (tarjeta) { tarjeta.remove(); tarjeta = null; } }
+    function sugerir(o, tipo) {
+      if (!MSG().telOk(o) || o.prueba || !MSG().TEXTOS[tipo]) return;
+      quitar();
+      var nom = MSG().pila(o.cliente.nombre);
+      tarjeta = d.createElement('div'); tarjeta.className = 'ca-avi ca-t-verde'; tarjeta.setAttribute('role', 'status');
+      tarjeta.innerHTML = '<span class="ca-ico ca-ico--suave">' + ico('mensaje', 22) + '</span><span class="ca-avi-t"><b>Avisarle a ' + esc(nom) + '</b><small>' + esc(MSG().TEXTOS[tipo].titulo) + '</small></span>' +
+        '<button type="button" class="ca-avi-ir" data-avi="ir">Avisar</button><button type="button" class="ca-avi-x" data-avi="x" aria-label="Ahora no">' + ico('cerrar', 20) + '</button>';
+      tarjeta.setAttribute('data-id', o.id); tarjeta.setAttribute('data-tipo', tipo);
+      d.body.appendChild(tarjeta);
+      reloj = setTimeout(quitar, DURA);
+    }
+    function mandar(o, tipo) {
+      var t = MSG().armar(tipo, o); if (!t) return false;
+      MSG().abrirWA(o, t); marcar(o.id, tipo); return true;
+    }
+    d.addEventListener('click', function (e) {
+      var t = e.target; if (!t || !t.closest) return;
+      var b = t.closest('[data-avi]'); if (!b) return;
+      var a = b.getAttribute('data-avi');
+      if (a === 'x') { quitar(); return; }
+      var id, tipo;
+      if (a === 'ir') { id = tarjeta && tarjeta.getAttribute('data-id'); tipo = tarjeta && tarjeta.getAttribute('data-tipo'); }
+      else { id = b.getAttribute('data-id'); tipo = b.getAttribute('data-tipo'); }
+      var o = id && N.get(id); if (!o || !tipo) return;
+      e.preventDefault(); mandar(o, tipo); if (a === 'ir') quitar(); else botones();
+    });
+
+    /* ── el cambio acaba de pasar en este aparato ── */
+    N.on(function (tipo, id) {
+      if (tipo !== 'encargo' || !id) return;
+      var o = N.get(id); if (!o || !o.log || !o.log.length) return;
+      var l = o.log[o.log.length - 1], ms = Date.parse(l.t);
+      if (!(ms > desde) || l.by !== 'tienda' || l.dev !== N.DEV) return;
+      var k = id + '|' + l.t; if (vistos[k]) return; vistos[k] = 1;
+      var tp = l.tipo === 'listo' ? MSG().tipoActual(o) : TIPO_DE[l.tipo];
+      if (l.tipo === 'listo' && !/^listo_/.test(tp || '')) return;
+      if (tp) sugerir(o, tp);
+    });
+
+    /* ── en la hoja del pedido: volver a avisar ── */
+    function ordenDeLaHoja() {
+      var sh = $('moSheet'), b = sh && sh.querySelector('.mo-banda small'); if (!b) return null;
+      var r = /A-[A-Z0-9]{5}/.exec(b.textContent || ''); if (!r) return null;
+      try { return N.lista().filter(function (x) { return x.ref === r[0]; })[0] || null; } catch (e) { return null; }
+    }
+    function botones() {
+      var sh = $('moSheet'); if (!sh) return;
+      var viejo = sh.querySelector('.ca-avi-b'); if (viejo) viejo.remove();
+      var o = ordenDeLaHoja(); if (!o) return;
+      var tp = MSG().tipoActual(o); if (!tp || !MSG().telOk(o)) return;
+      var blk = null; sh.querySelectorAll('.mo-blk').forEach(function (x) { var h = x.querySelector(':scope > h4'); if (h && /^Cliente/.test(h.textContent.trim())) blk = x; });
+      if (!blk) return;
+      var yaMs = leer()[o.id + '|' + tp];
+      var b = d.createElement('button'); b.type = 'button'; b.className = 'ca-avi-b ca-t-verde'; b.setAttribute('data-avi', 'hoja'); b.setAttribute('data-id', o.id); b.setAttribute('data-tipo', tp);
+      b.innerHTML = '<span class="ca-ico ca-ico--suave ca-ico--s">' + ico('mensaje', 20) + '</span><span class="ca-avi-b-t"><b>' + (yaMs ? 'Avisarle de nuevo a ' : 'Avisarle a ') + esc(MSG().pila(o.cliente.nombre)) + '</b><small>' +
+        esc(MSG().TEXTOS[tp].titulo) + (yaMs ? ' · lo abriste a las ' + esc(hora(yaMs)) : '') + '</small></span>';
+      var fila = blk.querySelector('.mo-row'); if (fila) fila.insertAdjacentElement('afterend', b); else blk.appendChild(b);
+    }
+    var ocupado = false;
+    var obs = new MutationObserver(function () { if (ocupado) return; ocupado = true; try { botones(); obs.takeRecords(); } finally { ocupado = false; } });
+    obs.observe($('moSheet') || d.body, { childList: true });
+
+    /* ── los 💬 que ya existían (y «Mandar el total por WhatsApp») usan los mismos textos ── */
+    window.addEventListener('click', function (e) {
+      var t = e.target, b = t && t.closest && t.closest('#moSheet [data-mo="wa"]'); if (!b) return;
+      var o = ordenDeLaHoja(), tp = o && MSG().tipoActual(o);
+      if (!o || !tp || !MSG().telOk(o)) return;      // sin mensaje para este estado: sigue el 💬 de siempre
+      e.stopPropagation(); e.preventDefault(); mandar(o, tp); botones();
+    }, true);
+    botones();
+  });
+})();

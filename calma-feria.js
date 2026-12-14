@@ -783,6 +783,7 @@ Calma.listo(function () {
             var cur = null; try { cur = JSON.parse(JSON.stringify(N.get(id) || r)); } catch (e) { cur = r; }
             avisar({ tipo: rz ? 'rechazado' : 'anotado', id: id, enviado: !!ok, rechazo: rz, orden: cur });
           };
+          avisar({ tipo: 'enviando', id: id });
           try { Promise.resolve(N.esperarEnvio(id)).then(fin, function () { fin(false); }); } catch (e) { fin(false); }
         }
         return r;
