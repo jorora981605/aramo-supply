@@ -966,3 +966,61 @@ Calma.listo(function () {
   sincAv();
   window.CalmaFeria = window.CalmaFeria || {}; window.CalmaFeria.avisos = { sinc: sincAv, textos: T, estado: S }; // solo para las pruebas
 });
+
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════
+   Anotar pedido · La Feria en «modo tienda» (2026-12-13)
+   Solo corre dentro de calma-anotar.html (la página que abre «Anotar pedido» de Pedidos), que le deja a la ventana
+   window.__ARAMO_ANOTAR = {nombre, tel, suc, quien, via} y un almacenamiento en memoria. En La Feria de verdad
+   (canasta.html) esto no hace nada: no existe window.__ARAMO_ANOTAR.
+   Hace tres cosas:
+     1 · deja el pedido marcado «Anotado por la tienda»:  o.anotado = {por, at, via}  y  o.marketing.source = 'tienda'
+         (La nube solo borra una lista de campos; estos dos viajan con el pedido. Pedidos los lee de cualquiera de los dos);
+     2 · le avisa a Pedidos (la ventana de afuera) cuándo el pedido ya salió y cuántas cosas lleva la canasta;
+     3 · sin métricas: la visita de una anotación no cuenta como un cliente que entró a La Feria.
+   Lo demás (buscador, lista escrita, canasta, entrega, pago) es La Feria de siempre, tal cual.
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var T = window.__ARAMO_ANOTAR;
+  if (!T || !window.Calma) return;
+  document.documentElement.classList.add('ca-tienda');
+  function avisar(m) {
+    try { if (window.parent && window.parent !== window) window.parent.postMessage(Object.assign({ aramo: 'anotar' }, m), location.origin); } catch (e) {}
+  }
+  Calma.listo(function () {
+    var N = window.AramoNube, A = window.FeriaApp;
+    if (!N || !A) return;
+    try { N.registrarEvento = function () {}; } catch (e) {}
+    if (typeof N.crear === 'function' && !N.crear.__calmaAnotar) {
+      var crear1 = N.crear;
+      N.crear = function (o) {
+        if (o && typeof o === 'object') {
+          o = Object.assign({}, o, {
+            anotado: { por: T.quien || 'Tienda', at: new Date().toISOString(), via: T.via || '' },
+            marketing: Object.assign({}, o.marketing, { source: 'tienda', referrer: '', refCode: '' })
+          });
+        }
+        var r = crear1.call(this, o);
+        if (r && r.id) {
+          var id = r.id, fin = function (ok) {
+            var rz = ''; try { rz = (N.rechazo && N.rechazo(id)) || ''; } catch (e) {}
+            var cur = null; try { cur = JSON.parse(JSON.stringify(N.get(id) || r)); } catch (e) { cur = r; }
+            avisar({ tipo: rz ? 'rechazado' : 'anotado', id: id, enviado: !!ok, rechazo: rz, orden: cur });
+          };
+          avisar({ tipo: 'enviando', id: id });
+          try { Promise.resolve(N.esperarEnvio(id)).then(fin, function () { fin(false); }); } catch (e) { fin(false); }
+        }
+        return r;
+      };
+      N.crear.__calmaAnotar = true;
+    }
+    // cuántas cosas lleva la canasta (para que Pedidos no cierre una anotación a medias sin preguntar)
+    var ult = -1;
+    setInterval(function () {
+      var n = 0; try { n = Object.keys((A.C && A.C.cesta) || {}).length; } catch (e) {}
+      if (n !== ult) { ult = n; avisar({ tipo: 'cesta', n: n }); }
+    }, 900);
+    avisar({ tipo: 'listo' });
+  });
+})();

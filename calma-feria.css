@@ -984,3 +984,18 @@ html.calma .ca-av-sec{border:1.5px solid var(--ca-linea-2);background:transparen
 html.calma .ca-av-boton:active,html.calma .ca-av-sec:active{transform:scale(.985)}
 html.calma .ca-av-boton:disabled,html.calma .ca-av-sec:disabled{opacity:.6;cursor:default;transform:none}
 html.calma .ca-av-error{grid-column:1/-1;margin:0;font:700 15px/1.35 var(--ar-f-ui);color:var(--ar-nota-tinta)}
+
+/* ───────────── 15 · anotar pedido: La Feria en «modo tienda» (solo dentro de calma-anotar.html) ───────────── */
+/* Quien atiende ya sabe de quién es el pedido (lo dice la barra de Pedidos): aquí sobra todo lo que le habla al cliente
+   (saludo, primer pedido, promesa, cuenta, perfil, ayuda, privacidad) y lo que lo saca de la anotación (menú, inicio). */
+html.calma.ca-tienda .tl-top .tl-back,
+html.calma.ca-tienda #tlInicio,
+html.calma.ca-tienda #tlBitBtn,
+html.calma.ca-tienda #tlIni > .ini-t,
+html.calma.ca-tienda #tlIni .ca-fe-heroe,
+html.calma.ca-tienda #tlMenu .pm-promesa,
+html.calma.ca-tienda #tlMenu .ca-fe-extra,
+html.calma.ca-tienda #tlHomeExtras,
+html.calma.ca-tienda .cuenta-segura,
+html.calma.ca-tienda .ca-fe-pantalla { display: none; }
+html.calma.ca-tienda .tl-top { justify-content: center; }
