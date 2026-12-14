@@ -972,7 +972,7 @@ html.calma .ca-ce-sec{display:flex;align-items:center;justify-content:center;wid
 html.calma .ca-ce-sec:active{transform:scale(.985)}
 
 /* ═════════ AVISOS AL TELÉFONO · la tarjeta de «Tu pedido» (calma-feria.js · AVISOS_TEXTOS) ═════════ */
-html.calma .ca-av-on .aviso-notif{display:none} /* la invitación vieja («¿Te avisamos…?») no sale a la vez */
+html.calma.ca-av-on .aviso-notif{display:none} /* la invitación vieja («¿Te avisamos…?») no sale a la vez */
 html.calma .ca-av{order:6;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 14px;align-items:start;margin:0 0 12px;padding:16px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
 html.calma .ca-av>.ca-ico{width:44px;height:44px}
 html.calma .ca-av-t{min-width:0;padding-top:1px}
