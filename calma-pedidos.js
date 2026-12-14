@@ -730,8 +730,8 @@
    pide el viaje o lo rechaza) sale una tarjeta tranquila arriba: «Avisarle a Ana». Un toque abre WhatsApp con el mensaje
    (los textos están en el bloque «MENSAJES DE WHATSAPP» de arriba); la persona le da enviar. No hace nada sola:
    si no se toca, se va a los 14 segundos. Sin un teléfono de 8 números no se ofrece.
-   En la hoja del pedido hay un botón «Avisarle a Ana» para volver a mandarlo, y los botones 💬 de la hoja (que ya existían)
-   usan estos mismos textos. Se sabe que el cambio fue de este aparato por el renglón de la bitácora (by «tienda», dev = N.DEV).
+   En la hoja del pedido hay un botón «Avisarle a Ana» para volver a mandarlo, y los botones 💬 de la hoja (que ya existían) usan
+   estos mismos textos cuando son el total o la cotización (en los otros estados siguen como siempre). Se sabe que el cambio fue de este aparato por el renglón de la bitácora (by «tienda», dev = N.DEV).
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -819,7 +819,8 @@
     window.addEventListener('click', function (e) {
       var t = e.target, b = t && t.closest && t.closest('#moSheet [data-mo="wa"]'); if (!b) return;
       var o = ordenDeLaHoja(), tp = o && MSG().tipoActual(o);
-      if (!o || !tp || !MSG().telOk(o)) return;      // sin mensaje para este estado: sigue el 💬 de siempre
+      // Solo donde el 💬 de siempre mandaba el total o la cotización (regla del dueño: ese es el WhatsApp de la hoja); en los demás estados sigue como antes
+      if (!o || !/^(cotizacion|listo_recoger|listo_domicilio)$/.test(tp || '') || !MSG().telOk(o)) return;
       e.stopPropagation(); e.preventDefault(); mandar(o, tp); botones();
     }, true);
     botones();
