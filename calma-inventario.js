@@ -179,3 +179,250 @@
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
 })();
+
+/* =========================================================
+   El proveedor contesta en su enlace  (lado de la tienda)
+   En cada proveedor del Pedido: «Contestó · hora · 2 no hay · 3 precios nuevos» y, en cada producto, lo que dijo
+   («No tiene», «Tiene 5 de 12 kg», «Hoy a ₡900/kg»). Se ve en las dos tiendas a la vez, como todo en Inventario.
+   SOLO SE MUESTRA: la respuesta nunca cambia cantidades ni precios. Lo único que se puede hacer es tocar
+   «Usar este precio», que es el mismo cambio de precio de «Productos y precios» (setPrice) con «Deshacer».
+   Llega sin recargar: se pregunta a la nube cada minuto (igual que el «Leído»), al volver a la pantalla y al volver el internet.
+   Necesita ARAMO-PEGAR-EN-SUPABASE-2026-12-13-PROVEEDOR-CONTESTA.sql. Si no está pegado, no pasa nada: no se ve nada nuevo
+   y el enlace sale exactamente como siempre.
+   Además: cuando el SQL ya está, el enlace que se manda lleva «&calma=1» para que el proveedor vea la página con sus botones.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  var NUBE = 'https://gtzkrdefkcbrjzwoehth.supabase.co';
+  var LLAVE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0emtyZGVma2Nicmp6d29laHRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5OTUxMzMsImV4cCI6MjA5NTU3MTEzM30.S32-f2m32VR-oAQaeOLi0XjZZqlBlotJFMQxsOuQh48';
+  var K_OK = 'aramo_calma_prov_ok', K_CACHE = 'aramo_calma_prov', K_VISTOS = 'aramo_calma_prov_vistos';
+  var LADOS = ['moravia', 'angeles'], NOMBRE = { moravia: 'Moravia', angeles: 'Los Ángeles' };
+
+  function leer(k, def) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
+  function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function esc(s) { return Calma.esc(String(s == null ? '' : s)); }
+  function norm(s) { return String(s || '').trim().toLowerCase(); }
+  function hora(ms) { return new Date(ms).toLocaleTimeString('es-CR', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' '); }
+  function plata(n) { return '₡' + Number(n).toLocaleString('es-CR', { maximumFractionDigits: 2 }); }
+  function cant(n) { return Number(n).toLocaleString('es-CR', { maximumFractionDigits: 2 }); }
+  function hayS() { try { return typeof S !== 'undefined' && S && S.pedidos; } catch (e) { return false; } }
+
+  // ── ¿Está pegado el SQL nuevo? true / false / null (todavía no se sabe) ──
+  var ok = null, cache = leer(K_CACHE, {}), vistos = leer(K_VISTOS, {}), sondeando = null, trayendo = null;
+  (function () {
+    var g = leer(K_OK, null), edad = g ? Date.now() - g.t : Infinity;
+    if (g && g.ok === true && edad < 7 * 864e5) ok = true;
+    else if (g && g.ok === false && edad < 5 * 60e3) ok = false;
+  })();
+  function marcar(v) { ok = v; guardar(K_OK, { ok: v, t: Date.now() }); pintarConfig(); }
+  function rpc(fn, args) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 9000) : 0;
+    return fetch(NUBE + '/rest/v1/rpc/' + fn, { method: 'POST', signal: ctl ? ctl.signal : undefined,
+      headers: { apikey: LLAVE, Authorization: 'Bearer ' + LLAVE, 'Content-Type': 'application/json' }, body: JSON.stringify(args) })
+      .then(function (r) { clearTimeout(t); return r.json().then(function (c) { return { ok: r.ok, status: r.status, cuerpo: c }; }, function () { return { ok: r.ok, status: r.status, cuerpo: null }; }); },
+        function (e) { clearTimeout(t); throw e; });
+  }
+  function sondear() {
+    if (sondeando) return sondeando;
+    sondeando = rpc('pedido_enlace_respuestas', { p_codigos: [] }).then(function (r) {
+      if (r.ok) marcar(true);
+      else if (r.status === 404 || (r.cuerpo && (r.cuerpo.code === 'PGRST202' || r.cuerpo.code === '42883'))) marcar(false);
+    }, function () { /* sin internet: se vuelve a intentar */ }).then(function () { sondeando = null; return ok; });
+    return sondeando;
+  }
+
+  // ── Qué enlaces están vivos (un envío por proveedor y tienda; el código vive en las notas del pedido) ──
+  function activos() {
+    var out = {};
+    if (!hayS()) return out;
+    Object.keys(S.pedidos || {}).forEach(function (prov) {
+      var p = S.pedidos[prov]; if (!p || !p.notes) return;
+      LADOS.forEach(function (side) {
+        var L = p.notes['__link_' + side], at = +p.notes['__sentAt_' + side] || 0;
+        if (L && L.c && at && +L.at === at) { var o = out[L.c] || (out[L.c] = { prov: prov, sides: [] }); o.sides.push(side); }   // un pedido nuevo = un código nuevo: la respuesta vieja deja de verse sola
+      });
+    });
+    return out;
+  }
+  function resumenDe(r, prov) {
+    var no = 0, menos = 0, precios = 0, prods = [];
+    try { prods = (getAllProviders()[prov] || {}).products || []; } catch (e) {}
+    ((r && r.lineas) || []).forEach(function (o) {
+      if (o.e === 'no') no++; else if (o.e === 'menos') menos++;
+      if (o.p > 0) {
+        var pr = null; prods.forEach(function (x) { if (!pr && norm(x.name) === norm(o.n)) pr = x; });
+        var guardado = pr ? +getPrice(prov, pr.id) : 0;
+        if (!guardado || guardado !== +o.p) precios++;
+      }
+    });
+    return { no: no, menos: menos, precios: precios, nota: String((r && r.nota) || '').trim() };
+  }
+  function avisarNuevas(nuevas) {
+    var act = activos();
+    nuevas.forEach(function (c) {
+      var e = cache[c]; if (!e || vistos[c] === e.t) return;
+      vistos[c] = e.t;
+      if (Date.now() - e.t > 6 * 3600e3) return;   // lo viejo no se vuelve a anunciar
+      var prov = act[c] ? act[c].prov : 'El proveedor', a = resumenDe(e.r, prov), p = [];
+      if (a.no) p.push(a.no + ' no hay'); if (a.menos) p.push(a.menos + ' con menos'); if (a.precios) p.push(a.precios + (a.precios === 1 ? ' precio nuevo' : ' precios nuevos'));
+      try { window.toast && window.toast(prov + ' contestó' + (p.length ? ': ' + p.join(' · ') : ': tiene todo'), 'ok'); } catch (x) {}
+    });
+    guardar(K_VISTOS, vistos);
+  }
+
+  // ── Preguntar a la nube qué contestaron ──
+  function traer() {
+    if (trayendo) return trayendo;
+    trayendo = (ok === true ? Promise.resolve(true) : sondear()).then(function () {
+      if (ok !== true) return;
+      var act = activos(), cods = Object.keys(act);
+      if (!cods.length) return;
+      return rpc('pedido_enlace_respuestas', { p_codigos: cods.slice(-100) }).then(function (r) {
+        if (!r.ok || !r.cuerpo || typeof r.cuerpo !== 'object') return;
+        var cambio = false, nuevas = [];
+        Object.keys(r.cuerpo).forEach(function (c) {
+          var e = r.cuerpo[c]; if (!e || !e.r) return;
+          var antes = cache[c];
+          if (!antes || antes.t !== e.t || antes.n !== e.n) { cache[c] = { t: e.t, n: e.n, r: e.r }; cambio = true; nuevas.push(c); }
+        });
+        Object.keys(cache).forEach(function (c) { if (!act[c]) { delete cache[c]; cambio = true; } });
+        if (cambio) {
+          guardar(K_CACHE, cache);
+          avisarNuevas(nuevas);
+          if (window.xpRefresh) window.xpRefresh();
+          setTimeout(decorarTodo, 60);
+        }
+      });
+    }).then(function () { trayendo = null; }, function () { trayendo = null; });   // sin internet: en la próxima vuelta
+    return trayendo;
+  }
+
+  // ── Lo que se pinta ──
+  function respDe(prov, side) {
+    var p = hayS() ? S.pedidos[prov] : null, L = p && p.notes && p.notes['__link_' + side], at = p && p.notes ? +p.notes['__sentAt_' + side] || 0 : 0;
+    if (!L || !L.c || !at || +L.at !== at) return null;
+    var e = cache[L.c]; return e && e.r ? { c: String(L.c), t: e.t, r: e.r } : null;
+  }
+  function lineaDe(resp, side, nombre) {
+    var ls = (resp.r.lineas || []), i, n = norm(nombre);
+    for (i = 0; i < ls.length; i++) if (ls[i].k === side && norm(ls[i].n) === n) return ls[i];
+    return null;
+  }
+  function chips(a) {
+    var h = '';
+    if (a.no) h += '<em class="ca-pr-c ca-pr-c-no">' + a.no + ' no hay</em>';
+    if (a.menos) h += '<em class="ca-pr-c ca-pr-c-menos">' + a.menos + ' con menos</em>';
+    if (a.precios) h += '<em class="ca-pr-c ca-pr-c-precio">' + a.precios + (a.precios === 1 ? ' precio nuevo' : ' precios nuevos') + '</em>';
+    if (!h) h = '<em class="ca-pr-c ca-pr-c-todo">Tiene todo</em>';
+    return h;
+  }
+  function limpiar(card) { [].forEach.call(card.querySelectorAll('.ca-pr-res,.ca-pr-dijo'), function (n) { n.parentNode.removeChild(n); }); }
+
+  function decorar(card) {
+    var prov = card.getAttribute('data-sx-drop'); if (!prov || !hayS()) return;
+    var lados = [].slice.call(card.querySelectorAll('.pd2-lado[data-lado]')), sides = lados.map(function (l) { return l.getAttribute('data-lado'); });
+    var grupos = {}, orden = [];
+    sides.forEach(function (s) { var r = respDe(prov, s); if (!r) return; var g = grupos[r.c] || (grupos[r.c] = { r: r, sides: [] }); if (!g.sides.length) orden.push(r.c); g.sides.push(s); });
+    var prods = [];
+    try { prods = (getAllProviders()[prov] || {}).products || []; } catch (e) {}
+    var html = '', filas = [];
+    orden.forEach(function (c) {
+      var g = grupos[c], a = resumenDe(g.r.r, prov), rotulo = g.sides.length < sides.length || (sides.length > 1 && orden.length > 1);
+      html += '<div class="ca-pr-res" data-c="' + esc(c) + '"><span class="ca-pr-ico" aria-hidden="true">' + Calma.icono('mensaje', { t: 22 }) + '</span>' +
+        '<div class="ca-pr-tx"><b>Contestó · ' + esc(hora(g.r.t)) + (rotulo ? ' <em class="ca-pr-t ' + g.sides[0] + '">' + esc(g.sides.map(function (s) { return NOMBRE[s]; }).join(' y ')) + '</em>' : '') + '</b>' +
+        '<span class="ca-pr-chips">' + chips(a) + '</span>' +
+        (a.nota ? '<p class="ca-pr-nota">' + Calma.icono('nota', { t: 18 }) + '<span><b>Nota de ' + esc(prov) + ':</b> ' + esc(a.nota) + '</span></p>' : '') + '</div></div>';
+      g.sides.forEach(function (side) {
+        var lado = card.querySelector('.pd2-lado[data-lado="' + side + '"]'); if (!lado) return;
+        [].forEach.call(lado.querySelectorAll('.pd2-it'), function (it) {
+          var chip = it.querySelector('.sx-chip'); if (!chip) return;
+          var pid = chip.getAttribute('data-pid'), pr = null, nombre;
+          if (pid) { prods.forEach(function (x) { if (x.id === pid) pr = x; }); nombre = pr ? pr.name : ''; }
+          else { var sn = chip.querySelector('.sx-n'); nombre = sn ? sn.textContent : ''; }
+          var l = lineaDe(g.r, side, nombre); if (!l) return;
+          var h = '';
+          if (l.e === 'no') h += '<span class="ca-pr-d ca-pr-d-no">' + Calma.icono('cerrar', { t: 18 }) + '<b>No tiene</b></span>';
+          else if (l.e === 'menos') h += '<span class="ca-pr-d ca-pr-d-menos">' + Calma.icono('menos', { t: 18 }) + '<b>Tiene ' + esc(cant(l.m)) + (l.q ? ' de ' + esc(cant(l.q)) : '') + (l.u ? ' ' + esc(l.u) : '') + '</b></span>';
+          var usar = '';
+          if (l.p > 0 && l.e !== 'no') {
+            var guardado = pr ? +getPrice(prov, pr.id) : 0, igual = guardado && guardado === +l.p;
+            h += '<span class="ca-pr-d ca-pr-d-precio">' + Calma.icono('precio', { t: 18 }) + '<b>Hoy a ' + esc(plata(l.p)) + (l.u ? '/' + esc(l.u) : '') + '</b>' +
+              '<small>' + (igual ? 'igual al guardado' : guardado ? 'guardado ' + esc(plata(guardado)) : 'sin precio guardado') + '</small></span>';
+            var mismaUnidad = pr && typeof normUnit === 'function' && normUnit(l.u) === normUnit(pr.unit);
+            if (pr && !igual && mismaUnidad) usar = '<button type="button" class="ca-pr-usar" data-prov="' + esc(prov) + '" data-pid="' + esc(pr.id) + '" data-p="' + (+l.p) + '" aria-label="Usar el precio de hoy de ' + esc(pr.name) + ': ' + esc(plata(l.p)) + '">Usar este precio</button>';
+          }
+          if (h) filas.push([it, '<div class="ca-pr-dijo">' + h + usar + '</div>']);
+        });
+      });
+    });
+    var firma = html + filas.map(function (f) { return f[1]; }).join('');
+    if (card.__caPr === firma) return;
+    card.__caPr = firma;
+    limpiar(card);
+    if (html) { var cab = card.querySelector('.sx-card-h'); if (cab) cab.insertAdjacentHTML('afterend', html); }
+    filas.forEach(function (f) { f[0].insertAdjacentHTML('beforeend', f[1]); });
+  }
+  function decorarTodo() { [].forEach.call(document.querySelectorAll('.sx-card[data-sx-drop]'), decorar); }
+
+  // ── «Usar este precio»: el mismo cambio de precio de «Productos y precios», con un toque claro y «Deshacer» ──
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.ca-pr-usar'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var prov = b.getAttribute('data-prov'), pid = b.getAttribute('data-pid'), p = +b.getAttribute('data-p');
+    if (!prov || !pid || !(p > 0) || typeof setPrice !== 'function') return;
+    var antes = String(getPrice(prov, pid) || '');
+    setPrice(prov, pid, String(p)); if (typeof persist === 'function') persist();
+    if (window.xpRefresh) window.xpRefresh();
+    try {
+      window.AramoUI.aviso('Precio guardado: ' + plata(p) + (antes ? ' (antes ' + plata(antes) + ')' : ''), { tipo: 'ok', ms: 6000, deshacer: function () {
+        setPrice(prov, pid, antes); if (typeof persist === 'function') persist(); if (window.xpRefresh) window.xpRefresh();
+      } });
+    } catch (x) {}
+  }, true);
+
+  // ── El enlace que se manda lleva «&calma=1» (solo cuando el SQL nuevo ya está): el proveedor ve la página con sus botones ──
+  function envolverEnlace() {
+    var L = window.AramoLeido; if (!L || L.__caPr || typeof L.preparar !== 'function') return;
+    var orig = L.preparar; L.__caPr = true;
+    L.preparar = function () {
+      var r = orig.apply(this, arguments);
+      try { if (r && r.url && ok === true && !/[?&]calma=/.test(r.url)) r.url += '&calma=1'; } catch (e) {}
+      return r;
+    };
+  }
+
+  // ── En Config: si el SQL nuevo ya está ──
+  function pintarConfig() {
+    var lab = document.querySelector('#view-config .leido-cfg'); if (!lab) return;
+    var p = document.getElementById('caPrCfg');
+    if (ok === null || (window.AramoLeido && window.AramoLeido.estadoOk && window.AramoLeido.estadoOk() === false)) { if (p) p.remove(); return; }
+    if (!p) { p = document.createElement('p'); p.id = 'caPrCfg'; p.className = 'ca-pr-cfg'; lab.parentNode.insertBefore(p, lab.nextSibling); }
+    p.className = 'ca-pr-cfg ' + (ok ? 'ok' : 'falta');
+    p.textContent = ok ? 'Respuestas del proveedor: listo. Lo que conteste se ve en cada pedido, antes de salir a comprar.'
+      : 'Respuestas del proveedor: todavía falta pegar el SQL nuevo en la nube. Mientras tanto el enlace sale como siempre.';
+  }
+
+  Calma.listo(function () {
+    envolverEnlace();
+    pintarConfig();
+    if (ok !== true) sondear().then(function () { envolverEnlace(); });
+    decorarTodo();
+    var pend = false;
+    new MutationObserver(function (rs) {
+      if (pend) return;
+      for (var i = 0; i < rs.length; i++) for (var j = 0; j < rs[i].addedNodes.length; j++) {
+        var n = rs[i].addedNodes[j];
+        if (n.nodeType === 1 && (n.matches('.sx-card,#pedidoBody,#view-pedido,.pd-wrap') || n.querySelector('.sx-card') || n.id === 'view-config' || n.querySelector('.leido-cfg'))) { pend = true; requestAnimationFrame(function () { pend = false; decorarTodo(); pintarConfig(); }); return; }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(traer, 5000); setTimeout(traer, 15000);
+    setInterval(function () { if (document.visibilityState === 'visible') traer(); }, 60000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') traer(); });
+    window.addEventListener('online', traer);
+    // el toque manual en «Leído» también pregunta por las respuestas
+    var L = window.AramoLeido;
+    if (L && typeof L.tocar === 'function' && !L.__caPrT) { var t0 = L.tocar; L.__caPrT = true; L.tocar = function () { var r = t0.apply(this, arguments); traer(); return r; }; }
+    window.CalmaProveedor = { traer: traer, decorar: decorarTodo, estado: function () { return ok; } };
+  });
+})();
