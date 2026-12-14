@@ -990,7 +990,7 @@ html.calma .mo-card .pe-mand-chip .ic{flex:none}
 
 /* ───────────── Anotar pedido y Avisarle por WhatsApp (2026-12-13) ───────────── */
 /* La entrada, a la vista: tarjeta blanca de una línea debajo de «Entregados hoy» */
-html.calma .ca-an-entrada{display:block}
+html.calma .ca-an-entrada{display:block;order:6}
 html.calma .ca-an-btn{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;margin:0;padding:10px 16px 10px 12px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);text-align:left;cursor:pointer;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease)}
 html.calma .ca-an-btn:active{transform:scale(.985)}
 html.calma .ca-an-btn-t{flex:1;min-width:0}

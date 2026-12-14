@@ -452,7 +452,7 @@
     }
     return {
       nombre: pila(o.cliente && o.cliente.nombre), tienda: tiendaDe(o), ref: o.ref, total: n.colones(n.totalDe(o)),
-      hora: hora, entrega: hora ? (env ? 'Te lo llevamos ' : 'Lo recogés ') + hora + '.' : '',
+      hora: hora, entrega: hora ? (env ? 'Te lo llevamos ' : 'Lo recogés ') + hora + (/\.$/.test(hora) ? '' : '.') : '',
       sinpe: sinpe, motivo: String(o.motivo || (o.rechazo && o.rechazo.motivo) || '').trim(),
       envio_nota: env && +env.costo ? ' (incluye ' + n.colones(env.costo) + ' del envío)' : '',
       enlace: n.enlace('canasta.html', 'e', o)
@@ -573,7 +573,7 @@
     }
     function pintarQuien() {
       var todas = tiendaPantalla() === 'todas';
-      cont.innerHTML = barra(pillCerrar, 'Anotar pedido', 'Paso 1 de 2 · el cliente') +
+      cont.innerHTML = barra(pillCerrar, 'Anotar pedido', 'Paso 1 de 2') +
         '<div class="ca-an-cuerpo"><div class="ca-an-col">' +
         '<h2 class="ca-an-tit">¿De quién es el pedido?</h2><p class="ca-an-sub">Escribí el nombre y el teléfono, o escogé a alguien que ya pidió.</p>' +
         '<div class="ca-an-campos"><label class="ca-an-campo"><span>Nombre</span><input id="caAnNom" type="text" autocomplete="off" autocapitalize="words" placeholder="Ana Rojas" value="' + esc(S.nombre) + '"></label>' +
@@ -604,7 +604,7 @@
     function pintarFeria() {
       var url = 'calma-anotar.html?n=' + encodeURIComponent(S.nombre.trim()) + '&t=' + encodeURIComponent(MSG().dig(S.tel)) + '&s=' + S.suc + '&q=' + encodeURIComponent(quien()) + (S.via ? '&v=' + S.via : '');
       var pill = '<button type="button" class="ca-an-pill" data-an="cliente">' + ico('atras', 20) + '<span>Cliente</span></button>';
-      cont.innerHTML = barra(pill, S.nombre.trim().split(/\s+/)[0] + ' · ' + MSG().fmtTel(S.tel), 'Paso 2 de 2 · ' + sucNombre(S.suc)) +
+      cont.innerHTML = barra(pill, S.nombre.trim().split(/\s+/)[0] + ' · ' + MSG().fmtTel(S.tel), 'Paso 2 de 2 · ' + (sucNombre(S.suc).split(' ').slice(1).join(' ') || sucNombre(S.suc))) +
         '<div class="ca-an-marco-caja"><iframe class="ca-an-marco" title="Productos del pedido" src="' + esc(url) + '"></iframe><div class="ca-an-guardando" id="caAnGuardando" hidden><span class="ca-an-giro" aria-hidden="true"></span><b>Guardando el pedido…</b></div></div>';
       S.marco = cont.querySelector('iframe');
     }
@@ -771,7 +771,7 @@
       var o = N.get(id); if (!o || !o.log || !o.log.length) return;
       var l = o.log[o.log.length - 1], ms = Date.parse(l.t);
       if (!(ms > desde) || l.by !== 'tienda' || l.dev !== N.DEV) return;
-      var k = id + '|' + l.t; if (vistos[k]) return; vistos[k] = 1;
+      var k = id + '|' + l.t + '|' + o.log.length; if (vistos[k]) return; vistos[k] = 1;
       var tp = l.tipo === 'listo' ? MSG().tipoActual(o) : TIPO_DE[l.tipo];
       if (l.tipo === 'listo' && !/^listo_/.test(tp || '')) return;
       if (tp) sugerir(o, tp);
