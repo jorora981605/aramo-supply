@@ -741,3 +741,228 @@ Calma.listo(function () {
   }).observe(d.body, { childList: true, subtree: true });
   procesarMesa(); procesarHoja(); iconizar(d.body);
 });
+
+/* ═════════════════════════════════════════════════════════════════════════════════════════════
+   AVISOS AL TELÉFONO · «Avisame al teléfono cuando esté listo» (Web Push) · en «Tu pedido»
+   Qué hace: una tarjeta tranquila en «Tu pedido» invita al cliente a recibir avisos de ESE pedido en su teléfono aunque no
+   tenga ARAMO abierto (lo estamos alistando · ya está el total · listo / en camino). El permiso del navegador se pide SOLO
+   cuando el cliente toca «Avisame»; nunca al abrir la app.
+   Solo sale si la parte de la nube está instalada: hace falta la llave pública de los avisos en los Ajustes de ARAMO
+   (pushPublicKey) Y que la nube conteste a aramo_avisos_listo (supabase-avisos.sql). Si falta algo, la tarjeta NO sale
+   y la app queda como siempre. No toca el service worker: el aviso lo muestra el que ya existe (evento push) y al tocarlo
+   abre este mismo pedido (#ver=…, aquí abajo).
+   Los textos de lo que se VE están en AVISOS_TEXTOS (el ÚNICO lugar). Los textos de los avisos que llegan al teléfono
+   están en la función de la nube (nube/avisos-enviar/index.ts, objeto TEXTOS).
+   ═════════════════════════════════════════════════════════════════════════════════════════════ */
+var AVISOS_TEXTOS = {
+  titulo: 'Avisame al teléfono cuando esté listo',
+  ayuda: 'Te avisamos aunque no tengás ARAMO abierto: cuando lo alistemos, cuando esté el total y cuando esté listo.',
+  boton: 'Avisame',
+  prendiendo: 'Prendiendo…',
+  prendidoTitulo: 'Te vamos a avisar al teléfono',
+  prendidoAyuda: 'Te llega un aviso aunque ARAMO esté cerrado.',
+  apagar: 'Apagar los avisos',
+  apagando: 'Apagando…',
+  negadoTitulo: 'Los avisos están apagados',
+  negadoAyuda: 'Lo apagaste en tu teléfono: se prende en los ajustes del navegador.',
+  iosTitulo: 'Avisos al teléfono',
+  iosAyuda: 'Para recibirlos, instalá ARAMO: tocá Compartir, después «Agregar a pantalla de inicio» y abrilo desde ahí.',
+  noTitulo: 'Avisos al teléfono',
+  noAyuda: 'Este teléfono no puede recibir avisos con la app cerrada. Seguí tu pedido desde aquí.',
+  errorPrender: 'No se pudieron prender los avisos. Probá de nuevo en un rato.',
+  errorApagar: 'No se pudieron apagar ahora. Probá de nuevo en un rato.'
+};
+Calma.listo(function () {
+  'use strict';
+  var A = window.FeriaApp, N = window.AramoNube, d = document, html = d.documentElement, T = AVISOS_TEXTOS;
+  if (!A || !N) return;
+  var mesa = d.getElementById('tlMesa'); if (!mesa) return;
+  var esc = Calma.esc;
+  // La nube de los pedidos (la misma que usa aramo-nube.js; es la llave PÚBLICA de lectura, nunca la de servicio)
+  var NUBE_URL = 'https://gtzkrdefkcbrjzwoehth.supabase.co';
+  var NUBE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0emtyZGVma2Nicmp6d29laHRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5OTUxMzMsImV4cCI6MjA5NTU3MTEzM30.S32-f2m32VR-oAQaeOLi0XjZZqlBlotJFMQxsOuQh48';
+  var LS_AV = 'aramo_calma_avisos', LS_NUBE = 'aramo_calma_av_nube';
+  var S = { nube: null, sub: null, ocupado: '', error: '', sincronizados: {}, auto: {} };
+
+  /* ── lo guardado en este teléfono: {pref, on:{<pedido>: <endpoint>}} ── */
+  function leerAv() { try { var v = JSON.parse(localStorage.getItem(LS_AV) || '{}') || {}; return { pref: v.pref || '', on: v.on && typeof v.on === 'object' ? v.on : {} }; } catch (e) { return { pref: '', on: {} }; } }
+  function guardarAv(v) { try { localStorage.setItem(LS_AV, JSON.stringify(v)); } catch (e) {} }
+
+  /* ── ¿está lista la nube? llave pública en los Ajustes + la nube contesta que tiene instalado lo de los avisos ── */
+  function llave() { try { return String((N.tienda() || {}).pushPublicKey || '').trim(); } catch (e) { return ''; } }
+  function rpc(nombre, args) {
+    return fetch(NUBE_URL + '/rest/v1/rpc/' + nombre, {
+      method: 'POST', headers: { apikey: NUBE_KEY, Authorization: 'Bearer ' + NUBE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {}), signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined
+    }).then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} return { ok: r.ok, status: r.status, data: j }; }); });
+  }
+  var sondeando = false;
+  function sondear() {
+    if (sondeando) return; sondeando = true;
+    var k = llave(), ahora = Date.now();
+    rpc('aramo_avisos_listo').then(function (r) {
+      var ok = r.ok && r.data === true;
+      // sin respuesta (sin señal): se vuelve a preguntar en 5 minutos, no en 6 horas
+      try { localStorage.setItem(LS_NUBE, JSON.stringify({ k: k, ok: ok, t: ok || r.status ? ahora : ahora - 6 * 3600e3 + 5 * 60e3 })); } catch (e) {}
+      S.nube = ok;
+    }, function () {
+      try { localStorage.setItem(LS_NUBE, JSON.stringify({ k: k, ok: false, t: ahora - 6 * 3600e3 + 5 * 60e3 })); } catch (e) {}
+      S.nube = false;
+    }).then(function () { sondeando = false; sincAv(); });
+  }
+  function nubeLista() {
+    var k = llave(); if (!k) return false;
+    var c = null; try { c = JSON.parse(localStorage.getItem(LS_NUBE) || 'null'); } catch (e) {}
+    if (c && c.k === k && Date.now() - c.t < 6 * 3600e3) return !!c.ok;
+    sondear();
+    return false; // mientras no se sabe, no se ofrece nada
+  }
+
+  /* ── ¿este teléfono puede recibir avisos? ── */
+  function soporte() {
+    var todo = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    if (todo) return 'ok';
+    var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var instalada = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    return ios && !instalada ? 'ios' : 'no';
+  }
+  var permiso = function () { try { return Notification.permission; } catch (e) { return 'denied'; } };
+  var MINI = /[?&]mini=1/.test(location.search);
+  var esTienda = function () { try { return !!JSON.parse(localStorage.getItem('aramo_local') || 'null'); } catch (e) { return false; } };
+  function elegible(o) {
+    if (MINI || esTienda() || !o || o.borrado || ['entregado', 'cancelado'].indexOf(o.estado) >= 0) return false;
+    try { if (N.estadoEnvio && N.estadoEnvio(o.id) === 'pendiente') return false; } catch (e) {} // la nube todavía no lo recibió
+    return true;
+  }
+  function miSuscripcion() {
+    if (soporte() !== 'ok' || permiso() !== 'granted') { S.sub = false; return Promise.resolve(null); }
+    return Promise.race([navigator.serviceWorker.getRegistration(), new Promise(function (r) { setTimeout(function () { r(null); }, 2500); })])
+      .then(function (reg) { return reg && reg.pushManager ? reg.pushManager.getSubscription() : null; })
+      .then(function (sub) { S.sub = !!sub; return sub; }, function () { S.sub = false; return null; });
+  }
+  var b64uBytes = function (s) { var r = s.replace(/-/g, '+').replace(/_/g, '/'), b = atob(r + '='.repeat((4 - r.length % 4) % 4)); return Uint8Array.from(b, function (c) { return c.charCodeAt(0); }); };
+  function mismaLlave(buf, bytes) { var a = new Uint8Array(buf); if (a.length !== bytes.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== bytes[i]) return false; return true; }
+  function pedirPermiso() {
+    return new Promise(function (res) {
+      var r; try { r = Notification.requestPermission(res); } catch (e) { return res('denied'); }
+      if (r && r.then) r.then(res, function () { res('denied'); });
+    });
+  }
+  function suscribir() {
+    var k = b64uBytes(llave());
+    return Promise.race([navigator.serviceWorker.ready, new Promise(function (_, no) { setTimeout(function () { no(new Error('sin service worker')); }, 8000); })]).then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) {
+        // una suscripción hecha con OTRA llave no sirve: se cambia
+        if (sub && sub.options && sub.options.applicationServerKey && !mismaLlave(sub.options.applicationServerKey, k)) return sub.unsubscribe().then(function () { return null; });
+        return sub;
+      }).then(function (sub) { return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k }); });
+    });
+  }
+  var baseUrl = function () { return location.origin + location.pathname; };
+  function mandarSub(o, sub) {
+    var j = sub.toJSON ? sub.toJSON() : sub;
+    return rpc('aramo_avisos_prender', { p_id: o.id, p_pin: String(o.pin || ''), p_phone: String((o.cliente && o.cliente.tel) || ''), p_sub: j, p_url: baseUrl() })
+      .then(function (r) { if (!r.ok) throw new Error('nube ' + r.status); return { endpoint: j.endpoint, activo: r.data === true }; });
+  }
+
+  /* ── prender y apagar (los dos botones) ── */
+  function prender(o, auto) {
+    if (S.ocupado) return;
+    S.error = '';
+    var pide = !auto && permiso() === 'default';
+    var pP = pide ? pedirPermiso() : Promise.resolve(permiso()); // se pide AQUÍ, dentro del toque
+    if (!auto) { S.ocupado = 'prender'; sincAv(); }
+    pP.then(function (perm) {
+      if (perm !== 'granted') return null;
+      return suscribir().then(function (sub) { return mandarSub(o, sub); });
+    }).then(function (r) {
+      if (r && r.activo) { var v = leerAv(); v.on[o.id] = r.endpoint; v.pref = '1'; guardarAv(v); S.sub = true; }
+    }, function () { if (!auto) S.error = T.errorPrender; })
+      .then(function () { S.ocupado = ''; return miSuscripcion(); }).then(function () { sincAv(); });
+  }
+  function apagar(o) {
+    if (S.ocupado) return;
+    S.error = ''; S.ocupado = 'apagar'; sincAv();
+    var v = leerAv(), ep = v.on[o.id];
+    (ep ? Promise.resolve(ep) : miSuscripcion().then(function (s) { return s && s.endpoint; })).then(function (endpoint) {
+      if (!endpoint) return true;
+      return rpc('aramo_avisos_apagar', { p_id: o.id, p_pin: String(o.pin || ''), p_phone: String((o.cliente && o.cliente.tel) || ''), p_endpoint: endpoint }).then(function (r) { if (!r.ok) throw new Error('nube ' + r.status); return true; });
+    }).then(function () {
+      var w = leerAv(); delete w.on[o.id]; w.pref = '0'; guardarAv(w);
+      // si ya no queda ningún pedido con avisos, el teléfono también deja de estar suscrito
+      if (!Object.keys(w.on).length) return miSuscripcion().then(function (s) { return s ? s.unsubscribe() : null; }).then(function () { S.sub = false; }, function () {});
+    }, function () { S.error = T.errorApagar; }).then(function () { S.ocupado = ''; sincAv(); });
+  }
+
+  /* ── la tarjeta de «Tu pedido» ── */
+  function tarjeta(o) {
+    var s = soporte(), per = permiso(), v = leerAv(), on = !!v.on[o.id] && per === 'granted' && S.sub !== false;
+    var k, tono = 'azul', icono = 'aviso', titulo, ayuda, boton = '';
+    if (s === 'ios') { k = 'ios'; tono = 'grafito'; icono = 'telefono'; titulo = T.iosTitulo; ayuda = T.iosAyuda; }
+    else if (s === 'no') { k = 'no'; tono = 'grafito'; icono = 'avisoOff'; titulo = T.noTitulo; ayuda = T.noAyuda; }
+    else if (per === 'denied') { k = 'negado'; tono = 'grafito'; icono = 'avisoOff'; titulo = T.negadoTitulo; ayuda = T.negadoAyuda; }
+    else if (on) {
+      k = 'on'; tono = 'verde'; titulo = T.prendidoTitulo; ayuda = T.prendidoAyuda;
+      boton = '<button type="button" class="ca-av-sec" data-ca-av="apagar"' + (S.ocupado ? ' disabled' : '') + '>' + esc(S.ocupado === 'apagar' ? T.apagando : T.apagar) + '</button>';
+    } else {
+      k = 'invitar'; titulo = T.titulo; ayuda = T.ayuda;
+      boton = '<button type="button" class="ca-av-boton" data-ca-av="prender"' + (S.ocupado ? ' disabled' : '') + '>' + esc(S.ocupado === 'prender' ? T.prendiendo : T.boton) + '</button>';
+    }
+    var err = S.error ? '<p class="ca-av-error" role="alert">' + esc(S.error) + '</p>' : '';
+    return {
+      firma: [k, o.id, S.ocupado, S.error].join('|'), clase: 'ca-t-' + tono + ' ca-av--' + k,
+      html: '<span class="ca-ico ca-ico--suave" aria-hidden="true">' + Calma.icono(icono, { t: 24 }) + '</span>' +
+        '<div class="ca-av-t"><b>' + esc(titulo) + '</b><span>' + esc(ayuda) + '</span></div>' + boton + err
+    };
+  }
+  var enOrden = false;
+  function sincAv() {
+    if (enOrden) return; enOrden = true;
+    try {
+      var el = mesa.querySelector('.ca-av'), o = null;
+      if (d.body.dataset.pantalla === 'pedido') { var id = A.C && A.C.actual; o = id ? N.get(id) : null; }
+      // limpieza: un pedido que ya terminó no necesita su marca
+      try { var v0 = leerAv(), ids = Object.keys(v0.on), ch = false; ids.forEach(function (i) { var x = N.get(i); if (!x || ['entregado', 'cancelado'].indexOf(x.estado) >= 0) { delete v0.on[i]; ch = true; } }); if (ch) guardarAv(v0); } catch (e) {}
+      var t = o && elegible(o) && nubeLista() ? tarjeta(o) : null;
+      if (!t) { if (el) el.remove(); html.classList.remove('ca-av-on'); return; }
+      html.classList.add('ca-av-on');
+      // lo ya prendido se refresca una vez por visita (por si el navegador cambió la dirección del teléfono); y si el cliente ya dijo que sí antes, el pedido nuevo también
+      var v = leerAv();
+      if (S.sub === null && !S.mirando) { S.mirando = true; miSuscripcion().then(function () { S.mirando = false; sincAv(); }); }
+      else if (permiso() === 'granted' && S.sub === true && !S.ocupado) {
+        if (v.on[o.id] && !S.sincronizados[o.id]) { S.sincronizados[o.id] = 1; prender(o, true); }
+        else if (!v.on[o.id] && v.pref === '1' && !S.auto[o.id]) { S.auto[o.id] = 1; prender(o, true); }
+      }
+      if (el && el.getAttribute('data-firma') === t.firma) return;
+      var n = d.createElement('section'); n.className = 'ca-av ' + t.clase; n.setAttribute('data-firma', t.firma); n.setAttribute('aria-label', 'Avisos al teléfono'); n.innerHTML = t.html;
+      if (el) { el.replaceWith(n); return; }
+      var ref = mesa.querySelector('#tlDetalle,.mp-detalle') || mesa.querySelector('.mp-cuerpo>.seguir');
+      if (ref) ref.insertAdjacentElement('beforebegin', n); else (mesa.querySelector('.mp-cuerpo') || mesa).appendChild(n);
+    } catch (e) { try { console.warn('[calma-feria avisos]', e); } catch (x) {} }
+    finally { enOrden = false; }
+  }
+  d.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-ca-av]'); if (!b || b.disabled) return;
+    e.preventDefault();
+    var id = A.C && A.C.actual, o = id && N.get(id); if (!o) return;
+    if (b.getAttribute('data-ca-av') === 'prender') prender(o, false); else apagar(o);
+  });
+  new MutationObserver(function () { sincAv(); }).observe(mesa, { childList: true, subtree: true });
+
+  /* ── al tocar un aviso: abrir ESE pedido (la página nueva trae #ver=…; si ya estaba abierta, el service worker manda un mensaje) ── */
+  function abrirPedido(id) {
+    id = String(id || ''); if (!id) return;
+    try { if (window.ARAMO_CANASTA_APP && N.get(id)) { window.ARAMO_CANASTA_APP.ver(id); if (N.refrescarPedido) N.refrescarPedido(id); } } catch (e) {}
+  }
+  function hashVer() {
+    var m = /^#ver=(.+)$/.exec(location.hash); if (!m) return;
+    var id = ''; try { id = decodeURIComponent(m[1]); } catch (e) { return; }
+    abrirPedido(id);
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
+  }
+  window.addEventListener('hashchange', hashVer);
+  try { navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.tipo === 'abrir') abrirPedido(ev.data.id); }); } catch (e) {}
+  hashVer();
+  sincAv();
+  window.CalmaFeria = window.CalmaFeria || {}; window.CalmaFeria.avisos = { sinc: sincAv, textos: T, estado: S }; // solo para las pruebas
+});

@@ -970,3 +970,17 @@ html.calma .ca-ce-boton{display:flex;align-items:center;justify-content:center;w
 html.calma .ca-ce-boton:active{transform:scale(.985)}
 html.calma .ca-ce-sec{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:0;padding:0 16px;border:0;border-radius:var(--ca-r-boton);background:transparent;color:var(--ar-tinta-2);font:700 15px/1.15 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
 html.calma .ca-ce-sec:active{transform:scale(.985)}
+
+/* ═════════ AVISOS AL TELÉFONO · la tarjeta de «Tu pedido» (calma-feria.js · AVISOS_TEXTOS) ═════════ */
+html.calma.ca-av-on .aviso-notif{display:none} /* la invitación vieja («¿Te avisamos…?») no sale a la vez */
+html.calma .ca-av{order:6;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 14px;align-items:start;margin:0 0 12px;padding:16px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .ca-av>.ca-ico{width:44px;height:44px}
+html.calma .ca-av-t{min-width:0;padding-top:1px}
+html.calma .ca-av-t b{display:block;font:var(--ca-t-tarjeta);color:var(--ar-tinta);text-wrap:balance}
+html.calma .ca-av-t>span{display:block;margin-top:3px;font:500 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2);text-wrap:pretty}
+html.calma .ca-av-boton,html.calma .ca-av-sec{grid-column:1/-1;display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin:2px 0 0;padding:0 20px;border-radius:var(--ca-r-boton);font:700 16px/1.15 var(--ar-f-ui);cursor:pointer;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease),opacity var(--ar-m1) var(--ca-ease)}
+html.calma .ca-av-boton{border:0;background:var(--ts);color:var(--t)}
+html.calma .ca-av-sec{border:1.5px solid var(--ca-linea-2);background:transparent;color:var(--ar-tinta-2)}
+html.calma .ca-av-boton:active,html.calma .ca-av-sec:active{transform:scale(.985)}
+html.calma .ca-av-boton:disabled,html.calma .ca-av-sec:disabled{opacity:.6;cursor:default;transform:none}
+html.calma .ca-av-error{grid-column:1/-1;margin:0;font:700 15px/1.35 var(--ar-f-ui);color:var(--ar-nota-tinta)}
