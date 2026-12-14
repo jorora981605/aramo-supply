@@ -124,7 +124,7 @@
 
     return '<header class="po6-cab cai-cab">' +
       '<div class="cai-logo" aria-label="ARAMO">ARAMO' + ic('hoja', 16) + '</div>' +
-      '<div class="cai-der">' + (D.tienda6 || '') +
+      '<div class="cai-der">' + (D.tienda6 || '') + (window.CalmaCuenta ? window.CalmaCuenta.boton() : '') +
       '<button type="button" class="ca-redondo cai-ajustes" data-pu="ajustes-app" aria-label="Ajustes" title="Ajustes">' + ic('ajustes', 22) + '</button></div>' +
       '</header>' +
       '<div class="cai-cuerpo">' +
@@ -200,7 +200,7 @@
       masAbierto = !masAbierto; masL.hidden = !masAbierto; mas.setAttribute('aria-expanded', String(masAbierto));
       if (masAbierto) setTimeout(function () { try { masL.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
     });
-    var nodos = [tit, sub, grupo('Este equipo'), lista([f.tienda, f.tema, f.avisos, pan, f.clave]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio, f.compartir]), lista([mas]), masL, ver];
+    var nodos = [tit, sub, grupo('Este equipo'), lista([window.CalmaCuenta ? window.CalmaCuenta.fila() : null, f.tienda, f.tema, f.avisos, pan, f.clave]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio, f.compartir]), lista([mas]), masL, ver];
     a.replaceChildren.apply(a, nodos.filter(Boolean));
     a.setAttribute('data-cai', 'lista');
   }
@@ -331,5 +331,220 @@
     };
     new MutationObserver(arreglar).observe(sh, { childList: true });
     arreglar();
+  });
+})();
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   4 · LA CUENTA DE PERSONAL, A LA VISTA (bloque nuevo)
+   El dueño pidió que el inicio de sesión se vea en el Inicio, junto a la tienda, y que al entrar se note quién entró.
+   No se duplica nada de la lógica: la hoja es la de siempre (ACT.personal → pintarPersonal) y los botones siguen
+   siendo data-mo="personal-entrar|personal-crear|personal-salir". Aquí solo:
+     · el botón de cuenta del Inicio y la fila de Ajustes (window.CalmaCuenta.boton() / .fila(), usados al armar cada uno);
+     · la hoja se acomoda en tres estados (sin sesión · sesión de personal · entró sin permiso) en cuanto se dibuja;
+     · los errores de entrar quedan escritos en la hoja (se envuelve AramoNube.entrarCorreo / registrarCorreo: misma llamada);
+     · el aviso «No se guardó en la nube: iniciá sesión de personal» trae un botón «Iniciar sesión».
+   ═════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var d = document, C = window.Calma;
+  if (!C) return;
+  var esc = C.esc;
+  function ic(n, t) { return C.icono(n, { t: t || 20 }); }
+  function nube() { return window.AramoNube || null; }
+  function el(tag, cls, html) { var e = d.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function sheet() { return d.getElementById('moSheet'); }
+
+  // Quién es el que está dentro: 'fuera' (sin sesión) · 'personal' (autorizado) · 'sinpermiso' (entró, pero la nube no lo autoriza)
+  function estado() {
+    var a = {};
+    try { var n = nube(); a = (n && n.authEstado && n.authEstado()) || {}; } catch (e) {}
+    var email = String(a.email || (a.user && a.user.email) || '');
+    var nombre = email ? email.split('@')[0] : '';
+    nombre = nombre ? nombre.charAt(0).toUpperCase() + nombre.slice(1) : '';
+    return { tipo: a.personal ? 'personal' : (a.verificado ? 'sinpermiso' : 'fuera'), email: email, nombre: nombre,
+      inicial: (nombre.charAt(0) || '?').toUpperCase(), id: String((a.user && a.user.id) || '') };
+  }
+  function lineaEstado(s) { return s.tipo === 'personal' ? s.email : s.tipo === 'sinpermiso' ? 'Entró, falta el permiso' : 'Sin sesión'; }
+
+  /* ── El botón del Inicio ── */
+  function boton() {
+    var s = estado();
+    if (s.tipo === 'fuera') {
+      return '<button type="button" class="cai-cuenta cai-cuenta--fuera" data-pu="personal" data-cai-cuenta="fuera" aria-label="Cuenta de personal: sin sesión. Tocá para entrar" title="Entrar con la cuenta de personal">' +
+        '<i class="cai-cuenta-ico" aria-hidden="true">' + ic('persona', 20) + '</i><span class="cai-cuenta-tx">Entrar</span></button>';
+    }
+    var ok = s.tipo === 'personal';
+    return '<button type="button" class="cai-cuenta cai-cuenta--' + (ok ? 'ok' : 'aviso') + '" data-pu="personal" data-cai-cuenta="' + s.tipo + '" aria-label="Cuenta de personal: ' + esc(s.nombre) +
+      (ok ? '. Sesión activa' : '. Entró, pero todavía no tiene permiso de personal') + '" title="' + esc(s.email) + '">' +
+      '<span class="cai-cuenta-av" aria-hidden="true">' + esc(s.inicial) + '<i class="cai-cuenta-punto"></i></span><span class="cai-cuenta-tx">' + esc(s.nombre) + '</span></button>';
+  }
+  /* ── La fila de Ajustes (primera de «Este equipo») ── */
+  function fila() {
+    var s = estado();
+    var b = el('button', 'ui-lista-fila cai-cuenta-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-morado">' + ic('persona', 22) + '</span>' +
+      '<span>Cuenta de personal<small data-cai-cuenta-sub>' + esc(lineaEstado(s)) + '</small></span>' + ic('siguiente', 20));
+    b.type = 'button'; b.setAttribute('data-mo', 'personal'); b.setAttribute('data-cai-cuenta-fila', s.tipo);
+    return b;
+  }
+  // El Inicio y Ajustes cambian solos al entrar o salir (sin repintar todo): se cambian en su lugar
+  function refrescar() {
+    d.querySelectorAll('[data-cai-cuenta]').forEach(function (b) {
+      var nuevo = el('div', '', boton()).firstElementChild;
+      if (nuevo && nuevo.getAttribute('data-cai-cuenta') !== b.getAttribute('data-cai-cuenta')) b.replaceWith(nuevo);
+    });
+    var s = estado();
+    d.querySelectorAll('[data-cai-cuenta-fila]').forEach(function (f) {
+      f.setAttribute('data-cai-cuenta-fila', s.tipo);
+      var t = f.querySelector('[data-cai-cuenta-sub]'); if (t) t.textContent = lineaEstado(s);
+    });
+  }
+  window.CalmaCuenta = { boton: boton, fila: fila, estado: estado, refrescar: refrescar };
+
+  /* ── Abrir la hoja de siempre desde cualquier lado (sin copiar su lógica: se toca su propio botón) ── */
+  function abrirCuenta() {
+    var sh = sheet(); if (!sh) return;
+    var b = d.createElement('button'); b.type = 'button'; b.setAttribute('data-mo', 'personal'); b.hidden = true;
+    sh.appendChild(b); b.click(); if (b.parentNode) b.remove();
+  }
+
+  /* ── Errores y avance escritos en la hoja ── */
+  var pendiente = '';                                    // un mensaje que espera a que la hoja se vuelva a dibujar (p. ej. «cuenta creada»)
+  function traducir(e) {
+    var m = String((e && e.message) || e || '');
+    if (/invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos. Revisá y probá de nuevo.';
+    if (/email not confirmed/i.test(m)) return 'Todavía falta confirmar el correo. Abrí el mensaje que te llegó.';
+    if (/already registered|already been registered/i.test(m)) return 'Ese correo ya tiene cuenta. Tocá «Iniciar sesión».';
+    if (/rate limit|too many|security purposes/i.test(m)) return 'Hubo muchos intentos. Esperá un ratito y probá otra vez.';
+    if (/failed to fetch|networkerror|load failed|network|no respondi|todav.a no est. disponible|sin librer/i.test(m)) return 'No se pudo hablar con la nube. Revisá el internet y probá de nuevo.';
+    return m || 'No se pudo. Probá de nuevo.';
+  }
+  function ponerError(m) {
+    var sh = sheet(), e = sh && sh.querySelector('.cc-error');
+    if (!e) return;
+    e.textContent = m; e.hidden = !m;
+    if (m) { try { e.scrollIntoView({ block: 'nearest' }); } catch (x) {} }
+  }
+  var ETQ = { 'personal-entrar': ['Entrando…', 'Iniciar sesión'], 'personal-crear': ['Creando…', 'Crear cuenta'], 'personal-salir': ['Saliendo…', 'Cerrar sesión'] };
+  function ocupar(hook, si) {
+    var sh = sheet(); if (!sh) return;
+    sh.querySelectorAll('.cc [data-mo="personal-entrar"],.cc [data-mo="personal-crear"],.cc [data-mo="personal-salir"],.cc [data-mo="copiar"]').forEach(function (b) {
+      b.disabled = !!si; b.setAttribute('aria-busy', si ? 'true' : 'false');
+      if (b.getAttribute('data-mo') === hook) { var t = b.querySelector('span'); if (t && ETQ[hook]) t.textContent = ETQ[hook][si ? 0 : 1]; }
+    });
+  }
+  function envolverNube() {
+    var n = nube(); if (!n || n.__cc) return; n.__cc = true;
+    [['entrarCorreo', 'personal-entrar'], ['registrarCorreo', 'personal-crear'], ['salir', 'personal-salir']].forEach(function (p) {
+      var f = n[p[0]]; if (typeof f !== 'function') return;
+      n[p[0]] = function () {
+        var args = arguments; ocupar(p[1], true); ponerError(''); pendiente = '';
+        return Promise.resolve().then(function () { return f.apply(n, args); }).then(function (r) {
+          ocupar(p[1], false);
+          if (p[0] === 'registrarCorreo') pendiente = r && r.confirmacion ? 'Cuenta creada. Confirmá el correo que te mandamos y después iniciá sesión.' : 'Cuenta creada. Falta que alguien la autorice como personal.';
+          return r;
+        }, function (e) {
+          ocupar(p[1], false);
+          var m = traducir(e); ponerError(m);
+          throw new Error(m);
+        });
+      };
+    });
+  }
+
+  /* ── La hoja «Cuenta de personal» en tres estados ── */
+  function campo(rotulo, input, extra) {
+    var l = el('label', 'cc-campo'), t = el('span', 'cc-campo-et'); t.textContent = rotulo;
+    var caja = el('div', 'cc-campo-caja'); caja.appendChild(input); if (extra) caja.appendChild(extra);
+    l.appendChild(t); l.appendChild(caja); return l;
+  }
+  function errorVacio() { var p = el('p', 'cc-error'); p.setAttribute('role', 'alert'); p.hidden = true; return p; }
+  function armarHoja(sh) {
+    var s = estado(), email = sh.querySelector('#stEmail'), pass = sh.querySelector('#stPass');
+    var guarda = [].slice.call(sh.children).filter(function (n) { return n.classList.contains('mo-grip') || n.classList.contains('mo-x'); });
+    var cc = el('div', 'cc'), pie = el('div', 'ca-fijo cc-pie'), msg = pendiente; pendiente = '';
+    cc.setAttribute('data-estado', s.tipo);
+    var tono = s.tipo === 'sinpermiso' ? 'ambar' : s.tipo === 'personal' ? 'verde' : 'morado';
+    var sub = s.tipo === 'fuera' ? 'Entrá con tu cuenta para que lo que cambiés se guarde en la nube.'
+      : s.tipo === 'personal' ? 'Lo que cambiés en este aparato se guarda en la nube.' : '';
+    cc.innerHTML = '<div class="cc-cab ca-t-' + tono + '"><span class="cc-cab-ico ca-ico ca-ico--suave">' + ic(s.tipo === 'sinpermiso' ? 'candado' : 'persona', 24) + '</span>' +
+      '<div><h2 class="cc-tit">Cuenta de personal</h2>' + (sub ? '<p class="cc-sub">' + sub + '</p>' : '') + '</div></div>';
+
+    if (s.tipo === 'fuera') {
+      var form = el('div', 'cc-form');
+      if (!email) { email = el('input'); email.id = 'stEmail'; email.type = 'email'; email.autocomplete = 'email'; email.placeholder = 'taller@correo.com'; }
+      if (!pass) { pass = el('input'); pass.id = 'stPass'; pass.type = 'password'; pass.autocomplete = 'current-password'; pass.placeholder = 'Mínimo 8 caracteres'; }
+      email.classList.add('cc-in'); pass.classList.add('cc-in'); pass.type = 'password';
+      var ver = el('button', 'cc-ver', ic('ojo', 22)); ver.type = 'button'; ver.setAttribute('aria-label', 'Mostrar la contraseña'); ver.setAttribute('aria-pressed', 'false');
+      ver.addEventListener('click', function () { var v = pass.type === 'password'; pass.type = v ? 'text' : 'password'; ver.setAttribute('aria-pressed', String(v)); ver.setAttribute('aria-label', v ? 'Esconder la contraseña' : 'Mostrar la contraseña'); });
+      form.appendChild(campo('Correo', email)); form.appendChild(campo('Contraseña', pass, ver));
+      cc.appendChild(form);
+      var ey = function () { ponerError(''); };
+      email.addEventListener('input', ey); pass.addEventListener('input', ey);
+      pass.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var b = sh.querySelector('.cc [data-mo="personal-entrar"]'); if (b) b.click(); } });
+      cc.appendChild(errorVacio());
+      if (msg) cc.appendChild(el('p', 'cc-aviso', ic('ok', 20) + '<span>' + esc(msg) + '</span>'));
+      pie.innerHTML = '<button type="button" class="cc-btn" data-mo="personal-entrar"><span>Iniciar sesión</span></button>' +
+        '<div class="cc-q"><span>¿Primera vez?</span><button type="button" class="cc-btn-q" data-mo="personal-crear"><span>Crear cuenta</span></button></div>';
+    } else if (s.tipo === 'personal') {
+      cc.insertAdjacentHTML('beforeend', '<div class="cc-perfil"><span class="cc-av" aria-hidden="true">' + esc(s.inicial) + '<i class="cc-punto"></i></span>' +
+        '<div class="cc-perfil-tx"><b>' + esc(s.nombre) + '</b><span>' + esc(s.email) + '</span><em><i class="cc-punto-s"></i>Sesión de personal activa</em></div></div>');
+      cc.appendChild(errorVacio());
+      pie.innerHTML = '<button type="button" class="cc-btn cc-btn--2" data-mo="personal-salir">' + ic('salir', 20) + '<span>Cerrar sesión</span></button>';
+    } else {
+      cc.insertAdjacentHTML('beforeend', '<div class="cc-alerta" role="status"><span aria-hidden="true">' + ic('alerta', 22) + '</span>' +
+        '<p>Entraste como <b>' + esc(s.email) + '</b>, pero esta cuenta todavía no tiene permiso de personal.</p></div>' +
+        '<p class="cc-sub cc-sub--cod">Pasale este código a quien administra ARAMO para que la autorice:</p>' +
+        '<div class="cc-codigo"><code>' + esc(s.id) + '</code></div>' +
+        '<details class="cc-tec"><summary>Para quien configura</summary><p>Agregá este código a <code>public.aramo_staff</code> en Supabase y después tocá «Revisar de nuevo».</p></details>');
+      if (msg) cc.appendChild(el('p', 'cc-aviso', ic('alerta', 20) + '<span>' + esc(msg) + '</span>'));
+      cc.appendChild(errorVacio());
+      pie.innerHTML = '<button type="button" class="cc-btn" data-mo="copiar" data-v="' + esc(s.id) + '">' + ic('copiar', 20) + '<span>Copiar el código</span></button>' +
+        '<div class="cc-dos"><button type="button" class="cc-btn cc-btn--2" data-cc="revisar">' + ic('actualizar', 20) + '<span>Revisar de nuevo</span></button>' +
+        '<button type="button" class="cc-btn cc-btn--2" data-mo="personal-salir">' + ic('salir', 20) + '<span>Cerrar sesión</span></button></div>';
+    }
+    sh.replaceChildren.apply(sh, guarda.concat([cc, pie]));
+  }
+  // «Revisar de nuevo»: vuelve a preguntarle a la nube si ya la autorizaron
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-cc="revisar"]'); if (!b || b.disabled) return;
+    e.preventDefault(); b.disabled = true; var t = b.querySelector('span'); if (t) t.textContent = 'Revisando…';
+    var n = nube(), p = n && n.actualizarCuenta ? Promise.resolve(n.actualizarCuenta()) : Promise.resolve();
+    p.catch(function () {}).then(function () {
+      refrescar();
+      if (estado().tipo === 'sinpermiso') pendiente = 'Todavía no la autorizaron. Probá de nuevo cuando lo hagan.';
+      abrirCuenta();
+    });
+  }, true);
+  // «Copiar el código»: el aviso de arriba se va; el botón queda diciéndolo
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.cc [data-mo="copiar"]'); if (!b) return;
+    var t = b.querySelector('span'); if (!t) return;
+    t.textContent = 'Código copiado'; clearTimeout(b.__t); b.__t = setTimeout(function () { t.textContent = 'Copiar el código'; }, 2200);
+  }, true);
+
+  C.listo(function () {
+    envolverNube();
+    var sh = sheet(); if (!sh) return;
+    var hacer = function () { if (sh.querySelector('[data-mo="personal-entrar"],[data-mo="personal-salir"]') && !sh.querySelector(':scope > .cc')) armarHoja(sh); };
+    new MutationObserver(hacer).observe(sh, { childList: true });
+    hacer();
+    var n = nube();
+    if (n && n.on) n.on(function (tipo) { if (tipo === 'auth') refrescar(); });
+    // el aviso de Ajustes sin sesión trae su botón
+    try {
+      var UI = window.AramoUI;
+      if (UI && typeof UI.aviso === 'function' && !UI.aviso.__cc) {
+        var previo = UI.aviso;
+        UI.aviso = function (m, opt) {
+          var a = [].slice.call(arguments);
+          if (opt && opt.id === 'moToast' && typeof m === 'string' && /inici. sesi.n de personal/i.test(m)) {
+            a[0] = 'No se guardó en la nube. Falta iniciar sesión de personal.';
+            a[1] = Object.assign({}, opt, { deshacer: abrirCuenta, textoDeshacer: 'Iniciar sesión', ms: 9000 });
+          }
+          return previo.apply(this, a);
+        };
+        UI.aviso.__cc = true;
+      }
+    } catch (e) {}
   });
 })();
