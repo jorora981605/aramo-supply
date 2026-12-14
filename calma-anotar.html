@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Anotar pedido · ARAMO</title>
+<style>html,body{margin:0;height:100%;background:#f8f7f2;color:#38443c;font:500 16px/1.4 system-ui,sans-serif}body{display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
+@media (prefers-color-scheme:dark){html,body{background:#0b120e;color:#cfd8d1}}button{font:inherit;min-height:48px;padding:0 22px;border:0;border-radius:16px;background:#1b5e3a;color:#fff;font-weight:700;margin-top:14px}</style>
+</head>
+<body>
+<p id="ca-an-msg">Abriendo La Feria…</p>
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════
+   Calma · «Anotar pedido» · La Feria en «modo tienda» (2026-12-13)
+   Esta página solo la abre «Anotar pedido» de Pedidos (calma-pedidos.js), dentro de un marco. Con Calma apagado
+   nadie llega aquí. Hace UNA cosa: abrir La Feria de siempre (canasta.html, tal cual está publicada) en un aparato
+   «de mentira», para que quien atiende anote el pedido de un cliente SIN ensuciar este aparato:
+     · el almacenamiento (localStorage) de esta ventana es una copia en memoria: perfil, canasta, «mis pedidos», premios,
+       promos de primer pedido, raspaditas y el código de invitación NO se leen del aparato de la tienda ni se guardan en él;
+     · la sesión de la persona de la tienda NO entra: el pedido se manda como el de un cliente invitado (sin cuenta),
+       así su dueño en la nube queda vacío y el cliente puede seguirlo con su enlace (teléfono + código del pedido);
+     · lo único que se copia del aparato es lo que La Feria ocupa para verse bien: la ficha de la tienda (precios, horarios, SINPE),
+       el catálogo, el tema y la letra grande.
+   Datos que llegan por la dirección:  n=nombre · t=teléfono · s=tienda (moravia|angeles) · q=quién atiende · v=cómo llegó (llamada|whatsapp)
+   Los textos y botones de «modo tienda» los pone calma-feria.js (bloque «Anotar pedido»). Esta página no se compila aparte:
+   usa canasta.html tal como esté (así no se desactualiza si La Feria cambia).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var Q = new URLSearchParams(location.search);
+  var dig = function (t) { return String(t || '').replace(/\D/g, '').replace(/^506(?=\d{8}$)/, ''); };
+  var T = {
+    nombre: String(Q.get('n') || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+    tel: dig(Q.get('t')).slice(0, 8),
+    suc: /^(moravia|angeles)$/.test(Q.get('s') || '') ? Q.get('s') : 'moravia',
+    quien: String(Q.get('q') || '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 40),
+    via: /^(llamada|whatsapp)$/.test(Q.get('v') || '') ? Q.get('v') : ''
+  };
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}      // el nombre y el teléfono no se quedan en la dirección
+
+  // Lo que La Feria necesita del aparato para verse y mostrar los precios de la tienda (NADA personal)
+  var PRESTAR = ['aramo_tienda_v1', 'aramo_tienda_nube_v1', 'aramo_cat_nube', 'aramo_grande', 'aramo_letras', 'aramo_theme', 'cn_theme', 'aramo_local'];
+  var sem = {};
+  try { var real = window.localStorage; PRESTAR.forEach(function (k) { var v = real.getItem(k); if (v != null) sem[k] = v; }); } catch (e) {}
+  sem.aramo_calma = '1';
+  sem.cn_perfil = JSON.stringify({ nombre: T.nombre, tel: T.tel, correo: '' });
+  sem.cn_retiro = JSON.stringify({ suc: T.suc });
+  sem.cn_consent = 'true';
+
+  // Va ANTES de cualquier archivo de La Feria: almacenamiento en memoria + sin la sesión de la tienda
+  var PRE = '(' + function (SEM, TIENDA) {
+    var m = {}, k;
+    for (k in SEM) m[k] = SEM[k];
+    var S = {
+      get length() { return Object.keys(m).length; },
+      key: function (i) { return Object.keys(m)[i] || null; },
+      getItem: function (x) { return Object.prototype.hasOwnProperty.call(m, x) ? m[x] : null; },
+      setItem: function (x, v) { m[String(x)] = String(v); },
+      removeItem: function (x) { delete m[x]; },
+      clear: function () { m = {}; }
+    };
+    try { Object.defineProperty(window, 'localStorage', { configurable: true, get: function () { return S; } }); } catch (e) {}
+    // La sesión de la nube (aramo-nube-auth) vive en el aparato: aquí ni se lee ni se entera de lo que haga la otra ventana
+    try { Object.defineProperty(Navigator.prototype, 'locks', { configurable: true, get: function () { return undefined; } }); } catch (e) {}
+    var BC = window.BroadcastChannel;
+    if (BC) window.BroadcastChannel = function (n) {
+      if (/auth/i.test(String(n))) return { postMessage: function () {}, close: function () {}, addEventListener: function () {}, removeEventListener: function () {}, onmessage: null };
+      return new BC(n);
+    };
+    window.__ARAMO_ANOTAR = TIENDA;
+  } + ')(' + JSON.stringify(sem).replace(/</g, '\\u003c') + ',' + JSON.stringify(T).replace(/</g, '\\u003c') + ');';
+
+  function fallo() {
+    var p = document.getElementById('ca-an-msg'); if (!p) return;
+    p.textContent = 'No se pudo abrir La Feria. Revisá la conexión.';
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Intentar de nuevo'; b.onclick = function () { location.reload(); };
+    p.appendChild(document.createElement('br')); p.appendChild(b);
+  }
+  fetch('canasta.html', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); }).then(function (h) {
+    if (!/<head[^>]*>/i.test(h)) throw new Error('sin head');
+    h = h.replace(/<head([^>]*)>/i, function (x) { return x + '<script>' + PRE + '<\/script>'; });
+    (new Function(PRE))();   // el mismo texto corre aquí también, por si el navegador conserva esta ventana al reescribir la página
+    document.open(); document.write(h); document.close();
+  }).catch(fallo);
+})();
+</script>
+</body>
+</html>
