@@ -409,7 +409,7 @@ html.calma[data-theme="dark"] .loc6 .loc-op.todas{--t:#dfe5e0}
 /* ═════════════════════════════════════════════════════════════════════════
    5 · LA CUENTA DE PERSONAL, A LA VISTA  (botón del Inicio · fila de Ajustes · hoja en tres estados)
    ═════════════════════════════════════════════════════════════════════════ */
-html.calma{--cc-ok:var(--ar-v600);--cc-aviso:#c98a00}
+html.calma{--cc-ok:var(--ar-v600);--cc-aviso:#c98a00;--cc-aviso-av:#9a6400}
 html.calma[data-theme="dark"]{--cc-ok:var(--ar-v400);--cc-aviso:#e8b93a}
 @media (prefers-color-scheme:dark){html.calma[data-theme="auto"]{--cc-ok:var(--ar-v400);--cc-aviso:#e8b93a}}
 
@@ -423,7 +423,7 @@ html.calma[data-theme="dark"] .cai .cai-cuenta-ico{color:var(--ar-v300)}
 html.calma .cai .cai-cuenta--ok,html.calma .cai .cai-cuenta--aviso{padding:6px 6px;gap:0}
 html.calma .cai .cai-cuenta-av{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;
   background:linear-gradient(145deg,color-mix(in srgb,var(--ar-v700) 78%,#fff),var(--ar-v700));color:#fff;font:800 17px/1 var(--ar-f-ui)}
-html.calma .cai .cai-cuenta--aviso .cai-cuenta-av{background:linear-gradient(145deg,color-mix(in srgb,#b07a00 78%,#fff),#b07a00)}
+html.calma .cai .cai-cuenta--aviso .cai-cuenta-av{background:linear-gradient(145deg,color-mix(in srgb,var(--cc-aviso-av) 78%,#fff),var(--cc-aviso-av))}
 html.calma .cai .cai-cuenta-punto{position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border-radius:50%;background:var(--cc-ok);box-shadow:0 0 0 3px var(--ar-sup)}
 html.calma .cai .cai-cuenta--aviso .cai-cuenta-punto{background:var(--cc-aviso)}
 html.calma .cai .cai-cuenta--ok .cai-cuenta-tx,html.calma .cai .cai-cuenta--aviso .cai-cuenta-tx{padding:0 14px 0 10px;white-space:nowrap}

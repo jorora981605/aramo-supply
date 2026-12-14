@@ -387,7 +387,7 @@
   /* ── La fila de Ajustes (primera de «Este equipo») ── */
   function fila() {
     var s = estado();
-    var b = el('button', 'ui-lista-fila cai-cuenta-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-morado">' + ic('persona', 22) + '</span>' +
+    var b = el('button', 'ui-lista-fila cai-cuenta-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('persona', 22) + '</span>' +
       '<span>Cuenta de personal<small data-cai-cuenta-sub>' + esc(lineaEstado(s)) + '</small></span>' + ic('siguiente', 20));
     b.type = 'button'; b.setAttribute('data-mo', 'personal'); b.setAttribute('data-cai-cuenta-fila', s.tipo);
     return b;
@@ -439,6 +439,7 @@
 
   /* ── Errores y avance escritos en la hoja ── */
   var pendiente = '';                                    // un mensaje que espera a que la hoja se vuelva a dibujar (p. ej. «cuenta creada»)
+  var ultimoError = '';                                  // el último error que quedó escrito en la hoja (el aviso de arriba no lo repite)
   var SIN_NUBE = 'No se pudo hablar con la nube. Revisá el internet y probá de nuevo.';
   function traducir(e) {
     var m = String((e && e.message) || e || '');
@@ -477,7 +478,7 @@
           return r;
         }, function (e) {
           ocupar(p[1], false);
-          var m = traducir(e); ponerError(m);
+          var m = traducir(e); ponerError(m); ultimoError = m;
           throw new Error(m);
         });
       };
@@ -666,8 +667,9 @@
         UI.aviso = function (m, opt) {
           var a = [].slice.call(arguments);
           if (opt && opt.id === 'moToast' && typeof m === 'string') {
+            if (ultimoError && m === ultimoError) { ultimoError = ''; if (d.querySelector('#moSheet .cc .cc-error:not([hidden])')) return { cerrar: function () {} }; }
             if (/inici. sesi.n de personal/i.test(m) && /no se guard/i.test(m)) {
-              a[0] = 'No se guardó en la nube. Falta iniciar sesión de personal.';
+              a[0] = 'No se guardó en la nube. Iniciá sesión.';
               a[1] = Object.assign({}, opt, { deshacer: abrirCuenta, textoDeshacer: 'Iniciar sesión', ms: 9000 });
             } else if (/UUID a aramo_staff/i.test(m)) {
               a[0] = /verificado/i.test(m) ? 'Entraste, pero falta el permiso de personal.' : 'Cuenta creada.';
