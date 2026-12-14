@@ -747,9 +747,9 @@ Calma.listo(function () {
    Qué hace: una tarjeta tranquila en «Tu pedido» invita al cliente a recibir avisos de ESE pedido en su teléfono aunque no
    tenga ARAMO abierto (lo estamos alistando · ya está el total · listo / en camino). El permiso del navegador se pide SOLO
    cuando el cliente toca «Avisame»; nunca al abrir la app.
-   Solo sale si la parte de la nube está instalada: hace falta la llave pública de los avisos en los Ajustes de ARAMO
-   (pushPublicKey) Y que la nube conteste a aramo_avisos_listo (supabase-avisos.sql). Si falta algo, la tarjeta NO sale
-   y la app queda como siempre. No toca el service worker: el aviso lo muestra el que ya existe (evento push) y al tocarlo
+   Solo sale si la parte de la nube está instalada: la nube tiene que contestar a aramo_avisos_listo() con la llave pública
+   de los avisos (supabase-avisos.sql + la función avisos-enviar). Si no contesta o no hay llave, la tarjeta NO sale y la app
+   queda como siempre. El teléfono se suscribe con ESA llave (si algún día cambia, se vuelve a suscribir solo). No toca el service worker: el aviso lo muestra el que ya existe (evento push) y al tocarlo
    abre este mismo pedido (#ver=…, aquí abajo).
    Los textos de lo que se VE están en AVISOS_TEXTOS (el ÚNICO lugar). Los textos de los avisos que llegan al teléfono
    están en la función de la nube (nube/avisos-enviar/index.ts, objeto TEXTOS).
@@ -788,34 +788,37 @@ Calma.listo(function () {
   function leerAv() { try { var v = JSON.parse(localStorage.getItem(LS_AV) || '{}') || {}; return { pref: v.pref || '', on: v.on && typeof v.on === 'object' ? v.on : {} }; } catch (e) { return { pref: '', on: {} }; } }
   function guardarAv(v) { try { localStorage.setItem(LS_AV, JSON.stringify(v)); } catch (e) {} }
 
-  /* ── ¿está lista la nube? llave pública en los Ajustes + la nube contesta que tiene instalado lo de los avisos ── */
-  function llave() { try { return String((N.tienda() || {}).pushPublicKey || '').trim(); } catch (e) { return ''; } }
+  /* ── ¿está lista la nube? aramo_avisos_listo() devuelve la llave pública de los avisos (o nada si todavía no existe) ── */
+  var cacheNube = function () { try { return JSON.parse(localStorage.getItem(LS_NUBE) || 'null'); } catch (e) { return null; } };
+  function llave() { var c = cacheNube(); return c && typeof c.k === 'string' ? c.k : ''; } // la llave que dijo la nube (guardada unas horas)
   function rpc(nombre, args) {
     return fetch(NUBE_URL + '/rest/v1/rpc/' + nombre, {
       method: 'POST', headers: { apikey: NUBE_KEY, Authorization: 'Bearer ' + NUBE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(args || {}), signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined
     }).then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} return { ok: r.ok, status: r.status, data: j }; }); });
   }
+  // una llave pública de verdad: 65 bytes en base64url, el primero es 4
+  function llaveBuena(k) {
+    if (typeof k !== 'string' || !/^[A-Za-z0-9_-]{86,90}$/.test(k)) return '';
+    try { var b = b64uBytes(k); return b.length === 65 && b[0] === 4 ? k : ''; } catch (e) { return ''; }
+  }
   var sondeando = false;
   function sondear() {
     if (sondeando) return; sondeando = true;
-    var k = llave(), ahora = Date.now();
+    var antes = llave(), ahora = Date.now();
+    var guardar = function (k, t) { try { localStorage.setItem(LS_NUBE, JSON.stringify({ k: k || null, t: t })); } catch (e) {} };
     rpc('aramo_avisos_listo').then(function (r) {
-      var ok = r.ok && r.data === true;
-      // sin respuesta (sin señal): se vuelve a preguntar en 5 minutos, no en 6 horas
-      try { localStorage.setItem(LS_NUBE, JSON.stringify({ k: k, ok: ok, t: ok || r.status ? ahora : ahora - 6 * 3600e3 + 5 * 60e3 })); } catch (e) {}
-      S.nube = ok;
-    }, function () {
-      try { localStorage.setItem(LS_NUBE, JSON.stringify({ k: k, ok: false, t: ahora - 6 * 3600e3 + 5 * 60e3 })); } catch (e) {}
-      S.nube = false;
-    }).then(function () { sondeando = false; sincAv(); });
+      var k = r.ok ? llaveBuena(r.data) : '';
+      if (r.ok || r.status) guardar(k, ahora);        // la nube contestó: con llave se guarda unas horas; sin llave se vuelve a preguntar en 5 minutos
+      else guardar(antes, ahora - 6 * 3600e3 + 5 * 60e3); // sin señal: lo de antes, y se vuelve a preguntar en 5 minutos
+      if (k && antes && k !== antes) { S.sincronizados = {}; S.auto = {}; } // la llave cambió: el teléfono se vuelve a suscribir solo
+    }, function () { guardar(antes, ahora - 6 * 3600e3 + 5 * 60e3); })
+      .then(function () { sondeando = false; sincAv(); });
   }
+  function nubeFresca() { var c = cacheNube(); return !!c && Date.now() - c.t < (c.k ? 6 * 3600e3 : 5 * 60e3); }
   function nubeLista() {
-    var k = llave(); if (!k) return false;
-    var c = null; try { c = JSON.parse(localStorage.getItem(LS_NUBE) || 'null'); } catch (e) {}
-    if (c && c.k === k && Date.now() - c.t < 6 * 3600e3) return !!c.ok;
-    sondear();
-    return false; // mientras no se sabe, no se ofrece nada
+    if (!nubeFresca()) sondear();
+    return !!llave(); // mientras no se sabe, no se ofrece nada (si ya había una llave guardada, se sigue ofreciendo mientras se vuelve a preguntar)
   }
 
   /* ── ¿este teléfono puede recibir avisos? ── */
@@ -876,7 +879,7 @@ Calma.listo(function () {
       if (perm !== 'granted') return null;
       return suscribir().then(function (sub) { return mandarSub(o, sub); });
     }).then(function (r) {
-      if (r && r.activo) { var v = leerAv(); v.on[o.id] = r.endpoint; v.pref = '1'; guardarAv(v); S.sub = true; }
+      if (r && r.activo) { var v = leerAv(); v.on[o.id] = r.endpoint; v.pref = '1'; guardarAv(v); S.sub = true; S.sincronizados[o.id] = 1; }
     }, function () { if (!auto) S.error = T.errorPrender; })
       .then(function () { S.ocupado = ''; return miSuscripcion(); }).then(function () { sincAv(); });
   }
@@ -929,7 +932,7 @@ Calma.listo(function () {
       // lo ya prendido se refresca una vez por visita (por si el navegador cambió la dirección del teléfono); y si el cliente ya dijo que sí antes, el pedido nuevo también
       var v = leerAv();
       if (S.sub === null && !S.mirando) { S.mirando = true; miSuscripcion().then(function () { S.mirando = false; sincAv(); }); }
-      else if (permiso() === 'granted' && S.sub === true && !S.ocupado) {
+      else if (permiso() === 'granted' && S.sub === true && !S.ocupado && nubeFresca()) { // (con la llave recién confirmada por la nube)
         if (v.on[o.id] && !S.sincronizados[o.id]) { S.sincronizados[o.id] = 1; prender(o, true); }
         else if (!v.on[o.id] && v.pref === '1' && !S.auto[o.id]) { S.auto[o.id] = 1; prender(o, true); }
       }
