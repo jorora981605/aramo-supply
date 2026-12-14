@@ -252,3 +252,83 @@ html.calma .su-btn-2{display:inline-flex;align-items:center;justify-content:cent
 @media (prefers-reduced-motion:reduce){
   html.calma .invita h3::after,html.calma .su-indice summary::after{transition:none}
 }
+
+/* =========================================================
+   3 · ver-pedido.html — el proveedor contesta  (No tengo · Menos o precio · Enviar respuesta)
+   Lo arma calma-sueltas.js (bloque «El proveedor contesta»). Prefijo: su-r-
+   ========================================================= */
+/* Arriba de la lista: cómo va la respuesta (azul = por contestar · verde = enviada · ámbar = cambios sin enviar) */
+html.calma .su-r-card{display:flex;align-items:flex-start;gap:14px;margin:0 0 var(--ca-hueco);padding:14px 16px;border-radius:var(--ca-r-tarjeta);
+  background:radial-gradient(240px 150px at 100% 0%,var(--ts),transparent 72%),var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .su-r-ico{width:44px;height:44px}
+html.calma .su-r-tx{flex:1;min-width:0}
+html.calma .su-r-t{display:block;font:800 18px/1.25 var(--ar-f-ui);color:var(--ar-tinta);text-wrap:balance}
+html.calma .su-r-s{display:block;margin-top:2px;font:500 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2);text-wrap:pretty}
+
+/* Cada producto: dos botones grandes y, si hace falta, cuánto tiene y el precio de hoy */
+html.calma .su-r-fila{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0 0}
+html.calma .su-r-fila button{min-height:48px;margin:0;padding:6px 10px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);
+  font:700 16px/1.2 var(--ar-f-ui);text-align:center;touch-action:manipulation;cursor:pointer;overflow-wrap:anywhere}
+html.calma .su-r-fila button:active{transform:scale(.98)}
+html.calma .su-r-no[aria-pressed="true"]{border-color:var(--ar-peligro);background:var(--ar-peligro);color:var(--ar-sobre-peligro)}
+html.calma .su-r-no[aria-pressed="true"]::before{content:"";display:inline-block;width:18px;height:18px;margin:-3px 8px -3px 0;vertical-align:middle;background:currentColor;
+  -webkit-mask:var(--ca-i-ok) center/contain no-repeat;mask:var(--ca-i-ok) center/contain no-repeat}
+html.calma .su-r-mas{color:var(--ar-tinta-2)}
+html.calma .su-r-mas.su-r-puesto,html.calma .su-r-mas[aria-expanded="true"]{border-color:var(--ar-pendiente);background:var(--ar-pendiente-suave);color:var(--ar-pendiente-tinta)}
+html.calma .su-r-es-no{background:var(--ar-peligro-suave)}
+html.calma .su-r-es-no .n{color:var(--ar-peligro-tinta)}
+html.calma .su-r-es-cambio{background:color-mix(in srgb,var(--ar-pendiente-suave) 55%,transparent)}
+
+/* Lo que se escribe: dos campos grandes y «Listo» */
+html.calma .su-r-panel{grid-column:1/-1;display:grid;gap:12px;margin:2px 0 0;padding:14px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
+html.calma .su-r-panel{min-width:0;max-width:100%}
+html.calma .su-r-campo,html.calma .su-r-in{min-width:0;max-width:100%}
+html.calma .su-r-panel[hidden]{display:none}
+html.calma .su-r-campo{display:grid;gap:6px;margin:0}
+html.calma .su-r-campo > span:first-child{font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .su-r-in{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup)}
+html.calma .su-r-in:focus-within{border-color:var(--ar-primario);box-shadow:var(--ar-foco)}
+html.calma .su-r-in input{flex:1;min-width:0;height:48px;padding:0;border:0;outline:0;background:none;color:var(--ar-tinta);font:700 20px/1.2 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .su-r-in input::placeholder{font-weight:500;font-size:16px;color:var(--ar-tinta-3)}
+html.calma .su-r-in b,html.calma .su-r-in i{flex:none;font:700 16px/1.2 var(--ar-f-ui);font-style:normal;color:var(--ar-tinta-2)}
+html.calma .su-r-err{font:700 14px/1.35 var(--ar-f-ui);font-style:normal;color:var(--ar-peligro-tinta)}
+html.calma .su-r-err[hidden]{display:none}
+html.calma .su-r-listo{min-height:48px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-tinta);color:var(--ar-fondo);font:700 16px/1.15 var(--ar-f-ui);touch-action:manipulation;cursor:pointer}
+
+/* Nota corta (opcional) */
+html.calma .su-r-nota{grid-column:1/-1;display:grid;gap:10px;margin:0 0 var(--ca-hueco);padding:14px 16px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .su-r-nota label b{display:block;font:800 17px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .su-r-nota label small{display:block;margin-top:1px;font:500 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .su-r-nota textarea{width:100%;min-height:76px;padding:12px 14px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:500 17px/1.4 var(--ar-f-ui);resize:vertical}
+html.calma .su-r-nota textarea:focus{border-color:var(--ar-primario);outline:0;box-shadow:var(--ar-foco)}
+html.calma .su-r-nota textarea::placeholder{color:var(--ar-tinta-3)}
+
+/* Al pie, al alcance del pulgar: un resumen, un aviso si hace falta y UN botón. «Guardar o imprimir» pasa a ser una acción tranquila al final de la lista */
+html.calma .su-r-barra{position:fixed;left:0;right:0;bottom:0;z-index:25;margin:0;pointer-events:none;
+  padding:30px max(var(--ca-margen),calc((100vw - var(--ca-ancho)) / 2)) max(12px,env(safe-area-inset-bottom));
+  background:linear-gradient(to top,var(--ar-fondo) 66%,color-mix(in srgb,var(--ar-fondo) 0%,transparent))}
+html.calma .su-r-barra-in{display:grid;gap:6px}
+html.calma .su-r-barra-in > *{pointer-events:auto}
+html.calma .su-r-resumen{margin:0;text-align:center;font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .su-r-msg{margin:0;text-align:center;font:600 15px/1.35 var(--ar-f-ui);text-wrap:balance}
+html.calma .su-r-msg:empty{display:none}
+html.calma .su-r-msg--aviso{padding:8px 12px;border-radius:12px;background:var(--ar-nota-fondo);color:var(--ar-nota-tinta);box-shadow:inset 0 0 0 1px var(--ar-nota-borde)}
+html.calma .su-r-msg--ok{color:var(--su-verde)}
+html.calma .su-r-enviar{width:100%;min-height:var(--ca-boton);pointer-events:auto}
+html.calma .su-r-enviar[aria-disabled="true"]{cursor:default}
+html.calma .su-r-enviar.su-r-hecho{background:var(--ar-sup);color:var(--su-verde);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--su-verde) 50%,transparent),var(--ca-s-2)}
+html.calma body.su-r-activo{padding-bottom:calc(176px + env(safe-area-inset-bottom))}
+html.calma body.su-r-activo .acciones.su-fija{position:static;z-index:auto;margin:12px 0 0;padding:0;background:none;pointer-events:auto}
+
+@media (min-width:900px){
+  html.calma .su-r-card,html.calma .su-r-nota{grid-column:1/-1}
+  html.calma .su-r-barra{padding-left:max(var(--ca-margen),calc((100vw - 880px) / 2));padding-right:max(var(--ca-margen),calc((100vw - 880px) / 2))}
+  html.calma .su-r-enviar{max-width:420px;margin:0 auto}
+  html.calma .su-r-panel{grid-template-columns:1fr 1fr;align-items:end}
+  html.calma .su-r-listo{grid-column:1/-1;justify-self:end;min-width:160px}
+}
+@media print{
+  html.calma .su-r-card,html.calma .su-r-fila,html.calma .su-r-nota,html.calma .su-r-barra{display:none}
+  html.calma .su-r-es-no,html.calma .su-r-es-cambio{background:none}
+}
+html.calma .su-r-h{white-space:nowrap}
