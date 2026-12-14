@@ -1049,10 +1049,10 @@ html.calma .ca-an-giro{width:36px;height:36px;border-radius:50%;border:4px solid
 html.calma .ca-an-ok{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:12px}
 html.calma .ca-an-ok .ca-ico{margin-bottom:6px}
 html.calma .ca-an-ok .ca-an-sub{margin-bottom:14px}
-html.calma .ca-an-resumen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin:0 0 14px}
+html.calma .ca-an-resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:8px;width:100%;margin:0 0 14px}
 html.calma .ca-an-resumen > div{padding:12px 8px;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
 html.calma .ca-an-resumen small{display:block;font:var(--ca-t-sobre);letter-spacing:.06em;text-transform:uppercase;color:var(--ar-tinta-3)}
-html.calma .ca-an-resumen b{display:block;margin-top:4px;font:800 16px/1.2 var(--ar-f-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+html.calma .ca-an-resumen b{display:block;margin-top:4px;font:800 16px/1.2 var(--ar-f-ui);font-variant-numeric:tabular-nums}
 html.calma .ca-an-aviso{width:100%;margin:0 0 10px;padding:12px 14px;box-sizing:border-box;border-radius:var(--ca-r-dentro);background:var(--ar-nota-fondo,var(--ar-sup-2));color:var(--ar-tinta);font:500 14px/1.4 var(--ar-f-ui);text-align:left}
 html.calma .ca-an-aviso--n{background:var(--ar-sup-2);color:var(--ar-tinta-2)}
 /* «Anotado por la tienda» en lista, héroe y hoja */

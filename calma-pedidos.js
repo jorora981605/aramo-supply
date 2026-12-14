@@ -617,7 +617,7 @@
         '<p class="ca-an-sub">' + esc(o.cliente.nombre) + ' · ' + esc(MSG().fmtTel(o.cliente.tel)) + '</p>' +
         '<div class="ca-an-resumen"><div><small>Pedido</small><b>' + esc(o.ref) + '</b></div><div><small>Total aprox.</small><b>' + esc(tot) + '</b></div><div><small>' + (o.retiro && o.retiro.envio ? 'Entrega' : 'Retiro') + '</small><b>' + esc(MSG().cuando(o.retiro.at).replace(/^el /, '')) + '</b></div></div>' +
         (pend ? '<p class="ca-an-aviso">Quedó guardado en este teléfono. Se manda a la tienda cuando vuelva la conexión.</p>' : '') +
-        '<p class="ca-an-aviso ca-an-aviso--n">Ya está en Nuevos, como cualquier pedido. Acá no se regala nada solo: el regalo de primer pedido y la raspadita son para cuando el cliente pide desde su teléfono.</p>' +
+        '<p class="ca-an-aviso ca-an-aviso--n">Ya está en Nuevos, como cualquier pedido. El regalo de primer pedido y la raspadita se dan cuando el cliente pide desde su teléfono.</p>' +
         '</div></div><div class="ca-an-pie"><div class="ca-an-col">' +
         (tel ? '<button type="button" class="ca-an-ir" data-an="wa">' + ico('mensaje', 22) + 'Mandarle el enlace a ' + esc(nom) + '</button>' : '<p class="ca-an-aviso">Sin un teléfono de 8 números no se puede mandar el enlace.</p>') +
         '<div class="ca-an-dos"><button type="button" class="ca-an-sec" data-an="ver">Abrir el pedido</button><button type="button" class="ca-an-sec" data-an="otro">Anotar otro</button></div></div></div>';
@@ -704,6 +704,21 @@
     obs.observe(mo, { childList: true, subtree: true });
     obs.observe($('moSheet') || d.body, { childList: true, subtree: true });
     marcas();
+    // Promos: un pedido anotado por la tienda NO cuenta como «el primer pedido» del cliente al comprobar el regalo de bienvenida
+    // (el regalo es para cuando pide desde su teléfono; si no, esta anotación se lo quitaría para siempre). Solo cambia la comprobación de la tienda.
+    var PP = window.AramoPromos;
+    if (PP && typeof PP.verificar === 'function' && !PP.verificar.__calmaAnotar) {
+      var ver0 = PP.verificar;
+      PP.verificar = function (o, todos) {
+        var r = ver0.call(this, o, todos);
+        try {
+          if (!(o && (o.promos || []).some(function (p) { return p.k === 'bienvenida'; }))) return r;
+          var sin = ver0.call(this, o, (todos || []).filter(function (x) { return x && (x.id === o.id || !anotado(x)); })).filter(function (x) { return x.p && x.p.k === 'bienvenida'; })[0];
+          return sin ? r.map(function (x) { return x.p && x.p.k === 'bienvenida' ? sin : x; }) : r;
+        } catch (e) { return r; }
+      };
+      PP.verificar.__calmaAnotar = true;
+    }
     window.CalmaPedidosAnotar = { abrir: abrir, cerrar: cerrar, anotado: anotado };
   });
 })();
