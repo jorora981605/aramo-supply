@@ -426,12 +426,15 @@
       .then(function (r) { return r.json().then(function (j) { return { st: r.status, j: j }; }, function () { return { st: r.status, j: null }; }); });
   }
   var listo = null, listoP = null;                       // ¿ya pegaron el SQL? true · false (la función no existe) · null (no se sabe)
+  var listoT = 0;
   function sabeListo() {
+    if (listo === false && Date.now() - listoT > 60000) listo = null;      // si todavía no estaba pegado el SQL, se vuelve a preguntar al minuto
     if (listo !== null) return Promise.resolve(listo);
     if (listoP) return listoP;
     listoP = rpc('aramo_personal_listo').then(function (r) {
       if (r.st === 200 && r.j === true) listo = true;
       else if (r.st === 404 || (r.j && /PGRST202|Could not find the function/i.test(JSON.stringify(r.j)))) listo = false;
+      listoT = Date.now();
       return listo;
     }, function () { return null; }).then(function (v) { listoP = null; return v; });
     return listoP;

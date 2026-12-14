@@ -440,6 +440,11 @@ html.calma .cai .cai-cuenta{font-size:16px}
   html.calma .cai .cai-cuenta{order:4;margin-left:auto}
 }
 
+/* Teléfono angosto con letra grande: con sesión queda solo la inicial (el nombre ya está en la hoja) para que la tienda y la cuenta no se partan en dos renglones */
+@media (max-width:380px){
+  html.grande.calma .cai .cai-cuenta--ok .cai-cuenta-tx,html.grande.calma .cai .cai-cuenta--aviso .cai-cuenta-tx{display:none}
+}
+
 /* La fila de Ajustes: el estado debajo del nombre, con su punto cuando hay sesión */
 html.calma .cai-cuenta-fila[data-cai-cuenta-fila="personal"] small::before,html.calma .cai-cuenta-fila[data-cai-cuenta-fila="sinpermiso"] small::before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--cc-ok)}
 html.calma .cai-cuenta-fila[data-cai-cuenta-fila="sinpermiso"] small::before{background:var(--cc-aviso)}
