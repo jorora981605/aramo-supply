@@ -426,15 +426,18 @@ html.calma .cai .cai-cuenta-av{position:relative;display:grid;place-items:center
 html.calma .cai .cai-cuenta--aviso .cai-cuenta-av{background:linear-gradient(145deg,color-mix(in srgb,#b07a00 78%,#fff),#b07a00)}
 html.calma .cai .cai-cuenta-punto{position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border-radius:50%;background:var(--cc-ok);box-shadow:0 0 0 3px var(--ar-sup)}
 html.calma .cai .cai-cuenta--aviso .cai-cuenta-punto{background:var(--cc-aviso)}
-html.calma .cai .cai-cuenta--ok .cai-cuenta-tx,html.calma .cai .cai-cuenta--aviso .cai-cuenta-tx{display:none;padding:0 12px 0 10px;max-width:130px;overflow-wrap:anywhere}
-@media (min-width:600px){
-  html.calma .cai .cai-cuenta--ok .cai-cuenta-tx,html.calma .cai .cai-cuenta--aviso .cai-cuenta-tx{display:block}
-  html.calma .cai .cai-cuenta{font-size:16px}
-}
-@media (max-width:380px){
-  html.calma .cai .cai-cuenta--fuera{padding:0 12px 0 8px;gap:4px;font-size:14px}
-  html.calma .cai .cai-cuenta-ico{width:20px;height:20px}
-  html.calma .cai .cai-cuenta-ico .ic{width:18px;height:18px}
+html.calma .cai .cai-cuenta--ok .cai-cuenta-tx,html.calma .cai .cai-cuenta--aviso .cai-cuenta-tx{padding:0 14px 0 10px;white-space:nowrap}
+html.calma .cai .cai-cuenta{font-size:16px}
+/* Teléfono: la cabecera pasa a dos renglones (arriba el nombre y los ajustes; abajo la tienda y la cuenta), así cabe todo con letra grande */
+@media (max-width:560px){
+  html.calma .cai .cai-cab{flex-wrap:wrap;row-gap:8px;column-gap:8px}
+  html.calma .cai .cai-der{display:contents}
+  html.calma .cai .cai-logo{font-size:27px}
+  html.calma .cai .cai-ajustes{order:1;margin-left:auto;width:48px;height:48px}
+  html.calma .cai .cai-cab::after{content:"";order:2;flex:0 0 100%;height:0}
+  html.calma .cai .cai-der .ui-tienda{order:3;min-width:0;padding:0 14px 0 16px;gap:8px;font-size:16px}
+  html.calma .cai .cai-der .ui-tienda .ic{display:inline-block}
+  html.calma .cai .cai-cuenta{order:4;margin-left:auto}
 }
 
 /* La fila de Ajustes: el estado debajo del nombre, con su punto cuando hay sesión */
@@ -444,9 +447,10 @@ html.calma .cai-cuenta-fila[data-cai-cuenta-fila="sinpermiso"] small::before{bac
 /* ── La hoja «Cuenta de personal» ── */
 html.calma .mo-sheet .cc{display:flex;flex-direction:column;gap:14px;padding:6px 0 4px;font-family:var(--ar-f-ui);color:var(--ar-tinta)}
 html.calma .cc p,html.calma .cc h2{margin:0}
-html.calma .cc-cab{display:flex;align-items:center;gap:14px;padding-right:56px;min-height:56px}
+html.calma .cc-cab{display:flex;align-items:center;gap:14px;padding-right:58px;min-height:56px}
 html.calma .cc-cab-ico{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:var(--ca-r-ico)}
 html.calma .cc-tit{font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta);text-wrap:balance}
+html.calma .cc-sub--cab{margin:-2px 0 2px}
 html.calma .cc-sub{margin-top:4px;color:var(--ar-tinta-2);font:500 16px/1.4 var(--ar-f-ui);text-wrap:pretty}
 html.calma .cc-sub--cod{margin-top:2px;color:var(--ar-tinta);font-weight:600}
 /* campos */
@@ -464,6 +468,8 @@ html.calma .cc-error{display:block;padding:14px 16px;border-radius:var(--ca-r-de
 html.calma .cc-error[hidden]{display:none}
 html.calma .cc-aviso{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-radius:var(--ca-r-dentro);background:var(--ar-nota-fondo);color:var(--ar-nota-tinta);font:600 16px/1.4 var(--ar-f-ui)}
 html.calma .cc-aviso .ic{flex:none;margin-top:1px}
+html.calma .cc-aviso--ok{background:color-mix(in srgb,var(--cc-ok) 12%,var(--ar-sup));color:var(--ar-tinta)}
+html.calma .cc-aviso--ok .ic{color:var(--cc-ok)}
 /* estado 2: tarjeta de perfil */
 html.calma .cc-perfil{display:flex;align-items:center;gap:16px;padding:20px;border-radius:var(--ca-r-tarjeta);background:radial-gradient(240px 160px at 100% 0%,color-mix(in srgb,var(--cc-ok) 12%,var(--ar-sup)),transparent 72%),var(--ar-sup);box-shadow:var(--ca-s-1)}
 html.calma .cc-av{position:relative;display:grid;place-items:center;flex:none;width:68px;height:68px;border-radius:50%;
@@ -497,6 +503,17 @@ html.calma .cc-q{display:flex;align-items:center;justify-content:center;flex-wra
 html.calma .cc-btn-q{min-height:48px;padding:0 10px;border:0;background:transparent;color:var(--ar-v700);font:800 16px/1.2 var(--ar-f-ui);text-decoration:underline;text-underline-offset:3px;cursor:pointer;touch-action:manipulation}
 html.calma[data-theme="dark"] .cc-btn-q{color:var(--ar-v300)}
 html.calma .cc-btn:active,html.calma .cc-btn-q:active{transform:scale(.98)}
+html.calma .cc-olvide{align-self:flex-start;min-height:48px;margin:-4px 0 -8px -10px;font-size:16px}
+html.calma .cc-nota,html.calma .cc-ayuda{margin:0;color:var(--ar-tinta-2);font:500 15px/1.45 var(--ar-f-ui);text-wrap:pretty}
+html.calma .cc-in--codigo{min-height:68px;font:800 28px/1 var(--ar-f-ui);letter-spacing:.14em;text-align:center;font-variant-numeric:tabular-nums}
+html.calma .cc-in--codigo::placeholder{font-weight:600;letter-spacing:.1em}
+/* el código que se le pasa a otra persona */
+html.calma .cc-invita{display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);text-align:center}
+html.calma .cc-invita-et{color:var(--ar-tinta-3);font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase}
+html.calma .cc-invita-cod{color:var(--ar-v700);font:700 46px/1.05 var(--ar-f-display);letter-spacing:.05em;font-variant-numeric:tabular-nums}
+html.calma[data-theme="dark"] .cc-invita-cod{color:var(--ar-v300)}
+html.calma .cc-invita-pie{color:var(--ar-tinta);font:600 16px/1.4 var(--ar-f-ui)}
+html.calma .cc-invita .cc-btn{margin-top:6px}
 html.grande.calma .cc-tit{font-size:32px}
 @media (min-width:720px){
   html.calma .mo-sheet .cc{padding-top:10px}
@@ -505,4 +522,5 @@ html.grande.calma .cc-tit{font-size:32px}
 @media (prefers-color-scheme:dark){
   html.calma[data-theme="auto"] .cc-btn-q{color:var(--ar-v300)}
   html.calma[data-theme="auto"] .cai .cai-cuenta-ico{color:var(--ar-v300)}
+  html.calma[data-theme="auto"] .cc-invita-cod{color:var(--ar-v300)}
 }
