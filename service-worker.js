@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aramo-shell-v133-sesion-que-no-se-pierde';
+const CACHE_NAME = 'aramo-shell-v134-cada-tienda-la-suya';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.
