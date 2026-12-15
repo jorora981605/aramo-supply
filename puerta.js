@@ -607,7 +607,8 @@ async function reiniciarApp(el){
 // Pedidos vive SOLO dentro del ARAMO POS (dueño, 2026-11-28). Fuera del POS (el menú, un aviso, un enlace)
 // se va al POS de la tienda con Pedidos abierto (pos-pedidos.js lee #pedidos[=id]).
 function irAPedidosPOS(id){
-  const k=localK(),cel=!esCompu(),u=(cel?'pos/cobrar.html':'pos/index.html')+'?suc='+encodeURIComponent(k)+'#pedidos'+(id?'='+encodeURIComponent(id):'');
+  // Un aparato de «Ambos» no tiene tienda propia (localK() daba Moravia): el pedido se atiende en el POS de SU tienda.
+  const po=LOCAL==='todas'&&id?N.get(id)?.sucursal:'',k=po==='moravia'||po==='angeles'?po:localK(),cel=!esCompu(),u=(cel?'pos/cobrar.html':'pos/index.html')+'?suc='+encodeURIComponent(k)+'#pedidos'+(id?'='+encodeURIComponent(id):'');
   toast('🧾 Pedidos está dentro del ARAMO POS · abriendo…');
   if(!cel){const w=window.open(u,'aramo-pos-'+k);if(w)return;}
   location.href=u;
