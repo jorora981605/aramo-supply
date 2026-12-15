@@ -68,7 +68,8 @@ function authEmail(e){return String(e||'').trim().toLowerCase();}
 function authEstado(){return{user:authUser,session:authSession,email:authUser?.email||'',verificado:!!authUser&&!!authSession,personal:authPersonal,disponible:!!supa};}
 async function refrescarAuth(){
   if(!supa?.auth)return authEstado();
-  try{const r=await supa.auth.getSession();authSession=r.data?.session||null;authUser=r.data?.user||null;}catch{}
+  // getSession() de la librería devuelve {data:{session}}: la persona viene DENTRO de la sesión (antes se leía data.user, que no existe, y la cuenta «se perdía» al recargar)
+  try{const r=await supa.auth.getSession();authSession=r.data?.session||null;authUser=r.data?.session?.user||r.data?.user||null;}catch{}
   authPersonal=false;if(authUser){try{const r=await supa.rpc('aramo_es_personal');authPersonal=r.data===true;}catch{}}
   return authEstado();
 }
