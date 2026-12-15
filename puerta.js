@@ -551,6 +551,10 @@ function abrirPOS(modo){
   if(!cel&&esCompu()){const w=window.open(u,'_blank');if(w)return;}
   location.href=u;
 }
+// La dirección de La Feria desde el Inicio de una tienda: le PASA la tienda del Inicio (2026-12-14). Antes La Feria
+// abría en la última tienda que usó el aparato (Moravia si nunca) y el dueño, parado en Los Ángeles, veía la de Moravia.
+// canasta.js lee ?tienda=, la aplica y la borra de la dirección. «Ambos» (todas) o sin tienda: sin nada, como siempre.
+function urlFeria(){return LOCAL==='moravia'||LOCAL==='angeles'?'canasta.html?tienda='+LOCAL:'canasta.html';}
 function cerrarPuerta(){$('puerta').classList.remove('open','zoom');document.body.classList.remove('pu-lock');}
 function volverAlMenu(){
   if(LOCAL==='todas'){
@@ -570,8 +574,9 @@ function entrar(cara){
   if(cara==='pos-celular'){abrirPOS('celular');return;}
   if(cara==='canasta'){
     // En la computadora el Taller abre en otra pestaña: ARAMO sigue escuchando pedidos y avisando.
-    if(esCompu()){const w=window.open('canasta.html','aramo-taller');if(w)return;}
-    location.href='canasta.html';return;
+    // La Feria se abre en la tienda de ESTE Inicio (?tienda=…, ver urlFeria); con «Ambos» o sin tienda no manda nada.
+    if(esCompu()){const w=window.open(urlFeria(),'aramo-taller');if(w)return;}
+    location.href=urlFeria();return;
   }
   if(cara==='surtido'){if(LOCAL==='todas')abrirSurtidoAmbos();else cerrarPuerta();}
   else if(cara==='mostrador'){M.tab=null;cerrarPuerta();abrirMostrador();}
@@ -1647,7 +1652,7 @@ function pintarCompartir(){
   abrirHoja(`<div class="mo-h">📣 Compartir La Feria</div><div class="mo-s">Pegá este QR en caja o mandá el link: tus clientes arman su pedido en La Feria y lo recogen listo o les llega a casa.</div>
     ${qr?`<div class="mo-qr">${qr}</div>`:''}<code class="mo-code">${esc(url)}</code>
     <div class="mo-btns"><button type="button" class="mo-btn" data-mo="copiar" data-v="${esc(url)}">📋 Copiar link</button><button type="button" class="mo-btn p" data-mo="wa-share">💬 Mandar por WhatsApp</button></div>
-    <a class="mo-btn w" style="margin-top:8px" href="canasta.html">👀 Verlo como cliente</a>
+    <a class="mo-btn w" style="margin-top:8px" href="${urlFeria()}">👀 Verlo como cliente</a>
     <div class="mo-blk" style="margin-top:16px"><h4>${on?'🟢 Pedidos en vivo':'🟠 Pedidos por WhatsApp'}</h4>
       ${on?'<div class="mo-s">Cada pedido nuevo aparece solo en los receptores de su tienda.</div>'
       :`<div class="mo-s">Ahora mismo ${esc(N.motivo())}. Todo funciona igual: el cliente manda el pedido al WhatsApp de su tienda con un link; lo tocás y entra aquí.</div>

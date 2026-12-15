@@ -1691,6 +1691,12 @@ if(C.cambio){ // quedó un cambio a medias: se sigue si el pedido todavía se pu
   else{C.cesta=C.cambio.prev?.cesta||{};if(C.cambio.prev?.suc)C.retiro.suc=C.cambio.prev.suc;C.cambio=null;_cat=null;guardar();}
 }
 importarHash();
+// Entrar desde el Inicio de una tienda (puerta.js manda ?tienda=moravia|angeles, 2026-12-14): La Feria abre en ESA tienda, cada vez
+// (antes abría en la última que había usado el aparato). Se borra de la dirección enseguida (así recargar o compartir no lo repite ni se
+// anota como QR: no es ?de=). Un pedido que se está cambiando NO se toca; la canasta se conserva (es la misma de cambiar de tienda a mano) y se cobra a los precios de la tienda nueva.
+{const P=new URLSearchParams(location.search),kT=P.get('tienda');
+if(kT!==null){P.delete('tienda');try{history.replaceState(null,'',location.pathname+(P.toString()?'?'+P.toString():'')+location.hash);}catch{}
+if(!MINI&&!C.cambio&&suc(kT)&&suc(kT).activa!==false&&C.retiro.suc!==kT){C.retiro.suc=kT;_cat=null;asegurarRetiro();guardar();}}}
 window.addEventListener('hashchange',()=>{if(importarHash()){history.replaceState({paso:C.paso,id:C.actual,cat:C.pasillo},'',location.pathname+location.search);render(true);arriba();}});
 // ══════════════ Equipo de la tienda ══════════════
 // En un equipo de la tienda solo aparece ⌂ para volver al menú. Los avisos de pedidos nuevos
