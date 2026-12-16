@@ -999,3 +999,8 @@ html.calma.ca-tienda #tlHomeExtras,
 html.calma.ca-tienda .cuenta-segura,
 html.calma.ca-tienda .ca-fe-pantalla { display: none; }
 html.calma.ca-tienda .tl-top { justify-content: center; }
+
+/* ═══ f-feria2 (2026-12-16): Recetas como ficha de categoría ═══ */
+html.calma .cat-switch-btn .ca-fe-i{margin:0}
+html.calma .cat-switch-btn .ca-fe-i .ic{width:22px;height:22px}
+html.calma .cat-switch-btn.on .ic{color:var(--ar-fondo)}

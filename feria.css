@@ -52,6 +52,12 @@ html.mini[data-app="taller"] .tl{padding-bottom:20px}
 .qd b{font:800 25px/1.1 var(--ar-f-ui)}
 .qd small{font:700 16px/1.25 var(--ar-f-ui);opacity:.92}
 .qd-frutas{--qc:var(--q-frutas)}.qd-verduras{--qc:var(--q-verduras)}.qd-hierbas{--qc:var(--q-hierbas)}.qd-raices{--qc:var(--q-raices)}.qd-despensa{--qc:var(--q-despensa)}.qd-canasta{--qc:var(--q-canasta)}.qd-recetas{--qc:var(--q-recetas)}
+/* Recetas es una categoría más (2026-12-16): 7 cuadros = 5 categorías + Recetas + «Canasta» a lo ancho al final */
+.cuadros .qd-canasta{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"e b" "e s";align-items:center;column-gap:16px;min-height:96px;padding:16px 20px}
+.cuadros .qd-canasta .qd-e{grid-area:e;position:static}
+.cuadros .qd-canasta b{grid-area:b;align-self:end}
+.cuadros .qd-canasta small{grid-area:s;align-self:start}
+#tlMenu>.pm-promesa{margin:14px 0}
 html[data-theme="dark"] .qd-canasta{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16)}
 /* Buscar y la lista escrita: un renglón tranquilo bajo los cuadros */
 .buscar{position:static;margin:16px 0 0;padding:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}

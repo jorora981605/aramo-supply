@@ -440,6 +440,7 @@ const IC={
   atras:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   ok:'<path d="M20 6 9 17l-5-5"/>',
   x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  libro:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   paquete:'<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
 };
 const svgI=(k,cls='')=>`<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]||''}</svg>`;
@@ -473,7 +474,9 @@ function cuadros(){
     const c=cat().filter(p=>p.c===k).length,fk=CAT_FOTO[k],conFoto=fk&&(FOTOS[fk]||FOTOS_EXTRA[fk]);
     return `<button type="button" class="qd qd-${k}" data-act="pasillo" data-k="${k}"><span class="qd-e">${conFoto?foto(fk,CHIP[k],'cat-f'):(CHIP[k]||'🧺')}</span><b>${esc(nomCat(k))}</b><small>${c} ${c===1?'producto':'productos'}</small></button>`;
   }).join('');
-  return cats+`<button type="button" class="qd qd-canasta" data-act="ir" data-p="canasta" aria-label="Tu canasta"><span class="qd-e">${svgI('cesta')}</span><b>Canasta</b><small>${n?`${n} · ${$c(tot)}`:'Vacía'}</small></button>`;
+  // Recetas es una categoría más (2026-12-16): misma forma que las otras, con su color; el id tlIdeas se queda como gancho
+  const nr=RECETAS().length;
+  return cats+`<button type="button" class="qd qd-recetas" id="tlIdeas" data-act="pasillo" data-k="recetas"><span class="qd-e">${svgI('libro')}</span><b>Recetas</b><small>${nr?`${nr} ${nr===1?'receta':'recetas'}`:'Para armar tu canasta'}</small></button>`+`<button type="button" class="qd qd-canasta" data-act="ir" data-p="canasta" aria-label="Tu canasta"><span class="qd-e">${svgI('cesta')}</span><b>Canasta</b><small>${n?`${n} · ${$c(tot)}`:'Vacía'}</small></button>`;
 }
 // Franja delgada, del color del estado, por cada pedido en curso: abre Mi pedido
 function franjas(){
@@ -551,17 +554,16 @@ function mesaArmar(){
   return `<div class="ini${buscando?' buscando':''}" id="tlIni">
   ${C.cambio?franjaCambio():franjas()}
   <h2 class="ini-t">La Feria</h2>
-  ${!buscando&&!C.cambio?window.FeriaPromos?.promesa?.()||'':''}
-  <div id="tlMenu"${buscando?' hidden':''}>
-    <nav class="cuadros" id="tlPasillos" aria-label="Categorías">${cuadros()}</nav>
-    ${u&&!n&&!a&&!C.cambio?`<button type="button" class="renglon repetir" data-act="repetir" data-id="${u.id}" data-express="1"><span class="rg-e">${emojis(u.items,3)}</span><span class="t"><b>Repetir mi último pedido</b><small>${u.items.length} ${u.items.length===1?'producto':'productos'} · ${$c(N.totalDe(u))}</small></span><span class="go" aria-hidden="true">›</span></button>`:''}
-    ${!C.cambio?window.FeriaPromos?.inicio?.()||'':''}
-  </div>
-  ${!MINI?`<section class="referir-card" aria-label="Compartir ARAMO"><span class="referir-e" aria-hidden="true">🤝</span><span class="referir-t">${window.FeriaPromos?.invitaTxt?.()||'<b>Invitá a alguien a La Feria</b><small>Compartí ARAMO en un toque y ayudanos a llevar frescura a más casas.</small>'}</span><button type="button" class="referir-btn" data-act="compartir">Compartir</button></section>`:''}
   <div class="buscar" id="tlBuscar">
     <form class="ask" id="tlAsk" autocomplete="off" role="search"><svg class="lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="tlQ" type="search" enterkeyhint="search" placeholder="Buscá o escribí tu lista" value="${esc(C.q)}" aria-label="Buscar un producto o escribir tu lista"><button type="button" class="limpiar" id="tlLimpiar" data-act="limpiar-q" aria-label="Borrar"${C.q?'':' hidden'}>✕</button></form>
   </div>
-  <button type="button" class="renglon ideas" id="tlIdeas" data-act="pasillo" data-k="recetas"${buscando?' hidden':''}><span class="rg-e">📖</span><span class="t"><b>Más ideas</b><small>Recetas para armar tu canasta</small></span><span class="go" aria-hidden="true">›</span></button>
+  <div id="tlMenu"${buscando?' hidden':''}>
+    ${!buscando&&!C.cambio?window.FeriaPromos?.promesa?.()||'':''}
+    <nav class="cuadros" id="tlPasillos" aria-label="Categorías">${cuadros()}</nav>
+    ${u&&!n&&!a&&!C.cambio?`<button type="button" class="renglon repetir" data-act="repetir" data-id="${u.id}" data-express="1"><span class="rg-e">${emojis(u.items,3)}</span><span class="t"><b>Repetir mi último pedido</b><small>${u.items.length} ${u.items.length===1?'producto':'productos'} · ${$c(N.totalDe(u))}</small></span><span class="go" aria-hidden="true">›</span></button>`:''}
+    ${!C.cambio?window.FeriaPromos?.inicio?.()||'':''}
+    ${!MINI?`<section class="referir-card" aria-label="Compartir ARAMO"><span class="referir-e" aria-hidden="true">🤝</span><span class="referir-t">${window.FeriaPromos?.invitaTxt?.()||'<b>Invitá a alguien a La Feria</b><small>Compartí ARAMO en un toque y ayudanos a llevar frescura a más casas.</small>'}</span><button type="button" class="referir-btn" data-act="compartir">Compartir</button></section>`:''}
+  </div>
   <div id="tlParse">${parseHtml()}</div>
   <div class="grid-tit" id="tlGridTit"></div>
   <div class="prods" id="tlGrid"></div>
@@ -570,7 +572,7 @@ function mesaArmar(){
 // ── Categoría: banda de su color (← vuelve al Inicio) y los productos en mosaicos grandes ──
 function mesaCat(){
   if(C.pasillo!=='recetas'&&!ORDEN_CATS.includes(C.pasillo))C.pasillo='frutas';
-  const nav=ORDEN_CATS.map(k=>`<button type="button" class="cat-switch-btn${C.pasillo===k?' on':''}" data-act="pasillo" data-k="${k}"><span>${CHIP[k]||'🧺'}</span><small>${esc(nomCat(k))}</small></button>`).join('');
+  const nav=['recetas',...ORDEN_CATS].map(k=>`<button type="button" class="cat-switch-btn${C.pasillo===k?' on':''}" data-act="pasillo" data-k="${k}"><span>${CHIP[k]||'🧺'}</span><small>${esc(nomCat(k))}</small></button>`).join('');
   return `<div class="cat-pant">${C.cambio?franjaCambio():''}<header class="cat-banda qd-${C.pasillo}" id="tlGridTit"></header><nav class="cat-switch" aria-label="Cambiar categoría">${nav}</nav><div class="prods" id="tlGrid"></div></div>`;
 }
 function parseHtml(){
@@ -603,6 +605,7 @@ function pintarGrid(){
   const oculta=!!q||modoLista;
   if(menu)menu.hidden=oculta;if(ideas)ideas.hidden=oculta;if(ini)ini.classList.toggle('buscando',oculta);
   const recetas=enCat&&C.pasillo==='recetas';
+  if(enCat){const on=document.querySelector('.cat-switch-btn.on');if(on&&on.offsetParent){const nv=on.parentElement;nv.scrollLeft=Math.max(0,on.offsetLeft-(nv.clientWidth-on.offsetWidth)/2);}} // la ficha de la categoría de ahora queda a la vista (Recetas va al final)
   g.classList.toggle('entra',!!C.animGrid);C.animGrid=false;
   g.classList.toggle('con-recetas',recetas);
   g.dataset.cat=enCat?C.pasillo:(q?'res':'');
