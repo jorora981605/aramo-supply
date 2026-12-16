@@ -115,6 +115,60 @@ function usarLocal(k){
   try{if(typeof chooseOrderScope==='function')chooseOrderScope(k==='todas'?'both':k==='moravia'?'moravia':'lasr');}catch{}
   document.getElementById('scopePicker')?.classList.remove('open');document.body.classList.remove('scope-picker-open');
 }
+// ── Número de versión en la pantalla 1 (pequeño, para comparar aparatos de un vistazo) ──
+// Sale de lo que el aparato tiene instalado DE VERDAD: se le pregunta al service worker que controla esta página
+// con qué caché trabaja (CACHE_NAME = «aramo-shell-vNNN-…»). Si ese service worker es de una versión anterior
+// y no sabe contestar, se usa el caché más viejo que haya (el que está sirviendo; el más nuevo puede estar
+// todavía bajándose). Sin service worker (primera vez, o un navegador que no lo trae) no se muestra nada.
+// «Hay una nueva» solo si la versión que quedó instalada trae archivos distintos a los de esta página
+// (la misma prueba que usa APP.html para decidir si recarga).
+let _verCarga=null;   // versión con la que arrancó ESTA página
+const _numVer=n=>{const m=/^aramo-shell-v(\d+)/.exec(n||'');return m?+m[1]:null;};
+function _verDelSW(){
+  return new Promise(ok=>{
+    const sw=navigator.serviceWorker?.controller;
+    if(!sw||!window.MessageChannel)return ok(null);
+    const ch=new MessageChannel(),t=setTimeout(()=>ok(null),1200);
+    ch.port1.onmessage=e=>{clearTimeout(t);ok(e.data&&e.data.tipo==='version'?e.data.cache:null);};
+    try{sw.postMessage({tipo:'version'},[ch.port2]);}catch{clearTimeout(t);ok(null);}
+  });
+}
+async function _verActiva(){
+  if(!navigator.serviceWorker?.controller)return null;
+  let nombre=await _verDelSW();
+  if(_numVer(nombre)==null){
+    nombre=null;
+    try{
+      const ks=(window.caches?await caches.keys():[]).filter(k=>_numVer(k)!=null).sort((a,b)=>_numVer(a)-_numVer(b));
+      nombre=ks[0]||null;
+    }catch{}
+  }
+  return nombre?{nombre,n:_numVer(nombre)}:null;
+}
+async function _paginaAlDia(nombre){
+  try{
+    const r=await (await caches.open(nombre)).match('./APP.html',{ignoreSearch:true});
+    if(!r)return false;
+    const txt=await r.text();
+    const usa=[...document.querySelectorAll('script[src],link[rel="stylesheet"][href]')].map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(u=>!/^https?:/.test(u));
+    return usa.length>0&&usa.every(u=>txt.includes(u));
+  }catch{return false;}
+}
+async function pintarVersion(){
+  const el=$('locVer');if(!el)return;
+  const a=await _verActiva();
+  if(!a){el.hidden=true;return;}
+  if(_verCarga==null)_verCarga=a.n;
+  let n=a.n,nueva=false;
+  if(a.n!==_verCarga){if(await _paginaAlDia(a.nombre))_verCarga=a.n;else{n=_verCarga;nueva=true;}}
+  if(!$('locVer'))return;
+  el.textContent='Versión '+n+(nueva?' · hay una nueva: cerrá y abrí':'');
+  el.hidden=false;
+}
+// Se anota la versión con la que arrancó esta página lo antes posible (antes de que una actualización la cambie).
+_verActiva().then(a=>{if(a&&_verCarga==null)_verCarga=a.n;});
+// Una actualización nueva toma el control mientras la pantalla 1 está a la vista: se vuelve a leer.
+try{navigator.serviceWorker?.addEventListener('controllerchange',()=>{if($('loc')?.classList.contains('open'))pintarVersion();});}catch{}
 let _trasLocal=null,_locCancelar=null;
 // Elegir tienda (rediseño, Fase 2): una lista con las tres opciones; la última usada lleva "Último".
 // Al arrancar elegir es obligatorio; desde el Inicio (o al salir de "Las dos") se puede cancelar.
@@ -139,9 +193,11 @@ function pedirLocal(despues,cancelar){
     <div id="locClave"></div>
     <p class="loc6-pie">${ICO('candado',16)}${activo?'Cada tienda pide su contraseña':'Entrada sin contraseña · se activa en Ajustes'}</p>
     ${_locCancelar?'<button type="button" class="ui-btn ui-btn--fantasma ui-btn--l loc6-cancelar" data-loc-cancelar>Cancelar</button>':''}
+    <p class="loc6-ver" id="locVer" hidden></p>
   </div>`;
   el.classList.add('open');document.body.classList.add('pu-lock');
   requestAnimationFrame(()=>el.querySelector('.loc-op.ult,.loc-op')?.focus({preventScroll:true}));
+  pintarVersion();
 }
 function cancelarLocal(){const f=_locCancelar;if(!f)return;_locCancelar=null;_trasLocal=null;M.locPend=null;M.clave='';cerrarLocal();f();}
 function cerrarLocal(){$('loc').classList.remove('open');}
