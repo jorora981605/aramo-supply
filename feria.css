@@ -84,11 +84,11 @@ html[data-theme="dark"] .qd-canasta{box-shadow:inset 0 0 0 1.5px rgba(255,255,25
 .vacio{font-size:17px}
 
 /* ── Volver (←) y banda de la categoría ── */
-.atras{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);color:var(--ar-tinta)}
-.atras svg{width:26px;height:26px}
-.atras:active{transform:scale(.94)}
+button.atras{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:var(--ar-sup);border:1px solid var(--ar-borde);box-shadow:var(--ar-s1);color:var(--ar-tinta)}
+button.atras svg{width:26px;height:26px}
+button.atras:active{transform:scale(.94)}
 .cat-banda{display:flex;align-items:center;gap:16px;margin:14px 0 16px;padding:16px 18px;border-radius:28px;background:var(--qc);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.16)}
-.cat-banda .atras{background:rgba(255,255,255,.3);border:0;box-shadow:none;color:#fff}
+.cat-banda button.atras{background:rgba(255,255,255,.3);border:0;box-shadow:none;color:#fff}
 .cb-t{min-width:0}
 .cb-t h2{font:700 38px/1.05 var(--fraunces);letter-spacing:-.01em}
 .cb-t small{display:block;margin-top:2px;font:700 17px var(--ar-f-ui);opacity:.93}
