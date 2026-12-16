@@ -52,11 +52,7 @@ html.mini[data-app="taller"] .tl{padding-bottom:20px}
 .qd b{font:800 25px/1.1 var(--ar-f-ui)}
 .qd small{font:700 16px/1.25 var(--ar-f-ui);opacity:.92}
 .qd-frutas{--qc:var(--q-frutas)}.qd-verduras{--qc:var(--q-verduras)}.qd-hierbas{--qc:var(--q-hierbas)}.qd-raices{--qc:var(--q-raices)}.qd-despensa{--qc:var(--q-despensa)}.qd-canasta{--qc:var(--q-canasta)}.qd-recetas{--qc:var(--q-recetas)}
-/* Recetas es una categoría más (2026-12-16): 7 cuadros = 5 categorías + Recetas + «Canasta» a lo ancho al final */
-.cuadros .qd-canasta{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"e b" "e s";align-items:center;column-gap:16px;min-height:96px;padding:16px 20px}
-.cuadros .qd-canasta .qd-e{grid-area:e;position:static}
-.cuadros .qd-canasta b{grid-area:b;align-self:end}
-.cuadros .qd-canasta small{grid-area:s;align-self:start}
+/* Recetas es una categoría más (2026-12-16): 6 cuadros parejos (5 categorías + Recetas); la canasta se ve solo en la barra de abajo */
 #tlMenu>.pm-promesa{margin:14px 0}
 html[data-theme="dark"] .qd-canasta{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16)}
 /* Buscar y la lista escrita: un renglón tranquilo bajo los cuadros */
@@ -378,3 +374,12 @@ html[data-theme="dark"] .det-dir a{color:var(--ar-v300)}
 .cambio-ofrece small,.cambio-nota{font:600 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3);text-align:center}
 .cambio-nota{margin-top:12px}
 .mp-cambio{margin-top:14px;padding:14px 18px;border-radius:20px;background:var(--ar-sup);border:2px solid #b07a0c;font:700 17px/1.45 var(--ar-f-ui);color:var(--ar-tinta)}
+
+/* ── Franja de arriba (iPhone con La Feria en la pantalla de inicio, 2026-12-16) ──
+   La hora, la señal y la batería ya no se mezclan con lo que se desplaza: arriba hay una franja fija, del alto de la
+   barra del teléfono (--top = env(safe-area-inset-top)), del color de la página y por encima del contenido.
+   En Android y en compu --top vale 0 y la franja no existe. En «Tu pedido» toma el color del estado (la tarjeta de color llega hasta arriba).
+   Las hojas nunca suben más allá de la franja. */
+html[data-app="taller"] body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--top);background:var(--ar-fondo);z-index:60}
+html[data-app="taller"] body[data-pantalla="pedido"]::before{background:var(--mc,var(--ar-fondo))}
+.sheet{max-height:min(90dvh,calc(100dvh - var(--top) - 16px))}

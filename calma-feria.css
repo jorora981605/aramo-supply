@@ -1004,3 +1004,6 @@ html.calma.ca-tienda .tl-top { justify-content: center; }
 html.calma .cat-switch-btn .ca-fe-i{margin:0}
 html.calma .cat-switch-btn .ca-fe-i .ic{width:22px;height:22px}
 html.calma .cat-switch-btn.on .ic{color:var(--ar-fondo)}
+
+/* ═══ f-feria2 (2026-12-16): franja de arriba del iPhone con el fondo de Calma (la de feria.css, con su degradado) ═══ */
+html.calma[data-app="taller"] body::before,html.calma[data-app="taller"] body[data-pantalla="pedido"]::before{background:var(--ca-ambiente),var(--ar-fondo);background-repeat:no-repeat;background-attachment:fixed}

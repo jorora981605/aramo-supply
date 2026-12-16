@@ -469,14 +469,13 @@ const ICO_ESTADO={enviado:'cesta',recibido:'cesta',alistando:'cesta',listo:'paqu
 // ── Inicio: La Feria en 6 cuadros ──
 // Frutas, Verduras, Hierbas, Raíces, Despensa y Canasta. Buscar y la lista escrita quedan en un renglón tranquilo.
 function cuadros(){
-  const n=cestaN(),tot=cestaTotal();
   const cats=ORDEN_CATS.map(k=>{
     const c=cat().filter(p=>p.c===k).length,fk=CAT_FOTO[k],conFoto=fk&&(FOTOS[fk]||FOTOS_EXTRA[fk]);
     return `<button type="button" class="qd qd-${k}" data-act="pasillo" data-k="${k}"><span class="qd-e">${conFoto?foto(fk,CHIP[k],'cat-f'):(CHIP[k]||'🧺')}</span><b>${esc(nomCat(k))}</b><small>${c} ${c===1?'producto':'productos'}</small></button>`;
   }).join('');
   // Recetas es una categoría más (2026-12-16): misma forma que las otras, con su color; el id tlIdeas se queda como gancho
   const nr=RECETAS().length;
-  return cats+`<button type="button" class="qd qd-recetas" id="tlIdeas" data-act="pasillo" data-k="recetas"><span class="qd-e">${svgI('libro')}</span><b>Recetas</b><small>${nr?`${nr} ${nr===1?'receta':'recetas'}`:'Para armar tu canasta'}</small></button>`+`<button type="button" class="qd qd-canasta" data-act="ir" data-p="canasta" aria-label="Tu canasta"><span class="qd-e">${svgI('cesta')}</span><b>Canasta</b><small>${n?`${n} · ${$c(tot)}`:'Vacía'}</small></button>`;
+  return cats+`<button type="button" class="qd qd-recetas" id="tlIdeas" data-act="pasillo" data-k="recetas"><span class="qd-e">${svgI('libro')}</span><b>Recetas</b><small>${nr?`${nr} ${nr===1?'receta':'recetas'}`:'Para armar tu canasta'}</small></button>`;
 }
 // Franja delgada, del color del estado, por cada pedido en curso: abre Mi pedido
 function franjas(){
@@ -605,7 +604,7 @@ function pintarGrid(){
   const oculta=!!q||modoLista;
   if(menu)menu.hidden=oculta;if(ideas)ideas.hidden=oculta;if(ini)ini.classList.toggle('buscando',oculta);
   const recetas=enCat&&C.pasillo==='recetas';
-  if(enCat){const on=document.querySelector('.cat-switch-btn.on');if(on&&on.offsetParent){const nv=on.parentElement;nv.scrollLeft=Math.max(0,on.offsetLeft-(nv.clientWidth-on.offsetWidth)/2);}} // la ficha de la categoría de ahora queda a la vista (Recetas va al final)
+  if(enCat){const on=document.querySelector('.cat-switch-btn.on');if(on&&on.offsetParent){const nv=on.parentElement;nv.scrollLeft=Math.max(0,nv.scrollLeft+on.getBoundingClientRect().left-nv.getBoundingClientRect().left-(nv.clientWidth-on.offsetWidth)/2);}} // la ficha de la categoría de ahora queda a la vista (Recetas va al final)
   g.classList.toggle('entra',!!C.animGrid);C.animGrid=false;
   g.classList.toggle('con-recetas',recetas);
   g.dataset.cat=enCat?C.pasillo:(q?'res':'');
@@ -1360,7 +1359,7 @@ function campana(){
 let _tt=0;
 function toast(m,acc){
   // Un solo sistema de avisos (aramo-ui.js). acc = {txt, fn} es el botón del aviso (Deshacer, Ver…).
-  AramoUI.aviso(m,{id:'tlToast',icono:false,deshacer:acc?acc.fn:null,textoDeshacer:acc&&acc.txt});
+  AramoUI.aviso(m,{id:'tlToast',icono:false,arriba:true,deshacer:acc?acc.fn:null,textoDeshacer:acc&&acc.txt});
 }
 function volar(p,desde){
   const a=desde.getBoundingClientRect();
@@ -1473,9 +1472,7 @@ const ACT={
     o.items.forEach(i=>{const p=prod(i.k);if(p&&!p.agotado&&i.estado!=='nohay'){C.cesta[i.k]={q:i.pide?i.pide.q:i.q,...(i.pide?{u:i.pide.u}:{}),mad:i.mad||'',nota:i.nota||''};n++;}});
     guardar();C.pulso=true;
     // Exprés: si ya sabemos entrega y pago, va directo a revisar y sellar
-    const pr=n===1?'1 producto':n+' productos';
-    if(el.dataset.express&&!puedeIr('pago')){toast('⚡ '+pr+' · revisá y pedí');ir('canasta');}
-    else{toast('🔁 '+pr+' en tu canasta');ir('canasta');}
+    ir('canasta');
   },
   'parse-t'(el){const x=C.parse[+el.dataset.i];if(x.p&&!x.p.agotado)x.on=!x.on;$('tlParse').innerHTML=parseHtml();},
   'parse-no'(){limpiarBusqueda();},
@@ -1483,7 +1480,7 @@ const ACT={
     const ok=C.parse.filter(x=>x.p&&x.on);
     ok.forEach(x=>{if(x.u&&x.u!==x.p.u&&!C.cesta[x.p.k])C.cesta[x.p.k]={u:x.u,q:0};sumar(x.p.k,x.qb??x.q);});
     guardar();C.parse=null;C.q='';C.pulso=true;
-    toast('✨ '+ok.length+' productos agregados');fiesta(ok.map(x=>x.p.e));render();
+    fiesta(ok.map(x=>x.p.e));render();
   },
   sust(el){C.sust=el.dataset.k;guardar();render();},
   suc(el){C.retiro.suc=el.dataset.k;_cat=null;guardar();C.pulso=true;render();},
@@ -1628,14 +1625,13 @@ const ACT={
     C.cesta[k]={q,...(u!==p.u?{u}:{}),mad:H.mad||'',nota:(H.nota||'').trim()};guardar();
     if(nuevo){C.ultimo=k;C.pulso=true;buzz(8);if(el&&!MINI)volar(p,el);}
     cerrarHoja();render();
-    if(nuevo)toast(`${p.e} ${p.n}: ${qtxt(q,u)} a tu ${C.cambio?'pedido':'canasta'}`);
   },
   'h-per'(el){H.personas=+el.dataset.v;C.personas=H.personas;guardar();pintarHoja();buzz(5);},
   'h-ing'(el){const k=el.dataset.k;H.off.has(k)?H.off.delete(k):H.off.add(k);pintarHoja();},
   'h-receta'(){
     const r=RECETAS().find(x=>x.k===H.k),L=ingredientes(r,H.personas,H.off).filter(x=>x.on);
     L.forEach(x=>sumar(x.p.k,x.q));
-    guardar();cerrarHoja();C.pulso=true;fiesta(L.map(x=>x.p.e));toast(`${r.e} ${r.n}: ${L.length} productos a tu canasta`);buzz([20,30,20]);
+    guardar();cerrarHoja();C.pulso=true;fiesta(L.map(x=>x.p.e));buzz([20,30,20]);
     if(C.actual)ir('armar');else render();
   },
 };

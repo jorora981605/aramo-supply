@@ -186,7 +186,7 @@ Calma.listo(function () {
         var r = d.createElement('button'); r.type = 'button'; r.className = 'cat-switch-btn ca-fe-cs-rec'; r.setAttribute('data-act', 'pasillo'); r.setAttribute('data-k', 'recetas'); r.setAttribute('data-ca', '1');
         r.innerHTML = '<span>' + ico('libro', 22) + '</span><small>Recetas</small>'; nav.appendChild(r);
       }
-      var on = nav.querySelector('.on'); if (on && !nav.getAttribute('data-vista')) { nav.setAttribute('data-vista', '1'); try { nav.scrollLeft = Math.max(0, on.offsetLeft - 16); } catch (e) {} }
+      var on = nav.querySelector('.on'); if (on && !nav.getAttribute('data-vista')) { nav.setAttribute('data-vista', '1'); try { nav.scrollLeft = Math.max(0, nav.scrollLeft + on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2); } catch (e) {} }
     });
   }
 

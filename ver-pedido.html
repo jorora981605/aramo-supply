@@ -21,6 +21,9 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--fondo);background-image:radial-gradient(1200px 500px at 50% -120px,#dcebd9,transparent);color:var(--tinta);font:500 17px/1.5 var(--ui);padding:0 16px max(28px,env(safe-area-inset-bottom))}
+/* franja de arriba del iPhone (2026-12-16): la hora y la batería no se mezclan con lo que se desplaza */
+body{padding-top:env(safe-area-inset-top,0px)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--fondo) radial-gradient(1200px 500px at 50% -120px,#dcebd9,transparent);z-index:50}
 .hoja{max-width:640px;margin:18px auto 0;background:var(--papel);border-radius:22px;box-shadow:0 1px 2px rgba(20,26,22,.06),0 24px 48px -28px rgba(20,60,35,.45);overflow:hidden}
 .cab{display:flex;align-items:center;gap:12px;padding:18px 20px;background:linear-gradient(140deg,#0d3d28,#156640);color:#fff}
 .cab img{width:46px;height:46px;border-radius:13px;background:#fff;flex:none}
