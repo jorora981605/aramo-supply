@@ -124,9 +124,9 @@ function usarLocal(k){
 // (la misma prueba que usa APP.html para decidir si recarga).
 let _verCarga=null;   // versión con la que arrancó ESTA página
 const _numVer=n=>{const m=/^aramo-shell-v(\d+)/.exec(n||'');return m?+m[1]:null;};
-function _verDelSW(){
+function _verDelSW(cual){
   return new Promise(ok=>{
-    const sw=navigator.serviceWorker?.controller;
+    const sw=cual||navigator.serviceWorker?.controller;
     if(!sw||!window.MessageChannel)return ok(null);
     const ch=new MessageChannel(),t=setTimeout(()=>ok(null),1200);
     ch.port1.onmessage=e=>{clearTimeout(t);ok(e.data&&e.data.tipo==='version'?e.data.cache:null);};
@@ -161,14 +161,27 @@ async function pintarVersion(){
   if(_verCarga==null)_verCarga=a.n;
   let n=a.n,nueva=false;
   if(a.n!==_verCarga){if(await _paginaAlDia(a.nombre))_verCarga=a.n;else{n=_verCarga;nueva=true;}}
+  // ¿Se está bajando una versión más nueva? Ya existe pero todavía no manda (tarda lo que dure la descarga): se dice,
+  // para que el número de la que estaba instalada no confunda mientras tanto. Al terminar, el número cambia solo.
+  let baja='';
+  if(!nueva){try{
+    const reg=await navigator.serviceWorker.getRegistration(),w=reg&&(reg.installing||reg.waiting);
+    if(w){const m=_numVer(await _verDelSW(w));baja=m&&m>n?' · bajando la '+m+'…':' · bajando la nueva…';}
+  }catch{}}
   if(!$('locVer'))return;
-  el.textContent='Versión '+n+(nueva?' · hay una nueva: cerrá y abrí':'');
+  el.textContent='Versión '+n+(nueva?' · hay una nueva: cerrá y abrí':baja);
   el.hidden=false;
 }
 // Se anota la versión con la que arrancó esta página lo antes posible (antes de que una actualización la cambie).
 _verActiva().then(a=>{if(a&&_verCarga==null)_verCarga=a.n;});
 // Una actualización nueva toma el control mientras la pantalla 1 está a la vista: se vuelve a leer.
 try{navigator.serviceWorker?.addEventListener('controllerchange',()=>{if($('loc')?.classList.contains('open'))pintarVersion();});}catch{}
+// La actualización empieza a bajarse DESPUÉS de pintar la pantalla 1: mientras siga a la vista se vuelve a mirar unos segundos.
+let _verReloj=null;
+function vigilarVersion(){
+  clearInterval(_verReloj);let k=0;
+  _verReloj=setInterval(()=>{if(++k>40||!$('loc')?.classList.contains('open')){clearInterval(_verReloj);return;}pintarVersion();},2500);
+}
 let _trasLocal=null,_locCancelar=null;
 // Elegir tienda (rediseño, Fase 2): una lista con las tres opciones; la última usada lleva "Último".
 // Al arrancar elegir es obligatorio; desde el Inicio (o al salir de "Las dos") se puede cancelar.
@@ -197,7 +210,7 @@ function pedirLocal(despues,cancelar){
   </div>`;
   el.classList.add('open');document.body.classList.add('pu-lock');
   requestAnimationFrame(()=>el.querySelector('.loc-op.ult,.loc-op')?.focus({preventScroll:true}));
-  pintarVersion();
+  pintarVersion();vigilarVersion();
 }
 function cancelarLocal(){const f=_locCancelar;if(!f)return;_locCancelar=null;_trasLocal=null;M.locPend=null;M.clave='';cerrarLocal();f();}
 function cerrarLocal(){$('loc').classList.remove('open');}
