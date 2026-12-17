@@ -178,7 +178,7 @@ html.calma.cai-teclado .loc6 .loc-op:focus-visible{outline:3px solid var(--ar-fo
 /* ninguna tienda sale escogida de antemano: las tres opciones se ven iguales (la «Última entrada» ya dice cuál se usó de último) */
 html.calma .loc6-ico{width:52px;height:52px;border-radius:var(--ca-r-ico)}
 html.calma .loc6 .loc-t b{font:800 19px/1.25 var(--ar-f-ui)}
-html.calma .loc6 .loc-t small{margin-top:2px;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .loc6 .loc-t small{display:block;margin-top:2px;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .loc6-ult{display:block;margin:2px 0 0;padding:0;background:none;color:var(--ar-tinta-3);font:600 14px/1.35 var(--ar-f-ui)}
 html.calma .loc6 .loc-op kbd{display:none}
 html.calma .loc6-pie{order:5;margin:20px 0 0!important;justify-content:center;font:500 14px/1.4 var(--ar-f-ui)!important;color:var(--ar-tinta-2)}
@@ -482,8 +482,14 @@ html.calma .loc6:has(#locClave .loc-clave) .loc6-ver,html.calma .loc6:has(#locCl
 
 /* «Última entrada» de las dos (Las dos): su línea de siempre y, debajo, la última entrada */
 html.calma .loc6 .cai-ult{display:block;margin-top:2px;color:var(--ar-tinta-2)}
-html.calma .loc6 .cae-ult-v{white-space:nowrap}
-html.calma .loc6 .cae-ult-q{font-weight:700;color:var(--ar-tinta);overflow-wrap:anywhere}
+html.calma .loc6 .cae-ult{display:block;overflow:hidden;white-space:nowrap}      /* un solo renglón: se mide y se escoge la forma que quepa (calma-inicio.js · ajustarLineas) */
+html.calma .loc6 .cae-ult-vis{display:inline}
+html.calma .cae-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+/* teléfonos: tarjetas de la pantalla 1 un poco más apretadas para que la «Última entrada» tenga más sitio */
+@media (max-width:420px){
+  html.calma .loc6 .loc-op{padding:12px 12px;gap:10px}
+  html.calma .loc6-ico{width:44px;height:44px}
+}
 /* en la pantalla 1 (nadie ha entrado) no se ve ninguna burbuja de aviso */
 html.calma body:has(#loc.open) .ui-avisos{display:none}
 
@@ -634,3 +640,7 @@ html.calma .cae-aj-msg.bien{background:var(--ar-hecho-suave);color:var(--ar-hech
   html.calma .cai .cai-pastilla{min-height:26px}
   html.calma .cai .cai-fotos{top:6px}
 }
+
+html.calma .loc6 .loc-op .loc-t{flex:1 1 0;min-width:0}   /* el texto no ensancha la tarjeta: la «Última entrada» se adapta al ancho que hay */
+html.calma #loc.loc.open{grid-template-columns:minmax(0,1fr)}
+html.calma #loc .loc-in,html.calma #loc .loc6-ops,html.calma #loc .loc6-op{min-width:0;max-width:100%}
