@@ -1059,7 +1059,7 @@ html.calma .saved-txt{top:calc(100% - 12px);right:18px;z-index:5;padding:5px 12p
 html.calma .saved-txt::after{content:"Guardado ✓";font:700 13px/1 var(--ar-f-ui)}
 html.calma #syncDot{top:calc(14px + env(safe-area-inset-top,0px));right:30px}
 /* Avisos: arriba, nunca encima de los botones que hay que tocar (solo en las pantallas de Inventario) */
-html.calma:has(#view-pedido.active,#view-proveedores.active,#view-prov.active,#view-cierre.active,#view-productos.active,#view-config.active) .ui-avisos{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
+html.calma:has(#view-pedido.active,#view-proveedores.active,#view-prov.active,#view-cierre.active,#view-productos.active,#view-config.active) .ui-avisos{top:calc(8px + env(safe-area-inset-top,0px));bottom:auto}
 html.calma .sx-aviso{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-160%)}
 html.calma .sx-aviso.open{transform:translate(-50%,0)}
 /* Cierre guardado: el ✓ con su círculo verde y los tres botones de WhatsApp con un solo estilo */

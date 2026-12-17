@@ -95,6 +95,11 @@
     var ficha = nuevos > 0 ? '<span class="cai-ficha">' + plural(nuevos, 'pedido nuevo', 'pedidos nuevos') + '</span>' : '';
     var avisoNuevos = nuevos > 0 ? ' · ' + plural(nuevos, 'pedido nuevo', 'pedidos nuevos') : '';
 
+    /* La emergencia: pedidos NUEVOS de clientes sin atender en la tienda de este aparato. Una tarjeta muy delgada (un renglón), solo cuando hay;
+       es lo que hacía el botón «Atender» de la pieza verde (data-pu="mostrador"). Sin pedidos nuevos no sale nada (ni hueco). */
+    var urgente = nuevos > 0 ? '<button type="button" class="cai-urgente" data-pu="mostrador" data-cai="urgente" aria-label="' + plural(nuevos, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '. Tocá para atenderlos">' +
+      '<i class="cai-urg-p" aria-hidden="true"></i><span>' + plural(nuevos, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '</span>' + ic('siguiente', 18) + '</button>' : '';
+
     /* Las puertas */
     var dInv = '<span class="cai-dato"><strong>' + (prods ? plural(prods, 'producto', 'productos') : 'Pedido vacío') + '</strong>' +
       (porEnviar > 0 ? pastilla('az', 'reloj', porEnviar + ' por enviar') : (prods ? pastilla('ok', 'ok', 'Enviado') : '')) + '</span>';
@@ -128,7 +133,7 @@
       '<div class="cai-hoy">' +
       '<div class="cai-saludo"><h1>' + esc(D.saludo) + '</h1><p><span>' + esc(D.fecha) + '</span>' +
       '<button type="button" class="cai-nube' + (D.nubeOn ? ' on' : '') + '" data-pu="compartir" data-nube title="Compartir La Feria"' + (D.nubeOn ? ' hidden' : '') + '><i></i>' + (D.nubeOn ? esc(D.nube) : 'Sin conexión') + '</button></p></div>' +
-      nums + '</div>' +
+      urgente + nums + '</div>' +
       '<div class="cai-puertas">' + puertas + '</div>' +
       '</div>';
   }
