@@ -1,8 +1,8 @@
 // REGLA PARA QUIEN PUBLIQUE: en cada publicación, subir el número de CACHE_NAME Y cambiar la frase de CAMBIO.
 // El dueño lleva el control de cada cambio con este número y esta frase en la pantalla 1.
-const CACHE_NAME = 'aramo-shell-v141-reiniciar-dentro-de-pedido';
+const CACHE_NAME = 'aramo-shell-v142-ventana-del-producto-tipo-formulario';
 // Qué trae esta versión, en una frase corta en español (sale debajo del número en la pantalla 1).
-const CAMBIO = 'Inventario parte 2: Proveedores es para pedir, Pedido es para ver el pedido y ahí está Reiniciar. El Inicio ya no queda vacío al abrir los pedidos en otra pestaña.';
+const CAMBIO = 'Ventana del producto tipo formulario (menos, cantidad, más; Precio costo junto a Pedírselo a), proveedores en cuadritos de 4 por fila y la fecha corta en Pedido.';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.
