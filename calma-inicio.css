@@ -529,3 +529,7 @@ html.grande.calma .cc-tit{font-size:32px}
   html.calma[data-theme="auto"] .cai .cai-cuenta-ico{color:var(--ar-v300)}
   html.calma[data-theme="auto"] .cc-invita-cod{color:var(--ar-v300)}
 }
+/* ── Número de versión de este aparato en la pantalla 1 (#loc): chico, centrado, al final de la tarjeta ── */
+html.calma .loc6 .loc6-ver{order:6;margin:14px 0 0;text-align:center;font:600 13px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .loc6 .loc6-ver[hidden]{display:none}
+html.calma #loc:has(.loc-clave) .loc6 .loc6-ver{display:none}

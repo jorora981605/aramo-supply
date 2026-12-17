@@ -79,6 +79,8 @@ async function calentarYa() {
 }
 self.addEventListener('message', event => {
   if (event.data && event.data.tipo === 'calentar') event.waitUntil(calentar());
+  // La pantalla 1 de APP.html pregunta con qué versión corre este aparato (solo contesta; no guarda ni sirve nada distinto).
+  if (event.data && event.data.tipo === 'version' && event.ports && event.ports[0]) event.ports[0].postMessage({ tipo: 'version', cache: CACHE_NAME });
 });
 
 // Avisos cuando el Taller está cerrado. El servidor de notificaciones puede

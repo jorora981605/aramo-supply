@@ -427,6 +427,9 @@ html[data-theme="dark"] .loc6-logo{color:var(--ar-v300)}
 .loc6 .loc-op em{display:none}
 .loc6-pie{display:flex;align-items:center;justify-content:center;gap:6px;margin:var(--ar-e5) 0 0!important;font:var(--ar-t-meta)!important;color:var(--ar-tinta-3)}
 .loc6-cancelar{display:flex;margin:var(--ar-e3) auto 0;min-width:180px}
+/* Número de versión de este aparato (pantalla 1): chico y discreto, abajo en el centro */
+.loc6 .loc6-ver{margin:var(--ar-e3) 0 0;text-align:center;font:600 13px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.loc6 .loc6-ver[hidden]{display:none}
 /* Contraseña: cajitas y teclado grande */
 .loc6 .loc-clave{margin-top:var(--ar-e4);padding:var(--ar-e4);border:0;border-radius:var(--ar-r-lg);background:var(--ar-sup);box-shadow:var(--ar-s1);text-align:center}
 .loc6 .loc-clave > p{margin:0;font:var(--ar-t-cuerpo);color:var(--ar-tinta-2)}
