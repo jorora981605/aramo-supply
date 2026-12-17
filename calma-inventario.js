@@ -502,3 +502,81 @@
     if (cfg) { new MutationObserver(function () { if (cfg.classList.contains('active')) repintarGuardados(); }).observe(cfg, { attributes: true, attributeFilter: ['class'] }); repintarGuardados(); }
   });
 })();
+
+/* =========================================================
+   Proveedores para PEDIR, Pedido para VER  (orden del dueño, 17 dic 2026)
+   · «Proveedores» sale en la barra de abajo en las tres vistas (también en «Ambos»): ahí se entra a cada proveedor y se ponen las cantidades.
+     En «Ambos» la app de siempre manda esa pestaña al Pedido; aquí se abre por el mismo camino del botón «Ir a proveedores» del Pedido vacío
+     (el botón de siempre, `data-pd="go"`, que ya sabe abrirla). Cuando se quiera, el cambio limpio es en express.js (switchView, línea
+     `if(name==='proveedores'&&scopeSide()==='both'&&!XP.verProv)name='pedido'`).
+   · «← Proveedores» y «Listo · volver a proveedores» de un proveedor vuelven a Proveedores también en «Ambos».
+   · «Reiniciar» (el mismo #inventoryTools, con su menú de una tienda por vez, su confirmación y su copia) pasa a la pestaña «Pedido».
+   · En Proveedores, lo que ya se pidió sigue a la vista: el proveedor marcado en una búsqueda muestra su cantidad.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function $(id) { return document.getElementById(id); }
+  function esAmbos() { return document.body.getAttribute('data-order-scope') === 'both'; }
+
+  // ── abrir Proveedores en «Ambos» ──
+  function irAProveedores() {
+    if (typeof switchView !== 'function') return;
+    if (!esAmbos()) { switchView('proveedores'); return; }
+    var cuerpo = $('pedidoBody');
+    if (!cuerpo) { switchView('proveedores'); return; }
+    var b = document.createElement('button');
+    b.type = 'button'; b.hidden = true; b.setAttribute('data-pd', 'go');   // el botón «Ir a proveedores» de siempre
+    cuerpo.appendChild(b);
+    try { b.click(); } finally { b.remove(); }
+  }
+  document.addEventListener('click', function (e) {
+    var n = e.target.closest && e.target.closest('.nav-btn[data-view="proveedores"]');
+    if (n && esAmbos()) { e.preventDefault(); e.stopPropagation(); irAProveedores(); }
+  }, true);
+  document.addEventListener('click', function (e) {
+    // los botones de siempre de un proveedor ya mandaron a «proveedores» (que en Ambos cae en Pedido): se termina el viaje
+    if (esAmbos() && e.target.closest && e.target.closest('#backBtn,#btnListoProv')) irAProveedores();
+  });
+
+  // ── «Reiniciar» en la pestaña Pedido ──
+  function ponerReiniciar() {
+    var sc = document.querySelector('#view-pedido > .scroll'), t = $('inventoryTools');
+    if (!sc || !t) return;
+    if (t.parentNode !== sc || sc.firstElementChild !== t) sc.insertBefore(t, sc.firstChild);
+  }
+
+  // ── lo ya pedido sigue a la vista en la búsqueda de Proveedores ──
+  function cantidades(raiz) {
+    var lista = (raiz || document).querySelectorAll ? (raiz || document).querySelectorAll('#pvResults .pv-offer.on') : [];
+    [].forEach.call(lista, function (o) {
+      if (o.querySelector('.ca-in-q')) return;
+      var prov = o.getAttribute('data-prov'), pid = o.getAttribute('data-pid'), p = (typeof S !== 'undefined' && S.pedidos) ? S.pedidos[prov] : null;
+      if (!p || !p.qtys || typeof activeOrderSides !== 'function') return;
+      var lados = activeOrderSides(), partes = [], unidad = '';
+      lados.forEach(function (s) {
+        var q = p.qtys[s] && p.qtys[s][pid]; if (!q || !(+q.qty > 0)) return;
+        unidad = unidad || q.unit || '';
+        partes.push({ s: s, n: Number(q.qty).toLocaleString('es-CR', { maximumFractionDigits: 2 }) });
+      });
+      if (!partes.length) return;
+      var h = partes.map(function (x) { return '<b class="' + x.s + '">' + (lados.length > 1 ? (x.s === 'moravia' ? 'M ' : 'LA ') : '') + x.n + '</b>'; }).join('<i> · </i>');
+      var em = document.createElement('em'); em.className = 'ca-in-q'; em.innerHTML = h + (unidad ? ' <small>' + Calma.esc(unidad) + '</small>' : '');
+      o.appendChild(em);
+    });
+  }
+
+  function todo() { ponerReiniciar(); cantidades(); }
+  Calma.listo(function () {
+    todo();
+    [300, 1200, 3000].forEach(function (ms) { setTimeout(todo, ms); });
+    var pend = false;
+    new MutationObserver(function (rs) {
+      var res = false;
+      for (var i = 0; i < rs.length && !res; i++) { var t = rs[i].target; if (t && t.closest && t.closest('#pvResults')) res = true; }
+      if (res) cantidades();
+      if (pend) return; pend = true;
+      requestAnimationFrame(function () { pend = false; ponerReiniciar(); });
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
