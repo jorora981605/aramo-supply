@@ -4,7 +4,7 @@
 // Lo que hace (nada de esto toca la lógica, los datos ni la nube):
 //   1 · Cambia los emojis de los CONTROLES (💵 💳 📖 🧾 ⚠️ 📝…) por íconos de trazo. Los dibujos de los PRODUCTOS no se tocan,
 //       ni el texto de los mensajes de WhatsApp.
-//   2 · Pone en «Config» la entrada «Pantalla» (letra grande y diseño de la app).
+//   2 · (La entrada «Pantalla» de Config se quitó el 17 dic por orden del dueño: sigue en Ajustes del Inicio.)
 (function () {
   'use strict';
   if (!window.Calma) return;
@@ -63,17 +63,6 @@
     var w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), lista = [], n;
     while ((n = w.nextNode())) lista.push(n);
     lista.forEach(cambiarTexto);
-  }
-
-  // ── La entrada «Pantalla» en Config ──
-  function ponerPantalla() {
-    var sec = document.querySelector('#view-config .sec');
-    if (!sec || sec.querySelector('[data-calma="pantalla"]')) return;
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'ca-in-pantalla'; b.setAttribute('data-calma', 'pantalla');
-    b.innerHTML = '<span class="ca-ico ca-ico--suave ca-t-verde">' + Calma.icono('letra', { t: 24 }) + '</span>' +
-      '<span class="ca-fila-t"><b>Pantalla</b><small>Letra grande y diseño de la app</small></span>' + Calma.icono('siguiente', { t: 22 });
-    sec.appendChild(b);
   }
 
   // ── Las ventanas de siempre: X arriba y los botones de abajo en una barra fija ──
@@ -155,7 +144,6 @@
   }
 
   Calma.listo(function () {
-    ponerPantalla();
     marcas(document.body);
     rotular(document.body);
     limpiarPagos(document.body);
@@ -424,5 +412,93 @@
     var L = window.AramoLeido;
     if (L && typeof L.tocar === 'function' && !L.__caPrT) { var t0 = L.tocar; L.__caPrT = true; L.tocar = function () { var r = t0.apply(this, arguments); traer(); return r; }; }
     window.CalmaProveedor = { traer: traer, decorar: decorarTodo, estado: function () { return ok; } };
+  });
+})();
+
+/* =========================================================
+   Barra de abajo y Config  (orden del dueño, 17 dic 2026)
+   · «Inicio» (volver al menú) sale de la barra de arriba y pasa a ser el primer botón de abajo, a la izquierda de «Proveedores».
+     Es el MISMO botón de siempre (#puHome, con su id y su oyente): solo se cambia de lugar.
+   · «Productos y precios» deja la barra de abajo y se abre desde una tarjeta chica dentro de Config; adentro hay un «← Config» para volver.
+   · El enlace de lectura y «Importar lista Excel» quedan en tarjetas delgadas. Sin renglón de versión, sin fila «Pantalla» ni párrafo de ayuda.
+   Nada de esto toca la lógica ni los datos: son las mismas pantallas de siempre, reacomodadas.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function $(id) { return document.getElementById(id); }
+
+  // ── «Inicio» abajo, a la izquierda ──
+  function ponerInicio() {
+    var nav = document.querySelector('.nav-bottom'), h = $('puHome');
+    if (!nav || !h) return;
+    if (h.parentNode !== nav || nav.firstElementChild !== h) nav.insertBefore(h, nav.firstChild);
+    h.classList.add('ca-in-inicio');
+  }
+
+  // ── Config: la tarjeta «Productos y precios» ──
+  function ponerProductos() {
+    var sec = document.querySelector('#view-config .sec');
+    if (!sec || sec.querySelector('[data-calma="productos"]')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'ca-in-tarj'; b.setAttribute('data-calma', 'productos');
+    b.innerHTML = '<span class="ca-ico ca-ico--suave ca-t-verde">' + Calma.icono('precio', { t: 22 }) + '</span>' +
+      '<span class="ca-in-tarj-t"><b>Productos y precios</b><small>Buscar, cambiar precios, agregar</small></span>' + Calma.icono('siguiente', { t: 22 });
+    b.addEventListener('click', function () { if (typeof switchView === 'function') switchView('productos'); });
+    sec.insertBefore(b, sec.firstChild);
+  }
+  // ── Productos y precios: la salida de vuelta a Config ──
+  function ponerAtrasConfig() {
+    var sec = document.querySelector('#view-productos .sec');
+    if (!sec || sec.querySelector('[data-calma="atras-config"]')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'ca-in-atras'; b.setAttribute('data-calma', 'atras-config'); b.setAttribute('aria-label', 'Volver a Config');
+    b.innerHTML = Calma.icono('atras', { t: 22 }) + '<span>Config</span>';
+    b.addEventListener('click', function () { if (typeof switchView === 'function') switchView('config'); });
+    sec.insertBefore(b, sec.firstChild);
+  }
+  // ── El título del enlace de lectura, corto (la tarjeta es delgada); el estado ya explica lo demás ──
+  function acortarEnlace() {
+    var b = document.querySelector('#view-config .leido-cfg-t > b');
+    if (!b || b.getAttribute('data-ca-corto')) return;
+    var hecho = false;
+    [].slice.call(b.childNodes).forEach(function (n) {
+      if (n.nodeType === 3 && /enlace de lectura/i.test(n.nodeValue)) { n.nodeValue = ' Enlace de lectura'; hecho = true; }
+    });
+    if (hecho) b.setAttribute('data-ca-corto', '1');
+  }
+
+  // ── «Pedidos guardados» (lo que dejó «Reiniciar») pasa a Config, como otra tarjeta delgada. Es el MISMO #surtidoHistory de siempre ──
+  function ponerGuardados() {
+    var sec = document.querySelector('#view-config .sec'), h = $('surtidoHistory');
+    if (!sec || !h) return;
+    if (h.parentNode !== sec) { var ref = sec.querySelector('[data-calma="productos"]'); sec.insertBefore(h, ref ? ref.nextSibling : sec.firstChild); }
+  }
+  // lo guardado lo escribe express.js al entrar a Proveedores: al abrir Config se vuelve a escribir para que esté al día
+  function repintarGuardados() {
+    var v = $('view-config'); if (!v || !v.classList.contains('active') || typeof window.renderProveedoresNav !== 'function') return;
+    var t = $('inventoryTools'), oculto = t ? t.hidden : null;
+    try { window.renderProveedoresNav(); } catch (e) {}
+    if (t && oculto !== null) t.hidden = oculto;   // esa función también prende «Reiniciar» de arriba: se deja como estaba
+  }
+  // ── En el Pedido, el título de la lista de proveedores dice «Pedido» ──
+  function tituloPedido() {
+    var h = document.querySelector('#pedidoBody .pdx-barra-f > h3');
+    if (h && h.textContent.trim() === 'Proveedores') h.textContent = 'Pedido';
+  }
+
+  function todo() { ponerInicio(); ponerProductos(); ponerGuardados(); ponerAtrasConfig(); acortarEnlace(); tituloPedido(); }
+  Calma.listo(function () {
+    todo();
+    // la pieza «Menú» la arma puerta.js un poco después y el título del enlace lo escribe el JS de siempre: se vuelve a mirar sin gastar
+    [300, 1200, 3000].forEach(function (ms) { setTimeout(todo, ms); });
+    var pend = false;
+    new MutationObserver(function () {
+      tituloPedido();   // sin esperar al dibujo: el título cambia antes de que se pinte
+      if (pend) return; pend = true;
+      requestAnimationFrame(function () { pend = false; var h = $('puHome'), nav = document.querySelector('.nav-bottom'); if (h && nav && h.parentNode !== nav) ponerInicio(); acortarEnlace(); });
+    }).observe(document.body, { childList: true, subtree: true });
+    var cfg = $('view-config');
+    if (cfg) { new MutationObserver(function () { if (cfg.classList.contains('active')) repintarGuardados(); }).observe(cfg, { attributes: true, attributeFilter: ['class'] }); repintarGuardados(); }
   });
 })();
