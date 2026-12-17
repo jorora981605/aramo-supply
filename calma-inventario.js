@@ -614,3 +614,28 @@
   });
 })();
 
+/* =========================================================
+   Ventana de un producto tipo formulario  (orden del dueño, 17 dic 2026)
+   Es la MISMA ficha de siempre (#xpSheet): mismos botones, mismo guardado. Solo cambia la cara:
+   sin el teclado de números en pantalla (al tocar la cantidad sale el del teléfono), por tienda «− cantidad +» y su nota,
+   y abajo, en una fila, «Precio costo» y «Pedírselo a». Fuera «Igual en ambas» y el subtotal.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function ficha() {
+    [].forEach.call(document.querySelectorAll('#xpSheetBody .xs-field > span'), function (sp) {
+      if (/^Precio\s*₡?$/.test(sp.textContent.trim())) sp.textContent = 'Precio costo';
+    });
+  }
+  // al tocar la cantidad se selecciona completa: lo que se escribe la reemplaza
+  document.addEventListener('focusin', function (e) {
+    var t = e.target; if (t && t.matches && t.matches('#xpSheetBody [data-xs-q]')) { try { t.select(); } catch (x) {} }
+  });
+  Calma.listo(function () {
+    ficha();
+    var cuerpo = document.getElementById('xpSheetBody');
+    if (cuerpo) new MutationObserver(ficha).observe(cuerpo, { childList: true, subtree: true });
+  });
+})();
+
