@@ -192,6 +192,8 @@ async function pintarVersion(){
     if(w){const m=_numVer((await _verDelSW(w)||{}).cache);baja=m&&m>n?' · bajando la '+m+'…':' · bajando la nueva…';}
   }catch{}}
   if(!$('locVer'))return;
+  // La nueva ya quedó instalada y esta página es vieja: se pone al día sola (si nadie está a medio escribir).
+  if(nueva)_verRecargar(a.n);else _verEspera=false;
   // Frase del cambio: la de la versión que corre. Si ya bajó otra (hay una nueva) se dice qué trae esa.
   let frase=a.cambio||_cambioDe(a.nombre);
   if(frase)frase=(nueva?'La nueva trae: ':'')+frase.charAt(0).toUpperCase()+frase.slice(1);
@@ -199,15 +201,35 @@ async function pintarVersion(){
   el.hidden=false;
   if(el2){el2.textContent=frase;el2.hidden=!frase;}
 }
+// Pone la pantalla 1 al día SOLA: recarga una vez cuando la versión nueva ya está instalada y esta página es la vieja.
+// · No recarga a medio escribir: el paso «¿Quién entra?» de Calma (.cae-paso) o el teclado de contraseña de la lista (.loc-clave / M.locPend).
+//   Mientras tanto queda esperando (_verEspera) y vigilarVersion() sigue mirando hasta que vuelva a la lista o entre.
+// · Sin lazos: se anota en sessionStorage la versión por la que ya se recargó; si después de recargar sigue vieja, no se recarga
+//   otra vez y queda el aviso «hay una nueva: cerrá y abrí». Sin sessionStorage no se recarga (no se arriesga un lazo).
+let _verEspera=false;
+function _verRecargar(n){
+  _verEspera=true;
+  const L=$('loc');
+  if(!L||!L.classList.contains('open'))return;
+  if(L.querySelector('.cae-paso,.loc-clave')||M.locPend)return;
+  try{
+    if(sessionStorage.getItem('aramo_ver_recarga')===String(n)){_verEspera=false;return;}
+    sessionStorage.setItem('aramo_ver_recarga',String(n));
+    sessionStorage.setItem('aramo_actualizada','1');   // APP.html avisa «ARAMO actualizado a la versión nueva» al volver
+  }catch{return;}
+  try{flushPersist();}catch{}
+  location.reload();
+}
 // Se anota la versión con la que arrancó esta página lo antes posible (antes de que una actualización la cambie).
 _verActiva().then(a=>{if(a&&_verCarga==null)_verCarga=a.n;});
 // Una actualización nueva toma el control mientras la pantalla 1 está a la vista: se vuelve a leer.
 try{navigator.serviceWorker?.addEventListener('controllerchange',()=>{if($('loc')?.classList.contains('open'))pintarVersion();});}catch{}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('loc')?.classList.contains('open'))pintarVersion();});
 // La actualización empieza a bajarse DESPUÉS de pintar la pantalla 1: mientras siga a la vista se vuelve a mirar unos segundos.
 let _verReloj=null;
 function vigilarVersion(){
   clearInterval(_verReloj);let k=0;
-  _verReloj=setInterval(()=>{if(++k>40||!$('loc')?.classList.contains('open')){clearInterval(_verReloj);return;}pintarVersion();},2500);
+  _verReloj=setInterval(()=>{if(!$('loc')?.classList.contains('open')||(++k>40&&!_verEspera)){clearInterval(_verReloj);return;}pintarVersion();},2500);
 }
 let _trasLocal=null,_locCancelar=null;
 // Elegir tienda (rediseño, Fase 2): una lista con las tres opciones; la última usada lleva "Último".
