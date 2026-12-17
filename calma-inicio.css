@@ -644,3 +644,31 @@ html.calma .cae-aj-msg.bien{background:var(--ar-hecho-suave);color:var(--ar-hech
 html.calma .loc6 .loc-op .loc-t{flex:1 1 0;min-width:0}   /* el texto no ensancha la tarjeta: la «Última entrada» se adapta al ancho que hay */
 html.calma #loc.loc.open{grid-template-columns:minmax(0,1fr)}
 html.calma #loc .loc-in,html.calma #loc .loc6-ops,html.calma #loc .loc6-op{min-width:0;max-width:100%}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   8 · LA EMERGENCIA: «N pedidos nuevos esperando» (debajo del saludo, una tarjeta muy delgada; solo cuando hay pedidos nuevos)
+   Es urgencia, no error: ámbar quemado suave con un punto que late (como el pedido nuevo), más notorio que las fichas de las tarjetas del POS
+   pero sin volver a ser la pieza grande. Al tocarla se atienden (lo que hacía «Atender»).
+   ═════════════════════════════════════════════════════════════════════════ */
+@keyframes caUrgPulso{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ar-o600) 55%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
+html.calma .cai .cai-urgente{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0;padding:0 12px 0 14px;box-sizing:border-box;border:0;border-radius:14px;
+  background:color-mix(in srgb,var(--ar-o600) 17%,var(--ar-sup));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ar-o600) 52%,transparent);
+  color:var(--ar-o700);font:800 15px/1.2 var(--ar-f-ui);text-align:left;cursor:pointer;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease)}
+html.calma .cai .cai-urgente:active{transform:scale(.985)}
+html.calma .cai .cai-urgente > span{flex:1;min-width:0}
+html.calma .cai .cai-urgente > .ic{flex:none;color:var(--ar-o700)}
+html.calma .cai .cai-urg-p{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ar-o600);animation:caUrgPulso 2s ease-out infinite}
+html.calma[data-theme="dark"] .cai .cai-urgente,html.calma[data-theme="dark"] .cai .cai-urgente > .ic{color:var(--ar-o300)}
+html.calma[data-theme="dark"] .cai .cai-urgente{background:color-mix(in srgb,var(--ar-o600) 24%,var(--ar-sup))}
+html.calma body:has(#loc.open) .cai-urgente{display:none}   /* en la pantalla 1 no sale nada de pedidos */
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"] .cai .cai-urgente,html.calma[data-theme="auto"] .cai .cai-urgente > .ic{color:var(--ar-o300)}html.calma[data-theme="auto"] .cai .cai-urgente{background:color-mix(in srgb,var(--ar-o600) 24%,var(--ar-sup))}}
+@media (prefers-reduced-motion:reduce){html.calma .cai .cai-urg-p{animation:none}}
+html.liviano.calma .cai .cai-urg-p{animation:none}
+@media (min-width:1024px){html.calma .cai .cai-urgente{min-height:48px;font-size:16px}}
+/* con la tarjeta puesta el resto se aprieta un poco más en teléfonos de poco alto, para que sigan cabiendo las 5 puertas con sus fichas */
+@media (max-width:1023px){
+  html.calma .pu-in.cai:has(.cai-urgente){--cai-puerta:clamp(88px,15.2dvh,136px);--cai-ico:clamp(30px,5.4dvh,48px)}
+}
+@media (max-width:1023px) and (max-height:700px){
+  html.calma .pu-in.cai:has(.cai-urgente) .cai-saludo p{display:inline}
+}
