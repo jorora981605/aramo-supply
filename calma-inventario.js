@@ -722,3 +722,88 @@
     new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; editor(); }); }).observe(document.body, { childList: true, subtree: true });
   });
 })();
+
+
+/* =========================================================
+   Productos y precios → ventana de un producto  (orden del dueño, 17 dic 2026)
+   «Datos del producto» (con el nombre, que se cambia ahí mismo con «Guardar cambios») va primero. Debajo del precio de venta de cada tienda:
+   el costo (se corrige ahí mismo: es el mismo campo de «Costo por proveedor», con su mismo guardado) y, EN VIVO, cuánto se gana,
+   en ₡ y en % SOBRE EL COSTO. El cálculo vive en UN solo lugar: ganancia().
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function $(id) { return document.getElementById(id); }
+  function num(v) { return parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')) || 0; }
+  function plata(n) { return '₡' + (typeof fmt === 'function' ? fmt(Math.round(n)) : Math.round(n)); }
+
+  // ── Ventana de un producto ──
+  function ordenar() {
+    var m = $('modalPriceCompare'); if (!m || m.getAttribute('data-ca-ord')) return;
+    var edit = $('priceModalEdit'), venta = $('pmVentaT'); if (!edit || !venta) return;
+    var sub = edit.previousElementSibling;   // el rótulo «Datos del producto»
+    venta.parentNode.insertBefore(sub, venta);
+    venta.parentNode.insertBefore(edit, venta);
+    m.setAttribute('data-ca-ord', '1');
+  }
+  // ÚNICO lugar donde se calcula la ganancia. Hoy es porcentaje sobre el COSTO.
+  // Si el dueño la quiere sobre la venta: pct = venta > 0 ? monto / venta * 100 : null.
+  function ganancia(venta, costo) {
+    var monto = venta - costo;
+    return { monto: monto, pct: costo > 0 ? monto / costo * 100 : null };
+  }
+  function costoDestino() {
+    var ins = [].slice.call(document.querySelectorAll('#priceCompareList .compare-price')), mejor = null;
+    ins.forEach(function (i) { var v = num(i.value); if (v > 0 && (!mejor || v < num(mejor.value))) mejor = i; });
+    return ins.length ? (mejor || ins[0]) : null;
+  }
+  function pintarMensaje(caja) {
+    var t = caja.getAttribute('data-t'), vi = document.querySelector('#priceModalVenta [data-venta="' + t + '"]'), ci = caja.querySelector('[data-ca-costo]'), m = caja.querySelector('.ca-in-gan-m');
+    if (!m) return;
+    var v = vi ? num(vi.value) : 0, c = ci ? num(ci.value) : 0, cls = '', txt = '';
+    if (!ci) { txt = 'Sin proveedor: no hay costo para calcular.'; cls = 'nada'; }
+    else if (!(v > 0)) { txt = ''; }
+    else if (!(c > 0)) { txt = 'Falta el costo para saber cuánto ganás.'; cls = 'nada'; }
+    else {
+      var g = ganancia(v, c);
+      if (g.monto >= 0) { txt = 'Ganás ' + plata(g.monto) + ' (' + Math.round(g.pct) + ' %)'; cls = 'gana'; }
+      else { txt = 'Queda ' + plata(-g.monto) + ' por debajo del costo'; cls = 'bajo'; }
+    }
+    m.textContent = txt; m.className = 'ca-in-gan-m' + (cls ? ' ' + cls : '');
+  }
+  function ganancias() {
+    var box = $('priceModalVenta'); if (!box) return;
+    var filas = box.querySelectorAll('.pmv-fila'), dest = costoDestino();
+    [].forEach.call(filas, function (fila) {
+      if (fila.querySelector('.ca-in-gan')) return;
+      var t = (fila.querySelector('[data-venta]') || {}).getAttribute ? fila.querySelector('[data-venta]').getAttribute('data-venta') : '';
+      var c = document.createElement('div'); c.className = 'ca-in-gan'; c.setAttribute('data-t', t);
+      if (dest) {
+        c.innerHTML = '<label class="ca-in-gan-c"><span>Costo</span><span class="ca-in-gan-i"><i aria-hidden="true">₡</i><input type="number" inputmode="decimal" min="0" step="0.01" data-ca-costo data-prov="' + Calma.esc(dest.getAttribute('data-prov')) + '" data-pid="' + Calma.esc(dest.getAttribute('data-pid')) + '" value="' + Calma.esc(dest.value) + '" placeholder="0" aria-label="Costo de este producto"></span></label><p class="ca-in-gan-m" role="status" aria-live="polite"></p>';
+      } else c.innerHTML = '<p class="ca-in-gan-m nada" role="status"></p>';
+      fila.appendChild(c); pintarMensaje(c);
+    });
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !t.matches) return;
+    if (t.matches('[data-ca-costo]')) {
+      // el costo se corrige en el mismo campo de «Costo por proveedor» (con su mismo guardado)
+      var d = document.querySelector('#priceCompareList .compare-price[data-prov="' + t.getAttribute('data-prov').replace(/"/g, '\\"') + '"][data-pid="' + t.getAttribute('data-pid').replace(/"/g, '\\"') + '"]');
+      if (d) { d.value = t.value; d.dispatchEvent(new Event('input', { bubbles: true })); }
+      [].forEach.call(document.querySelectorAll('#priceModalVenta [data-ca-costo]'), function (o) { if (o !== t) o.value = t.value; });
+      [].forEach.call(document.querySelectorAll('#priceModalVenta .ca-in-gan'), pintarMensaje);
+    } else if (t.matches('#priceModalVenta [data-venta]')) {
+      var caja = t.closest('.pmv-fila').querySelector('.ca-in-gan'); if (caja) pintarMensaje(caja);
+    } else if (t.matches('#priceCompareList .compare-price')) {
+      [].forEach.call(document.querySelectorAll('#priceModalVenta [data-ca-costo]'), function (o) { if (o.getAttribute('data-prov') === t.getAttribute('data-prov') && o.getAttribute('data-pid') === t.getAttribute('data-pid') && o !== document.activeElement) o.value = t.value; });
+      [].forEach.call(document.querySelectorAll('#priceModalVenta .ca-in-gan'), pintarMensaje);
+    }
+  });
+
+  function todo() { ordenar(); ganancias(); }
+  Calma.listo(function () {
+    todo();
+    var pend = false;
+    new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; todo(); }); }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
