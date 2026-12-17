@@ -472,7 +472,9 @@ html.grande.calma .cc-tit{font-size:32px}
   html.calma[data-theme="auto"] .cc-invita-cod{color:var(--ar-v300)}
 }
 /* ── Número de versión de este aparato en la pantalla 1 (#loc): chico, centrado, al final de la tarjeta ── */
-html.calma .loc6 .loc6-ver{order:6;margin:14px 0 0;text-align:center;font:600 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3)}
+/* El número de versión va ARRIBA, pegado al logo: el dueño lleva el control con él y tiene que verse sin desplazar en cualquier alto de pantalla. La frase del cambio queda al pie. */
+html.calma #loc .loc6 > .loc6-logo{order:-2}
+html.calma .loc6 .loc6-ver{order:-1;margin:6px 0 0;text-align:center;font:600 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3)}
 html.calma .loc6 .loc6-cambio{order:7;margin:2px 0 0;text-align:center;font:500 13px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3);text-wrap:balance;overflow-wrap:anywhere}
 html.calma .loc6 .loc6-cambio[hidden]{display:none}
 html.calma .loc6 .loc6-ver[hidden]{display:none}
