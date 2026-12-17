@@ -115,35 +115,58 @@ function usarLocal(k){
   try{if(typeof chooseOrderScope==='function')chooseOrderScope(k==='todas'?'both':k==='moravia'?'moravia':'lasr');}catch{}
   document.getElementById('scopePicker')?.classList.remove('open');document.body.classList.remove('scope-picker-open');
 }
-// ── Número de versión en la pantalla 1 (pequeño, para comparar aparatos de un vistazo) ──
-// Sale de lo que el aparato tiene instalado DE VERDAD: se le pregunta al service worker que controla esta página
-// con qué caché trabaja (CACHE_NAME = «aramo-shell-vNNN-…»). Si ese service worker es de una versión anterior
-// y no sabe contestar, se usa el caché más viejo que haya (el que está sirviendo; el más nuevo puede estar
-// todavía bajándose). Sin service worker (primera vez, o un navegador que no lo trae) no se muestra nada.
-// «Hay una nueva» solo si la versión que quedó instalada trae archivos distintos a los de esta página
-// (la misma prueba que usa APP.html para decidir si recarga).
+// ── Número de versión y qué cambió, en la pantalla 1 (el dueño lleva el control de cada cambio con esto: tiene que salir SIEMPRE) ──
+// Sale de lo que el aparato tiene instalado DE VERDAD, nada escrito a mano en la página. Se prueba en este orden:
+//  1) Se le pregunta al service worker que controla la página (mensaje 'version'): contesta su CACHE_NAME («aramo-shell-vNNN-…») y su CAMBIO.
+//  2) Si no contesta (service worker de una versión anterior): el caché «aramo-shell-vNNN-…» MÁS VIEJO (el que sirve; el nuevo puede estar bajándose).
+//  3) Si no hay service worker que controle (primera visita, incógnito): se pide ./service-worker.js a internet (sin caché) y se lee el nombre del
+//     caché de su texto. Con internet las páginas se sirven primero de la red, así que esa es la versión que la página está corriendo.
+//     Se lee por el TEXTO «aramo-shell-vNNN-…» (el nombre de la variable no cuenta: el compilador minifica), también compilado.
+//  4) Sin internet y sin service worker: lo que haya en los cachés.
+// La frase del cambio sale de CAMBIO (service-worker.js); si no se sabe (service worker viejo o lectura por texto) se usa el nombre del caché
+// («inicio-mas-compacto» → «inicio mas compacto»); nunca un texto roto.
+// «Hay una nueva» solo si la versión que quedó instalada trae archivos distintos a los de esta página (la misma prueba que usa APP.html para recargar).
 let _verCarga=null;   // versión con la que arrancó ESTA página
 const _numVer=n=>{const m=/^aramo-shell-v(\d+)/.exec(n||'');return m?+m[1]:null;};
+const _cambioDe=n=>{const m=/^aramo-shell-v\d+-(.+)$/.exec(n||'');return m?m[1].replace(/-+/g,' ').trim():'';};
+// Pregunta a un service worker (el que controla la página, o el que se pasa) → {cache,cambio} o null
 function _verDelSW(cual){
   return new Promise(ok=>{
     const sw=cual||navigator.serviceWorker?.controller;
     if(!sw||!window.MessageChannel)return ok(null);
     const ch=new MessageChannel(),t=setTimeout(()=>ok(null),1200);
-    ch.port1.onmessage=e=>{clearTimeout(t);ok(e.data&&e.data.tipo==='version'?e.data.cache:null);};
+    ch.port1.onmessage=e=>{clearTimeout(t);ok(e.data&&e.data.tipo==='version'&&_numVer(e.data.cache)!=null?{cache:e.data.cache,cambio:String(e.data.cambio||'')}:null);};
     try{sw.postMessage({tipo:'version'},[ch.port2]);}catch{clearTimeout(t);ok(null);}
   });
 }
-async function _verActiva(){
-  if(!navigator.serviceWorker?.controller)return null;
-  let nombre=await _verDelSW();
-  if(_numVer(nombre)==null){
-    nombre=null;
+// Último respaldo: el texto de ./service-worker.js tal como está publicado (una sola vez por carga de página)
+let _verTexto=null;
+function _verDelTexto(){
+  return _verTexto||(_verTexto=(async()=>{
     try{
-      const ks=(window.caches?await caches.keys():[]).filter(k=>_numVer(k)!=null).sort((a,b)=>_numVer(a)-_numVer(b));
-      nombre=ks[0]||null;
-    }catch{}
+      const ctl=window.AbortController?new AbortController():null,t=setTimeout(()=>ctl&&ctl.abort(),6000);
+      const r=await fetch('./service-worker.js',{cache:'no-store',signal:ctl?ctl.signal:undefined});clearTimeout(t);
+      if(!r.ok)return null;
+      const txt=await r.text(),m=/aramo-shell-v\d+-[a-z0-9-]+/.exec(txt);
+      if(!m)return null;
+      // CAMBIO si se lo puede leer del texto (comillas simples, dobles o comilla inversa; el compilador puede escribir \xE1 o á)
+      let cambio='';
+      const c=/\bCAMBIO\s*=\s*(["'\x60])((?:\\.|(?!\1)[^\\])*)\1/.exec(txt);
+      if(c)try{cambio=c[2].replace(/\\u([0-9a-f]{4})|\\x([0-9a-f]{2})|\\(.)/gi,(_,u,x,o)=>u||x?String.fromCharCode(parseInt(u||x,16)):o);}catch{}
+      return{cache:m[0],cambio};
+    }catch{return null;}
+  })().then(v=>{if(!v)_verTexto=null;return v;}));   // si falló (sin internet) se puede volver a intentar
+}
+async function _verActiva(){
+  let d=null;
+  if(navigator.serviceWorker?.controller)d=await _verDelSW();
+  if(!d){
+    // cachés: el más viejo que haya
+    const cachesViejo=async()=>{try{const ks=(window.caches?await caches.keys():[]).filter(k=>_numVer(k)!=null).sort((a,b)=>_numVer(a)-_numVer(b));return ks[0]?{cache:ks[0],cambio:''}:null;}catch{return null;}};
+    if(navigator.serviceWorker?.controller)d=await cachesViejo();
+    else d=(await _verDelTexto())||await cachesViejo();
   }
-  return nombre?{nombre,n:_numVer(nombre)}:null;
+  return d?{nombre:d.cache,n:_numVer(d.cache),cambio:d.cambio||''}:null;
 }
 async function _paginaAlDia(nombre){
   try{
@@ -155,9 +178,9 @@ async function _paginaAlDia(nombre){
   }catch{return false;}
 }
 async function pintarVersion(){
-  const el=$('locVer');if(!el)return;
+  const el=$('locVer'),el2=$('locCambio');if(!el)return;
   const a=await _verActiva();
-  if(!a){el.hidden=true;return;}
+  if(!a){el.hidden=true;if(el2)el2.hidden=true;return;}
   if(_verCarga==null)_verCarga=a.n;
   let n=a.n,nueva=false;
   if(a.n!==_verCarga){if(await _paginaAlDia(a.nombre))_verCarga=a.n;else{n=_verCarga;nueva=true;}}
@@ -165,12 +188,16 @@ async function pintarVersion(){
   // para que el número de la que estaba instalada no confunda mientras tanto. Al terminar, el número cambia solo.
   let baja='';
   if(!nueva){try{
-    const reg=await navigator.serviceWorker.getRegistration(),w=reg&&(reg.installing||reg.waiting);
-    if(w){const m=_numVer(await _verDelSW(w));baja=m&&m>n?' · bajando la '+m+'…':' · bajando la nueva…';}
+    const reg=await navigator.serviceWorker.getRegistration(),w=reg&&reg.active&&(reg.installing||reg.waiting);   // sin versión ya activa es la primera instalación, no una actualización
+    if(w){const m=_numVer((await _verDelSW(w)||{}).cache);baja=m&&m>n?' · bajando la '+m+'…':' · bajando la nueva…';}
   }catch{}}
   if(!$('locVer'))return;
+  // Frase del cambio: la de la versión que corre. Si ya bajó otra (hay una nueva) se dice qué trae esa.
+  let frase=a.cambio||_cambioDe(a.nombre);
+  if(frase)frase=(nueva?'La nueva trae: ':'')+frase.charAt(0).toUpperCase()+frase.slice(1);
   el.textContent='Versión '+n+(nueva?' · hay una nueva: cerrá y abrí':baja);
   el.hidden=false;
+  if(el2){el2.textContent=frase;el2.hidden=!frase;}
 }
 // Se anota la versión con la que arrancó esta página lo antes posible (antes de que una actualización la cambie).
 _verActiva().then(a=>{if(a&&_verCarga==null)_verCarga=a.n;});
@@ -207,6 +234,7 @@ function pedirLocal(despues,cancelar){
     <p class="loc6-pie">${ICO('candado',16)}${activo?'Cada tienda pide su contraseña':'Entrada sin contraseña · se activa en Ajustes'}</p>
     ${_locCancelar?'<button type="button" class="ui-btn ui-btn--fantasma ui-btn--l loc6-cancelar" data-loc-cancelar>Cancelar</button>':''}
     <p class="loc6-ver" id="locVer" hidden></p>
+    <p class="loc6-cambio" id="locCambio" hidden></p>
   </div>`;
   el.classList.add('open');document.body.classList.add('pu-lock');
   requestAnimationFrame(()=>el.querySelector('.loc-op.ult,.loc-op')?.focus({preventScroll:true}));
