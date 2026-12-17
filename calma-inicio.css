@@ -376,23 +376,22 @@ html.calma{--cc-ok:var(--ar-v600);--cc-aviso:#c98a00;--cc-aviso-av:#9a6400}
 html.calma[data-theme="dark"]{--cc-ok:var(--ar-v400);--cc-aviso:#e8b93a}
 @media (prefers-color-scheme:dark){html.calma[data-theme="auto"]{--cc-ok:var(--ar-v400);--cc-aviso:#e8b93a}}
 
-/* El botón de cuenta: la segunda pastilla del renglón de abajo. Sin sesión es «Entrar»; con sesión, la inicial con su punto y el nombre */
-html.calma .cai .cai-r2 .cai-cuenta{padding:0 14px 0 6px;gap:8px}
-html.calma .cai .cai-r2 .cai-cuenta--fuera{padding:0 14px 0 14px;justify-content:center;box-shadow:var(--ca-s-1),inset 0 0 0 1.5px color-mix(in srgb,var(--ar-v700) 55%,transparent)}
-html.calma .cai .cai-cuenta-ico{display:grid;place-items:center;flex:none;width:22px;height:22px;color:var(--ar-v700)}
-html.calma[data-theme="dark"] .cai .cai-cuenta-ico{color:var(--ar-v300)}
-html.calma .cai .cai-cuenta-av{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;
+/* La pastilla de quien entró: la segunda del renglón de abajo (mismo tamaño que la de la tienda). La inicial en un círculo y el punto
+   de la conexión con la nube (verde = conectado; ámbar = falta conectar). Al tocarla sale la hoja de la persona. */
+html.calma .cai .cai-persona{padding:0 14px 0 6px}
+html.calma .cai .cai-persona-av{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;
   background:linear-gradient(145deg,color-mix(in srgb,var(--ar-v700) 78%,#fff),var(--ar-v700));color:#fff;font:800 17px/1 var(--ar-f-ui)}
-html.calma .cai .cai-cuenta--aviso .cai-cuenta-av{background:linear-gradient(145deg,color-mix(in srgb,var(--cc-aviso-av) 78%,#fff),var(--cc-aviso-av))}
-html.calma .cai .cai-cuenta-punto{position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border-radius:50%;background:var(--cc-ok);box-shadow:0 0 0 3px var(--ar-sup)}
-html.calma .cai .cai-cuenta--aviso .cai-cuenta-punto{background:var(--cc-aviso)}
-html.calma .cai .cai-cuenta-tx{min-width:0;overflow-wrap:anywhere;font:700 16px/1.1 var(--ar-f-ui)}
+html.calma .cai .cai-persona--nadie .cai-persona-av{background:var(--ar-hundido);color:var(--ar-tinta-2)}
+html.calma .cai .cai-persona-punto{position:absolute;right:-3px;bottom:-3px;width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 3px var(--ar-sup)}
+html.calma .cai .cai-persona-punto--ok{background:var(--cc-ok,var(--ar-v600))}
+html.calma .cai .cai-persona-punto--aviso{background:var(--cc-aviso,#c98a00)}
+html.calma .cai .cai-persona-tx{min-width:0;overflow-wrap:anywhere;word-break:break-word;font:700 16px/1.1 var(--ar-f-ui)}
 @media (max-width:380px){
-  html.calma .cai .cai-r2 .cai-cuenta{padding:0 10px 0 5px;gap:6px}
-  html.calma .cai .cai-r2 .cai-cuenta--fuera{padding:0 10px}
-  html.calma .cai .cai-cuenta-tx{font-size:15px}
-  html.calma .cai .cai-cuenta-av{width:34px;height:34px}
+  html.calma .cai .cai-persona{padding:0 10px 0 5px;gap:6px}
+  html.calma .cai .cai-persona-tx{font-size:15px}
+  html.calma .cai .cai-persona-av{width:34px;height:34px}
 }
+
 
 /* La fila de Ajustes: el estado debajo del nombre, con su punto cuando hay sesión */
 html.calma .cai-cuenta-fila[data-cai-cuenta-fila="personal"] small::before,html.calma .cai-cuenta-fila[data-cai-cuenta-fila="sinpermiso"] small::before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--cc-ok)}
@@ -475,7 +474,6 @@ html.grande.calma .cc-tit{font-size:32px}
 }
 @media (prefers-color-scheme:dark){
   html.calma[data-theme="auto"] .cc-btn-q{color:var(--ar-v300)}
-  html.calma[data-theme="auto"] .cai .cai-cuenta-ico{color:var(--ar-v300)}
   html.calma[data-theme="auto"] .cai .cai-ficha{color:var(--ar-o300)}
   html.calma[data-theme="auto"] .cc-invita-cod{color:var(--ar-v300)}
 }
@@ -486,3 +484,113 @@ html.calma #loc:has(.loc-clave) .loc6 .loc6-ver{display:none}
 
 /* «Última entrada» de las dos (Las dos): su línea de siempre y, debajo, la última entrada */
 html.calma .loc6 .cai-ult{display:block;margin-top:2px;color:var(--ar-tinta-2)}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   6 · LA ENTRADA  (el paso «¿Quién entra?» de la pantalla 1 · la hoja de la persona · la contraseña de entrada en Ajustes)
+   El marcado lo arma calma-inicio.js (CalmaEntrada). El paso va encima de la lista de tiendas (#loc), que sigue debajo.
+   ═════════════════════════════════════════════════════════════════════════ */
+html.calma #loc.cae-en-paso > .loc-in{display:none}
+html.calma #loc .cae-paso{--t:var(--ar-v700);--tf:var(--ar-v700);display:flex;flex-direction:column;width:min(100%,480px);min-height:100%;box-sizing:border-box;
+  padding:calc(16px + env(safe-area-inset-top,0px)) var(--ca-margen) 0;text-align:left;font-family:var(--ar-f-ui);color:var(--ar-tinta);animation:caInPaso 280ms var(--ca-ease) both}
+html.calma #loc .cae-paso.cae-k-angeles{--t:var(--ar-o700);--tf:var(--ar-o600)}
+html.calma #loc .cae-paso.cae-k-todas{--t:var(--ar-n800);--tf:var(--ar-grafito)}
+@keyframes caInPaso{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+html.calma #loc .cae-paso .loc6-logo{display:flex;justify-content:center;font-size:26px}
+html.calma #loc .cae-paso :where(p,h1,h2){margin:0}
+html.calma #loc .cae-arriba{margin-top:14px}
+html.calma #loc .cae-atras{display:inline-flex;align-items:center;gap:6px;min-height:48px;margin:0;padding:0 18px 0 10px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);
+  color:var(--ar-tinta);font:700 16px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma #loc .cae-atras .ic{color:var(--ar-tinta-2)}
+html.calma #loc .cae-tit{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;font:var(--ca-t-pantalla);letter-spacing:-.015em;text-align:center;text-wrap:balance;color:var(--ar-tinta)}
+html.calma #loc .cae-punto{flex:none;width:12px;height:12px;border-radius:50%;background:var(--ar-v700)}
+html.calma #loc .cae-punto--angeles{background:var(--ar-o700)}
+html.calma #loc .cae-punto--dos{display:inline-flex;gap:4px;width:auto;height:auto;background:none}
+html.calma #loc .cae-punto--dos b{width:11px;height:11px;border-radius:50%;background:var(--ar-v700)}
+html.calma #loc .cae-punto--dos b + b{background:var(--ar-o700)}
+html.calma #loc .cae-sec-fila{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;min-height:44px}
+html.calma #loc .cae-sec{font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma #loc .cae-sec--clave{margin-top:24px}
+html.calma #loc .cae-editar{flex:none;min-height:44px;padding:0 6px;border:0;background:none;color:var(--ar-tinta-2);font:700 15px/1 var(--ar-f-ui);text-decoration:underline;text-underline-offset:3px;cursor:pointer;touch-action:manipulation}
+html.calma #loc .cae-ayuda{margin:0 0 8px;font:500 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma #loc .cae-quien{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html.calma #loc .cae-per{display:flex;align-items:center;gap:10px;min-height:60px;margin:0;padding:6px 12px 6px 10px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);
+  color:var(--ar-tinta);font:800 17px/1.15 var(--ar-f-ui);text-align:left;cursor:pointer;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease),box-shadow var(--ar-m2) var(--ca-ease)}
+html.calma #loc .cae-per:active{transform:scale(.985)}
+html.calma #loc .cae-per > i{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--ar-sup-2);color:var(--ar-tinta-2);font:700 18px/1 var(--ar-f-display);font-style:normal}
+html.calma #loc .cae-per > span{flex:1;min-width:0;overflow-wrap:anywhere}
+html.calma #loc .cae-per > .ic{flex:none;color:var(--t)}
+html.calma #loc .cae-per.on{background:color-mix(in srgb,var(--tf) 11%,var(--ar-sup));box-shadow:0 0 0 2px var(--tf),var(--ca-s-1)}
+html.calma #loc .cae-per.on > i{background:var(--tf);color:#fff}
+html.calma #loc .cae-per--otra > i{font:700 22px/1 var(--ar-f-ui)}
+html.calma #loc .cae-per--quitar{box-shadow:inset 0 0 0 1.5px var(--ca-linea-2),var(--ca-s-1)}
+html.calma #loc .cae-per--quitar > .ic{color:var(--ar-peligro)}
+html.calma #loc .cae-campo{display:block;margin-top:12px}
+html.calma #loc .cae-campo-et{display:block;margin-bottom:6px;font:700 15px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma #loc .cae-campo .ui-campo-in{width:100%;box-sizing:border-box;min-height:56px;padding:0 16px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:600 18px/1.3 var(--ar-f-ui)}
+html.calma #loc .cae-campo .ui-campo-in:focus{border-color:var(--ar-v600);box-shadow:var(--ar-foco);outline:none}
+html.calma #loc .cae-confirma{margin-top:12px;padding:14px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-2)}
+html.calma #loc .cae-confirma p{font:600 16px/1.35 var(--ar-f-ui)}
+html.calma #loc .cae-confirma > div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+/* la contraseña: los cuadritos y el teclado grande (el mismo de siempre: .loc-dig y .loc-pad), sin la hoja que sube */
+html.calma #loc .cae-paso .loc-clave{position:static;transform:none;width:auto;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;animation:none}
+html.calma #loc .cae-paso .loc-dig{display:flex;justify-content:center;gap:10px;margin:12px 0 12px}
+html.calma #loc .cae-paso .loc-dig span{display:grid;place-items:center;width:46px;height:52px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:700 24px/1 var(--ar-f-ui)}
+html.calma #loc .cae-paso .loc-dig span.f{border-color:var(--ar-primario);background:color-mix(in srgb,var(--ar-primario) 8%,var(--ar-sup))}
+html.calma #loc .cae-paso .loc-clave.mal .loc-dig span{border-color:var(--ar-peligro);animation:none}
+html.calma #loc .cae-error{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 10px;font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-peligro);text-align:center}
+html.calma #loc .cae-error[hidden]{display:none}
+html.calma #loc .cae-paso .loc-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+html.calma #loc .cae-paso .loc-pad button{display:grid;place-items:center;min-height:54px;padding:0;border:0;border-radius:16px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 22px/1 var(--ar-f-ui);touch-action:manipulation;cursor:pointer}
+html.calma #loc .cae-paso .loc-pad button:active{background:var(--ar-hundido)}
+html.calma #loc .cae-paso .loc-pad button:disabled{opacity:.45;cursor:default}
+html.calma #loc .cae-pie{position:sticky;bottom:0;z-index:2;margin-top:auto;padding:14px 0 calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--ar-fondo) 22px)}
+html.calma #loc .cae-entrar{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin:0;border:0;border-radius:var(--ca-r-boton);color:#fff;font:800 18px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ar-v700) 82%,var(--ar-v500)),var(--ar-v700) 80%);box-shadow:var(--ca-s-primario)}
+html.calma #loc .cae-entrar:disabled{background:var(--ar-hundido);color:var(--ar-tinta-2);box-shadow:none;cursor:default}
+html.calma #loc .cae-hint{min-height:20px;margin:8px 0 0;font:500 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2);text-align:center}
+html.calma #loc .cae-paso button:focus{outline:none}
+html.calma.cai-teclado #loc .cae-paso button:focus-visible,html.calma.cai-teclado #loc .cae-paso input:focus-visible{outline:3px solid var(--ar-foco-c);outline-offset:3px}
+@media (min-width:700px){html.calma #loc .cae-paso{padding-top:max(32px,6vh)}}
+@media (max-width:699px) and (max-height:780px){html.calma #loc .cae-paso{padding-top:calc(10px + env(safe-area-inset-top,0px))}}
+html.calma #loc .cae-vacio{display:block}
+@media (max-height:780px){   /* teléfonos bajos: todo el paso cabe sin que «Entrar» tape el teclado */
+  html.calma #loc .cae-paso .loc6-logo{display:none}
+  html.calma #loc .cae-arriba{margin-top:0}
+  html.calma #loc .cae-tit{margin-top:10px}
+  html.calma #loc .cae-sec-fila{margin-top:12px;min-height:40px}
+  html.calma #loc .cae-sec--clave{margin-top:14px}
+  html.calma #loc .cae-paso .loc-pad button{min-height:48px}
+  html.calma #loc .cae-paso .loc-dig{margin:8px 0}
+  html.calma #loc .cae-paso .loc-dig span{height:44px}
+  html.calma #loc .cae-per{min-height:56px}
+  html.calma #loc .cae-pie{padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+}
+@media (prefers-reduced-motion:reduce){html.calma #loc .cae-paso{animation:none}}
+
+/* La hoja de la persona (Calma.hoja): quién entró y a qué hora, cambiar, salir, y la conexión con la nube */
+html.calma .cae-h-quien{display:flex;align-items:center;gap:14px;padding:6px 4px 14px}
+html.calma .cae-h-av{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--ar-v700) 78%,#fff),var(--ar-v700));color:#fff;font:800 24px/1 var(--ar-f-ui)}
+html.calma .cae-h-quien b{display:block;font:800 22px/1.2 var(--ar-f-ui);color:var(--ar-tinta);overflow-wrap:anywhere}
+html.calma .cae-h-quien small{display:block;margin-top:2px;font:500 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .cae-h-bot{display:grid;gap:10px}
+html.calma .cae-h-bot .ui-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+html.calma .cae-h-sec{margin:24px 4px 10px;font:var(--ca-t-sobre);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
+html.calma .cae-nube{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;margin:0 0 8px;padding:10px 14px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);
+  color:var(--ar-tinta);font:700 16px/1.25 var(--ar-f-ui);text-align:left;cursor:pointer;touch-action:manipulation}
+html.calma .cae-nube > span:nth-child(2){flex:1;min-width:0}
+html.calma .cae-nube .cai-fico{width:44px;height:44px;border-radius:var(--ca-r-ico)}
+html.calma .cae-nube b{display:block;font:800 16px/1.25 var(--ar-f-ui)}
+html.calma .cae-nube small{display:block;margin-top:2px;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2);overflow-wrap:anywhere}
+html.calma .cae-nube > .ic{flex:none;color:var(--ar-tinta-3)}
+html.calma .cae-nube-personal::before,html.calma .cae-nube-sinpermiso::before,html.calma .cae-nube-fuera::before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--cc-aviso,#c98a00)}
+html.calma .cae-nube-personal::before{background:var(--cc-ok,var(--ar-v600))}
+
+/* Ajustes · Contraseña de entrada */
+html.calma .cae-aj .cae-aj-tiendas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+html.calma .cae-aj .cae-aj-tiendas .ui-opcion{justify-content:center;min-height:56px;padding:6px 8px;text-align:center;font:700 15px/1.2 var(--ar-f-ui)}
+html.calma .cae-aj .cae-aj-tiendas .ui-opcion.on{box-shadow:inset 0 0 0 2px var(--ar-primario)}
+html.calma .cae-aj .ui-campo{display:block}
+html.calma .cae-aj-msg{margin:0;padding:12px 14px;border-radius:14px;font:700 15px/1.35 var(--ar-f-ui)}
+html.calma .cae-aj-msg[hidden]{display:none}
+html.calma .cae-aj-msg.mal{background:color-mix(in srgb,var(--ar-peligro) 10%,var(--ar-sup));color:var(--ar-peligro)}
+html.calma .cae-aj-msg.bien{background:var(--ar-hecho-suave);color:var(--ar-hecho)}
