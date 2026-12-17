@@ -138,6 +138,14 @@
       '</div>';
   }
 
+  // «Atender» (ACT.mostrador) cierra el Inicio antes de abrir el POS; si el POS se abre en OTRA pestaña (compu), esta pestaña no debe quedarse sin Inicio
+  d.addEventListener('click', function (e) {
+    if (!(e.target.closest && e.target.closest('.cai-urgente'))) return;
+    setTimeout(function () {
+      var pu = d.getElementById('puerta'), m = d.getElementById('mostrador');
+      if (pu && !pu.classList.contains('open') && !(m && m.classList.contains('open')) && window.AramoPuerta && window.AramoPuerta.abrirPuerta) { try { window.AramoPuerta.abrirPuerta(); } catch (x) {} }
+    }, 900);
+  });
   function pintar(root, D) {
     var html = armar(D);
     if (root.dataset.v !== String(VERSION) || !root.firstElementChild || root.__cai !== html) {
