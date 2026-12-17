@@ -12,17 +12,24 @@ html.calma .pu-in.cai{max-width:1180px;min-height:100dvh;box-sizing:border-box;d
   padding:calc(10px + env(safe-area-inset-top,0px)) var(--ca-margen) calc(28px + env(safe-area-inset-bottom,0px));font-family:var(--ar-f-ui);color:var(--ar-tinta)}
 html.calma .cai p,html.calma .cai h1,html.calma .cai h2{margin:0}
 
-/* Barra de arriba: el nombre a la izquierda; la tienda y los ajustes a la derecha, flotando */
-html.calma .cai .cai-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;grid-template-columns:none}
-html.calma .cai .cai-logo{display:inline-flex;align-items:flex-start;gap:2px;font:700 27px/1 var(--ar-f-display);letter-spacing:.01em;color:var(--ar-v700)}
+/* Barra de arriba, en dos renglones (teléfono):
+     1 · el nombre ARAMO a la izquierda y, a la par, la campana de los avisos y los ajustes (dos botones redondos)
+     2 · la tienda y la cuenta de personal: dos pastillas del MISMO tamaño. En compu todo va en un solo renglón. */
+html.calma .cai .cai-cab{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"logo par" "r2 r2";align-items:center;gap:10px 12px;min-height:0}
+html.calma .cai .cai-logo{grid-area:logo;display:inline-flex;align-items:flex-start;gap:2px;font:700 27px/1 var(--ar-f-display);letter-spacing:.01em;color:var(--ar-v700)}
 html.calma .cai .cai-logo .ic{margin-top:-4px;color:var(--ar-o500)}
 html.calma[data-theme="dark"] .cai .cai-logo{color:var(--ar-v300)}
-html.calma .cai .cai-der{display:flex;align-items:center;gap:10px;min-width:0}
-html.calma .cai .cai-der .ui-tienda{min-height:48px;padding:0 14px 0 16px;gap:8px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);
-  color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease),box-shadow var(--ar-m2) var(--ca-ease)}
-html.calma .cai .cai-der .ui-tienda::before{width:10px;height:10px}
-html.calma .cai .cai-der .ui-tienda:active{transform:scale(.97)}
-html.calma .cai .cai-der .ui-tienda .ic{color:var(--ar-tinta-3)}
+html.calma .cai .cai-par{grid-area:par;display:flex;align-items:center;gap:10px}
+html.calma .cai .cai-par .ca-redondo{width:48px;height:48px}
+html.calma .cai .cai-campana.off{color:var(--ar-tinta-2)}
+html.calma .cai .cai-r2{grid-area:r2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+html.calma .cai .cai-r2 > button{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-width:0;height:48px;min-height:48px;margin:0;box-sizing:border-box;border:0;border-radius:999px;
+  background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 16px/1.1 var(--ar-f-ui);text-align:left;cursor:pointer;touch-action:manipulation;
+  transition:transform var(--ar-m1) var(--ca-ease),box-shadow var(--ar-m2) var(--ca-ease)}
+html.calma .cai .cai-r2 > button:active{transform:scale(.97)}
+html.calma .cai .cai-r2 .ui-tienda{padding:0 14px 0 18px}
+html.calma .cai .cai-r2 .ui-tienda::before{flex:none;width:10px;height:10px}
+html.calma .cai .cai-r2 .ui-tienda .ic{flex:none;margin-left:auto;color:var(--ar-tinta-3)}
 
 html.calma .cai .cai-cuerpo{display:flex;flex-direction:column;gap:12px}
 /* Saludo y fecha, grandes y claros */
@@ -38,41 +45,10 @@ html.calma .cai .cai-nube:not(.on) i{background:var(--ar-ambar500,#d99a1c)}   /*
 html.calma .cai .cai-nube i{width:9px;height:9px;border-radius:50%;background:var(--ar-n400)}
 html.calma .cai .cai-nube.on i{background:var(--ar-hecho);box-shadow:0 0 0 4px color-mix(in srgb,var(--ar-hecho) 18%,transparent)}
 
-/* La pieza «Hoy»: la ÚNICA pieza profunda de la pantalla */
-html.calma .cai .cai-heroe{position:relative;display:flex;flex-direction:column;min-height:0;padding:20px 22px;overflow:hidden}
-html.calma .cai .cai-heroe .ca-sobre{display:flex;align-items:center;gap:8px}
-html.calma .cai .cai-pulso{flex:none;width:9px;height:9px;border-radius:50%;background:#ffb98a;box-shadow:0 0 0 0 rgba(255,185,138,.55);animation:caInPulso 2s ease-out infinite}
-@keyframes caInPulso{0%{box-shadow:0 0 0 0 rgba(255,185,138,.55)}70%,100%{box-shadow:0 0 0 10px rgba(255,185,138,0)}}
-html.calma .cai .cai-cifra{display:flex;align-items:baseline;gap:12px;margin-top:8px}
-html.calma .cai .cai-cifra b{font:var(--ca-t-cifra);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-html.calma .cai .cai-cifra span{font:700 26px/1.1 var(--ar-f-display);letter-spacing:-.01em;text-wrap:balance}
-html.calma .cai .cai-heroe .ca-heroe-txt{margin-top:8px;font:500 16px/1.45 var(--ar-f-ui)}
-html.calma .cai .cai-atender{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:58px;margin:20px 0 0;padding:0 20px 0 24px;border:0;border-radius:18px;
-  background:var(--ca-heroe-tinta);color:var(--ar-v900);font:800 19px/1 var(--ar-f-ui);text-align:left;cursor:pointer;touch-action:manipulation;
-  box-shadow:0 10px 22px -12px rgba(0,0,0,.45);transition:transform var(--ar-m1) var(--ca-ease)}
-html.calma .cai .cai-atender:active{transform:scale(.985)}
-html.calma[data-theme="dark"] .cai .cai-atender{color:#0f4226}
-html.calma .cai .cai-ok{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;background:var(--ca-heroe-vidrio);color:var(--ca-heroe-tinta);animation:caListo 520ms var(--ar-ease-resorte) both}
-html.calma .cai .cai-heroe .ca-heroe-tit{margin:2px 0 0;font:700 28px/1.1 var(--ar-f-display);letter-spacing:-.015em}
-/* «Todo al día»: una franja baja (check · mensaje); «hay pedidos nuevos»: la pieza se carga de calidez */
-html.calma .cai .cai-heroe--dia{flex-direction:row;align-items:center;gap:16px;padding:18px 20px}
-html.calma .cai .cai-dia-tx{min-width:0}
-html.calma .cai .cai-heroe--dia .ca-heroe-txt{margin-top:4px}
-html.calma .cai .cai-heroe--dia .ca-sobre{margin-bottom:4px}
-html.calma .cai .cai-heroe--nuevo{background:var(--ca-heroe)}   /* solo el punto naranja late; la pieza no lleva borde ni halo */
-html.calma .cai .cai-heroe--nuevo .cai-cifra b{font-size:clamp(56px,16vw,68px)}
-
-/* La franja de avisos: una fila blanca de la misma familia (no una tarjeta azul aparte) */
-html.calma .cai .cai-avisos{display:flex;align-items:center;gap:10px;padding:10px 6px 10px 12px;border-radius:20px;background:var(--ar-sup);box-shadow:var(--ca-s-1)}
-html.calma .cai .cai-avisos .ca-ico{width:44px;height:44px}
-html.calma .cai .cai-avisos-t{flex:1;min-width:0}
-html.calma .cai .cai-avisos-t b{display:block;font:800 16px/1.2 var(--ar-f-ui);color:var(--ar-tinta)}
-html.calma .cai .cai-avisos-t small{display:block;margin-top:2px;font:500 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
-html.calma .cai .cai-avisos .ui-btn--s{min-height:44px;padding:0 14px}
-/* con pedidos nuevos, «Atender» es la única acción fuerte: «Activar» baja a enlace */
-html.calma .cai .cai-hoy:has(.cai-heroe--nuevo) .cai-avisos .ui-btn--primario{background:none;box-shadow:none;color:var(--ar-primario);text-decoration:underline;text-underline-offset:3px}
-html.calma .cai .cai-avisos .ui-btn-ico{flex:none;width:44px;height:44px;color:var(--ar-tinta-3)}
-html.calma .cai .cai-avisos .ui-btn--s{flex:none;white-space:nowrap}
+/* Los pedidos nuevos ya no tienen pieza propia: son una ficha chica en las dos tarjetas de ARAMO POS (se atienden dentro del POS) */
+html.calma .cai .cai-ficha{display:inline-flex;align-items:center;min-height:32px;padding:5px 12px;border-radius:16px;background:color-mix(in srgb,var(--ar-o600) 13%,var(--ar-sup));
+  color:var(--ar-o700);font:700 14px/1.2 var(--ar-f-ui)}
+html.calma[data-theme="dark"] .cai .cai-ficha{color:var(--ar-o300)}
 
 /* Las puertas: cuadros de una misma familia, cada uno con su dato */
 html.calma .cai .cai-puertas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
@@ -115,19 +91,12 @@ html.calma .cai .cai-nums{display:none}
 /* ── Compu: a la izquierda «Hoy» y sus números; a la derecha las puertas, grandes y parejas. Anclado arriba: no salta entre tiendas ── */
 @media (min-width:1024px){
   html.calma .pu-in.cai{max-width:1340px;padding:20px 48px 28px;gap:16px;--cai-fila:clamp(180px,29vh,260px)}
-  html.calma .cai .cai-cab{min-height:60px}
+  html.calma .cai .cai-cab{grid-template-columns:minmax(0,1fr) minmax(300px,440px) auto;grid-template-areas:"logo r2 par";gap:16px;min-height:60px}
   html.calma .cai .cai-logo{font-size:30px}
-  html.calma .cai .cai-der .ui-tienda{font-size:16px}
   html.calma .cai .cai-cuerpo{flex:1 1 auto;display:grid;grid-template-columns:minmax(380px,4fr) 8fr;gap:32px;align-items:start;align-content:start;margin:0;padding-top:8px}
   html.calma .cai .cai-hoy{align-self:stretch}
   html.calma .cai .cai-saludo h1{font-size:36px}
   html.calma .cai .cai-saludo p{font-size:17px}
-  html.calma .cai .cai-heroe{padding:28px}
-  html.calma .cai .cai-heroe--dia{flex-direction:column;align-items:flex-start;gap:0}
-  html.calma .cai .cai-heroe--dia .cai-ok{margin-bottom:16px}
-  html.calma .cai .cai-heroe .ca-heroe-tit{font-size:34px}
-  html.calma .cai .cai-heroe .ca-heroe-txt{font-size:18px}
-  html.calma .cai .cai-heroe--nuevo .cai-atender{margin-top:22px}
   html.calma .cai .cai-nums{display:flex;flex-direction:column;flex:1 1 auto;min-height:170px;padding:20px 22px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
   html.calma .cai .cai-nums ul{flex:1;display:flex;flex-direction:column;justify-content:space-around;margin:6px 0 0;padding:0;list-style:none}
   html.calma .cai .cai-nums li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;font:500 17px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
@@ -160,7 +129,6 @@ html.calma .cai .cai-nums{display:none}
   html.calma .cai .cai-cab{min-height:56px}
   html.calma .cai .cai-cuerpo{padding-top:4px}
   html.calma .cai .cai-saludo h1{font-size:32px}
-  html.calma .cai .cai-heroe{padding:24px}
   html.calma .cai .cai-puertas{gap:14px}
   html.calma .cai .cai-pos2{gap:14px}
   html.calma .cai .cai-puerta,html.calma .cai .cai-pos2 .cai-puerta{padding:20px}
@@ -169,25 +137,20 @@ html.calma .cai .cai-nums{display:none}
 }
 /* Teléfono angosto (y letra grande): todo cabe sin cortarse */
 @media (max-width:380px){
-  html.calma .cai .cai-cab{flex-wrap:wrap;row-gap:6px}
-  html.calma .cai .cai-logo{font-size:20px}
+  html.calma .cai .cai-logo{font-size:24px}
   html.calma .cai .cai-nom{font-size:17px}
-  html.calma .cai .cai-puerta{padding:14px}
-  html.calma .cai .cai-avisos{flex-wrap:wrap;padding:12px}
-  html.calma .cai .cai-avisos-t{flex:1 1 calc(100% - 64px)}
-  html.calma .cai .cai-avisos .ui-btn--s{flex:1 1 auto}
-  html.calma .cai .cai-der .ui-tienda .ic{display:none}
-  html.calma .cai .cai-der{gap:8px}
-  html.calma .cai .cai-der .ui-tienda{padding:0 8px 0 12px;gap:6px;font-size:14px}
-  html.calma .cai .cai-ajustes{width:44px;height:44px}
+  html.calma .cai .cai-puerta{padding:14px 12px}
+  html.calma .cai .cai-r2{gap:8px}
+  html.calma .cai .cai-r2 .ui-tienda{padding:0 12px 0 14px;gap:6px;font-size:15px}
+  html.calma .cai .cai-r2 .ui-tienda .ic{display:none}
+  html.calma .cai .cai-ficha{padding:4px 8px;font-size:14px}
   html.calma .cai .cai-pastilla{white-space:nowrap}
   html.calma .cai .cai-pastilla .ic{display:none}
   html.calma .cai .cai-pastilla{padding:0 10px}
   html.calma .cai .cai-fotos img{width:54px;height:54px}
   html.calma .cai .cai-fotos img + img{display:none}
 }
-@media (prefers-reduced-motion:reduce){html.calma .cai .cai-pulso,html.calma .cai .cai-ok{animation:none}}
-html.liviano.calma .cai .cai-pulso{animation:none}
+@media (prefers-reduced-motion:reduce){html.calma .cai .cai-pulso{animation:none}}
 
 /* ═════════════════════════════════════════════════════════════════════════
    2 · ELEGIR TIENDA (#loc) Y SELECTOR DE ALCANCE DE INVENTARIO (#scopePicker)
@@ -403,7 +366,7 @@ html.calma[data-theme="dark"] .loc6 .loc-op.todas{--t:#dfe5e0}
   html.calma[data-theme="auto"] .loc6 .loc-op.todas{--t:#dfe5e0}
   html.calma[data-theme="auto"] .cai .cai-logo{color:var(--ar-v300)}
   html.calma[data-theme="auto"] .loc6-logo{color:var(--ar-v300)}
-  html.calma[data-theme="auto"] .cai .cai-atender{color:#0f4226}
+  html.calma[data-theme="auto"] .cai .cai-ficha{color:var(--ar-o300)}
 }
 
 /* ═════════════════════════════════════════════════════════════════════════
@@ -413,36 +376,22 @@ html.calma{--cc-ok:var(--ar-v600);--cc-aviso:#c98a00;--cc-aviso-av:#9a6400}
 html.calma[data-theme="dark"]{--cc-ok:var(--ar-v400);--cc-aviso:#e8b93a}
 @media (prefers-color-scheme:dark){html.calma[data-theme="auto"]{--cc-ok:var(--ar-v400);--cc-aviso:#e8b93a}}
 
-/* El botón de cuenta, junto a la tienda y a los ajustes: sin sesión es «Entrar»; con sesión, la inicial y un punto */
-html.calma .cai .cai-cuenta{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:48px;margin:0;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);
-  color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease),box-shadow var(--ar-m2) var(--ca-ease)}
-html.calma .cai .cai-cuenta:active{transform:scale(.97)}
-html.calma .cai .cai-cuenta--fuera{padding:0 16px 0 12px;box-shadow:var(--ca-s-1),inset 0 0 0 1.5px color-mix(in srgb,var(--ar-v700) 55%,transparent)}
-html.calma .cai .cai-cuenta-ico{display:grid;place-items:center;width:22px;height:22px;color:var(--ar-v700)}
+/* El botón de cuenta: la segunda pastilla del renglón de abajo. Sin sesión es «Entrar»; con sesión, la inicial con su punto y el nombre */
+html.calma .cai .cai-r2 .cai-cuenta{padding:0 14px 0 6px;gap:8px}
+html.calma .cai .cai-r2 .cai-cuenta--fuera{padding:0 14px 0 14px;justify-content:center;box-shadow:var(--ca-s-1),inset 0 0 0 1.5px color-mix(in srgb,var(--ar-v700) 55%,transparent)}
+html.calma .cai .cai-cuenta-ico{display:grid;place-items:center;flex:none;width:22px;height:22px;color:var(--ar-v700)}
 html.calma[data-theme="dark"] .cai .cai-cuenta-ico{color:var(--ar-v300)}
-html.calma .cai .cai-cuenta--ok,html.calma .cai .cai-cuenta--aviso{padding:6px 6px;gap:0}
 html.calma .cai .cai-cuenta-av{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;
   background:linear-gradient(145deg,color-mix(in srgb,var(--ar-v700) 78%,#fff),var(--ar-v700));color:#fff;font:800 17px/1 var(--ar-f-ui)}
 html.calma .cai .cai-cuenta--aviso .cai-cuenta-av{background:linear-gradient(145deg,color-mix(in srgb,var(--cc-aviso-av) 78%,#fff),var(--cc-aviso-av))}
 html.calma .cai .cai-cuenta-punto{position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border-radius:50%;background:var(--cc-ok);box-shadow:0 0 0 3px var(--ar-sup)}
 html.calma .cai .cai-cuenta--aviso .cai-cuenta-punto{background:var(--cc-aviso)}
-html.calma .cai .cai-cuenta--ok .cai-cuenta-tx,html.calma .cai .cai-cuenta--aviso .cai-cuenta-tx{padding:0 14px 0 10px;white-space:nowrap}
-html.calma .cai .cai-cuenta{font-size:16px}
-/* Teléfono: la cabecera pasa a dos renglones (arriba el nombre y los ajustes; abajo la tienda y la cuenta), así cabe todo con letra grande */
-@media (max-width:560px){
-  html.calma .cai .cai-cab{flex-wrap:wrap;row-gap:8px;column-gap:8px}
-  html.calma .cai .cai-der{display:contents}
-  html.calma .cai .cai-logo{font-size:27px}
-  html.calma .cai .cai-ajustes{order:1;margin-left:auto;width:48px;height:48px}
-  html.calma .cai .cai-cab::after{content:"";order:2;flex:0 0 100%;height:0}
-  html.calma .cai .cai-der .ui-tienda{order:3;min-width:0;padding:0 14px 0 16px;gap:8px;font-size:16px}
-  html.calma .cai .cai-der .ui-tienda .ic{display:inline-block}
-  html.calma .cai .cai-cuenta{order:4;margin-left:auto}
-}
-
-/* Teléfono angosto con letra grande: con sesión queda solo la inicial (el nombre ya está en la hoja) para que la tienda y la cuenta no se partan en dos renglones */
+html.calma .cai .cai-cuenta-tx{min-width:0;overflow-wrap:anywhere;font:700 16px/1.1 var(--ar-f-ui)}
 @media (max-width:380px){
-  html.grande.calma .cai .cai-cuenta--ok .cai-cuenta-tx,html.grande.calma .cai .cai-cuenta--aviso .cai-cuenta-tx{display:none}
+  html.calma .cai .cai-r2 .cai-cuenta{padding:0 10px 0 5px;gap:6px}
+  html.calma .cai .cai-r2 .cai-cuenta--fuera{padding:0 10px}
+  html.calma .cai .cai-cuenta-tx{font-size:15px}
+  html.calma .cai .cai-cuenta-av{width:34px;height:34px}
 }
 
 /* La fila de Ajustes: el estado debajo del nombre, con su punto cuando hay sesión */
@@ -527,9 +476,13 @@ html.grande.calma .cc-tit{font-size:32px}
 @media (prefers-color-scheme:dark){
   html.calma[data-theme="auto"] .cc-btn-q{color:var(--ar-v300)}
   html.calma[data-theme="auto"] .cai .cai-cuenta-ico{color:var(--ar-v300)}
+  html.calma[data-theme="auto"] .cai .cai-ficha{color:var(--ar-o300)}
   html.calma[data-theme="auto"] .cc-invita-cod{color:var(--ar-v300)}
 }
 /* ── Número de versión de este aparato en la pantalla 1 (#loc): chico, centrado, al final de la tarjeta ── */
 html.calma .loc6 .loc6-ver{order:6;margin:14px 0 0;text-align:center;font:600 13px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3)}
 html.calma .loc6 .loc6-ver[hidden]{display:none}
 html.calma #loc:has(.loc-clave) .loc6 .loc6-ver{display:none}
+
+/* «Última entrada» de las dos (Las dos): su línea de siempre y, debajo, la última entrada */
+html.calma .loc6 .cai-ult{display:block;margin-top:2px;color:var(--ar-tinta-2)}

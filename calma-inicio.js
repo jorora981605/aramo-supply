@@ -2,8 +2,9 @@
 // Solo se carga con el interruptor prendido, en: APP.html. Lo común (Calma.icono, Calma.hoja, Calma.listo…) está en calma.js.
 //
 // Qué hace (todo desde aquí: no se toca ningún archivo que ya existía):
-//   1 · El Inicio: reemplaza el dibujo de la portada (AramoPortadas.pintar) por el de Calma: saludo, la pieza «Hoy»
-//       (pedidos nuevos → «Atender»; si no → «Todo al día» con 3 datos) y las puertas como cuadros con su dato.
+//   1 · El Inicio: reemplaza el dibujo de la portada (AramoPortadas.pintar) por el de Calma: arriba el nombre con la campana de
+//       los avisos y los ajustes, debajo la tienda y la cuenta (mismo tamaño), el saludo y las puertas como cuadros con su dato
+//       (los pedidos nuevos son una ficha en las dos tarjetas de ARAMO POS: se atienden dentro del POS).
 //       Los datos salen de lo que puerta.js ya calcula (datosPuerta): aquí no se calcula nada nuevo.
 //   2 · La foto de arranque (#puFoto): con Calma se guarda como portada «7» (la 6 es la de siempre) para que
 //       nunca aparezca una portada con el otro estilo; este archivo la pinta apenas carga.
@@ -68,6 +69,21 @@
   }
   var pastilla = function (tono, icono, txt) { return '<span class="cai-pastilla cai-pastilla--' + tono + '">' + (icono ? ic(icono, 16) : '') + esc(txt) + '</span>'; };
 
+  /* La campana de los avisos (arriba, junto a los ajustes). Es el renglón «Activá los avisos» de antes hecho botón:
+     prendida = el navegador dio permiso Y el sonido está prendido; tachada = apagados. La lógica es la de siempre (puerta.js):
+     sin permiso → se pide el permiso del navegador (avisos-on); con permiso (o sin notificaciones en el aparato) → se prende o apaga el sonido (avisos-toggle). */
+  function sonidoOn() { try { var r = JSON.parse(lee('aramo_receptor') || '{}'); return r.sonido !== false; } catch (e) { return true; } }
+  function campana() {
+    var n = window.AramoNube, sop = false, perm = 'default';
+    try { sop = !!(n && n.avisos && n.avisos.soportado()); perm = sop ? n.avisos.permiso() : 'denied'; } catch (e) {}
+    var on = (sop ? perm === 'granted' : true) && sonidoOn();
+    var accion = sop && perm !== 'granted' ? 'avisos-on' : 'avisos-toggle';
+    var nom = on ? 'Avisos de pedidos: prendidos. Tocá para apagarlos'
+      : sop && perm === 'denied' ? 'Avisos de pedidos: apagados, el navegador los tiene bloqueados. Tocá para ver'
+      : 'Avisos de pedidos: apagados. Tocá para prenderlos';
+    return '<button type="button" class="ca-redondo cai-campana' + (on ? '' : ' off') + '" data-pu="' + accion + '" data-cai="campana" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + nom + '" title="' + (on ? 'Avisos prendidos' : 'Avisos apagados') + '">' + ic(on ? 'aviso' : 'avisoOff', 22) + '</button>';
+  }
+
   function armar(D) {
     var t = D.t || {}, s = D.s || {}, caja = D.caja || {};
     var zona = String((D.p6 && D.p6.sub) || '').replace(/^Caja de /, '') || 'tu tienda';
@@ -75,38 +91,23 @@
     var porEnviar = num(s.alerta), prods = +s.prods || 0;
     var cajaTxt = caja.total || '₡0';
 
-    /* La pieza «Hoy» */
-    var hoy;
-    if (nuevos > 0) {
-      var resto = activos - nuevos;
-      hoy = '<section class="cai-heroe ca-heroe cai-heroe--nuevo" aria-label="Hoy">' +
-        '<p class="ca-sobre"><i class="cai-pulso"></i>Hoy · ' + esc(zona) + '</p>' +
-        '<p class="cai-cifra"><b>' + nuevos + '</b><span>' + (nuevos === 1 ? 'pedido nuevo' : 'pedidos nuevos') + '</span></p>' +
-        '<p class="ca-heroe-txt">' + (nuevos === 1 ? 'Un cliente está esperando.' : 'Hay ' + nuevos + ' clientes esperando.') + (resto > 0 ? ' ' + resto + ' más en curso.' : '') + '</p>' +
-        '<button type="button" class="cai-atender" data-pu="mostrador"><span>Atender</span>' + ic('flecha', 22) + '</button>' +
-        '</section>';
-    } else {
-      hoy = '<section class="cai-heroe ca-heroe cai-heroe--dia" aria-label="Hoy">' +
-        '<span class="cai-ok" aria-hidden="true">' + ic('ok', 28) + '</span>' +
-        '<div class="cai-dia-tx"><p class="ca-sobre">Hoy · ' + esc(zona) + '</p>' +
-        '<h2 class="ca-heroe-tit">Todo al día</h2>' +
-        '<p class="ca-heroe-txt">' + (activos > 0 ? 'Ningún pedido nuevo. ' + plural(activos, 'va en curso', 'van en curso') + '.' : 'Sin pedidos de clientes.') + '</p></div>' +
-        '</section>';
-    }
+    /* Los pedidos de clientes se atienden dentro de cada ARAMO POS (su «Pedidos»): aquí solo una ficha chica en esas dos tarjetas */
+    var ficha = nuevos > 0 ? '<span class="cai-ficha">' + plural(nuevos, 'pedido nuevo', 'pedidos nuevos') + '</span>' : '';
+    var avisoNuevos = nuevos > 0 ? ' · ' + plural(nuevos, 'pedido nuevo', 'pedidos nuevos') : '';
 
     /* Las puertas */
     var dInv = '<span class="cai-dato"><strong>' + (prods ? plural(prods, 'producto', 'productos') : 'Pedido vacío') + '</strong>' +
       (porEnviar > 0 ? pastilla('az', 'reloj', porEnviar + ' por enviar') : (prods ? pastilla('ok', 'ok', 'Enviado') : '')) + '</span>';
     var dFer = '<span class="cai-dato"><strong>' + (activos ? activos + ' en curso' : 'Sin pedidos') + '</strong>' + (+caja.n > 0 ? '<em>Caja web hoy ' + esc(cajaTxt) + '</em>' : '') + '</span>';
-    var dPosC = '<span class="cai-dato"><em>Caja de ' + esc(zona) + '</em></span>';
-    var dPosM = '<span class="cai-dato"><em>Cobrar rápido</em></span>';
+    var dPosC = '<span class="cai-dato"><em>Caja de ' + esc(zona) + '</em>' + ficha + '</span>';
+    var dPosM = '<span class="cai-dato"><em>Cobrar rápido</em>' + ficha + '</span>';
     var dCtl = '<span class="cai-dato"><em>Cierres y gastos</em></span>';
     var puertas =
       puerta({ k: 'surtido', n: 'Inventario', tono: 'naranja', i: 'camion', tecla: '1', aria: '1 · Abrir Inventario', dato: dInv, fotos: ['tomate', 'zanahoria'] }) +
       puerta({ k: 'canasta', n: 'La Feria', tono: 'indigo', i: 'canasta', tecla: '2', aria: '2 · Abrir La Feria', dato: dFer, fotos: ['aguacate', 'banano'] }) +
       '<div class="po6-pos2 dos cai-pos2" data-pos2><p class="cai-sobre-pos">ARAMO POS</p>' +
-      puerta({ k: 'pos-compu', n: 'Computadora', tono: 'grafito', i: 'pantalla', tecla: '3', aria: 'Abrir ARAMO POS computadora', dato: dPosC, clase: 'po6-door--pos' }) +
-      puerta({ k: 'pos-celular', n: 'Celular', tono: 'grafito', i: 'telefono', aria: 'Abrir ARAMO POS celular', dato: dPosM, clase: 'po6-door--pos' }) +
+      puerta({ k: 'pos-compu', n: 'Computadora', tono: 'grafito', i: 'pantalla', tecla: '3', aria: 'Abrir ARAMO POS computadora' + avisoNuevos, dato: dPosC, clase: 'po6-door--pos' }) +
+      puerta({ k: 'pos-celular', n: 'Celular', tono: 'grafito', i: 'telefono', aria: 'Abrir ARAMO POS celular' + avisoNuevos, dato: dPosM, clase: 'po6-door--pos' }) +
       '</div>' +
       puerta({ k: 'control', n: 'Control', tono: 'azul', i: 'grafico', tecla: '4', aria: '4 · Abrir Control', dato: dCtl, clase: 'cai-puerta--ancha po6-door--control', oculta: true });
 
@@ -115,23 +116,19 @@
       '<li><span>Pedidos en curso</span><b>' + activos + '</b></li>' +
       '<li><span>Productos por pedir</span><b>' + prods + '</b></li></ul></section>';
 
-    var avisos = D.avisos6
-      ? '<div class="cai-avisos" role="group" aria-label="Avisos"><span class="ca-ico ca-ico--suave ca-t-ambar">' + ic('aviso', 22) + '</span>' +
-        '<span class="cai-avisos-t"><b>Activá los avisos</b><small>Oí cada pedido</small></span>' +
-        '<button type="button" class="ui-btn ui-btn--s ui-btn--primario" data-pu="avisos-on">Activar</button>' +
-        '<button type="button" class="ui-btn-ico" data-pu="avisos-cerrar" aria-label="Ahora no" title="Ahora no">' + ic('cerrar', 18) + '</button></div>'
-      : '';
-
+    /* Arriba: renglón 1 = el nombre y, a la par, la campana de los avisos y los ajustes (dos botones redondos);
+       renglón 2 = la tienda y la cuenta de personal (dos pastillas del MISMO tamaño). En compu todo va en un solo renglón. */
     return '<header class="po6-cab cai-cab">' +
       '<div class="cai-logo" aria-label="ARAMO">ARAMO' + ic('hoja', 16) + '</div>' +
-      '<div class="cai-der">' + (D.tienda6 || '') + (window.CalmaCuenta ? window.CalmaCuenta.boton() : '') +
+      '<div class="cai-par">' + campana() +
       '<button type="button" class="ca-redondo cai-ajustes" data-pu="ajustes-app" aria-label="Ajustes" title="Ajustes">' + ic('ajustes', 22) + '</button></div>' +
+      '<div class="cai-r2">' + (D.tienda6 || '') + (window.CalmaCuenta ? window.CalmaCuenta.boton() : '') + '</div>' +
       '</header>' +
       '<div class="cai-cuerpo">' +
       '<div class="cai-hoy">' +
       '<div class="cai-saludo"><h1>' + esc(D.saludo) + '</h1><p><span>' + esc(D.fecha) + '</span>' +
       '<button type="button" class="cai-nube' + (D.nubeOn ? ' on' : '') + '" data-pu="compartir" data-nube title="Compartir La Feria"' + (D.nubeOn ? ' hidden' : '') + '><i></i>' + (D.nubeOn ? esc(D.nube) : 'Sin conexión') + '</button></p></div>' +
-      hoy + avisos + nums + '</div>' +
+      nums + '</div>' +
       '<div class="cai-puertas">' + puertas + '</div>' +
       '</div>';
   }
@@ -139,8 +136,11 @@
   function pintar(root, D) {
     var html = armar(D);
     if (root.dataset.v !== String(VERSION) || !root.firstElementChild || root.__cai !== html) {
+      // si el foco estaba en la campana (o en otro botón del Inicio), vuelve ahí: el repintado lo sacaría
+      var af = d.activeElement, quien = af && root.contains(af) ? (af.getAttribute('data-cai') || af.getAttribute('data-pu')) : null;
       root.dataset.v = String(VERSION); root.className = 'pu-in po cai';
       root.innerHTML = html; root.__cai = html;
+      if (quien) { var nf = root.querySelector('[data-cai="' + quien + '"],[data-pu="' + quien + '"]'); if (nf) { try { nf.focus({ preventScroll: true }); } catch (e) {} } }
     }
     var pu = d.getElementById('puerta'); if (pu) pu.setAttribute('data-portada', String(VERSION));
     return VERSION;
@@ -684,4 +684,75 @@
       }
     } catch (e) {}
   });
+})();
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   5 · PANTALLA 1: «Última entrada»  (la hora de la última vez que se entró a CADA tienda en ESTE aparato)
+   Debajo de cada tienda, en vez de «Último»: «Última entrada: hoy, 3:42 p. m.» / «ayer, 6:10 p. m.» / «20 nov, 8:05 a. m.».
+   Se guarda en este aparato (localStorage aramo_entradas = { moravia:{at}, angeles:{at}, todas:{at} }) en el momento de entrar. Nunca en la
+   ficha pública de la tienda. Si a esa tienda nunca se ha entrado aquí, no se pone nada (queda su línea de siempre). La última usada sigue marcada.
+   La lista de tiendas es la de puerta.js (#loc): aquí solo se le cambia esa línea y se anota la entrada.
+   ═════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var d = document, C = window.Calma;
+  if (!C) return;
+  var K = 'aramo_entradas';
+  function jl() { try { return JSON.parse(localStorage.getItem(K) || 'null') || {}; } catch (e) { return {}; } }
+  function norm(t) { return String(t == null ? '' : t).replace(/[  ]/g, ' '); }
+  function hora(ms) { return norm(new Date(ms).toLocaleTimeString('es-CR', { hour: 'numeric', minute: '2-digit' })); }
+  function cuando(ms) {
+    var f = new Date(ms), h = new Date();
+    var dif = Math.round((new Date(h.getFullYear(), h.getMonth(), h.getDate()) - new Date(f.getFullYear(), f.getMonth(), f.getDate())) / 864e5);
+    if (dif <= 0) return 'hoy, ' + hora(ms);
+    if (dif === 1) return 'ayer, ' + hora(ms);
+    var o = { day: 'numeric', month: 'short' }; if (f.getFullYear() !== h.getFullYear()) o.year = 'numeric';
+    return norm(f.toLocaleDateString('es-CR', o)).replace(/\./g, '') + ', ' + hora(ms);
+  }
+  var loc = function () { return d.getElementById('loc'); };
+
+  // la línea de cada tienda
+  function decorar() {
+    var L = loc(); if (!L) return;
+    var en = jl();
+    L.querySelectorAll('.loc6-op').forEach(function (b) {
+      var k = b.getAttribute('data-loc'), sm = b.querySelector('.loc-t small'); if (!sm) return;
+      var u = sm.querySelector('.loc6-ult'); if (u) u.remove();                       // «Último» ya no sale
+      var t = en[k] && en[k].at ? 'Última entrada: ' + cuando(en[k].at) : '';
+      var vieja = sm.querySelector('.cai-ult'); if (vieja) vieja.remove();
+      if (!t) return;
+      if (k === 'todas') { var s = d.createElement('span'); s.className = 'cai-ult'; s.textContent = t; sm.appendChild(s); }   // «Solo para Inventario» + su última entrada
+      else sm.textContent = t;                                                          // en vez de «ARAMO» / «LASR»
+    });
+  }
+  function observar() {
+    var L = loc(); if (!L) return false;
+    new MutationObserver(function () { var li = L.querySelector(':scope > .loc-in'); if (li && !li.__cai) { li.__cai = true; decorar(); } }).observe(L, { childList: true });
+    var li = L.querySelector(':scope > .loc-in'); if (li) { li.__cai = true; decorar(); }
+    return true;
+  }
+  if (!observar()) d.addEventListener('DOMContentLoaded', observar);
+
+  // anotar la entrada: cuando de verdad se entra a la tienda (la pantalla 1 se cierra con esa tienda como la de la sesión).
+  // Si el aparato todavía tiene prendida la contraseña de siempre, tocar la tienda solo abre la contraseña: se anota cuando se cierra.
+  var pendiente = null;
+  d.addEventListener('click', function (e) {
+    var op = e.target.closest && e.target.closest('#loc [data-loc]');
+    if (op) { pendiente = op.getAttribute('data-loc'); return; }
+    if (e.target.closest && e.target.closest('[data-loc-cancelar]')) pendiente = null;
+  }, true);
+  d.addEventListener('keydown', function (e) { if (e.key === 'Escape') pendiente = null; }, true);
+  function vigilar() {
+    var L = loc(); if (!L) return false;
+    new MutationObserver(function () {
+      if (L.classList.contains('open') || !pendiente) return;
+      var k = pendiente; pendiente = null;
+      var ses = null; try { ses = sessionStorage.getItem('aramo_local_sesion'); } catch (x) {}
+      if (ses !== k) return;
+      var en = jl(); en[k] = { at: Date.now() };
+      try { localStorage.setItem(K, JSON.stringify(en)); } catch (x) {}
+    }).observe(L, { attributes: true, attributeFilter: ['class'] });
+    return true;
+  }
+  if (!vigilar()) d.addEventListener('DOMContentLoaded', vigilar);
 })();
