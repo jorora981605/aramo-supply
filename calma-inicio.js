@@ -871,20 +871,52 @@
       var vieja = sm.querySelector('.cai-ult'); if (vieja) vieja.remove();
       // «Última entrada» SIEMPRE a la vista: con fecha y hora (y quién entró, si se sabe); sin registro, lo dice. Ya no hace falta «ARAMO» / «LASR».
       var r = en[k] && en[k].at ? en[k] : null;
-      // la fecha y la hora van juntas (si no caben en el renglón, bajan juntas); el nombre, igual: nunca se parte ni se corta
-      var t = 'Última entrada: ' + (r ? '<span class="cae-ult-v">' + esc(cuando(r.at)) + '</span>' : 'todavía ninguna en este aparato');
-      var q = r && r.quien ? ' <span class="cae-ult-q">· ' + esc(r.quien) + '</span>' : '';
-      if (k === 'todas') { var sp = d.createElement('span'); sp.className = 'cai-ult'; sp.innerHTML = t + q; sm.appendChild(sp); }   // debajo de «Solo para Inventario»
-      else sm.innerHTML = t + q;
+      // «Última entrada» en UN solo renglón, completo: se escoge la forma más completa que quepa (ajustarLineas, más abajo)
+      var l = d.createElement('span'); l.className = 'cae-ult'; l.setAttribute('data-quien', r && r.quien ? r.quien : ''); l.setAttribute('data-at', r ? String(r.at) : '');
+      l.innerHTML = '<span class="cae-ult-vis" aria-hidden="true"></span><span class="cae-sr"></span>';
+      if (k === 'todas') { l.classList.add('cai-ult'); sm.appendChild(l); } else { sm.textContent = ''; sm.appendChild(l); }   // «Las dos»: debajo de «Solo para Inventario»
     });
     var pie = L.querySelector('.loc6-pie');
     if (pie && !pie.__cae) { pie.__cae = true; var i = pie.querySelector('svg'); pie.textContent = ''; if (i) pie.appendChild(i); pie.appendChild(d.createTextNode('Cada tienda tiene su contraseña de 4 números')); }
     // sin persona (después de «Salir») no hay a dónde volver: se quita «Cancelar»
     if (!quienSesion()) { var c = L.querySelector('.loc6-cancelar'); if (c) c.remove(); }
+    ajustarLineas();
   }
+  /* «Última entrada» siempre en UN renglón, con el día y la hora enteros. Se MIDE el ancho del texto contra el del renglón y se escoge la forma más
+     completa que quepa: «Última entrada: hoy 17 dic, 3:42 p. m. · Joseph» → sin el nombre → «Última: …» → solo «hoy 17 dic, 3:42 p. m.»
+     (y, si hiciera falta, la letra baja de 14 a 13 px antes de quitar palabras). El nombre y las palabras que se quitan siguen en el nombre accesible. */
+  function formas(l) {
+    var at = l.getAttribute('data-at'), q = l.getAttribute('data-quien');
+    if (!at) return { completo: 'Última entrada: todavía ninguna en este aparato', lista: ['Última entrada: todavía ninguna en este aparato', 'Sin entradas todavía'] };
+    var dia = cuando(+at), nom = q ? ' · ' + q : '';
+    var L = [];
+    if (nom) L.push('Última entrada: ' + dia + nom);
+    L.push('Última entrada: ' + dia, 'Última: ' + dia, dia);
+    return { completo: 'Última entrada: ' + dia + nom, lista: L };
+  }
+  function ajustarLineas() {
+    var Lc = loc(); if (!Lc) return;
+    Lc.querySelectorAll('.cae-ult').forEach(function (l) {
+      var vis = l.querySelector('.cae-ult-vis'), sr = l.querySelector('.cae-sr'); if (!vis || !l.clientWidth) return;
+      var f = formas(l), ok = false;
+      sr.textContent = f.completo; vis.title = f.completo;
+      var intento = function (txt, px) { vis.textContent = txt; l.style.fontSize = px ? px + 'px' : ''; return l.scrollWidth <= l.clientWidth + 0.5; };
+      var tamanos = [0, 13];
+      // primero las formas con las palabras de adelante (a 14 y a 13 px); el día y la hora no se quitan nunca
+      for (var t = 0; t < tamanos.length && !ok; t++) for (var i = 0; i < f.lista.length - 1 && !ok; i++) ok = intento(f.lista[i], tamanos[t]);
+      if (!ok) { var ult = f.lista[f.lista.length - 1]; ok = intento(ult, 0) || intento(ult, 13); }
+      l.setAttribute('data-forma', vis.textContent);
+    });
+  }
+  (function () {
+    var pendiente = 0, otra = function () { cancelAnimationFrame(pendiente); pendiente = requestAnimationFrame(ajustarLineas); };
+    addEventListener('resize', otra); addEventListener('orientationchange', function () { setTimeout(otra, 150); });
+    try { if (d.fonts) { d.fonts.ready.then(otra); d.fonts.addEventListener('loadingdone', otra); } } catch (e) {}
+    try { if (window.ResizeObserver) { var ro = new ResizeObserver(otra), vigila = function () { var L = loc(); if (L) { ro.observe(L); L.querySelectorAll('.loc-op').forEach(function (b) { ro.observe(b); }); } }; vigila(); d.addEventListener('DOMContentLoaded', vigila); window.__caeVigilar = vigila; } } catch (e) {}
+  })();
   function observarLoc() {
     var L = loc(); if (!L) return false;
-    new MutationObserver(function () { var li = L.querySelector(':scope > .loc-in'); if (li && !li.__cae) { li.__cae = true; decorar(); } }).observe(L, { childList: true });
+    new MutationObserver(function () { var li = L.querySelector(':scope > .loc-in'); if (li && !li.__cae) { li.__cae = true; decorar(); if (window.__caeVigilar) window.__caeVigilar(); } }).observe(L, { childList: true });
     var li = L.querySelector(':scope > .loc-in'); if (li) { li.__cae = true; decorar(); }
     return true;
   }
