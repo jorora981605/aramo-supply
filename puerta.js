@@ -178,34 +178,26 @@ async function _paginaAlDia(nombre){
   }catch{return false;}
 }
 async function pintarVersion(){
-  const el=$('locVer'),el2=$('locCambio');if(!el)return;
+  const el=$('locVer');if(!el)return;
   const a=await _verActiva();
-  if(!a){el.hidden=true;if(el2)el2.hidden=true;return;}
+  if(!a){el.hidden=true;return;}
   if(_verCarga==null)_verCarga=a.n;
   let n=a.n,nueva=false;
   if(a.n!==_verCarga){if(await _paginaAlDia(a.nombre))_verCarga=a.n;else{n=_verCarga;nueva=true;}}
-  // ¿Se está bajando una versión más nueva? Ya existe pero todavía no manda (tarda lo que dure la descarga): se dice,
-  // para que el número de la que estaba instalada no confunda mientras tanto. Al terminar, el número cambia solo.
-  let baja='';
-  if(!nueva){try{
-    const reg=await navigator.serviceWorker.getRegistration(),w=reg&&reg.active&&(reg.installing||reg.waiting);   // sin versión ya activa es la primera instalación, no una actualización
-    if(w){const m=_numVer((await _verDelSW(w)||{}).cache);baja=m&&m>n?' · bajando la '+m+'…':' · bajando la nueva…';}
-  }catch{}}
   if(!$('locVer'))return;
   // La nueva ya quedó instalada y esta página es vieja: se pone al día sola (si nadie está a medio escribir).
   if(nueva)_verRecargar(a.n);else _verEspera=false;
-  // Frase del cambio: la de la versión que corre. Si ya bajó otra (hay una nueva) se dice qué trae esa.
-  let frase=a.cambio||_cambioDe(a.nombre);
-  if(frase)frase=(nueva?'La nueva trae: ':'')+frase.charAt(0).toUpperCase()+frase.slice(1);
-  el.textContent='Versión '+n+(nueva?' · hay una nueva: cerrá y abrí':baja);
+  // El dueño pidió que ahí diga SOLO el número («Versión 139»): ni avisos de «bajando» o «hay una nueva» ni la frase del cambio.
+  // La frase (CAMBIO del service worker) queda solo como ayuda al dejar el dedo/cursor sobre el número.
+  el.textContent='Versión '+n;
+  el.title=a.cambio||_cambioDe(a.nombre)||'';
   el.hidden=false;
-  if(el2){el2.textContent=frase;el2.hidden=!frase;}
 }
 // Pone la pantalla 1 al día SOLA: recarga una vez cuando la versión nueva ya está instalada y esta página es la vieja.
 // · No recarga a medio escribir: el paso «¿Quién entra?» de Calma (.cae-paso) o el teclado de contraseña de la lista (.loc-clave / M.locPend).
 //   Mientras tanto queda esperando (_verEspera) y vigilarVersion() sigue mirando hasta que vuelva a la lista o entre.
 // · Sin lazos: se anota en sessionStorage la versión por la que ya se recargó; si después de recargar sigue vieja, no se recarga
-//   otra vez y queda el aviso «hay una nueva: cerrá y abrí». Sin sessionStorage no se recarga (no se arriesga un lazo).
+//   otra vez (el número queda el de esta página). Sin sessionStorage no se recarga (no se arriesga un lazo).
 let _verEspera=false;
 function _verRecargar(n){
   _verEspera=true;
@@ -256,7 +248,6 @@ function pedirLocal(despues,cancelar){
     <p class="loc6-pie">${ICO('candado',16)}${activo?'Cada tienda pide su contraseña':'Entrada sin contraseña · se activa en Ajustes'}</p>
     ${_locCancelar?'<button type="button" class="ui-btn ui-btn--fantasma ui-btn--l loc6-cancelar" data-loc-cancelar>Cancelar</button>':''}
     <p class="loc6-ver" id="locVer" hidden></p>
-    <p class="loc6-cambio" id="locCambio" hidden></p>
   </div>`;
   el.classList.add('open');document.body.classList.add('pu-lock');
   requestAnimationFrame(()=>el.querySelector('.loc-op.ult,.loc-op')?.focus({preventScroll:true}));

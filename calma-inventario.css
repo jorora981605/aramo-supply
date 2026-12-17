@@ -29,14 +29,6 @@ html.calma .logo{display:flex;flex-direction:column-reverse;gap:1px;min-width:0;
 html.calma .logo span{font:700 22px/1.1 var(--ar-f-display);letter-spacing:-.01em;text-transform:none;color:var(--ar-tinta)}
 /* Con «Reiniciar» a la vista, en teléfono el nombre cede su lugar (la pantalla ya dice dónde estás) */
 @media (max-width:560px){html.calma .topbar:has(#inventoryTools:not([hidden])) .logo{display:none}}
-/* «Menú» pasa a ser la pastilla «Inicio» */
-html.calma .topbar .pu-home{display:inline-flex;align-items:center;gap:8px;flex:none;min-width:48px;height:48px;min-height:48px;margin:0;padding:0 16px 0 12px;border:0;border-radius:999px;
-  background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font-size:0}
-html.calma .topbar .pu-home > span:first-child{width:22px;height:22px;font-size:0;background:currentColor;
-  -webkit-mask:var(--ca-i-inicio) center/contain no-repeat;mask:var(--ca-i-inicio) center/contain no-repeat}
-html.calma .topbar .pu-home .pu-home-label{font-size:0}
-html.calma .topbar .pu-home .pu-home-label::after{content:"Inicio";font:700 15px/1 var(--ar-f-ui)}
-html.calma .topbar .pu-home:active{transform:scale(.96)}
 /* Reiniciar: una pastilla tranquila (el rojo fuerte queda para la confirmación) */
 html.calma .inventory-reset-btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px 0 12px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);
   color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);letter-spacing:0;white-space:nowrap;touch-action:manipulation}
@@ -71,7 +63,7 @@ html.calma[data-theme="dark"] .theme-toggle::before{-webkit-mask-image:var(--ca-
 html.calma .nav-bottom{align-items:stretch;gap:0;min-height:var(--ca-in-nav);padding:0 6px env(safe-area-inset-bottom,0px);border:0;background:var(--ar-sup);box-shadow:var(--ca-s-pie);
   -webkit-backdrop-filter:none;backdrop-filter:none}
 html.calma .nav-bottom::before{display:none}
-html.calma .nav-btn{position:relative;flex:1 1 0!important;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-width:0!important;min-height:64px;
+html.calma .nav-btn{position:relative;flex:1 1 auto!important;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-width:0!important;min-height:64px;
   margin:6px 2px!important;padding:5px 2px 4px!important;border:0;border-radius:18px;background:transparent;box-shadow:none;color:var(--ar-tinta-2);
   font:700 13px/1.15 var(--ar-f-ui)!important;letter-spacing:0!important;text-transform:none;text-align:center;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
   overflow-wrap:normal;hyphens:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color var(--ar-m2)}
@@ -672,7 +664,6 @@ html.calma .cit-g-n b{overflow:visible;text-overflow:clip}
 html.calma #view-productos .sec,html.calma #view-config .sec{width:min(var(--ca-ancho),100%);margin:0 auto;padding:8px var(--ca-margen) 12px}
 html.calma #view-productos .sec-lbl{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 8px;font:var(--ca-t-pantalla);letter-spacing:-.015em;text-transform:none;color:var(--ar-tinta)}
 html.calma .cfg-acc-count{padding:4px 12px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);font:800 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
-html.calma .pr-ayuda{margin:0 0 14px;font:500 16px/1.5 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .price-search{padding:6px 0 10px;background:transparent}
 html.calma .big-search{min-height:60px;padding:0 18px;border:0;border-radius:20px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:600 17px/1.3 var(--ar-f-ui)}
 html.calma .big-search:focus{box-shadow:var(--ca-s-1),var(--ar-foco)}
@@ -716,13 +707,6 @@ html.calma .excel-import-box{min-height:120px;border:1.5px dashed var(--ca-linea
 html.calma .excel-import-box strong{font:800 16px/1.3 var(--ar-f-ui)}
 html.calma .excel-import-box small{font:500 14px/1.3 var(--ar-f-ui)}
 html.calma .excel-import-status{font:500 15px/1.4 var(--ar-f-ui)}
-html.calma .app-version{margin:18px 8px 8px;font:500 14px/1.45 var(--ar-f-ui);color:var(--ar-tinta-3)}
-/* «Pantalla»: letra grande y diseño de la app (la pone calma-inventario.js) */
-html.calma .ca-in-pantalla{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;margin:0 0 14px;padding:12px 16px;border:0;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);text-align:left;cursor:pointer;touch-action:manipulation}
-html.calma .ca-in-pantalla .ca-fila-t{flex:1;min-width:0}
-html.calma .ca-in-pantalla .ca-fila-t b{display:block;font:800 17px/1.3 var(--ar-f-ui)}
-html.calma .ca-in-pantalla .ca-fila-t small{display:block;margin-top:2px;font:500 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
-html.calma .ca-in-pantalla > .ic:last-child{flex:none;color:var(--ar-tinta-3)}
 /* Las ventanas de producto y precio, proveedor nuevo, etc. (hojas de siempre) */
 html.calma #modalPriceCompare .modal,html.calma #modalNewCatalogProduct .modal,html.calma #modalProvEdit .modal,html.calma #modalAddProduct .modal,html.calma #modalProdDetail .modal{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
 html.calma .pm-sub{font:500 15px/1.45 var(--ar-f-ui);color:var(--ar-tinta-2)}
@@ -909,7 +893,6 @@ html.calma #view-prov .pp-more{align-self:center}
 html.calma .loc6-ult{font-size:13px}
 /* Letra grande (el teléfono se comporta como uno de ~340 px): «Inicio» no se esconde, «Reiniciar» baja a su renglón */
 @media (max-width:360px){
-  html.calma .topbar .pu-home .pu-home-label{display:inline}
   html.calma .topbar{flex-wrap:wrap;row-gap:8px}
   html.calma .topbar #inventoryTools{order:3;flex:1 0 100%}
   html.calma .topbar > div[style]{margin-left:auto}
@@ -1057,7 +1040,6 @@ html.calma .ci-pasos{padding-bottom:12px}
 html.calma .ci-cuerpo{padding-bottom:calc(44px + env(safe-area-inset-bottom,0px))}
 
 /* Productos y precios: «sin precio» en voz baja; en Ambos, dos pastillas con el color de cada tienda */
-html.calma .pr-ayuda{margin:0 0 12px;font-size:14px;line-height:1.45}
 html.calma .pv-ventas{gap:6px}
 html.calma .pv-venta{display:inline-flex;align-items:baseline;gap:8px;padding:3px 12px;border-radius:999px;background:color-mix(in srgb,var(--ar-v600) 12%,var(--ar-sup));text-align:right}
 html.calma .pv-venta.angeles{background:color-mix(in srgb,var(--ar-o500) 14%,var(--ar-sup))}
@@ -1080,7 +1062,7 @@ html.calma .saved-txt{top:calc(100% - 12px);right:18px;z-index:5;padding:5px 12p
 html.calma .saved-txt::after{content:"Guardado ✓";font:700 13px/1 var(--ar-f-ui)}
 html.calma #syncDot{top:calc(14px + env(safe-area-inset-top,0px));right:30px}
 /* Avisos: arriba, nunca encima de los botones que hay que tocar (solo en las pantallas de Inventario) */
-html.calma:has(#view-pedido.active,#view-proveedores.active,#view-prov.active,#view-cierre.active,#view-productos.active,#view-config.active) .ui-avisos{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
+html.calma:has(#view-pedido.active,#view-proveedores.active,#view-prov.active,#view-cierre.active,#view-productos.active,#view-config.active) .ui-avisos{top:calc(8px + env(safe-area-inset-top,0px));bottom:auto}
 html.calma .sx-aviso{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-160%)}
 html.calma .sx-aviso.open{transform:translate(-50%,0)}
 /* Cierre guardado: el ✓ con su círculo verde y los tres botones de WhatsApp con un solo estilo */
@@ -1177,3 +1159,116 @@ html.calma .ca-pr-usar:active{transform:scale(.97)}
 /* Config: si el SQL nuevo ya está */
 html.calma .ca-pr-cfg{margin:8px 4px 0;font:500 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .ca-pr-cfg.falta{color:var(--ar-nota-tinta)}
+
+/* =========================================================
+   14 · BARRA DE ABAJO CON «INICIO» Y CONFIG EN TARJETAS DELGADAS  (orden del dueño, 17 dic 2026)
+   Barra: Inicio · Proveedores · Pedido · Cierre de compras · Config. «Productos y precios» ya no está en la barra: vive en Config.
+   ========================================================= */
+/* «Inicio»: el botón «Menú» de siempre (#puHome), movido a la barra de abajo por calma-inventario.js */
+html.calma .nav-bottom .pu-home{position:relative;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;width:auto;min-width:0;height:auto;min-height:64px;
+  margin:6px 2px;padding:5px 2px 4px;border:0;border-radius:18px;background:transparent;box-shadow:none;color:var(--ar-tinta-2);
+  font:700 13px/1.15 var(--ar-f-ui);letter-spacing:0;text-align:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color var(--ar-m2)}
+html.calma .nav-bottom .pu-home > span:first-child{display:grid;place-items:center;flex:none;width:56px;height:32px;border-radius:999px;font-size:0;line-height:0}
+html.calma .nav-bottom .pu-home > span:first-child::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--ca-i-inicio) center/contain no-repeat;mask:var(--ca-i-inicio) center/contain no-repeat}
+html.calma .nav-bottom .pu-home .pu-home-label{font-size:0;line-height:0}
+html.calma .nav-bottom .pu-home .pu-home-label::after{content:"Inicio";font:700 13px/1.15 var(--ar-f-ui)}
+html.calma .nav-bottom .pu-home:active{transform:scale(.95)}
+@media (min-width:800px){
+  html.calma .nav-bottom .pu-home{flex-direction:row;justify-content:center;gap:10px;min-height:56px;padding:0 10px}
+  html.calma .nav-bottom .pu-home > span:first-child{width:30px;height:30px}
+  html.calma .nav-bottom .pu-home .pu-home-label::after{font-size:14px}
+}
+/* la vista previa del menú (portada) no necesita el botón de volver */
+html.calma #puMiniS .pu-home{display:none}
+/* «Productos y precios» ya no va en la barra; mientras se mira, «Config» queda marcado (de ahí se llega) */
+html.calma .nav-btn[data-view="productos"]{display:none!important}
+html.calma:has(#view-productos.active) .nav-btn[data-view="config"]{background:transparent;box-shadow:none;color:var(--ar-v700);font-weight:800}
+html.calma:has(#view-productos.active) .nav-btn[data-view="config"] .ico{background:color-mix(in srgb,var(--ar-v700) 13%,transparent)}
+html.calma[data-theme="dark"]:has(#view-productos.active) .nav-btn[data-view="config"]{color:var(--ar-v300)}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"]:has(#view-productos.active) .nav-btn[data-view="config"]{color:var(--ar-v300)}}
+@media (min-width:800px){html.calma:has(#view-productos.active) .nav-btn[data-view="config"]{background:color-mix(in srgb,var(--ar-v700) 11%,transparent)}
+  html.calma:has(#view-productos.active) .nav-btn[data-view="config"] .ico{background:transparent}}
+
+/* Config: tarjetas delgadas (nada de bloques grandes) */
+html.calma #view-config .sec{padding-top:12px}
+html.calma .ca-in-tarj{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0 0 10px;padding:8px 14px 8px 12px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);
+  color:var(--ar-tinta);text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html.calma .ca-in-tarj .ca-ico{width:40px;height:40px;border-radius:12px}
+html.calma .ca-in-tarj-t{flex:1;min-width:0}
+html.calma .ca-in-tarj-t b{display:block;font:800 16px/1.25 var(--ar-f-ui)}
+html.calma .ca-in-tarj-t small{display:block;margin-top:1px;font:500 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ca-in-tarj > .ic:last-child{flex:none;color:var(--ar-tinta-3)}
+html.calma .ca-in-tarj:active{transform:scale(.99)}
+/* el enlace de lectura: título + una línea de estado + su interruptor */
+html.calma #view-config .leido-cfg{gap:12px;min-height:64px;margin:0 0 10px;padding:10px 14px 10px 16px;border-radius:var(--ca-r-fila)}
+html.calma #view-config .leido-cfg-t b{font:800 16px/1.25 var(--ar-f-ui)}
+html.calma #view-config .leido-cfg-t small{display:none}
+html.calma #view-config .leido-estado{margin-top:1px;font:500 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma #view-config .leido-estado.ok{color:var(--ar-tinta-2)}
+html.calma #view-config .leido-estado.falta{color:var(--ar-nota-tinta)}
+html.calma #view-config .ca-pr-cfg{margin:-2px 6px 10px;font:500 14px/1.35 var(--ar-f-ui)}
+/* Importar lista Excel: encabezado delgado */
+html.calma #view-config .cfg-acc{margin:0 0 10px;border-radius:var(--ca-r-fila)}
+html.calma #view-config .cfg-acc-hdr{min-height:60px;padding:0 16px;font:800 16px/1.25 var(--ar-f-ui)}
+/* sin renglón de versión */
+html.calma #view-config .app-version{display:none}
+
+/* Productos y precios: sin párrafo de ayuda; con su salida a Config */
+html.calma #view-productos .pr-ayuda{display:none}
+html.calma .ca-in-atras{display:inline-flex;align-items:center;gap:8px;height:48px;min-height:48px;margin:0 0 4px -2px;padding:0 18px 0 12px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);
+  color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+html.calma .ca-in-atras:active{transform:scale(.97)}
+
+/* Pedidos guardados: otra tarjeta delgada dentro de Config */
+html.calma #view-config #surtidoHistory{margin:0}
+html.calma #view-config .pd-hist{margin:0 0 10px;border-radius:var(--ca-r-fila)}
+html.calma #view-config .pd-hist>summary{min-height:60px;padding:0 16px;font:800 16px/1.25 var(--ar-f-ui)}
+
+/* Textos de ayuda que el dueño pidió quitar (17 dic): se esconden, el resto queda igual */
+html.calma #priceModalTitle + div{display:none}                                  /* ventana de un producto: «El precio de venta de cada tienda, el costo…» */
+html.calma #modalProvEdit .modal > .cfg-acc-sub{display:none}                    /* editor del proveedor: «Nombre, WhatsApp, productos, unidad y precio…» */
+html.calma #modalProvEdit .provider-wa-box label span{display:none}              /* … «si se envía a varios números, se abren en fila» */
+html.calma .product-picker-help{display:none}                                    /* «Añadir productos con un toque»: «Tocá un producto y se agrega…» */
+html.calma #pedidoBody .sx-pdf-btn:not(.au-btn) .sx-pdf-t small{display:none}    /* «PDF del pedido»: «Se abre para verlo · el envío se hace desde Ambos» */
+html.calma #provSuggest{display:none}                                            /* «Repetir último pedido» no se ve */
+
+/* =========================================================
+   15 · COLORES DE ESTADO  (orden del dueño, 17 dic 2026)
+   «Enviado» = verde victoria · «Por enviar» = rojo fuego (urgencia). Vale en las fichas del Pedido, los filtros,
+   el estado de cada proveedor y la ficha de estado de un proveedor.
+   OJO: esto cambia a propósito la regla de la guía «rojo solo para peligro»: el rojo de «por enviar» es orden del dueño.
+   ========================================================= */
+html.calma{
+  --ca-in-env:var(--ar-hecho,var(--ar-v700)); --ca-in-env-s:var(--ar-hecho-suave,var(--ar-v50));
+  --ca-in-urg:var(--ar-peligro); --ca-in-urg-s:var(--ar-peligro-suave); --ca-in-urg-t:var(--ar-peligro-tinta);
+}
+/* fichas del héroe (sobre verde oscuro: tonos claros) */
+html.calma .pdx-chip.pend.urg,html.calma .pdx-chip.urg{background:rgba(232,58,42,.5);box-shadow:inset 0 0 0 1.5px rgba(255,150,132,.85)}
+html.calma .pdx-chip.pend.urg .pdx-chip-l{color:#ffd0c6}
+html.calma .pdx-chip.pend.urg .pdx-st>span i{box-shadow:0 0 0 2px rgba(255,160,142,.55)}
+html.calma .pdx-chip.urg b,html.calma .pdx-chip.urg span{color:#fff}
+html.calma .pdx-chip.pend.ok,html.calma .pdx-chip.ok{background:rgba(93,214,128,.2);box-shadow:inset 0 0 0 1.5px rgba(150,235,175,.6)}
+html.calma .pdx-chip.pend.ok .pdx-chip-l{color:#c9f7d6}
+html.calma .pdx-chip[role="progressbar"] span{color:#c9f7d6}
+html.calma .pdx-chip[role="progressbar"] u::after{background:#7df0a1}
+/* filtros «Por enviar» y «Enviados» */
+html.calma .pdx-filtros button[data-pdx-f="pend"]{color:var(--ca-in-urg-t)}
+html.calma .pdx-filtros button[data-pdx-f="env"]{color:var(--ca-in-env)}
+html.calma .pdx-filtros button[data-pdx-f="pend"] b{color:var(--ca-in-urg-t);opacity:1}
+html.calma .pdx-filtros button[data-pdx-f="env"] b{color:var(--ca-in-env);opacity:1}
+html.calma .pdx-filtros button[data-pdx-f="pend"].on{background:var(--ca-in-urg-s);color:var(--ca-in-urg-t);box-shadow:inset 0 0 0 2px var(--ca-in-urg)}
+html.calma .pdx-filtros button[data-pdx-f="env"].on{background:var(--ca-in-env-s);color:var(--ca-in-env);box-shadow:inset 0 0 0 2px var(--ca-in-env)}
+html.calma .pdx-filtros button[data-pdx-f="pend"].on b{color:var(--ca-in-urg-t)}
+html.calma .pdx-filtros button[data-pdx-f="env"].on b{color:var(--ca-in-env)}
+/* estado de cada proveedor y de cada tienda dentro de él */
+html.calma #pedidoBody .sx-card .sx-card-t small{color:var(--ca-in-urg-t);font-weight:700}
+html.calma #pedidoBody .sx-card.enviado .sx-card-t small{color:var(--ca-in-env)}
+html.calma .sx-card-t small i,html.calma .sx-card.parcial .sx-card-t small i,html.calma #pedidoBody .sx-card.parcial .sx-card-t small i{background:var(--ca-in-urg)}
+html.calma .sx-card.enviado .sx-card-t small i{background:var(--ca-in-env)}
+html.calma .pd2-estado.pend{background:var(--ca-in-urg-s);color:var(--ca-in-urg-t)}
+html.calma .pd2-estado.pend i{background:var(--ca-in-urg)}
+html.calma .pd2-estado.ok{background:var(--ca-in-env-s);color:var(--ca-in-env)}
+html.calma .pv-card.pending{box-shadow:0 0 0 2px var(--ca-in-urg),var(--ca-s-1)}
+/* ficha de estado de un proveedor (pantalla de un proveedor) */
+html.calma .status-badge.sb-pending{background:var(--ca-in-urg-s);color:var(--ca-in-urg-t);box-shadow:inset 0 0 0 1.5px var(--ca-in-urg)}
+html.calma .status-badge.sb-sent{background:var(--ca-in-env-s);color:var(--ca-in-env);box-shadow:inset 0 0 0 1.5px var(--ca-in-env)}
