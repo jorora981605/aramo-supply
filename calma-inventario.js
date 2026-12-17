@@ -639,3 +639,40 @@
   });
 })();
 
+/* =========================================================
+   Un proveedor: «+ Producto» también crea producto nuevo  (orden del dueño, 17 dic 2026)
+   «Crear producto nuevo» abre la ventana de siempre de «Agregar producto nuevo» (la misma de Productos y precios, el MISMO guardado),
+   con el proveedor de esta pantalla ya escogido. Al guardar, la lista del proveedor se repinta.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function $(id) { return document.getElementById(id); }
+  function ponerCrear() {
+    var cuerpo = $('addProductBody');
+    if (!cuerpo || cuerpo.querySelector('.ca-in-crear')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'ca-in-crear';
+    b.innerHTML = Calma.icono('mas', { t: 22 }) + '<span class="ca-in-crear-t"><b>Crear producto nuevo</b><small>Queda en la lista de Productos y precios</small></span>';
+    b.addEventListener('click', function () {
+      var prov = (typeof S !== 'undefined' && S) ? S.currentProv : null;
+      if (typeof closeAddProductModal === 'function') closeAddProductModal();
+      if (typeof openNewCatalogProductModal !== 'function') return;
+      openNewCatalogProductModal();
+      var sel = $('newCatalogProductProvider');
+      if (sel && prov) { sel.value = prov; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    cuerpo.insertBefore(b, cuerpo.firstChild);
+  }
+  // al guardar el producto nuevo, la lista del proveedor se repinta (el guardado lo hace la app de siempre)
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#saveNewCatalogProduct')) return;
+    setTimeout(function () { if (window.xpRefresh) window.xpRefresh(); }, 120);
+  });
+  Calma.listo(function () {
+    ponerCrear();
+    var pend = false;
+    new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; ponerCrear(); }); }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
+

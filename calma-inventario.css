@@ -1344,3 +1344,27 @@ html.calma .xs-field select,html.calma .xs-field input{height:52px;min-width:0}
 html.calma .xs-actions{gap:0}
 html.calma .xs-actions .primary{flex:1}
 
+/* =========================================================
+   20 · UN PROVEEDOR  (orden del dueño, 17 dic 2026)
+   Sin el botón «Proveedores» (se vuelve con la barra de abajo); nombre centrado; el estado debajo, bien visible.
+   «Sin pedido» va en naranja quemado (ni rojo ni verde: el rojo es de «Por enviar» y el verde de «Enviado»).
+   ========================================================= */
+html.calma #view-prov .prov-topbar{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:8px;padding:12px 16px 6px}
+html.calma #view-prov .prov-topbar .back-btn{display:none}
+html.calma #view-prov .prov-topbar-name{grid-column:2;grid-row:1;order:0;text-align:center;font:700 30px/1.1 var(--ar-f-display);text-wrap:balance}
+html.calma #view-prov .prov-edit-btn{grid-column:3;grid-row:1;order:0;justify-self:end}
+html.calma #view-prov .prov-topbar .status-badge{grid-column:1/-1;grid-row:2;order:0;margin:2px auto 0;justify-self:center;min-height:44px;padding:0 22px}
+html.calma #view-prov .status-badge::after{font:800 16px/1 var(--ar-f-ui)}
+html.calma #view-prov .status-badge.sb-empty{background:var(--ar-o700);color:#fff;box-shadow:0 8px 18px -8px color-mix(in srgb,var(--ar-o700) 80%,transparent)}
+html.calma[data-theme="dark"] #view-prov .status-badge.sb-empty{background:var(--ar-nota-fondo);color:var(--ar-nota-tinta);box-shadow:inset 0 0 0 1.5px var(--ar-nota-borde)}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"] #view-prov .status-badge.sb-empty{background:var(--ar-nota-fondo);color:var(--ar-nota-tinta);box-shadow:inset 0 0 0 1.5px var(--ar-nota-borde)}}
+html.calma #view-prov .status-badge.sb-empty::before{content:"";flex:none;width:20px;height:20px;margin-right:8px;background:currentColor;-webkit-mask:var(--ca-i-alerta) center/contain no-repeat;mask:var(--ca-i-alerta) center/contain no-repeat}
+@media (min-width:800px){html.calma #view-prov .prov-topbar{width:min(var(--ca-ancho),100%)}}
+/* «+ Producto» → «Crear producto nuevo» (un solo guardado: el de Productos y precios) */
+html.calma .ca-in-crear{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0 0 12px;padding:8px 16px 8px 14px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-v700);color:#fff;text-align:left;cursor:pointer;touch-action:manipulation}
+html.calma .ca-in-crear-t{flex:1;min-width:0}
+html.calma .ca-in-crear-t b{display:block;font:800 17px/1.25 var(--ar-f-ui)}
+html.calma .ca-in-crear-t small{display:block;font:500 14px/1.3 var(--ar-f-ui);opacity:.9}
+html.calma .ca-in-crear:active{transform:scale(.99)}
+html.calma #modalAddProduct .manual-product-label,html.calma #modalAddProduct .new-prov-row{display:none}   /* el creador rápido de antes: ahora hay UN solo camino */
+
