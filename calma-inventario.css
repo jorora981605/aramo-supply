@@ -27,8 +27,6 @@ html.liviano.calma .topbar{-webkit-backdrop-filter:none;backdrop-filter:none;bac
 /* El nombre: ARAMO chiquito arriba, «Inventario» grande */
 html.calma .logo{display:flex;flex-direction:column-reverse;gap:1px;min-width:0;margin:0 auto 0 4px;font:800 13px/1.1 var(--ar-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
 html.calma .logo span{font:700 22px/1.1 var(--ar-f-display);letter-spacing:-.01em;text-transform:none;color:var(--ar-tinta)}
-/* Con «Reiniciar» a la vista, en teléfono el nombre cede su lugar (la pantalla ya dice dónde estás) */
-@media (max-width:560px){html.calma .topbar:has(#inventoryTools:not([hidden])) .logo{display:none}}
 /* Reiniciar: una pastilla tranquila (el rojo fuerte queda para la confirmación) */
 html.calma .inventory-reset-btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px 0 12px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);
   color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);letter-spacing:0;white-space:nowrap;touch-action:manipulation}
@@ -894,7 +892,6 @@ html.calma .loc6-ult{font-size:13px}
 /* Letra grande (el teléfono se comporta como uno de ~340 px): «Inicio» no se esconde, «Reiniciar» baja a su renglón */
 @media (max-width:360px){
   html.calma .topbar{flex-wrap:wrap;row-gap:8px}
-  html.calma .topbar #inventoryTools{order:3;flex:1 0 100%}
   html.calma .topbar > div[style]{margin-left:auto}
   html.calma .ci-prov-tiendas{grid-template-columns:minmax(0,1fr)}
   html.calma .ci-prov-tiendas>span{flex-wrap:wrap}
@@ -1229,7 +1226,7 @@ html.calma #priceModalTitle + div{display:none}                                 
 html.calma #modalProvEdit .modal > .cfg-acc-sub{display:none}                    /* editor del proveedor: «Nombre, WhatsApp, productos, unidad y precio…» */
 html.calma #modalProvEdit .provider-wa-box label span{display:none}              /* … «si se envía a varios números, se abren en fila» */
 html.calma .product-picker-help{display:none}                                    /* «Añadir productos con un toque»: «Tocá un producto y se agrega…» */
-html.calma #pedidoBody .sx-pdf-btn:not(.au-btn) .sx-pdf-t small{display:none}    /* «PDF del pedido»: «Se abre para verlo · el envío se hace desde Ambos» */
+html.calma #pedidoBody .sx-pdf-btn:not(.au-btn) .sx-pdf-t small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}    /* «PDF del pedido»: no se ve el texto de ayuda (queda para lectores de pantalla) */
 html.calma #provSuggest{display:none}                                            /* «Repetir último pedido» no se ve */
 
 /* =========================================================
@@ -1243,11 +1240,11 @@ html.calma{
   --ca-in-urg:var(--ar-peligro); --ca-in-urg-s:var(--ar-peligro-suave); --ca-in-urg-t:var(--ar-peligro-tinta);
 }
 /* fichas del héroe (sobre verde oscuro: tonos claros) */
-html.calma .pdx-chip.pend.urg,html.calma .pdx-chip.urg{background:rgba(232,58,42,.5);box-shadow:inset 0 0 0 1.5px rgba(255,150,132,.85)}
+html.calma .pdx-chip.pend.urg,html.calma .pdx-chip.urg{border-radius:14px;background:rgba(232,58,42,.5);box-shadow:inset 0 0 0 1.5px rgba(255,150,132,.85)}
 html.calma .pdx-chip.pend.urg .pdx-chip-l{color:#ffd0c6}
 html.calma .pdx-chip.pend.urg .pdx-st>span i{box-shadow:0 0 0 2px rgba(255,160,142,.55)}
 html.calma .pdx-chip.urg b,html.calma .pdx-chip.urg span{color:#fff}
-html.calma .pdx-chip.pend.ok,html.calma .pdx-chip.ok{background:rgba(93,214,128,.2);box-shadow:inset 0 0 0 1.5px rgba(150,235,175,.6)}
+html.calma .pdx-chip.pend.ok,html.calma .pdx-chip.ok{border-radius:14px;background:rgba(93,214,128,.2);box-shadow:inset 0 0 0 1.5px rgba(150,235,175,.6)}
 html.calma .pdx-chip.pend.ok .pdx-chip-l{color:#c9f7d6}
 html.calma .pdx-chip[role="progressbar"] span{color:#c9f7d6}
 html.calma .pdx-chip[role="progressbar"] u::after{background:#7df0a1}
@@ -1272,3 +1269,22 @@ html.calma .pv-card.pending{box-shadow:0 0 0 2px var(--ca-in-urg),var(--ca-s-1)}
 /* ficha de estado de un proveedor (pantalla de un proveedor) */
 html.calma .status-badge.sb-pending{background:var(--ca-in-urg-s);color:var(--ca-in-urg-t);box-shadow:inset 0 0 0 1.5px var(--ca-in-urg)}
 html.calma .status-badge.sb-sent{background:var(--ca-in-env-s);color:var(--ca-in-env);box-shadow:inset 0 0 0 1.5px var(--ca-in-env)}
+
+/* =========================================================
+   16 · PROVEEDORES PARA PEDIR, PEDIDO PARA VER  (orden del dueño, 17 dic 2026)
+   ========================================================= */
+/* «Proveedores» también en «Ambos» (la app de siempre lo esconde ahí) */
+html.calma body[data-order-scope="both"] .nav-btn.nav-prov{display:flex!important}
+/* «Reiniciar» vive en la pestaña Pedido (arriba, a la derecha). Es el mismo #inventoryTools de siempre */
+html.calma #view-pedido #inventoryTools,html.calma #view-pedido #inventoryTools[hidden]{display:flex!important;justify-content:flex-end;position:relative;width:min(var(--ca-ancho),100%);margin:6px auto 0;padding:0 var(--ca-margen)}
+html.calma #view-pedido .inventory-reset-menu{left:auto;right:var(--ca-margen)}
+html.calma #view-pedido .inventory-reset-menu[hidden]{display:none}
+/* Proveedores es para pedir: la rejilla de proveedores se ve siempre (sin la barra «Proveedores · tocá para ver todos») */
+html.calma #view-proveedores .pv-wrap:not(.sx-abierto) #providersNavList{display:grid}
+html.calma #view-proveedores #sxProvBar{display:none}
+/* lo ya pedido, a la vista en la búsqueda de Proveedores */
+html.calma .pv-offer .ca-in-q{display:inline-flex;align-items:baseline;gap:4px;margin-left:8px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.2);font:800 14px/1.2 var(--ar-f-ui);font-style:normal}
+html.calma .pv-offer .ca-in-q b{font-weight:800;color:inherit}
+html.calma .pv-offer .ca-in-q i{font-style:normal;opacity:.8}
+html.calma .pv-offer .ca-in-q small{font:700 13px/1.2 var(--ar-f-ui);color:inherit;opacity:.9}
+html.calma .pv-offer.on{height:auto;min-height:48px;padding-top:6px;padding-bottom:6px;flex-wrap:wrap;justify-content:center}
