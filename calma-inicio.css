@@ -550,12 +550,20 @@ html.calma #loc .cae-entrar:disabled{background:var(--ar-hundido);color:var(--ar
 html.calma #loc .cae-hint{min-height:20px;margin:8px 0 0;font:500 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2);text-align:center}
 html.calma #loc .cae-paso button:focus{outline:none}
 html.calma.cai-teclado #loc .cae-paso button:focus-visible,html.calma.cai-teclado #loc .cae-paso input:focus-visible{outline:3px solid var(--ar-foco-c);outline-offset:3px}
-@media (min-width:700px){html.calma #loc .cae-paso{padding-top:max(40px,8vh)}}
+@media (min-width:700px){html.calma #loc .cae-paso{padding-top:max(32px,6vh)}}
+@media (max-width:699px) and (max-height:780px){html.calma #loc .cae-paso{padding-top:calc(10px + env(safe-area-inset-top,0px))}}
 html.calma #loc .cae-vacio{display:block}
-@media (max-height:700px){
+@media (max-height:780px){   /* teléfonos bajos: todo el paso cabe sin que «Entrar» tape el teclado */
+  html.calma #loc .cae-paso .loc6-logo{display:none}
+  html.calma #loc .cae-arriba{margin-top:0}
+  html.calma #loc .cae-tit{margin-top:10px}
+  html.calma #loc .cae-sec-fila{margin-top:12px;min-height:40px}
+  html.calma #loc .cae-sec--clave{margin-top:14px}
   html.calma #loc .cae-paso .loc-pad button{min-height:48px}
-  html.calma #loc .cae-paso .loc-dig span{height:46px}
+  html.calma #loc .cae-paso .loc-dig{margin:8px 0}
+  html.calma #loc .cae-paso .loc-dig span{height:44px}
   html.calma #loc .cae-per{min-height:56px}
+  html.calma #loc .cae-pie{padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 }
 @media (prefers-reduced-motion:reduce){html.calma #loc .cae-paso{animation:none}}
 
