@@ -580,3 +580,37 @@
     }).observe(document.body, { childList: true, subtree: true });
   });
 })();
+
+/* =========================================================
+   Proveedores en cuadritos, fecha corta en el Pedido  (orden del dueño, 17 dic 2026)
+   · Cada cuadrito de proveedor lleva el tinte de su estado (verde = enviado, rojo = por enviar; sin tinte = nada pedido). Sin texto extra.
+   · En el Pedido, la fecha va como «jueves 17/12» (día de la semana + día/mes en números).
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  var MESES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+  function fechaCorta() {
+    var h = document.querySelector('#pedidoBody .pdx-fecha');
+    if (!h || h.getAttribute('data-ca-f')) return;
+    var m = h.textContent.trim().match(/^([A-Za-zÁÉÍÓÚáéíóúñÑ]+)\s+(\d{1,2})\s+de\s+([A-Za-zÁÉÍÓÚáéíóúñ]+)/);
+    if (!m || !MESES[m[3].toLowerCase()]) return;
+    h.textContent = m[1].toLowerCase() + ' ' + (+m[2]) + '/' + MESES[m[3].toLowerCase()];
+    h.setAttribute('data-ca-f', '1');
+  }
+  function estados() {
+    [].forEach.call(document.querySelectorAll('#providersNavList .pv-card[data-prov]'), function (c) {
+      var p = c.getAttribute('data-prov'), pend = false, env = false;
+      try { pend = hasData(p) && !isSent(p); env = hasData(p) && isSent(p); } catch (e) {}
+      c.classList.toggle('ca-in-pend', pend); c.classList.toggle('ca-in-env', env);
+    });
+  }
+  function todo() { fechaCorta(); estados(); }
+  Calma.listo(function () {
+    todo();
+    new MutationObserver(function (rs) {
+      for (var i = 0; i < rs.length; i++) { var t = rs[i].target; if (t && t.closest && (t.closest('#pedidoBody') || t.closest('#providersNavList') || t.id === 'providersNavList' || t.id === 'pedidoBody')) { todo(); return; } }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
+

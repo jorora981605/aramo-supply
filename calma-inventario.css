@@ -1288,3 +1288,35 @@ html.calma .pv-offer .ca-in-q b{font-weight:800;color:inherit}
 html.calma .pv-offer .ca-in-q i{font-style:normal;opacity:.8}
 html.calma .pv-offer .ca-in-q small{font:700 13px/1.2 var(--ar-f-ui);color:inherit;opacity:.9}
 html.calma .pv-offer.on{height:auto;min-height:48px;padding-top:6px;padding-bottom:6px;flex-wrap:wrap;justify-content:center}
+
+/* =========================================================
+   18 · PROVEEDORES EN CUADRITOS Y PEDIDO MÁS LIMPIO  (orden del dueño, 17 dic 2026)
+   ========================================================= */
+/* Proveedores: sin tarjeta que los envuelva; cuadritos angostos, 4 por fila, solo el nombre */
+html.calma #view-proveedores #sxProvBar{display:none}
+html.calma #view-proveedores .pv-wrap:not(.sx-abierto) #providersNavList,html.calma #view-proveedores #providersNavList{display:grid}
+html.calma #view-proveedores #providersNavList[hidden]{display:none}
+html.calma #view-proveedores .pv-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
+html.calma #view-proveedores .pv-item{position:relative;min-width:0}
+html.calma #view-proveedores .pv-card{width:100%;min-height:52px;height:100%;padding:6px 4px;gap:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma #view-proveedores .pv-av,html.calma #view-proveedores .pv-state,html.calma #view-proveedores .pv-edit{display:none}
+html.calma #view-proveedores .pv-name{display:block;max-width:100%;padding:0;font:800 14px/1.2 var(--ar-f-ui);text-align:center;text-wrap:balance;overflow-wrap:anywhere;hyphens:none;overflow:hidden;max-height:2.45em}
+html.calma #view-proveedores .pv-card.ca-in-pend{background:var(--ca-in-urg-s);box-shadow:inset 0 0 0 2px var(--ca-in-urg)}
+html.calma #view-proveedores .pv-card.ca-in-pend .pv-name{color:var(--ca-in-urg-t)}
+html.calma #view-proveedores .pv-card.ca-in-env{background:var(--ca-in-env-s);box-shadow:inset 0 0 0 2px var(--ca-in-env)}
+html.calma #view-proveedores .pv-card.ca-in-env .pv-name{color:var(--ca-in-env)}
+@media (min-width:700px){html.calma #view-proveedores .pv-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
+/* Pedido: sin la frase «Podés revisar y completar esta tienda aquí…» (la regla sigue: el PDF de tienda solo se abre y el envío es desde Ambos) */
+html.calma .pd-solo-pedido{display:none}
+/* la fecha corta («jueves 17/12») cabe en un renglón */
+html.calma #pedidoBody .pdx-fecha{text-wrap:balance}
+
+/* «Enviado» = verde de verdad (el tono «hecho» de la guía es gris): se redefinen las fichas de la sección 15 */
+html.calma{--ca-in-env:var(--ar-v700);--ca-in-env-s:color-mix(in srgb,var(--ar-v500) 15%,var(--ar-sup));--ca-in-env-l:var(--ar-v600)}
+html.calma[data-theme="dark"]{--ca-in-env:var(--ar-v300);--ca-in-env-l:var(--ar-v500)}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"]{--ca-in-env:var(--ar-v300);--ca-in-env-l:var(--ar-v500)}}
+html.calma .pdx-filtros button[data-pdx-f="env"].on{box-shadow:inset 0 0 0 2px var(--ca-in-env-l)}
+html.calma .status-badge.sb-sent{box-shadow:inset 0 0 0 1.5px var(--ca-in-env-l)}
+html.calma #view-proveedores .pv-card.ca-in-env{box-shadow:inset 0 0 0 2px var(--ca-in-env-l)}
+html.calma .pd2-estado.ok{background:var(--ca-in-env-s);color:var(--ca-in-env)}
+html.calma .sx-card.enviado .sx-card-t small i{background:var(--ca-in-env-l)}
