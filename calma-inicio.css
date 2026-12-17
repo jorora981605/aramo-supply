@@ -478,7 +478,8 @@ html.calma #loc:has(.loc-clave) .loc6 .loc6-ver{display:none}
 
 /* «Última entrada» de las dos (Las dos): su línea de siempre y, debajo, la última entrada */
 html.calma .loc6 .cai-ult{display:block;margin-top:2px;color:var(--ar-tinta-2)}
-html.calma .loc6 .cae-ult-q{white-space:nowrap;font-weight:700;color:var(--ar-tinta)}
+html.calma .loc6 .cae-ult-v{white-space:nowrap}
+html.calma .loc6 .cae-ult-q{font-weight:700;color:var(--ar-tinta);overflow-wrap:anywhere}
 /* en la pantalla 1 (nadie ha entrado) no se ve ninguna burbuja de aviso */
 html.calma body:has(#loc.open) .ui-avisos{display:none}
 

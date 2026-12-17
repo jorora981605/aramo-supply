@@ -871,10 +871,11 @@
       var vieja = sm.querySelector('.cai-ult'); if (vieja) vieja.remove();
       // «Última entrada» SIEMPRE a la vista: con fecha y hora (y quién entró, si se sabe); sin registro, lo dice. Ya no hace falta «ARAMO» / «LASR».
       var r = en[k] && en[k].at ? en[k] : null;
-      var t = 'Última entrada: ' + (r ? cuando(r.at) : 'todavía ninguna en este aparato');
+      // la fecha y la hora van juntas (si no caben en el renglón, bajan juntas); el nombre, igual: nunca se parte ni se corta
+      var t = 'Última entrada: ' + (r ? '<span class="cae-ult-v">' + esc(cuando(r.at)) + '</span>' : 'todavía ninguna en este aparato');
       var q = r && r.quien ? ' <span class="cae-ult-q">· ' + esc(r.quien) + '</span>' : '';
-      if (k === 'todas') { var sp = d.createElement('span'); sp.className = 'cai-ult'; sp.innerHTML = esc(t) + q; sm.appendChild(sp); }   // debajo de «Solo para Inventario»
-      else sm.innerHTML = esc(t) + q;
+      if (k === 'todas') { var sp = d.createElement('span'); sp.className = 'cai-ult'; sp.innerHTML = t + q; sm.appendChild(sp); }   // debajo de «Solo para Inventario»
+      else sm.innerHTML = t + q;
     });
     var pie = L.querySelector('.loc6-pie');
     if (pie && !pie.__cae) { pie.__cae = true; var i = pie.querySelector('svg'); pie.textContent = ''; if (i) pie.appendChild(i); pie.appendChild(d.createTextNode('Cada tienda tiene su contraseña de 4 números')); }
