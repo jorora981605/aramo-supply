@@ -1368,3 +1368,21 @@ html.calma .ca-in-crear-t small{display:block;font:500 14px/1.3 var(--ar-f-ui);o
 html.calma .ca-in-crear:active{transform:scale(.99)}
 html.calma #modalAddProduct .manual-product-label,html.calma #modalAddProduct .new-prov-row{display:none}   /* el creador rápido de antes: ahora hay UN solo camino */
 
+/* =========================================================
+   21 · EDITOR DEL PROVEEDOR  (orden del dueño, 17 dic 2026)
+   ========================================================= */
+html.calma .ca-in-rot{display:block;margin:0 0 6px;font:700 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma #modalProvEdit .prov-cfg-item{margin-bottom:10px;padding:12px 14px 14px}
+html.calma #modalProvEdit .prov-cfg-hdr{min-height:0;padding:0;gap:10px}
+html.calma #modalProvEdit .prov-cfg-hdr .prov-av{flex:none;width:44px!important;height:44px!important;font-size:18px!important;border-radius:50%;background:var(--ar-sup-2)!important;box-shadow:none}
+html.calma #modalProvEdit .prov-cfg-hdr .prov-cfg-toggle{display:none}
+html.calma #modalProvEdit .prov-cfg-hdr input{min-height:48px;font:800 18px/1.2 var(--ar-f-ui)!important}
+html.calma #modalProvEdit .prov-cfg-body{padding:12px 0 0;border-top:0}
+html.calma #modalProvEdit .provider-wa-box{margin:0 0 6px}
+html.calma #modalProvEdit .provider-wa-box > label{display:block;margin:0 0 6px;font:700 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma #modalProvEdit .wa-contact-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+html.calma .ca-in-pref{display:inline-flex;align-items:center;justify-content:center;flex:none;height:52px;padding:0 12px;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font:800 17px/1 var(--ar-f-ui)}
+html.calma #modalProvEdit .wa-contact-row input{flex:1;min-width:0;min-height:52px;font:700 18px/1.2 var(--ar-f-ui);letter-spacing:.02em}
+html.calma .ca-in-eliminar{display:flex;margin-top:14px;padding-top:12px;border-top:1px solid var(--ca-linea)}
+html.calma .ca-in-eliminar .del-prov-btn{width:100%;min-height:48px;padding:0 16px!important;border:1.5px solid var(--ar-peligro);border-radius:var(--ca-r-dentro);background:transparent;color:var(--ar-peligro-tinta);font:700 15px/1 var(--ar-f-ui)!important}
+html.calma .ca-in-eliminar .del-prov-btn.armed{background:var(--ar-peligro);color:#fff}

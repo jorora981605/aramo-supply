@@ -676,3 +676,49 @@
   });
 })();
 
+/* =========================================================
+   Editor del proveedor (el lapicito)  (orden del dueño, 17 dic 2026)
+   Más simple y ordenado: rótulo «Nombre» arriba del nombre; el WhatsApp con «+506» fijo y solo los 8 números (el verdecito se queda);
+   «Eliminar» baja al final. Es PRESENTACIÓN: el dato guardado no cambia mientras nadie lo edite, y al enviar la app ya completa el 506
+   (normalizeCostaRicaPhone), así que 8 números funcionan igual que hoy.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function ocho(v) {
+    var d = String(v || '').replace(/\D/g, '');
+    return /^506\d{8}$/.test(d) ? d.slice(3, 7) + ' ' + d.slice(7) : null;   // solo cambia lo que se MUESTRA, y solo si trae el 506 completo
+  }
+  function editor() {
+    var cuerpo = document.getElementById('provEditBody'); if (!cuerpo) return;
+    var item = cuerpo.querySelector('.prov-cfg-item');
+    if (item && !item.querySelector('.ca-in-rot')) {
+      var hdr = item.querySelector('.prov-cfg-hdr'), inp = hdr && hdr.querySelector('input');
+      if (hdr && inp) {
+        var l = document.createElement('label'); l.className = 'ca-in-rot'; l.textContent = 'Nombre';
+        if (!inp.id) inp.id = 'caProvNombre'; l.setAttribute('for', inp.id);
+        item.insertBefore(l, hdr);
+      }
+    }
+    // «Eliminar» (el mismo botón, con su doble toque) baja al final del editor: arriba estorbaba al nombre
+    if (item && !item.querySelector('.ca-in-eliminar')) {
+      var del = item.querySelector('.prov-cfg-hdr .del-prov-btn');
+      if (del) { var pie = document.createElement('div'); pie.className = 'ca-in-eliminar'; item.appendChild(pie); pie.appendChild(del); }
+    }
+    [].forEach.call(cuerpo.querySelectorAll('.wa-contact-row'), function (fila) {
+      if (fila.getAttribute('data-ca-wa')) return;
+      fila.setAttribute('data-ca-wa', '1');
+      var inp = fila.querySelector('input'); if (!inp) return;
+      var p = document.createElement('span'); p.className = 'ca-in-pref'; p.textContent = '+506'; p.setAttribute('aria-hidden', 'true');
+      fila.insertBefore(p, inp);
+      var o = ocho(inp.value); if (o) inp.value = o;
+      inp.setAttribute('placeholder', '8888 8888');
+      inp.setAttribute('aria-label', (inp.getAttribute('aria-label') || 'WhatsApp') + ' (sin el 506)');
+    });
+  }
+  Calma.listo(function () {
+    editor();
+    var pend = false;
+    new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; editor(); }); }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
