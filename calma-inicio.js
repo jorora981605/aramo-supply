@@ -3,7 +3,7 @@
 //
 // Qué hace (todo desde aquí: no se toca ningún archivo que ya existía):
 //   1 · El Inicio: reemplaza el dibujo de la portada (AramoPortadas.pintar) por el de Calma: arriba el nombre con la campana de
-//       los avisos y los ajustes, debajo la tienda y la cuenta (mismo tamaño), el saludo y las puertas como cuadros con su dato
+//       los avisos y los ajustes, debajo la tienda y quien entró (mismo tamaño), el saludo y las puertas como cuadros con su dato
 //       (los pedidos nuevos son una ficha en las dos tarjetas de ARAMO POS: se atienden dentro del POS).
 //       Los datos salen de lo que puerta.js ya calcula (datosPuerta): aquí no se calcula nada nuevo.
 //   2 · La foto de arranque (#puFoto): con Calma se guarda como portada «7» (la 6 es la de siempre) para que
@@ -117,12 +117,12 @@
       '<li><span>Productos por pedir</span><b>' + prods + '</b></li></ul></section>';
 
     /* Arriba: renglón 1 = el nombre y, a la par, la campana de los avisos y los ajustes (dos botones redondos);
-       renglón 2 = la tienda y la cuenta de personal (dos pastillas del MISMO tamaño). En compu todo va en un solo renglón. */
+       renglón 2 = la tienda y quien entró (dos pastillas del MISMO tamaño). En compu todo va en un solo renglón. */
     return '<header class="po6-cab cai-cab">' +
       '<div class="cai-logo" aria-label="ARAMO">ARAMO' + ic('hoja', 16) + '</div>' +
       '<div class="cai-par">' + campana() +
       '<button type="button" class="ca-redondo cai-ajustes" data-pu="ajustes-app" aria-label="Ajustes" title="Ajustes">' + ic('ajustes', 22) + '</button></div>' +
-      '<div class="cai-r2">' + (D.tienda6 || '') + (window.CalmaCuenta ? window.CalmaCuenta.boton() : '') + '</div>' +
+      '<div class="cai-r2">' + (D.tienda6 || '') + (window.CalmaEntrada ? window.CalmaEntrada.pastilla() : '') + '</div>' +
       '</header>' +
       '<div class="cai-cuerpo">' +
       '<div class="cai-hoy">' +
@@ -187,6 +187,8 @@
     var f = {}; a.querySelectorAll('[data-sec]').forEach(function (b) { f[b.getAttribute('data-sec')] = b; });
     var sw = a.querySelector('.aj6-fila-sw');
     Object.keys(f).forEach(function (k) { conIcono(f[k], TONOS[k] || 'grafito'); valorDebajo(f[k]); });
+    // con Calma la contraseña no se «activa»: siempre se pide, una por tienda
+    var vc = f.clave && f.clave.querySelector('.cai-val'); if (vc) vc.textContent = 'Una por tienda, de 4 números';
     conIcono(sw, 'grafito');
     var pan = el('button', 'ui-lista-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('letra', 22) + '</span><span>Pantalla<small>Letra grande y diseño de la app</small></span>' + ic('siguiente', 20));
     pan.type = 'button'; pan.setAttribute('data-calma', 'pantalla');
@@ -211,6 +213,8 @@
   function ajForm(a) {
     var c = a.querySelector('.aj6-campos'); a.setAttribute('data-cai', 'form');
     sinEmoji(a);
+    // «Contraseña de entrada»: con Calma es una por tienda, de 4 números (la arma window.CalmaEntrada, más abajo)
+    if (c && c.querySelector('#acActual') && window.CalmaEntrada) { window.CalmaEntrada.ajustes(c); return; }
     // «Guardar ubicación»: un renglón y un pin de mapa (no el ícono de tienda)
     a.querySelectorAll('[data-mo="tienda-gps"]').forEach(function (b) {
       var txt = b.textContent.trim(), nuevo = /actualizar/i.test(txt) ? 'Actualizar ubicación' : 'Guardar ubicación aquí';
@@ -360,7 +364,7 @@
   function sheet() { return d.getElementById('moSheet'); }
 
   // Quién es el que está dentro: 'fuera' (sin sesión) · 'personal' (autorizado) · 'sinpermiso' (entró, pero la nube no lo autoriza)
-  function crudo() { try { var n = nube(); return (n && n.authEstado && n.authEstado()) || {}; } catch (e) { return {}; } }
+  function crudo() { try { var n = nube(), f = n && (n.authEstadoReal || n.authEstado); return (f && f.call(n)) || {}; } catch (e) { return {}; } }   // authEstadoReal: la cuenta de la nube (authEstado ya devuelve el nombre de la persona que entró)
   function estado() {
     var a = crudo();
     var email = String(a.email || (a.user && a.user.email) || '');
@@ -405,7 +409,7 @@
     });
     if (s0.tipo !== 'fuera') sabeListo();                                   // se va sabiendo si la nube ya tiene los códigos
   }
-  window.CalmaCuenta = { boton: boton, fila: fila, estado: estado, refrescar: refrescar };
+  window.CalmaCuenta = { boton: boton, fila: fila, estado: estado, refrescar: refrescar, abrir: function () { abrirCuenta(); } };
 
   /* ── Abrir la hoja de siempre desde cualquier lado (sin copiar su lógica: se toca su propio botón) ── */
   function abrirCuenta() {
@@ -687,18 +691,43 @@
 })();
 
 /* ═════════════════════════════════════════════════════════════════════════════
-   5 · PANTALLA 1: «Última entrada»  (la hora de la última vez que se entró a CADA tienda en ESTE aparato)
-   Debajo de cada tienda, en vez de «Último»: «Última entrada: hoy, 3:42 p. m.» / «ayer, 6:10 p. m.» / «20 nov, 8:05 a. m.».
-   Se guarda en este aparato (localStorage aramo_entradas = { moravia:{at}, angeles:{at}, todas:{at} }) en el momento de entrar. Nunca en la
-   ficha pública de la tienda. Si a esa tienda nunca se ha entrado aquí, no se pone nada (queda su línea de siempre). La última usada sigue marcada.
-   La lista de tiendas es la de puerta.js (#loc): aquí solo se le cambia esa línea y se anota la entrada.
+   5 · LA ENTRADA: tienda → quién entra → contraseña de 4 números  (window.CalmaEntrada)
+   Qué pidió el dueño: la pantalla 1 dice la última hora de entrada de cada tienda; al tocar una tienda sale el paso «¿Quién entra?»
+   con la contraseña; el Inicio muestra quien entró (no el correo) y la campana de los avisos; «quién atiende» usa ese nombre.
+   Cómo se arma, sin tocar puerta.js:
+     · La lista de tiendas de la pantalla 1 es la de siempre (#loc); aquí solo se le pone la «Última entrada». Al tocar una tienda se
+       frena el toque (en captura) y sale el paso nuevo ENCIMA. Con persona y contraseña buenas se le devuelve el toque a la tienda
+       (así entrarLocal / usarLocal / abrirPuerta son los de siempre). Para eso, con Calma «Pedir contraseña al abrir» queda siempre
+       en falso: la contraseña la pide este paso, no la de puerta.js (una sola idea de contraseña).
+     · La contraseña es la MISMA que ya existía: huella SHA-256 de 'aramo:'+números en tienda().acceso.claves[tienda] (esa ficha vive
+       en este aparato: la nube le quita 'acceso'). Si no hay ninguna guardada vale 1234. Se copia a aramo_claves_entrada porque la ficha
+       local puede perderse cuando otro aparato guarda una más nueva.
+     · Las personas y las horas de entrada viven solo en este aparato (localStorage) y NUNCA en la ficha pública de la tienda.
+     · «Quién atiende»: puerta.js lo saca de AramoNube.authEstado() (personal + correo). Con una persona dentro, authEstado devuelve
+       su nombre en `email` (la cuenta real queda en authEstadoReal): así puerta.js, la bitácora y «Anotado por…» dicen su nombre.
    ═════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
   var d = document, C = window.Calma;
   if (!C) return;
-  var K = 'aramo_entradas';
-  function jl() { try { return JSON.parse(localStorage.getItem(K) || 'null') || {}; } catch (e) { return {}; } }
+  var esc = C.esc;
+  function ic(n, t) { return C.icono(n, { t: t || 20 }); }
+  function el(tag, cls, html) { var e = d.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+
+  C.iconos().retroceso = '<path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/>';
+  var K = { personas: 'aramo_personas', entradas: 'aramo_entradas', sesion: 'aramo_quien_sesion', intentos: 'aramo_entrada_intentos', claves: 'aramo_claves_entrada' };
+  var FABRICA = '1234', NOMBRES = { moravia: 'Moravia', angeles: 'Los Ángeles', todas: 'Las dos' };
+  function jl(k, ses) { try { return JSON.parse((ses ? sessionStorage : localStorage).getItem(k) || 'null'); } catch (e) { return null; } }
+  function js(k, v, ses) { try { (ses ? sessionStorage : localStorage).setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function nube() { return window.AramoNube || null; }
+  function tiendaReal() { try { var n = nube(), f = n && (n.tiendaReal || n.tienda); return (f && f.call(n)) || {}; } catch (e) { return {}; } }
+  function nombreTienda(k) {
+    var s = ((tiendaReal().sucursales) || []).filter(function (x) { return x.k === k; })[0];
+    return (s && s.zona) || NOMBRES[k] || k;
+  }
+  function tiendaDelAparato() { try { return sessionStorage.getItem('aramo_local_sesion') || 'moravia'; } catch (e) { return 'moravia'; } }   // «todas» también es una opción de la pantalla 1
+
+  /* ── Horas ── */
   function norm(t) { return String(t == null ? '' : t).replace(/[  ]/g, ' '); }
   function hora(ms) { return norm(new Date(ms).toLocaleTimeString('es-CR', { hour: 'numeric', minute: '2-digit' })); }
   function cuando(ms) {
@@ -709,50 +738,323 @@
     var o = { day: 'numeric', month: 'short' }; if (f.getFullYear() !== h.getFullYear()) o.year = 'numeric';
     return norm(f.toLocaleDateString('es-CR', o)).replace(/\./g, '') + ', ' + hora(ms);
   }
-  var loc = function () { return d.getElementById('loc'); };
 
-  // la línea de cada tienda
+  /* ── Las personas de este aparato (por tienda) y las horas de entrada ── */
+  function limpiar(t) {
+    t = String(t == null ? '' : t).replace(/[\u0000-\u001f@<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
+    return t.replace(/(^|\s)(\S)/g, function (m, a, b) { return a + b.toUpperCase(); });
+  }
+  function sinTildes(a) { return String(a).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function igual(a, b) { return sinTildes(a) === sinTildes(b); }
+  function personas(k) { var p = (jl(K.personas) || {})[k]; return Array.isArray(p) ? p.filter(function (x) { return typeof x === 'string' && x; }) : []; }
+  function ponerPersonas(k, lista) { var t = jl(K.personas) || {}; t[k] = lista.slice(0, 12); js(K.personas, t); }
+  function quitarPersona(k, nombre) { ponerPersonas(k, personas(k).filter(function (x) { return !igual(x, nombre); })); }
+  function entradas() { return jl(K.entradas) || {}; }
+  function quienSesion() { var q = jl(K.sesion, true); return q && q.nombre ? q : null; }
+  function registrar(k, nombre) {
+    var L = personas(k).filter(function (x) { return !igual(x, nombre); }); L.unshift(nombre); ponerPersonas(k, L);   // quien entró último, primero
+    var e = entradas(); e[k] = { at: Date.now(), quien: nombre }; js(K.entradas, e);
+    js(K.sesion, { k: k, nombre: nombre, at: e[k].at }, true);
+  }
+
+  /* ── La contraseña: la que ya existía (huella en tienda().acceso.claves[tienda]) + una copia en este aparato ── */
+  function huella(t) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode('aramo:' + t)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+    });
+  }
+  function espejo() { var e = jl(K.claves) || {}; e.claves = e.claves || {}; e.n = e.n || {}; return e; }
+  function hashGuardado(k) { var a = tiendaReal().acceso || {}; return (a.claves && a.claves[k]) || espejo().claves[k] || null; }
+  // cuántos números tiene la contraseña de esa tienda: las que se cambian con Calma son de 4; una vieja (de «Contraseña de entrada» de antes) pudo ser de 4 a 8
+  function largoMax(k) { var g = hashGuardado(k), e = espejo(); if (!g) return 4; return e.claves[k] === g && e.n[k] ? e.n[k] : 8; }
+  function claveOk(k, txt) { var g = hashGuardado(k); return Promise.all([huella(txt), g ? Promise.resolve(g) : huella(FABRICA)]).then(function (r) { return r[0] === r[1]; }); }
+  function guardarClave(k, txt) {
+    return huella(txt).then(function (h) {
+      var n = nube(), a = tiendaReal().acceso || {}, claves = Object.assign({}, a.claves || {});
+      claves[k] = h;
+      if (n && n.guardarTienda) n.guardarTienda({ acceso: Object.assign({}, a, { claves: claves }) });
+      var e = espejo(); e.claves[k] = h; e.n[k] = 4; js(K.claves, e);
+    });
+  }
+  /* Intentos seguidos: a la 5.ª mala hay que esperar 30 s; cada una más duplica la espera (tope 5 min). Queda en el aparato (recargar no lo borra). */
+  function estadoIntentos() { var s = jl(K.intentos) || {}; if (s.ult && Date.now() - s.ult > 15 * 60e3) s = {}; return { n: s.n || 0, hasta: s.hasta || 0, ult: s.ult || 0 }; }
+  function esperaMs() { return Math.max(0, estadoIntentos().hasta - Date.now()); }
+  function falloClave() { var s = estadoIntentos(); s.n++; s.ult = Date.now(); if (s.n >= 5) s.hasta = Date.now() + Math.min(300e3, 30e3 * Math.pow(2, s.n - 5)); js(K.intentos, s); return s; }
+  function limpiarIntentos() { try { localStorage.removeItem(K.intentos); } catch (e) {} }
+
+  /* ── Con una persona dentro, «quién atiende» es su nombre; la nube sigue viendo la cuenta de verdad ── */
+  function instalarNube(n) {
+    if (!n || n.__cae) return; n.__cae = true;
+    var real = n.authEstado, tienda = n.tienda;
+    n.authEstadoReal = real; n.tiendaReal = tienda;
+    if (typeof real === 'function') n.authEstado = function () {
+      var a = real.apply(n, arguments), q = quienSesion();
+      return q ? Object.assign({}, a, { personal: true, email: String(q.nombre).replace(/@/g, '') }) : a;
+    };
+    // con Calma la contraseña SIEMPRE se pide (en el paso nuevo): el «Pedir contraseña al abrir» de siempre queda en falso para que puerta.js no la pida otra vez
+    if (typeof tienda === 'function') n.tienda = function () {
+      var t = tienda.apply(n, arguments);
+      return t && t.acceso && t.acceso.activo ? Object.assign({}, t, { acceso: Object.assign({}, t.acceso, { activo: false }) }) : t;
+    };
+  }
+  (function () {
+    var val = window.AramoNube;
+    if (val) { instalarNube(val); return; }
+    try { Object.defineProperty(window, 'AramoNube', { configurable: true, enumerable: true, get: function () { return val; }, set: function (v) { val = v; instalarNube(v); } }); } catch (e) {}
+  })();
+
+  /* ═══ A · LA PANTALLA 1 (#loc) ═══ */
+  var loc = function () { return d.getElementById('loc'); };
+  var pasando = false;                                 // true mientras se le devuelve el toque a la tienda (que pase sin frenarse)
+  var E = { k: null, sel: null, nuevo: false, texto: '', clave: '', editar: false, quitando: null };
+  var reloj = 0;
+
   function decorar() {
     var L = loc(); if (!L) return;
-    var en = jl();
+    L.classList.remove('cae-en-paso');
+    var viejo = L.querySelector(':scope > .cae-paso'); if (viejo) viejo.remove();
+    var en = entradas();
     L.querySelectorAll('.loc6-op').forEach(function (b) {
       var k = b.getAttribute('data-loc'), sm = b.querySelector('.loc-t small'); if (!sm) return;
       var u = sm.querySelector('.loc6-ult'); if (u) u.remove();                       // «Último» ya no sale
-      var t = en[k] && en[k].at ? 'Última entrada: ' + cuando(en[k].at) : '';
       var vieja = sm.querySelector('.cai-ult'); if (vieja) vieja.remove();
-      if (!t) return;
-      if (k === 'todas') { var s = d.createElement('span'); s.className = 'cai-ult'; s.textContent = t; sm.appendChild(s); }   // «Solo para Inventario» + su última entrada
-      else sm.textContent = t;                                                          // en vez de «ARAMO» / «LASR»
+      if (!(en[k] && en[k].at)) return;                                                // nunca se entró aquí: queda su línea de siempre
+      if (k === 'todas') { var sp = d.createElement('span'); sp.className = 'cai-ult'; sp.textContent = 'Última entrada: ' + cuando(en[k].at); sm.appendChild(sp); }
+      else sm.textContent = 'Última entrada: ' + cuando(en[k].at);
     });
+    var pie = L.querySelector('.loc6-pie');
+    if (pie && !pie.__cae) { pie.__cae = true; var i = pie.querySelector('svg'); pie.textContent = ''; if (i) pie.appendChild(i); pie.appendChild(d.createTextNode('Cada tienda tiene su contraseña de 4 números')); }
+    // sin persona (después de «Salir») no hay a dónde volver: se quita «Cancelar»
+    if (!quienSesion()) { var c = L.querySelector('.loc6-cancelar'); if (c) c.remove(); }
   }
-  function observar() {
+  function observarLoc() {
     var L = loc(); if (!L) return false;
-    new MutationObserver(function () { var li = L.querySelector(':scope > .loc-in'); if (li && !li.__cai) { li.__cai = true; decorar(); } }).observe(L, { childList: true });
-    var li = L.querySelector(':scope > .loc-in'); if (li) { li.__cai = true; decorar(); }
+    new MutationObserver(function () { var li = L.querySelector(':scope > .loc-in'); if (li && !li.__cae) { li.__cae = true; decorar(); } }).observe(L, { childList: true });
+    var li = L.querySelector(':scope > .loc-in'); if (li) { li.__cae = true; decorar(); }
     return true;
   }
-  if (!observar()) d.addEventListener('DOMContentLoaded', observar);
+  if (!observarLoc()) d.addEventListener('DOMContentLoaded', observarLoc);
 
-  // anotar la entrada: cuando de verdad se entra a la tienda (la pantalla 1 se cierra con esa tienda como la de la sesión).
-  // Si el aparato todavía tiene prendida la contraseña de siempre, tocar la tienda solo abre la contraseña: se anota cuando se cierra.
-  var pendiente = null;
+  /* ── El paso «¿Quién entra?» ── */
+  function modoNuevo() { return E.nuevo || personas(E.k).length === 0; }
+  function personaElegida() { if (modoNuevo()) return limpiar(E.texto); return E.sel || ''; }
+  function inicial(n) { return (String(n).replace(/^(don|doña)\s+/i, '').charAt(0) || '?').toUpperCase(); }
+
+  function render() {
+    var L = loc(); if (!L) return;
+    var k = E.k, lista = personas(k), nuevo = modoNuevo(), max = largoMax(k);
+    var dots = ''; for (var i = 0; i < Math.max(4, Math.min(max, 8)); i++) dots += '<span class="' + (i < E.clave.length ? 'f' : '') + '">' + (i < E.clave.length ? '•' : '') + '</span>';
+    var pad = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (x) {
+      return x === '' ? '<span class="cae-vacio" aria-hidden="true"></span>' : '<button type="button" data-cae-k="' + x + '"' + (x === '⌫' ? ' aria-label="Borrar el último número"' : '') + '>' + (x === '⌫' ? ic('retroceso', 26) : x) + '</button>';
+    }).join('');
+    var quien = lista.map(function (n) {
+      if (E.editar) return '<button type="button" class="cae-per cae-per--quitar" data-cae-quitar="' + esc(n) + '" aria-label="Quitar a ' + esc(n) + ' de la lista"><i>' + esc(inicial(n)) + '</i><span>' + esc(n) + '</span>' + ic('cerrar', 20) + '</button>';
+      var on = !nuevo && E.sel && igual(E.sel, n);
+      return '<button type="button" class="cae-per' + (on ? ' on' : '') + '" data-cae-per="' + esc(n) + '" aria-pressed="' + (on ? 'true' : 'false') + '"><i>' + esc(inicial(n)) + '</i><span>' + esc(n) + '</span>' + (on ? ic('ok', 20) : '') + '</button>';
+    }).join('');
+    if (lista.length && !E.editar) quien += '<button type="button" class="cae-per cae-per--otra' + (nuevo ? ' on' : '') + '" data-cae="otra" aria-pressed="' + (nuevo ? 'true' : 'false') + '"><i>+</i><span>Otra persona</span></button>';
+    var conf = E.quitando ? '<div class="cae-confirma" role="alertdialog" aria-label="Quitar de la lista"><p>¿Quitar a <b>' + esc(E.quitando) + '</b> de la lista?</p><div><button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae="no-quitar">No</button><button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-cae="si-quitar">Sí, quitar</button></div></div>' : '';
+    var pt = k === 'todas' ? '<i class="cae-punto cae-punto--dos" aria-hidden="true"><b></b><b></b></i>' : '<i class="cae-punto cae-punto--' + k + '" aria-hidden="true"></i>';
+    var sec = lista.length ? '<button type="button" class="cae-editar" data-cae="editar">' + (E.editar ? 'Listo' : 'Quitar un nombre') + '</button>' : '';
+    L.classList.add('cae-en-paso');
+    var p = L.querySelector(':scope > .cae-paso');
+    if (!p) { p = el('div', 'cae-paso'); p.setAttribute('role', 'region'); p.setAttribute('aria-labelledby', 'caeTit'); L.appendChild(p); }
+    p.className = 'cae-paso cae-k-' + k;
+    p.innerHTML =
+      '<div class="loc6-logo" aria-hidden="true">ARAMO' + ic('hoja', 18) + '</div>' +
+      '<div class="cae-arriba"><button type="button" class="cae-atras" data-cae="atras">' + ic('atras', 20) + 'Cambiar tienda</button></div>' +
+      '<h1 id="caeTit" class="cae-tit">' + pt + esc(nombreTienda(k)) + '</h1>' +
+      '<div class="cae-sec-fila"><h2 class="cae-sec">' + (lista.length ? '¿Quién entra?' : 'Tu nombre') + '</h2>' + sec + '</div>' +
+      (E.editar ? '<p class="cae-ayuda">Tocá el nombre que querés quitar.</p>' : '') +
+      (quien ? '<div class="cae-quien" role="group" aria-label="Quién entra">' + quien + '</div>' : '') + conf +
+      (nuevo && !E.editar ? '<label class="cae-campo"><span class="cae-campo-et">' + (lista.length ? 'Nombre de la otra persona' : 'Escribí tu nombre') + '</span><input id="caeNombre" class="ui-campo-in" type="text" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="' + esc(E.texto) + '"></label>' : '') +
+      '<h2 class="cae-sec cae-sec--clave">Contraseña de 4 números</h2>' +
+      '<div class="loc-clave cae-clave"><div class="loc-dig" id="caeDig" role="img" aria-label="Números escritos: ' + E.clave.length + '">' + dots + '</div>' +
+      '<p class="cae-error" id="caeError" role="alert" hidden></p>' +
+      '<div class="loc-pad" id="caePad">' + pad + '</div></div>' +
+      '<div class="cae-pie"><button type="button" class="cae-entrar" id="caeEntrar" data-cae="entrar" disabled>Entrar</button><p class="cae-hint" id="caeHint"></p></div>';
+    estado();
+  }
+  // lo que cambia al teclear: los puntos, «Entrar» y la ayuda (sin volver a dibujar todo)
+  function estado() {
+    var p = loc() && loc().querySelector(':scope > .cae-paso'); if (!p || !E.k) return;
+    var pers = personaElegida(), espera = esperaMs();
+    p.querySelectorAll('#caeDig span').forEach(function (s, i) { var f = i < E.clave.length; s.className = f ? 'f' : ''; s.textContent = f ? '•' : ''; });
+    var dg = p.querySelector('#caeDig'); if (dg) dg.setAttribute('aria-label', 'Números escritos: ' + E.clave.length);
+    var b = p.querySelector('#caeEntrar'), h = p.querySelector('#caeHint');
+    var lleno = E.clave.length >= 4, listo = !!pers && lleno && !espera && !E.quitando && !E.editar;
+    if (b) b.disabled = !listo;
+    p.querySelectorAll('#caePad button').forEach(function (x) { x.disabled = !!espera; });
+    var msg = espera ? 'Esperá ' + Math.ceil(espera / 1000) + ' segundos para probar otra vez.' : !pers ? (modoNuevo() ? 'Escribí tu nombre.' : 'Tocá quién entra.') : !lleno ? 'Escribí los 4 números.' : '';
+    if (h) h.textContent = msg;
+    if (espera && !reloj) reloj = setInterval(function () { if (!esperaMs()) { clearInterval(reloj); reloj = 0; ponerError(''); } estado(); }, 500);
+    if (!espera && reloj) { clearInterval(reloj); reloj = 0; }
+  }
+  function ponerError(m) {
+    var p = loc() && loc().querySelector(':scope > .cae-paso'); if (!p) return;
+    var e = p.querySelector('#caeError'), dg = p.querySelector('.cae-clave');
+    if (e) { e.innerHTML = m ? ic('alerta', 16) + '<span>' + esc(m) + '</span>' : ''; e.hidden = !m; }
+    if (dg) dg.classList.toggle('mal', !!m);
+  }
+
+  function abrirPaso(k) {
+    var L = loc(); if (!L || !L.classList.contains('open')) return;
+    E = { k: k, sel: null, nuevo: false, texto: '', clave: '', editar: false, quitando: null };
+    render();
+    var p = L.querySelector(':scope > .cae-paso'); try { L.scrollTop = 0; } catch (e) {}
+    setTimeout(function () { var f = p && (p.querySelector('#caeNombre') || p.querySelector('.cae-per')); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }, 40);
+  }
+  function cerrarPaso(foco) {
+    var L = loc(); if (!L) return;
+    L.classList.remove('cae-en-paso'); var p = L.querySelector(':scope > .cae-paso'); if (p) p.remove();
+    if (reloj) { clearInterval(reloj); reloj = 0; }
+    var k = E.k; E.k = null;
+    if (foco && k) { var b = L.querySelector('[data-loc="' + k + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  var enviando = false;
+  function entrar() {
+    if (enviando || !E.k) return;
+    var k = E.k, pers = personaElegida();
+    if (!pers || E.clave.length < 4 || esperaMs()) return;
+    enviando = true;
+    claveOk(k, E.clave).then(function (ok) {
+      enviando = false;
+      if (!E.k) return;
+      if (!ok) {
+        falloClave(); E.clave = '';
+        var esp = esperaMs();
+        ponerError(esp ? 'Muchos intentos seguidos. Esperá ' + Math.ceil(esp / 1000) + ' segundos.' : 'Esa contraseña no es. Probá otra vez.');
+        estado(); try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
+        return;
+      }
+      limpiarIntentos();
+      registrar(k, pers);
+      var L = loc(), b = L && L.querySelector('.loc-in [data-loc="' + k + '"]');
+      cerrarPaso(false);
+      if (b) { pasando = true; try { b.click(); } finally { pasando = false; } }
+    }, function () { enviando = false; ponerError('No se pudo revisar la contraseña. Probá otra vez.'); });
+  }
+  function tecla(x) {
+    if (esperaMs() || !E.k) return;
+    if (x === '⌫') E.clave = E.clave.slice(0, -1);
+    else if (E.clave.length < largoMax(E.k)) E.clave += x;
+    ponerError(''); estado();
+  }
+
+  // frenar el toque a una tienda y mostrar el paso nuevo; y los botones del paso
   d.addEventListener('click', function (e) {
     var op = e.target.closest && e.target.closest('#loc [data-loc]');
-    if (op) { pendiente = op.getAttribute('data-loc'); return; }
-    if (e.target.closest && e.target.closest('[data-loc-cancelar]')) pendiente = null;
+    if (op && !pasando && !op.closest('.cae-paso')) { e.preventDefault(); e.stopImmediatePropagation(); abrirPaso(op.getAttribute('data-loc')); return; }
+    var t = e.target.closest && e.target.closest('#loc .cae-paso [data-cae],#loc .cae-paso [data-cae-k],#loc .cae-paso [data-cae-per],#loc .cae-paso [data-cae-quitar]');
+    if (!t) return;
+    e.preventDefault();
+    var a = t.getAttribute('data-cae');
+    if (t.hasAttribute('data-cae-k')) { tecla(t.getAttribute('data-cae-k')); return; }
+    if (t.hasAttribute('data-cae-per')) { E.sel = t.getAttribute('data-cae-per'); E.nuevo = false; render(); return; }
+    if (t.hasAttribute('data-cae-quitar')) { E.quitando = t.getAttribute('data-cae-quitar'); render(); return; }
+    if (a === 'atras') { cerrarPaso(true); return; }
+    if (a === 'otra') { E.nuevo = true; E.sel = null; render(); var f = loc().querySelector('#caeNombre'); if (f) f.focus(); return; }
+    if (a === 'editar') { E.editar = !E.editar; E.quitando = null; render(); return; }
+    if (a === 'no-quitar') { E.quitando = null; render(); return; }
+    if (a === 'si-quitar') { var q = E.quitando; E.quitando = null; quitarPersona(E.k, q); if (E.sel && igual(E.sel, q)) E.sel = null; if (!personas(E.k).length) E.editar = false; render(); return; }
+    if (a === 'entrar') { entrar(); return; }
   }, true);
-  d.addEventListener('keydown', function (e) { if (e.key === 'Escape') pendiente = null; }, true);
-  function vigilar() {
-    var L = loc(); if (!L) return false;
-    new MutationObserver(function () {
-      if (L.classList.contains('open') || !pendiente) return;
-      var k = pendiente; pendiente = null;
-      var ses = null; try { ses = sessionStorage.getItem('aramo_local_sesion'); } catch (x) {}
-      if (ses !== k) return;
-      var en = jl(); en[k] = { at: Date.now() };
-      try { localStorage.setItem(K, JSON.stringify(en)); } catch (x) {}
-    }).observe(L, { attributes: true, attributeFilter: ['class'] });
-    return true;
+  d.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'caeNombre') { E.texto = e.target.value; estado(); }
+  });
+  // teclado de la compu: números, borrar, Enter, Esc (la pantalla 1 de siempre usa 1/2/3 para escoger tienda: mientras el paso está abierto no)
+  d.addEventListener('keydown', function (e) {
+    var L = loc(); if (!L || !L.classList.contains('cae-en-paso') || e.ctrlKey || e.metaKey || e.altKey) return;
+    var enCampo = e.target && e.target.matches && e.target.matches('input,textarea');
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (E.quitando) { E.quitando = null; render(); } else cerrarPaso(true); return; }
+    if (e.key === 'Enter') { if (e.target && e.target.closest && e.target.closest('button') && e.target.id !== 'caeEntrar') return; e.preventDefault(); e.stopImmediatePropagation(); entrar(); return; }
+    if (enCampo) { e.stopImmediatePropagation(); return; }
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); tecla(e.key); }
+    else if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); tecla('⌫'); }
+    else if (e.key.length === 1) e.stopImmediatePropagation();
+  }, true);
+  // después de «Salir» no hay a dónde volver: Esc no cierra la pantalla 1
+  d.addEventListener('keydown', function (e) {
+    var L = loc(); if (e.key === 'Escape' && L && L.classList.contains('open') && !L.classList.contains('cae-en-paso') && !quienSesion()) e.stopImmediatePropagation();
+  }, true);
+
+  /* ═══ B · EL INICIO: campana, pastilla de la persona y su hoja ═══ */
+  function puntoCuenta() { var s = window.CalmaCuenta && window.CalmaCuenta.estado ? window.CalmaCuenta.estado() : { tipo: 'fuera' }; return s.tipo === 'personal' ? 'ok' : 'aviso'; }
+  function pastilla() {
+    var q = quienSesion();
+    if (!q) return '<button type="button" class="cai-persona cai-persona--nadie" data-cae="persona" aria-label="Todavía no dijiste quién entra. Tocá para escoger"><span class="cai-persona-av" aria-hidden="true">' + ic('persona', 20) + '</span><span class="cai-persona-tx">¿Quién sos?</span></button>';
+    return '<button type="button" class="cai-persona" data-cae="persona" aria-haspopup="dialog" aria-label="Entró ' + esc(q.nombre) + '. Tocá para ver más"><span class="cai-persona-av" aria-hidden="true">' + esc(inicial(q.nombre)) +
+      '<i class="cai-persona-punto cai-persona-punto--' + puntoCuenta() + '"></i></span><span class="cai-persona-tx">' + esc(q.nombre) + '</span></button>';
   }
-  if (!vigilar()) d.addEventListener('DOMContentLoaded', vigilar);
+  function filaNube() {
+    var s = window.CalmaCuenta && window.CalmaCuenta.estado ? window.CalmaCuenta.estado() : { tipo: 'fuera', email: '' };
+    var t = s.tipo === 'personal' ? 'Conectado · ' + s.email : s.tipo === 'sinpermiso' ? 'Entró, pero falta el permiso' : 'Todavía no está conectado. Se hace una sola vez por aparato.';
+    return '<button type="button" class="cae-nube" data-cae="cuenta"><span class="cai-fico ca-ico ca-ico--suave ca-t-' + (s.tipo === 'personal' ? 'verde' : 'ambar') + '">' + ic('persona', 22) + '</span>' +
+      '<span><b>Cuenta de personal</b><small class="cae-nube-' + s.tipo + '">' + esc(t) + '</small></span>' + ic('siguiente', 20) + '</button>';
+  }
+  function hojaPersona() {
+    var q = quienSesion(); if (!q) { irAPaso(); return null; }
+    return C.hoja('Quién entró',
+      '<div class="cae-h"><div class="cae-h-quien"><span class="cae-h-av" aria-hidden="true">' + esc(inicial(q.nombre)) + '</span><div><b>' + esc(q.nombre) + '</b>' +
+      '<small>' + esc(nombreTienda(q.k || tiendaDelAparato())) + '</small><small>Entró ' + esc(cuando(q.at)) + '</small></div></div>' +
+      '<div class="cae-h-bot"><button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae="cambiar">' + ic('persona', 20) + 'Cambiar de persona</button>' +
+      '<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae="salir">' + ic('salir', 20) + 'Salir</button></div>' +
+      '<h3 class="cae-h-sec">Conexión con la nube</h3>' + filaNube() + '</div>', { clase: 'cae-hoja' });
+  }
+  // volver a la pantalla 1: tocando la pastilla de la tienda (así es la acción de siempre, «local»)
+  function irAPaso(k) {
+    var pill = d.querySelector('#puIn [data-pu="local"]'); if (!pill) return;
+    pill.click();
+    if (k !== false) Promise.resolve().then(function () { abrirPaso(k || tiendaDelAparato()); });
+  }
+  function salir() {
+    try { sessionStorage.removeItem(K.sesion); sessionStorage.removeItem('aramo_local_sesion'); } catch (e) {}
+    irAPaso(false);
+  }
+  d.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('#puerta [data-cae],.cae-hoja [data-cae]'); if (!t) return;
+    var a = t.getAttribute('data-cae');
+    if (a === 'persona') { e.preventDefault(); if (quienSesion()) hojaPersona(); else irAPaso(); }
+    else if (a === 'cambiar') { e.preventDefault(); C.cerrar(); setTimeout(function () { irAPaso(); }, 30); }
+    else if (a === 'salir') { e.preventDefault(); C.cerrar(); setTimeout(salir, 30); }
+    else if (a === 'cuenta') { e.preventDefault(); C.cerrar(); setTimeout(function () { if (window.CalmaCuenta) window.CalmaCuenta.abrir(); }, 360); }
+  });
+
+  /* ═══ C · AJUSTES · Contraseña de entrada (una por tienda) ═══ */
+  function ajustes(c) {
+    var sel = tiendaDelAparato();
+    c.textContent = '';
+    var card = el('section', 'cai-card cae-aj');
+    function campoAj(id, et) { return '<label class="ui-campo"><span class="ui-campo-et">' + et + '</span><input class="ui-campo-in" id="' + id + '" type="password" inputmode="numeric" maxlength="8" autocomplete="off" pattern="[0-9]*"></label>'; }
+    function pinta() {
+      card.innerHTML = '<p class="aj6-txt">Cada tienda tiene la suya, de 4 números. Se pide al entrar, junto con el nombre de quien entra. Si nunca la cambiaste, es 1234.</p>' +
+        '<div class="ui-opciones cae-aj-tiendas" role="group" aria-label="Tienda">' + ['moravia', 'angeles', 'todas'].map(function (k) {
+          return '<button type="button" class="ui-opcion' + (k === sel ? ' on' : '') + '" data-cae-aj="t" data-k="' + k + '" aria-pressed="' + (k === sel) + '"><span>' + esc(nombreTienda(k)) + '</span>' + (k === sel ? ic('ok', 20) : '') + '</button>';
+        }).join('') + '</div>' +
+        '<h3 class="ui-grupo-tit cai-tit">Cambiar la de ' + esc(nombreTienda(sel)) + '</h3>' +
+        campoAj('caeAcActual', 'La de ahora') + campoAj('caeAcNueva', 'La nueva (4 números)') + campoAj('caeAcRepite', 'Escribila otra vez') +
+        '<p class="cae-aj-msg" id="caeAjMsg" role="status" hidden></p>' +
+        '<button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-cae-aj="guardar">Cambiar contraseña</button>';
+    }
+    function msg(t, mal) { var m = card.querySelector('#caeAjMsg'); if (!m) return; m.textContent = t; m.hidden = !t; m.className = 'cae-aj-msg' + (mal ? ' mal' : ' bien'); m.setAttribute('role', mal ? 'alert' : 'status'); }
+    card.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-cae-aj]'); if (!b) return;
+      var a = b.getAttribute('data-cae-aj');
+      if (a === 't') { sel = b.getAttribute('data-k'); pinta(); return; }
+      var act = card.querySelector('#caeAcActual').value, n1 = card.querySelector('#caeAcNueva').value, n2 = card.querySelector('#caeAcRepite').value;
+      if (!/^\d{4}$/.test(n1)) { msg('La nueva tiene que ser de 4 números.', true); return; }
+      if (n1 !== n2) { msg('Las dos contraseñas nuevas no son iguales.', true); return; }
+      b.disabled = true;
+      claveOk(sel, act).then(function (ok) {
+        if (!ok) { b.disabled = false; msg('La contraseña de ahora no es. Probá otra vez.', true); return; }
+        return guardarClave(sel, n1).then(function () { pinta(); msg('Listo: la contraseña de ' + nombreTienda(sel) + ' ya cambió.', false); });
+      }, function () { b.disabled = false; msg('No se pudo guardar. Probá otra vez.', true); });
+    });
+    pinta(); c.appendChild(card);
+  }
+
+  window.CalmaEntrada = {
+    pastilla: pastilla, quien: quienSesion, cuando: cuando, hojaPersona: hojaPersona, irAPaso: irAPaso, salir: salir, ajustes: ajustes,
+    personas: personas, entradas: entradas, nombre: function () { var q = quienSesion(); return q ? q.nombre : ''; }
+  };
 })();
