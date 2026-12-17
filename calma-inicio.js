@@ -730,13 +730,12 @@
   /* ── Horas ── */
   function norm(t) { return String(t == null ? '' : t).replace(/[  ]/g, ' '); }
   function hora(ms) { return norm(new Date(ms).toLocaleTimeString('es-CR', { hour: 'numeric', minute: '2-digit' })); }
-  function cuando(ms) {
+  function cuando(ms) {                              // «hoy 16 dic, 3:42 p. m.» · «ayer 15 dic, 6:10 p. m.» · «20 nov, 8:05 a. m.» (con año si es de otro año)
     var f = new Date(ms), h = new Date();
     var dif = Math.round((new Date(h.getFullYear(), h.getMonth(), h.getDate()) - new Date(f.getFullYear(), f.getMonth(), f.getDate())) / 864e5);
-    if (dif <= 0) return 'hoy, ' + hora(ms);
-    if (dif === 1) return 'ayer, ' + hora(ms);
     var o = { day: 'numeric', month: 'short' }; if (f.getFullYear() !== h.getFullYear()) o.year = 'numeric';
-    return norm(f.toLocaleDateString('es-CR', o)).replace(/\./g, '') + ', ' + hora(ms);
+    var fecha = norm(f.toLocaleDateString('es-CR', o)).replace(/\./g, '');
+    return (dif <= 0 ? 'hoy ' : dif === 1 ? 'ayer ' : '') + fecha + ', ' + hora(ms);
   }
 
   /* ── Las personas de este aparato (por tienda) y las horas de entrada ── */
@@ -787,6 +786,7 @@
     if (!n || n.__cae) return; n.__cae = true;
     var real = n.authEstado, tienda = n.tienda;
     n.authEstadoReal = real; n.tiendaReal = tienda;
+    callarAvisosDeNube(n);
     if (typeof real === 'function') n.authEstado = function () {
       var a = real.apply(n, arguments), q = quienSesion();
       return q ? Object.assign({}, a, { personal: true, email: String(q.nombre).replace(/@/g, '') }) : a;
@@ -803,6 +803,57 @@
     try { Object.defineProperty(window, 'AramoNube', { configurable: true, enumerable: true, get: function () { return val; }, set: function (v) { val = v; instalarNube(v); } }); } catch (e) {}
   })();
 
+  /* ═══ 0 · EN LA PANTALLA 1 NO LLEGA NINGÚN AVISO ═══
+     Mientras #loc está abierto (la lista de tiendas o el paso «¿Quién entra?») nadie ha entrado: no sale NINGÚN aviso de pedidos.
+     Por dónde salen en puerta.js, y cómo se cortan desde aquí (sin editarlo):
+       · la burbuja negra («Pedido nuevo A-… · Cliente», «ARAMO · Moravia»…) → toast() → AramoUI.aviso(): se envuelve (más abajo, en Calma.listo) y,
+         por si ya había una a la vista, el CSS esconde .ui-avisos mientras #loc está abierto;
+       · el sonido → campana() → new AudioContext(): se envuelve el constructor (campana() ya lo tiene en un try/catch);
+       · la vibración → buzz() → navigator.vibrate(): se envuelve;
+       · la notificación del sistema → AramoNube.avisos.mostrar() (y la de «POS» de Windows, aramoPOS.avisar, que va dentro): se envuelve en instalarNube;
+       · la insignia del ícono → AramoNube.avisos.insignia(): se envuelve igual.
+     Los pedidos que lleguen mientras tanto quedan en la ficha de cada tarjeta del POS; ya adentro, los avisos siguen como hoy (según la campana). */
+  function enPantalla1() { var L = d.getElementById('loc'); return !!(L && L.classList.contains('open')); }
+  var vibrarReal = null;
+  try {
+    if (typeof navigator.vibrate === 'function') {
+      var vOrig = navigator.vibrate.bind(navigator); vibrarReal = vOrig;
+      navigator.vibrate = function () { return enPantalla1() ? false : vOrig.apply(navigator, arguments); };
+    }
+  } catch (e) {}
+  ['AudioContext', 'webkitAudioContext'].forEach(function (nom) {
+    var O = window[nom]; if (typeof O !== 'function') return;
+    var W = function () { if (enPantalla1()) throw new Error('Sin sonido en la pantalla 1'); return Reflect.construct(O, arguments, new.target || W); };
+    W.prototype = O.prototype;
+    try { window[nom] = W; } catch (e) {}
+  });
+  function callarAvisosDeNube(n) {
+    var A = n && n.avisos; if (!A || A.__cae) return; A.__cae = true;
+    var mostrar = A.mostrar, insignia = A.insignia;
+    if (typeof mostrar === 'function') A.mostrar = function () { return enPantalla1() ? Promise.resolve(false) : mostrar.apply(A, arguments); };
+    if (typeof insignia === 'function') A.insignia = function () { if (!enPantalla1()) return insignia.apply(A, arguments); };
+  }
+  // el aviso de «entraste a ARAMO · Moravia» (de puerta.js, al entrar) se quita: arriba ya está quien entró y la tienda
+  var EMO_AVISO = /^(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{21BB}]\uFE0F?\s*)+/u;
+  function avisoDeEntrada(m) {
+    var t = String(m).replace(EMO_AVISO, '').trim();
+    if (t === 'Ambos · Moravia y Los Ángeles') return true;
+    return ((tiendaReal().sucursales) || []).some(function (s) { return t === s.n + ' · ' + s.zona; });
+  }
+  C.listo(function () {
+    try {
+      var UI = window.AramoUI;
+      if (UI && typeof UI.aviso === 'function' && !UI.aviso.__cae) {
+        var previo = UI.aviso;
+        UI.aviso = function (m) {
+          if (enPantalla1() || (typeof m === 'string' && avisoDeEntrada(m))) return { cerrar: function () {} };
+          return previo.apply(this, arguments);
+        };
+        UI.aviso.__cae = true;
+      }
+    } catch (e) {}
+  });
+
   /* ═══ A · LA PANTALLA 1 (#loc) ═══ */
   var loc = function () { return d.getElementById('loc'); };
   var pasando = false;                                 // true mientras se le devuelve el toque a la tienda (que pase sin frenarse)
@@ -818,9 +869,12 @@
       var k = b.getAttribute('data-loc'), sm = b.querySelector('.loc-t small'); if (!sm) return;
       var u = sm.querySelector('.loc6-ult'); if (u) u.remove();                       // «Último» ya no sale
       var vieja = sm.querySelector('.cai-ult'); if (vieja) vieja.remove();
-      if (!(en[k] && en[k].at)) return;                                                // nunca se entró aquí: queda su línea de siempre
-      if (k === 'todas') { var sp = d.createElement('span'); sp.className = 'cai-ult'; sp.textContent = 'Última entrada: ' + cuando(en[k].at); sm.appendChild(sp); }
-      else sm.textContent = 'Última entrada: ' + cuando(en[k].at);
+      // «Última entrada» SIEMPRE a la vista: con fecha y hora (y quién entró, si se sabe); sin registro, lo dice. Ya no hace falta «ARAMO» / «LASR».
+      var r = en[k] && en[k].at ? en[k] : null;
+      var t = 'Última entrada: ' + (r ? cuando(r.at) : 'todavía ninguna en este aparato');
+      var q = r && r.quien ? ' <span class="cae-ult-q">· ' + esc(r.quien) + '</span>' : '';
+      if (k === 'todas') { var sp = d.createElement('span'); sp.className = 'cai-ult'; sp.innerHTML = esc(t) + q; sm.appendChild(sp); }   // debajo de «Solo para Inventario»
+      else sm.innerHTML = esc(t) + q;
     });
     var pie = L.querySelector('.loc6-pie');
     if (pie && !pie.__cae) { pie.__cae = true; var i = pie.querySelector('svg'); pie.textContent = ''; if (i) pie.appendChild(i); pie.appendChild(d.createTextNode('Cada tienda tiene su contraseña de 4 números')); }
@@ -924,7 +978,7 @@
         falloClave(); E.clave = '';
         var esp = esperaMs();
         ponerError(esp ? 'Muchos intentos seguidos. Esperá ' + Math.ceil(esp / 1000) + ' segundos.' : 'Esa contraseña no es. Probá otra vez.');
-        estado(); try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
+        estado(); try { if (vibrarReal) vibrarReal([60, 40, 60]); } catch (e) {}
         return;
       }
       limpiarIntentos();

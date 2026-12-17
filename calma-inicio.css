@@ -175,16 +175,11 @@ html.calma .loc6 .loc-op:active{transform:scale(.985);background:var(--ar-sup)}
 html.calma .loc6 .loc-op:focus{outline:none}
 html.calma .loc6 .loc-op:focus-visible{outline:none}
 html.calma.cai-teclado .loc6 .loc-op:focus-visible{outline:3px solid var(--ar-foco-c);outline-offset:3px}
-/* la elegida: fondo suave del tono de su tienda y una marca; sin aros gruesos (igual en el selector de tienda y en el de Inventario) */
-html.calma .loc6 .loc-op.ult,html.calma .loc6 .loc-op.elegida{background:color-mix(in srgb,var(--tf) 9%,var(--ar-sup));box-shadow:var(--ca-s-1)}
+/* ninguna tienda sale escogida de antemano: las tres opciones se ven iguales (la «Última entrada» ya dice cuál se usó de último) */
 html.calma .loc6-ico{width:52px;height:52px;border-radius:var(--ca-r-ico)}
 html.calma .loc6 .loc-t b{font:800 19px/1.25 var(--ar-f-ui)}
 html.calma .loc6 .loc-t small{margin-top:2px;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .loc6-ult{display:block;margin:2px 0 0;padding:0;background:none;color:var(--ar-tinta-3);font:600 14px/1.35 var(--ar-f-ui)}
-/* la opción de ahora: su flecha se cambia por una marca */
-html.calma .loc6 .loc-op.ult > .ic{display:none}
-html.calma .loc6 .loc-op.ult::after{content:"";flex:none;width:30px;height:30px;border-radius:50%;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/16px no-repeat,var(--tf)}
 html.calma .loc6 .loc-op kbd{display:none}
 html.calma .loc6-pie{order:5;margin:20px 0 0!important;justify-content:center;font:500 14px/1.4 var(--ar-f-ui)!important;color:var(--ar-tinta-2)}
 html.calma .loc6-cancelar{order:3;margin:16px auto 0;min-width:200px}
@@ -210,7 +205,6 @@ html.calma #loc:has(.loc-clave) .loc6 h1{margin-top:16px}
 @media (min-width:1024px){
   html.calma #loc .loc6{padding-top:max(48px,9vh)}
   html.calma .loc6 .loc-op kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:8px;border:0;background:var(--ar-sup-2);box-shadow:inset 0 0 0 1px var(--ca-linea-2);font:700 14px/1 var(--ar-f-ui);color:var(--ar-tinta-3)}
-  html.calma .loc6 .loc-op.ult kbd{display:none}
   html.calma .loc6 .loc-clave{bottom:24px;border-radius:var(--ca-r-heroe)}
 }
 
@@ -484,6 +478,9 @@ html.calma #loc:has(.loc-clave) .loc6 .loc6-ver{display:none}
 
 /* «Última entrada» de las dos (Las dos): su línea de siempre y, debajo, la última entrada */
 html.calma .loc6 .cai-ult{display:block;margin-top:2px;color:var(--ar-tinta-2)}
+html.calma .loc6 .cae-ult-q{white-space:nowrap;font-weight:700;color:var(--ar-tinta)}
+/* en la pantalla 1 (nadie ha entrado) no se ve ninguna burbuja de aviso */
+html.calma body:has(#loc.open) .ui-avisos{display:none}
 
 /* ═════════════════════════════════════════════════════════════════════════
    6 · LA ENTRADA  (el paso «¿Quién entra?» de la pantalla 1 · la hoja de la persona · la contraseña de entrada en Ajustes)
