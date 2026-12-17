@@ -13,14 +13,16 @@ Estas reglas las pidió el dueño varias veces. Valen para cualquier asistente (
 
 ## 2. Reiniciar el pedido a proveedores
 
-- Se reinicia solo dentro de Inventario, una tienda por vez, desde el encabezado de esa tienda.
+- Se reinicia solo dentro de Inventario, una tienda por vez, con confirmación y dejando copia. En el diseño de siempre, desde el encabezado de esa tienda.
+- Orden del dueño del 17 dic 2026 para el diseño nuevo (Calma): «en pedido salga el botón de reiniciar». Ahí el botón «Reiniciar» va en la pestaña «Pedido» de Inventario (sigue siendo una tienda por vez, con confirmación y copia).
 - Nunca va en el Inicio un «Reiniciar el pedido de las dos tiendas» (ni la acción `reiniciar-pedido`).
 - El Mostrador tampoco esconde reinicios en «Más».
 
 ## 3. Inventario
 
 - Se llama **Inventario**, no «Surtido».
-- La pestaña **«Productos y precios»** sirve para buscar productos, ver y cambiar su precio, agregar productos nuevos y editar nombres. Eso no va en Configuración.
+- **«Productos y precios»** sirve para buscar productos, ver y cambiar su precio, agregar productos nuevos y editar nombres. En el diseño de siempre es una pestaña aparte y no va en Configuración.
+- Orden del dueño del 17 dic 2026 para el diseño nuevo (Calma): «productos y precios van en configuración… como una tarjeta no abusiva de espacio». Ahí «Productos y precios» se abre desde una tarjeta chica dentro de Configuración (cambia lo que decía esta regla antes).
 - El PDF de cada tienda solo se abre para verlo. El pedido se envía desde **Ambos**.
 
 ## 4. Publicar

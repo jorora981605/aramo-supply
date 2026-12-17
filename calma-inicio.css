@@ -472,9 +472,13 @@ html.grande.calma .cc-tit{font-size:32px}
   html.calma[data-theme="auto"] .cc-invita-cod{color:var(--ar-v300)}
 }
 /* ── Número de versión de este aparato en la pantalla 1 (#loc): chico, centrado, al final de la tarjeta ── */
-html.calma .loc6 .loc6-ver{order:6;margin:14px 0 0;text-align:center;font:600 13px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3)}
+/* El número de versión va ARRIBA, pegado al logo: el dueño lleva el control con él y tiene que verse sin desplazar en cualquier alto de pantalla. La frase del cambio queda al pie. */
+html.calma #loc .loc6 > .loc6-logo{order:-2}
+html.calma .loc6 .loc6-ver{order:-1;margin:6px 0 0;text-align:center;font:600 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .loc6 .loc6-cambio{order:7;margin:2px 0 0;text-align:center;font:500 13px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3);text-wrap:balance;overflow-wrap:anywhere}
+html.calma .loc6 .loc6-cambio[hidden]{display:none}
 html.calma .loc6 .loc6-ver[hidden]{display:none}
-html.calma #loc:has(.loc-clave) .loc6 .loc6-ver{display:none}
+html.calma .loc6:has(#locClave .loc-clave) .loc6-ver,html.calma .loc6:has(#locClave .loc-clave) .loc6-cambio{display:none}
 
 /* «Última entrada» de las dos (Las dos): su línea de siempre y, debajo, la última entrada */
 html.calma .loc6 .cai-ult{display:block;margin-top:2px;color:var(--ar-tinta-2)}
@@ -652,3 +656,30 @@ html.calma .cae-pe-b:disabled{opacity:.3;cursor:default}
 html.calma .cae-pe-b:active:not(:disabled){background:var(--ar-hundido)}
 html.calma .cae-pe-x{color:var(--ar-peligro)}
 html.calma .cae-pe-nuevo{display:grid;gap:10px;margin-top:4px}
+/* ═════════════════════════════════════════════════════════════════════════
+   8 · LA EMERGENCIA: «N pedidos nuevos esperando» (debajo del saludo, una tarjeta muy delgada; solo cuando hay pedidos nuevos)
+   Es urgencia, no error: ámbar quemado suave con un punto que late (como el pedido nuevo), más notorio que las fichas de las tarjetas del POS
+   pero sin volver a ser la pieza grande. Al tocarla se atienden (lo que hacía «Atender»).
+   ═════════════════════════════════════════════════════════════════════════ */
+@keyframes caUrgPulso{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ar-o600) 55%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
+html.calma .cai .cai-urgente{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0;padding:0 12px 0 14px;box-sizing:border-box;border:0;border-radius:14px;
+  background:color-mix(in srgb,var(--ar-o600) 17%,var(--ar-sup));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ar-o600) 52%,transparent);
+  color:var(--ar-o700);font:800 15px/1.2 var(--ar-f-ui);text-align:left;cursor:pointer;touch-action:manipulation;transition:transform var(--ar-m1) var(--ca-ease)}
+html.calma .cai .cai-urgente:active{transform:scale(.985)}
+html.calma .cai .cai-urgente > span{flex:1;min-width:0}
+html.calma .cai .cai-urgente > .ic{flex:none;color:var(--ar-o700)}
+html.calma .cai .cai-urg-p{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ar-o600);animation:caUrgPulso 2s ease-out infinite}
+html.calma[data-theme="dark"] .cai .cai-urgente,html.calma[data-theme="dark"] .cai .cai-urgente > .ic{color:var(--ar-o300)}
+html.calma[data-theme="dark"] .cai .cai-urgente{background:color-mix(in srgb,var(--ar-o600) 24%,var(--ar-sup))}
+html.calma body:has(#loc.open) .cai-urgente{display:none}   /* en la pantalla 1 no sale nada de pedidos */
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"] .cai .cai-urgente,html.calma[data-theme="auto"] .cai .cai-urgente > .ic{color:var(--ar-o300)}html.calma[data-theme="auto"] .cai .cai-urgente{background:color-mix(in srgb,var(--ar-o600) 24%,var(--ar-sup))}}
+@media (prefers-reduced-motion:reduce){html.calma .cai .cai-urg-p{animation:none}}
+html.liviano.calma .cai .cai-urg-p{animation:none}
+@media (min-width:1024px){html.calma .cai .cai-urgente{min-height:48px;font-size:16px}}
+/* con la tarjeta puesta el resto se aprieta un poco más en teléfonos de poco alto, para que sigan cabiendo las 5 puertas con sus fichas */
+@media (max-width:1023px){
+  html.calma .pu-in.cai:has(.cai-urgente){--cai-puerta:clamp(88px,15.2dvh,136px);--cai-ico:clamp(30px,5.4dvh,48px)}
+}
+@media (max-width:1023px) and (max-height:700px){
+  html.calma .pu-in.cai:has(.cai-urgente) .cai-saludo p{display:inline}
+}
