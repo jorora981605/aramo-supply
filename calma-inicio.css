@@ -592,3 +592,41 @@ html.calma .cae-aj-msg{margin:0;padding:12px 14px;border-radius:14px;font:700 15
 html.calma .cae-aj-msg[hidden]{display:none}
 html.calma .cae-aj-msg.mal{background:color-mix(in srgb,var(--ar-peligro) 10%,var(--ar-sup));color:var(--ar-peligro)}
 html.calma .cae-aj-msg.bien{background:var(--ar-hecho-suave);color:var(--ar-hecho)}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   7 · EL INICIO SE ACOMODA AL ALTO DE LA VENTANA (teléfono y ventanas angostas)
+   El dueño: «los íconos más pequeños para que también calce Control sin tener que desplazarse». Todo se reparte según el alto
+   que hay (dvh): en pantallas altas respira como siempre; en las bajas se aprieta (ícono, tarjetas, relleno, saludo y espacios)
+   sin pasar de 44 px de toque ni de 13 px de letra, y sin cortar ningún texto. Con letra grande el «alto» ya viene dividido por 1,15.
+   ═════════════════════════════════════════════════════════════════════════ */
+@media (max-width:1023px){
+  html.calma .pu-in.cai{--cai-pill:clamp(44px,6.2dvh,48px);--cai-ico:clamp(32px,5.8dvh,48px);--cai-gap:clamp(8px,1.6dvh,12px);--cai-puerta:clamp(96px,16.6dvh,136px);--cai-ancha:clamp(60px,11dvh,92px);
+    gap:var(--cai-gap);padding-top:calc(clamp(6px,1.4dvh,10px) + env(safe-area-inset-top,0px));padding-bottom:calc(clamp(10px,2.4dvh,28px) + env(safe-area-inset-bottom,0px))}
+  html.calma .cai .cai-cab{gap:var(--cai-gap) 12px}
+  html.calma .cai .cai-cuerpo,html.calma .cai .cai-hoy,html.calma .cai .cai-puertas,html.calma .cai .cai-pos2{gap:var(--cai-gap)}
+  html.calma .cai .cai-pos2{row-gap:clamp(2px,.6dvh,4px)}
+  html.calma .cai .cai-r2{gap:var(--cai-gap)}
+  html.calma .cai .cai-par .ca-redondo{width:var(--cai-pill);height:var(--cai-pill)}
+  html.calma .cai .cai-r2 > button{height:var(--cai-pill);min-height:var(--cai-pill)}
+  html.calma .cai .cai-logo{font-size:clamp(22px,3.4dvh,27px)}
+  html.calma .cai .cai-saludo h1{font-size:clamp(22px,3.6dvh,30px)}
+  html.calma .cai .cai-saludo p{margin-top:2px;font-size:clamp(14px,2dvh,16px)}
+  html.calma .cai .cai-puerta,html.calma .cai .cai-pos2 .cai-puerta{min-height:var(--cai-puerta);padding:clamp(10px,1.8dvh,16px) clamp(12px,2.2dvh,16px)}
+  html.calma .cai .cai-puerta-ico{width:var(--cai-ico);height:var(--cai-ico);border-radius:calc(var(--cai-ico) * .33)}
+  html.calma .cai .cai-puerta-ico .ic{width:calc(var(--cai-ico) * .5);height:calc(var(--cai-ico) * .5)}
+  html.calma .cai .cai-puerta-tx{margin-top:clamp(6px,1.4dvh,14px)}
+  html.calma .cai .cai-nom{font-size:clamp(17px,2.4dvh,19px)}
+  html.calma .cai .cai-dato{gap:clamp(3px,.8dvh,6px);margin-top:clamp(2px,.6dvh,6px)}
+  html.calma .cai .cai-puerta--ancha{min-height:var(--cai-ancha);padding:clamp(8px,1.6dvh,16px) 16px;gap:clamp(10px,1.6dvh,14px)}
+  html.calma .cai .cai-puerta--ancha .cai-puerta-tx{margin-top:0}
+  html.calma .cai .cai-sobre-pos{margin:clamp(2px,.8dvh,8px) 4px 0}
+  html.calma .cai .cai-fotos img{width:clamp(40px,7dvh,60px);height:clamp(40px,7dvh,60px)}
+}
+/* ventana baja (unos 570 px o menos): se quita lo que menos urge de cada tarjeta para que quepan las cinco puertas */
+@media (max-width:1023px) and (max-height:700px){
+  html.calma .cai .cai-puertas > .cai-puerta:not(.cai-puerta--ancha) .cai-dato em,html.calma .cai .cai-pos2 .cai-dato em{display:none}
+  html.calma .cai .cai-dato:has(.cai-pastilla) strong{display:none}
+  html.calma .cai .cai-ficha{min-height:28px;padding:3px 8px}
+  html.calma .cai .cai-pastilla{min-height:26px}
+  html.calma .cai .cai-fotos{top:6px}
+}
