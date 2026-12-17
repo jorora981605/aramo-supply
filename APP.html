@@ -4307,7 +4307,7 @@ if('serviceWorker' in navigator){
   const enReposo=()=>{
     const pu=document.getElementById('puerta'),a=document.activeElement;
     return !!pu?.classList.contains('open')&&!document.getElementById('mostrador')?.classList.contains('open')
-      &&!document.getElementById('moSheet')?.classList.contains('open')&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))
+      &&!document.getElementById('moSheet')?.classList.contains('open')&&!document.getElementById('loc')?.classList.contains('open')&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))
       &&Date.now()-ultimoToque>2500;
   };
   const recargar=()=>{
