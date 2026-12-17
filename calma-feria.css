@@ -730,7 +730,6 @@ html.calma .auth-line{gap:10px}
 html.calma .auth-line .btn{min-height:52px;font-size:16px}
 
 /* ───────────── 11 · avisos y ajustes finos ───────────── */
-html.calma .ui-aviso{border-radius:18px}
 html.calma .ui-aviso .ca-fe-i{margin-right:.4em}
 html.calma .sellado{border-radius:var(--ca-r-heroe);box-shadow:var(--ca-s-3)}
 html.calma .sellado b{font:700 24px var(--ar-f-display)}

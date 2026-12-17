@@ -784,8 +784,6 @@ html.calma .mo-acc-nota + .mo-comp{margin-top:12px}
 /* 8 · Los dos avisos de «cambió su pedido» son un solo bloque ámbar */
 html.calma .mo-cambio:has(+ .mo-acc-nota){margin-bottom:0;border-bottom:0;border-radius:20px 20px 0 0}
 html.calma .mo-cambio + .mo-acc-nota{margin-top:0;border:1px solid var(--ar-nota-borde);border-top:1px dashed var(--ar-nota-borde);border-radius:0 0 20px 20px;background:var(--ar-nota-fondo);box-shadow:none;color:var(--ar-nota-tinta)}
-html.calma #moToast.ui-avisos--arriba,html.calma #moToast .ui-avisos--arriba{top:calc(4px + env(safe-area-inset-top,0px))}
-html.calma #moToast .ui-aviso{min-height:44px;padding:8px 14px;font:600 15px/1.3 var(--ar-f-ui)}
 
 /* 9 · Espera del cliente: nada profundo, un solo renglón de enlaces */
 html.calma .mo-espera{min-height:52px;padding:8px 14px;border-radius:18px;background:var(--ar-nota-fondo);box-shadow:none;color:var(--ar-nota-tinta)}
@@ -932,9 +930,6 @@ html.calma[data-theme="dark"] .mo-dos > .mo-btn[data-mo="personal-crear"]{color:
 /* 16 · Promos: «Ofertas de la semana» con el mismo nivel de título que «Promos de La Feria» y su aire */
 html.calma .mo-sheet:has([data-mo="pp-aj-guardar"]) .mo-blk + .mo-h{display:flex;align-items:center;gap:8px;margin:28px 0 2px;font:800 17px/1.3 var(--ar-f-ui)}
 html.calma .mo-sheet:has([data-mo="pp-aj-guardar"]) .mo-blk + .mo-h + .mo-s{margin-bottom:12px}
-
-/* 17 · el aviso de arriba cabe en menos renglones */
-html.calma #moToast .ui-aviso{padding:6px 12px;font:600 14px/1.3 var(--ar-f-ui)}
 
 /* 24 · Garantía: un primario (verde); lo demás son enlaces; «No corresponde» en rojo suave */
 html.calma .pp-acc > .mo-btn.w:not(.p),html.calma .pp-no .mo-btn.w{min-height:48px;margin-top:6px;border-radius:12px;background:transparent;box-shadow:none;color:var(--ar-tinta);font:700 15px/1.25 var(--ar-f-ui);text-align:center}
