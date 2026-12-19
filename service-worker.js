@@ -1,8 +1,8 @@
 // REGLA PARA QUIEN PUBLIQUE: en cada publicación, subir el número de CACHE_NAME Y cambiar la frase de CAMBIO.
 // El dueño lleva el control de cada cambio con este número y esta frase en la pantalla 1.
-const CACHE_NAME = 'aramo-shell-v145-personas-iguales-en-todos-los-telefonos';
+const CACHE_NAME = 'aramo-shell-v146-prender-el-diseno-nuevo-desde-el-telefono';
 // Qué trae esta versión, en una frase corta en español (sale debajo del número en la pantalla 1).
-const CAMBIO = 'Las personas que entran se definen una vez por tienda y salen en todos los teléfonos; la última entrada es la de todos los aparatos (cuando se pegue su archivo en la nube).';
+const CAMBIO = 'En el teléfono el diseño nuevo se prende sin enlace: cinco toques seguidos en ARAMO, en la pantalla 1.';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.

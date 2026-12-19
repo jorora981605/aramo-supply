@@ -223,6 +223,22 @@ function vigilarVersion(){
   clearInterval(_verReloj);let k=0;
   _verReloj=setInterval(()=>{if(!$('loc')?.classList.contains('open')||(++k>40&&!_verEspera)){clearInterval(_verReloj);return;}pintarVersion();},2500);
 }
+// El dueño prende (o apaga) el diseño nuevo en ESTE aparato sin necesidad de un enlace: cinco toques seguidos en «ARAMO» o en
+// «Versión N» de la pantalla 1, y dice que sí. Hace falta para la app instalada en el teléfono (el ícono de la pantalla de inicio),
+// que no toma el interruptor de un enlace abierto en el navegador. Nadie lo prende sin querer: son cinco toques en 3 s y una pregunta.
+let _dnToques=0,_dnT0=0;
+document.addEventListener('click',e=>{
+  if(!e.target.closest||!e.target.closest('#loc .loc6-logo,#locVer'))return;
+  const ya=Date.now();if(ya-_dnT0>3000){_dnToques=0;_dnT0=ya;}
+  if(++_dnToques<5)return;
+  _dnToques=0;_dnT0=0;
+  let on=false;try{on=document.documentElement.classList.contains('calma');}catch{}
+  let si=false;try{si=window.confirm(on?'¿Volver al diseño de siempre en este aparato?':'¿Prender el diseño nuevo en este aparato?');}catch{}
+  if(!si)return;
+  try{localStorage.setItem('aramo_calma',on?'0':'1');}catch{return;}
+  try{flushPersist();}catch{}
+  location.reload();
+});
 let _trasLocal=null,_locCancelar=null;
 // Elegir tienda (rediseño, Fase 2): una lista con las tres opciones; la última usada lleva "Último".
 // Al arrancar elegir es obligatorio; desde el Inicio (o al salir de "Las dos") se puede cancelar.
