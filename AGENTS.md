@@ -15,6 +15,7 @@ Estas reglas las pidió el dueño varias veces. Valen para cualquier asistente (
 
 - Se reinicia solo dentro de Inventario, una tienda por vez, con confirmación y dejando copia. En el diseño de siempre, desde el encabezado de esa tienda.
 - Orden del dueño del 17 dic 2026 para el diseño nuevo (Calma): «en pedido salga el botón de reiniciar». Ahí el botón «Reiniciar» va en la pestaña «Pedido» de Inventario (sigue siendo una tienda por vez, con confirmación y copia).
+- Orden del dueño del 19 dic 2026 (Calma): «el botón de reiniciar debe ir arriba a la par de ambos e inventario aramo pero siempre que nada se interponga en el espacio del otro». Dentro de la pestaña «Pedido», «Reiniciar» va en la barra de arriba, entre «Inventario» y la tienda, sin montarse con nada. En las demás pestañas no sale.
 - Nunca va en el Inicio un «Reiniciar el pedido de las dos tiendas» (ni la acción `reiniciar-pedido`).
 - El Mostrador tampoco esconde reinicios en «Más».
 
