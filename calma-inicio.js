@@ -911,7 +911,8 @@
     if (!at) return { completo: 'Última entrada: todavía ninguna en este aparato', lista: ['Última entrada: todavía ninguna en este aparato', 'Sin entradas todavía'] };
     var dia = cuando(+at), nom = q ? ' · ' + q : '';
     var L = [];
-    if (nom) L.push('Última entrada: ' + dia + nom);
+    // el nombre de quien entró (de cualquier aparato) vale más que la palabra «entrada»: primero se acorta la etiqueta, y el nombre se quita al final
+    if (nom) L.push('Última entrada: ' + dia + nom, 'Última: ' + dia + nom, dia + nom);
     L.push('Última entrada: ' + dia, 'Última: ' + dia, dia);
     return { completo: 'Última entrada: ' + dia + nom, lista: L };
   }
@@ -924,7 +925,7 @@
       var intento = function (txt, px) { vis.textContent = txt; l.style.fontSize = px ? px + 'px' : ''; return l.scrollWidth <= l.clientWidth + 0.5; };
       var tamanos = [0, 13];
       // primero las formas con las palabras de adelante (a 14 y a 13 px); el día y la hora no se quitan nunca
-      for (var t = 0; t < tamanos.length && !ok; t++) for (var i = 0; i < f.lista.length - 1 && !ok; i++) ok = intento(f.lista[i], tamanos[t]);
+      for (var i = 0; i < f.lista.length - 1 && !ok; i++) for (var t = 0; t < tamanos.length && !ok; t++) ok = intento(f.lista[i], tamanos[t]);
       if (!ok) { var ult = f.lista[f.lista.length - 1]; ok = intento(ult, 0) || intento(ult, 13); }
       l.setAttribute('data-forma', vis.textContent);
     });
@@ -978,8 +979,7 @@
     var conf = E.quitando ? '<div class="cae-confirma" role="alertdialog" aria-label="Quitar de la lista"><p>¿Quitar a <b>' + esc(E.quitando) + '</b> de la lista?</p><div><button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae="no-quitar">No</button><button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-cae="si-quitar">Sí, quitar</button></div></div>' : '';
     var pt = k === 'todas' ? '<i class="cae-punto cae-punto--dos" aria-hidden="true"><b></b><b></b></i>' : '<i class="cae-punto cae-punto--' + k + '" aria-hidden="true"></i>';
     var sec = lp.extras.length ? '<button type="button" class="cae-editar" data-cae="editar">' + (E.editar ? 'Listo' : 'Quitar un nombre') + '</button>' : '';
-    // un aparato sin conectar sigue con su lista; se le dice, tranquilo, cómo tener los nombres de todos
-    var nota = lp.conNube || E.editar || (window.CalmaNubeP && window.CalmaNubeP.conectado()) ? '' : '<p class="cae-nota">' + ic('info', 16) + '<span>Para que salgan los nombres de todos, conectá este aparato a la nube: Ajustes, Cuenta de personal.</span></p>';
+    var nota = '';   // sin avisos ni textos extra en la pantalla 1: sin la nube de personas el paso usa la lista del aparato, callado
     L.classList.add('cae-en-paso');
     var p = L.querySelector(':scope > .cae-paso');
     if (!p) { p = el('div', 'cae-paso'); p.setAttribute('role', 'region'); p.setAttribute('aria-labelledby', 'caeTit'); L.appendChild(p); }
@@ -1178,7 +1178,7 @@
     pinta(); c.appendChild(card);
   }
 
-  /* ═══ C2 · AJUSTES · Personas que entran (una lista por tienda; en la nube si el aparato está conectado) ═══ */
+  /* ═══ C2 · AJUSTES · Personas que entran (una lista por tienda; en la nube si ya está pegado el SQL) ═══ */
   function filaPersonas() {
     var b = el('button', 'ui-lista-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('clientes', 22) + '</span><span>Personas que entran<small>Los nombres que salen al entrar</small></span>' + ic('siguiente', 20));
     b.type = 'button'; b.setAttribute('data-cae-aj', 'personas'); return b;
@@ -1196,9 +1196,7 @@
     function N() { return window.CalmaNubeP && window.CalmaNubeP.activa() ? window.CalmaNubeP : null; }
     function actual(k) { return N() ? N().lista(k) : personas(k); }
     function nota() {
-      var cn = window.CalmaNubeP && window.CalmaNubeP.conectado();
-      if (N()) return '<p class="aj6-txt">Estos nombres salen en todos los aparatos conectados a la nube. Se cambian aquí, una sola vez.</p>';
-      return '<p class="aj6-txt">' + (cn ? 'La nube todavía no tiene lista esta función, o no contesta: por ahora estos nombres son solo de este aparato.' : 'Estos nombres son solo de este aparato. Para que salgan los de todos, conectá este aparato a la nube: Ajustes, Cuenta de personal.') + '</p>';
+      return '<p class="aj6-txt">' + (N() ? 'Estos nombres salen en todos los teléfonos de la tienda. Se cambian aquí, una sola vez.' : 'Estos nombres son solo de este aparato.') + '</p>';
     }
     function pinta() {
       var L = actual(sel);
@@ -1258,49 +1256,53 @@
 
 /* ═════════════════════════════════════════════════════════════════════════════
    6 · PERSONAS Y ENTRADAS EN LA NUBE  (window.CalmaNubeP)
-   Una lista de personas por tienda que se define UNA vez (Ajustes → Personas que entran) y sale en todos los aparatos conectados, y la
-   entrada anotada para todos («Última entrada» de la más reciente entre TODOS los aparatos). Todo va en una tabla PRIVADA de la nube,
-   por funciones que exigen ser personal (4-PERSONAS-Y-ENTRADAS.sql), con la misma sesión real y el mismo fetch REST de los códigos.
-   Reglas: entrar NUNCA espera a la nube (todo es en segundo plano y con tiempo límite); sin el SQL pegado, sin conexión o con un aparato
-   sin conectar, todo sigue como antes (lista y horas del aparato). Lo último que contestó la nube se guarda en el aparato (aramo_nube_personas)
-   para que los nombres salgan también si la nube tarda.
+   Una lista de personas por tienda que se define UNA vez (Ajustes → Personas que entran) y sale en todos los aparatos, y la entrada anotada para
+   todos («Última entrada» de la más reciente entre TODOS los aparatos de esa tienda). Va en dos tablas privadas de la nube, por funciones
+   (5-PERSONAS-Y-ENTRADAS.sql) que se llaman con la llave pública, igual que Inventario y el POS: no hace falta ninguna cuenta de personal.
+   Reglas: cada tienda aparte (la función siempre trabaja con una sola); entrar NUNCA espera a la nube (todo es en segundo plano y con
+   tiempo límite); sin el SQL pegado o sin conexión todo sigue como antes (lista y horas del aparato) y no sale ningún aviso. Lo último que
+   contestó la nube se guarda en el aparato (aramo_nube_personas) para que los nombres salgan también si la nube tarda.
    ═════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
   var d = document, C = window.Calma;
   if (!C) return;
-  var CK = 'aramo_nube_personas', TIEMPO = 5000;
-  var S = { listo: null, personas: null, ultimas: null, t: 0, cargando: null };
+  var CK = 'aramo_nube_personas', TIEMPO = 5000, URL = 'https://gtzkrdefkcbrjzwoehth.supabase.co';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0emtyZGVma2Nicmp6d29laHRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5OTUxMzMsImV4cCI6MjA5NTU3MTEzM30.S32-f2m32VR-oAQaeOLi0XjZZqlBlotJFMQxsOuQh48';
+  var S = { listo: null, tl: 0, personas: null, ultimas: null, t: 0, cargando: null, listoP: null };
   try { var g = JSON.parse(localStorage.getItem(CK) || 'null'); if (g && g.personas) { S.personas = g.personas; S.ultimas = g.ultimas || {}; S.t = g.t || 0; S.listo = true; } } catch (e) {}
   function guardar() { try { localStorage.setItem(CK, JSON.stringify({ personas: S.personas, ultimas: S.ultimas, t: S.t })); } catch (e) {} }
-  function cuenta() { return window.CalmaCuenta || null; }
-  function conectado() { var c = cuenta(); try { return !!(c && c.estado && c.estado().tipo === 'personal'); } catch (e) { return false; } }
   function llamar(fn, args) {
-    var c = cuenta(); if (!c || !c.rpc) return Promise.reject(new Error('sin cuenta'));
-    return Promise.race([c.rpc(fn, args || {}), new Promise(function (_, no) { setTimeout(function () { no(new Error('tarda')); }, TIEMPO); })]);
+    var f = window.fetch ? window.fetch.bind(window) : null; if (!f) return Promise.reject(new Error('sin fetch'));
+    var p = f(URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) })
+      .then(function (r) { return r.json().then(function (j) { return { st: r.status, j: j }; }, function () { return { st: r.status, j: null }; }); });
+    return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('tarda')); }, TIEMPO); })]);
   }
   function avisarCambio() { try { if (window.CalmaEntrada && window.CalmaEntrada.repintar) window.CalmaEntrada.repintar(); } catch (e) {} }
-  // ¿está instalado el SQL? (la función de «listo» se puede llamar sin cuenta)
+  // ¿está pegado el SQL? (true · false si la función no existe · null si no se sabe). Si todavía no estaba, se vuelve a preguntar al minuto.
   function sabeListo() {
     if (S.listo === true) return Promise.resolve(true);
-    return llamar('aramo_personas_listo').then(function (r) {
+    if (S.listo === false && Date.now() - S.tl < 60000) return Promise.resolve(false);
+    if (S.listoP) return S.listoP;
+    S.listoP = llamar('aramo_personas_listo').then(function (r) {
       if (r.st === 200 && r.j === true) S.listo = true;
-      else if (r.st === 404 || (r.j && /PGRST202|Could not find the function/i.test(JSON.stringify(r.j)))) S.listo = false;
+      else if (r.st === 404 || (r.j && /PGRST202|Could not find the function/i.test(JSON.stringify(r.j)))) { S.listo = false; S.tl = Date.now(); }
       return S.listo;
-    }, function () { return S.listo; });
+    }, function () { return S.listo; }).then(function (v) { S.listoP = null; return v; });
+    return S.listoP;
   }
   // traer las listas y las últimas entradas (segundo plano; nunca bloquea nada)
   function refrescar(forzar) {
-    if (!conectado()) return Promise.resolve(false);
     if (S.cargando) return S.cargando;
-    if (!forzar && Date.now() - S.t < 15000) return Promise.resolve(!!S.personas);
+    if (!forzar && S.listo === true && Date.now() - S.t < 15000) return Promise.resolve(!!S.personas);
     S.cargando = sabeListo().then(function (ok) {
       if (ok !== true) return false;
       return Promise.all([llamar('aramo_personas_leer'), llamar('aramo_entradas_ultimas')]).then(function (r) {
-        var a = r[0], b = r[1];
+        var a = r[0], b = r[1], antes = JSON.stringify([S.personas, S.ultimas]);
         if (a.st === 200 && a.j && a.j.ok) { S.personas = a.j.personas || {}; }
         if (b.st === 200 && b.j && b.j.ok) { S.ultimas = b.j.ultimas || {}; }
-        S.t = Date.now(); guardar(); avisarCambio();
+        S.t = Date.now(); guardar();
+        if (JSON.stringify([S.personas, S.ultimas]) !== antes) avisarCambio();
         return !!S.personas;
       });
     }).catch(function () { return false; }).then(function (v) { S.cargando = null; return v; });
@@ -1308,11 +1310,13 @@
   }
   // anotar la entrada (como marcar tarjeta): la hora la pone la nube; si falla, la entrada igual queda en el aparato
   function anotar(k, nombre) {
-    if (!conectado() || S.listo === false) return Promise.resolve(false);
-    return llamar('aramo_entrada_anotar', { p_sucursal: k, p_nombre: nombre }).then(function (r) {
-      if (r.st === 200 && r.j && r.j.ok) { S.ultimas = S.ultimas || {}; S.ultimas[k] = { at_ms: r.j.at_ms, nombre: nombre }; S.t = Date.now(); guardar(); return true; }
-      return false;
-    }, function () { return false; });
+    return sabeListo().then(function (ok) {
+      if (ok !== true) return false;
+      return llamar('aramo_entrada_anotar', { p_sucursal: k, p_nombre: nombre }).then(function (r) {
+        if (r.st === 200 && r.j && r.j.ok) { S.ultimas = S.ultimas || {}; S.ultimas[k] = { at_ms: r.j.at_ms, nombre: nombre }; S.t = Date.now(); guardar(); return true; }
+        return false;
+      });
+    }).catch(function () { return false; });
   }
   // cambiar la lista de una tienda (Ajustes); devuelve {ok, nombres} o {ok:false, motivo}
   function guardarLista(k, nombres) {
@@ -1321,14 +1325,13 @@
       return { ok: false, motivo: (r.j && r.j.motivo) || 'nube' };
     }, function () { return { ok: false, motivo: 'tarda' }; });
   }
-  // ¿se usan los nombres de la nube? (aparato conectado y con la lista a mano)
-  function activa() { return conectado() && S.listo !== false && !!S.personas; }
+  // ¿se usan los nombres de la nube? (SQL pegado y la lista a mano)
+  function activa() { return S.listo === true && !!S.personas; }
   function lista(k) { var l = S.personas && S.personas[k]; return Array.isArray(l) ? l.slice() : []; }
   function ultima(k) { var u = S.ultimas && S.ultimas[k]; return u && u.at_ms ? { at: +u.at_ms, quien: u.nombre || '' } : null; }
-  window.CalmaNubeP = { conectado: conectado, activa: activa, lista: lista, ultima: ultima, refrescar: refrescar, anotar: anotar, guardarLista: guardarLista, listo: function () { return S.listo; } };
+  window.CalmaNubeP = { activa: activa, lista: lista, ultima: ultima, refrescar: refrescar, anotar: anotar, guardarLista: guardarLista, listo: function () { return S.listo; } };
 
   C.listo(function () {
     refrescar(true);
-    try { var n = window.AramoNube; if (n && n.on) n.on(function (t) { if (t === 'auth') { S.t = 0; setTimeout(function () { refrescar(true); }, 600); } }); } catch (e) {}
   });
 })();
