@@ -742,7 +742,7 @@ m=L.getItem('aramo_calma');if(!(m==='1'||(DEF&&m!=='0')))return;
 h.classList.add('calma');
 if(L.getItem('aramo_grande')==='1'&&(c=d.querySelector('meta[name=viewport]'))){var a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),o=(screen.orientation||{}).type||'';
 if(a<700){h.classList.add('grande');c.content=c.content.replace(/width=device-width/,'width='+Math.max(320,Math.round((/landscape/.test(o)?b:a)/1.15))).replace(/,\s*(initial|maximum|minimum)-scale=[\d.]+/g,'');}}
-d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="calma-inicio.css"><link rel="stylesheet" href="calma-pedidos.css"><link rel="stylesheet" href="calma-inventario.css"><script defer src="calma.js"><\/script><script defer src="calma-inicio.js"><\/script><script defer src="calma-pedidos.js"><\/script><script defer src="calma-inventario.js"><\/script>');
+d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="calma-inicio.css"><link rel="stylesheet" href="calma-pedidos.css"><link rel="stylesheet" href="calma-inventario.css"><link rel="stylesheet" href="calma-fotos.css"><script defer src="calma.js"><\/script><script defer src="calma-inicio.js"><\/script><script defer src="calma-pedidos.js"><\/script><script defer src="calma-inventario.js"><\/script><script defer src="calma-fotos.js"><\/script>');
 }catch(e){}})(document);/* fin Calma */</script>
 </head>
 <body>

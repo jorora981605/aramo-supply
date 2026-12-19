@@ -1,0 +1,82 @@
+/* calma-fotos.js — fotos reales de los productos para el diseño «Calma» (solo se carga con el interruptor prendido).
+   · Inventario (APP.html): en vez del dibujito (emoji) del producto sale su foto, en listas, ventana de cantidad,
+     Productos y precios, cierre de compras… Se usan miniaturas de 144 px (fotos/mini/, ~5 KB), con loading="lazy"
+     y decoding="async": no se baja ninguna foto que no se vea. Si el producto no tiene foto queda el dibujito de siempre.
+   · La Feria (canasta.html): suma al mapa window.ARAMO_FOTOS las fotos nuevas y las variantes (banano mano usa la foto
+     del banano…); La Feria las dibuja con su código de siempre.
+   · El nombre del producto se resuelve con ARAMO_CAT.idDe(nombre). Las fotos nuevas NO están en el service worker:
+     se guardan solas la primera vez que se ven. Este archivo se genera con un guion (9_generar_calma_fotos.py, en la carpeta de trabajo de fotos), no se edita a mano.
+   Datos: POR_ARCHIVO = archivo → productos que lo usan (ids de catalogo-aramo.js); FERIA = id → clave de La Feria. */
+(function () {
+  'use strict';
+  var H = document.documentElement;
+  if (!H.classList.contains('calma')) return;
+  var POR_ARCHIVO={"agua_pipa":["agua_pipa_botella_grande","agua_pipa_pequena"],"aguacate":["aguacate","aguacate_kajhalu","aguacate_nacional"],"ajo":["ajo","ajo_3_cabeza","ajo_5_cabeza","ajo_caja","ajo_criollo","ajo_pelado_bolsa","ajo_pelado_caja_500g","ajo_pelado_caja_grande","ajo_trenza"],"albahaca":["albahaca"],"almendra":["almendra"],"apio":["apio"],"arandano":["arandano"],"arracache":["arracache"],"arroz":["arroz"],"arveja":["arveja"],"ayote":["ayote","ayote_sazon"],"banano":["banano","banano_datil","banano_exportacion","banano_mano","banano_suelto","guineo"],"berenjena":["berenjena"],"bok_choy":["bok_choy"],"brocoli":["brocoli"],"camote":["camote","camote_zanahoria"],"canela_rollo":["canela_rollo"],"carambola":["carambola"],"cas":["cas","cas_congelado"],"cebolla":["cebolla"],"cebolla_morada":["cebolla_morada"],"cebollino":["cebollino"],"cereza":["cereza"],"chayote":["chayote","chayote_blanco"],"chile_dulce":["chile_dulce"],"chile_jalapeno":["chile_jalapeno"],"chile_picante":["chile_picante"],"clavo_olor":["clavo_olor_50g"],"coco":["coco"],"coliflor":["coliflor"],"culantro":["culantro"],"curcuma":["curcuma"],"elote":["elote","elote_blanco","elote_elote_amarillo","maiz_dulce","maiz_tierno"],"eneldo":["eneldo"],"esparrago":["esparrago"],"espinaca":["espinaca"],"fresa":["fresa","fresa_congelada","fresa_promo_400g"],"frijol_blanco":["frijol_blanco"],"frijoles":["frijol_negro","frijol_negro_2kg"],"frijol_rojo":["frijol_rojo","frijol_rojo_2kg"],"garbanzo":["garbanzo"],"granada":["granada_real"],"guanabana":["guanabana","guanabana_congelada"],"guayaba":["guayaba"],"hierbabuena":["hierbabuena"],"higo":["higo_bolsita"],"hongos":["hongo_blanco","hongo_cremini","hongo_portobello"],"huevos":["huevo_15","huevo_30","huevo_suelto"],"jengibre":["jengibre"],"kiwi":["kiwi"],"lechuga":["lechuga","lechuga_repollo"],"lechuga_kale":["lechuga_kale"],"lechuga_romana":["lechuga_romana"],"lenteja":["lenteja"],"limon":["limon","limon_mandarino","limon_mecino","limon_persa"],"mamon_chino":["mamon_chino"],"mandarina":["mandarina","mandarina_importada","mandarina_nacional"],"mango":["manga","manga_caja","manga_congelada","mango"],"mani":["mani","mani_cascara"],"manzana":["manzana","manzana_grande","manzana_nacional","manzana_pequena","manzana_promo"],"maracuya":["maracuya","maracuya_congelada"],"melocoton":["melocoton"],"melon":["melon"],"menta":["menta"],"papa":["mini_papa","papa"],"mora":["mora","mora_bandeja_200g","mora_congelada","mora_grande","mora_mesa"],"nampi":["nampi"],"naranja":["naranja","naranja_importada","naranja_nacional"],"nectarina":["nectarina"],"oregano":["oregano"],"papaya":["papaya"],"pepino":["pepino"],"pera":["pera","pera_bolsa","pera_candy","pera_fiorela"],"perejil":["perejil","perejil_bolsa"],"pina":["pina","pina_pequena"],"pipa":["pipa"],"pistacho":["pistacho"],"pitaya":["pitaya"],"platano":["platano","platano_maduro","platano_maduro_racimo"],"platano_verde":["platano_verde_racimo","platano_verde_suelto"],"puerro":["puerro"],"queso":["queso_tierno"],"rabano":["rabano"],"remolacha":["remolacha"],"repollo_morado":["repollo_morado"],"repollo":["repollo_organico","repollo_verde_normal"],"romero":["romero"],"sandia":["sandia","sandia_congelada","sandia_promo"],"semilla_girasol":["semilla_girasol"],"tamarindo":["tamarindo"],"tiquizque":["tiquisque"],"tomate":["tomate","tomate_pera","tomate_pera_bandeja"],"tomate_cherry":["tomate_cherry","tomate_uva"],"tomillo":["tomillo"],"tortillas":["tortilla","tortilla_maiz_amarilla","tortilla_maiz_blanca","tortilla_maiz_queso","tortilla_tostada","tortillla_polaco_maiz"],"uchuva":["uchuva"],"uva":["uva","uva_globo"],"vainica":["vainica","vainica_bolsa_500g","vainica_mini"],"yuca":["yuca","yuquita"],"zanahoria":["zanahoria"],"zucchini":["zucchini"]};
+  var FERIA={"agua_pipa_pequena":"agua_pipa","aguacate":"aguacate","ajo":"ajo","albahaca":"albahaca","apio":"apio","arracache":"arracache","arroz":"arroz","ayote_sazon":"ayote","banano":"banano","berenjena":"berenjena","brocoli":"brocoli","camote":"camote","cas":"cas","cebolla":"cebolla","cebollino":"cebollino","chayote":"chayote","chile_dulce":"chile_dulce","chile_picante":"chile_picante","coliflor":"coliflor","culantro":"culantro","elote":"elote","espinaca":"espinaca","fresa":"fresa","frijol_negro":"frijoles","guanabana":"guanabana","hierbabuena":"hierbabuena","hongo_blanco":"hongos","huevo_30":"huevos","jengibre":"jengibre","kiwi":"kiwi","lechuga":"lechuga","limon_mandarino":"limon","mandarina":"mandarina","mango":"mango","mani":"mani","manzana":"manzana","maracuya":"maracuya","melon":"melon","mora":"mora","nampi":"nampi","naranja":"naranja","oregano":"oregano","papa":"papa","papaya":"papaya","pepino":"pepino","pera":"pera","perejil":"perejil","pina":"pina","pipa":"pipa","platano_maduro":"platano","platano_verde_suelto":"platano_verde","queso_tierno":"queso","rabano":"rabano","remolacha":"remolacha","repollo_verde_normal":"repollo","romero":"romero","sandia":"sandia","tiquisque":"tiquizque","tomate":"tomate","tortilla":"tortillas","uva":"uva","vainica":"vainica","yuca":"yuca","zanahoria":"zanahoria","zucchini":"zucchini"};
+  var FOTO = {};
+  Object.keys(POR_ARCHIVO).forEach(function (a) { POR_ARCHIVO[a].forEach(function (id) { FOTO[id] = a; }); });
+
+  // ── La Feria: ya trae su mapa de fotos; solo se le suman las que faltan ──
+  if (window.ARAMO_FOTOS && typeof window.ARAMO_FOTOS === 'object') {
+    var M = window.ARAMO_FOTOS;
+    Object.keys(FOTO).forEach(function (id) {
+      var k = FERIA[id] || 'c_' + id;
+      if (!M[k]) M[k] = { f: 'fotos/' + FOTO[id] + '.webp', t: 'recorte' };
+    });
+    // Las fotos de un pasillo que no se ven (más abajo) no se bajan hasta que se acerquen.
+    var lazy = function (r) {
+      if (r.nodeType !== 1) return;
+      var l = r.matches('img.ft') ? [r] : r.querySelectorAll('img.ft');
+      for (var i = 0; i < l.length; i++) { l[i].loading = 'lazy'; l[i].decoding = 'async'; }
+    };
+    new MutationObserver(function (lista) {
+      for (var i = 0; i < lista.length; i++) for (var j = 0; j < lista[i].addedNodes.length; j++) lazy(lista[i].addedNodes[j]);
+    }).observe(document.body || document.documentElement, { childList: true, subtree: true });
+    return;
+  }
+
+  // ── Inventario: cambia el dibujito por la foto ──
+  function idDe(n) { try { return window.ARAMO_CAT ? window.ARAMO_CAT.idDe(n) : ''; } catch (e) { return ''; } }
+  function archivoDe(nombre) { var t = String(nombre || '').replace(/\s+/g, ' ').trim(); return t ? FOTO[idDe(t)] || null : null; }
+  window.CalmaFotos = { archivoDe: archivoDe, src: function (n) { var a = archivoDe(n); return a ? 'fotos/mini/' + a + '.webp' : ''; } };
+
+  // [dónde está el dibujito, dónde está el nombre del producto]
+  function q(e, s) { return e && e.parentNode ? e.parentNode.querySelector(s) : null; }
+  var REGLAS = [
+    ['.pv-prod-e', function (e) { return q(e, '.pv-prod-n'); }],
+    ['.xs-emoji', function (e) { return q(e, '.xs-title'); }],
+    ['.prod-tile-emoji', function (e) { return q(e, '.prod-tile-name'); }],
+    ['.sx-e', function (e) { return q(e, '.sx-n'); }],
+    ['.sx-ed-e', function (e) { return q(e, 'h3'); }],
+    ['.sx-preg-e', function (e) { return q(e, 'h3'); }],
+    ['.price-result > span[style*="font-size:22px"]', function (e) { return q(e, '.price-result-name'); }],
+    ['.product-pick .emoji', function (e) { return q(e, '.name'); }],
+    ['.ci-it-n .ci-e', function (e) { return q(e, 'b'); }]
+  ];
+  var SEL = REGLAS.map(function (r) { return r[0]; }).join(',');
+
+  function cambiar(e) {
+    if (e.getAttribute('data-cf')) return;
+    e.setAttribute('data-cf', '0');
+    if (e.textContent.indexOf('➕') >= 0) return;               // los extras no tienen foto
+    var nombre = null;
+    for (var i = 0; i < REGLAS.length; i++) if (e.matches(REGLAS[i][0])) { nombre = REGLAS[i][1](e); break; }
+    var a = nombre && archivoDe(nombre.textContent);
+    if (!a) return;
+    var im = document.createElement('img');
+    im.className = 'cf-img'; im.alt = ''; im.width = 144; im.height = 144; im.draggable = false;
+    im.loading = 'lazy'; im.decoding = 'async';
+    im.src = 'fotos/mini/' + a + '.webp';
+    e.setAttribute('data-cf', '1'); e.classList.add('cf'); e.appendChild(im);
+  }
+  function revisar(raiz) {
+    if (raiz.nodeType !== 1) return;
+    if (raiz.matches(SEL)) cambiar(raiz);
+    var l = raiz.querySelectorAll(SEL);
+    for (var i = 0; i < l.length; i++) cambiar(l[i]);
+  }
+  new MutationObserver(function (lista) {
+    for (var i = 0; i < lista.length; i++) for (var j = 0; j < lista[i].addedNodes.length; j++) revisar(lista[i].addedNodes[j]);
+  }).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  revisar(document.body);
+})();
