@@ -1,0 +1,14 @@
+/* calma-fotos.css — la foto del producto en lugar del dibujito (Inventario con Calma). Todo empieza por html.calma.
+   «.cf.cf.cf» (clase repetida tres veces) sube la fuerza para ganarle a las reglas de calma-inventario.css que fijan el tamaño del dibujito. */
+html.calma .cf.cf.cf{display:inline-flex!important;align-items:center;justify-content:center;flex:none;width:var(--cf,34px);height:var(--cf,34px);min-width:var(--cf,34px);font-size:0!important;line-height:0!important;box-sizing:border-box;overflow:visible}
+html.calma .cf.cf.cf>:not(.cf-img){display:none!important}   /* el dibujito (o su ícono de Calma) se esconde: queda la foto */
+html.calma .cf.cf.cf .cf-img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 1px 2px rgba(20,40,20,.22))}
+html.calma[data-theme="dark"] .cf.cf.cf .cf-img{filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+html.calma .pv-prod-e.cf.cf.cf{--cf:38px}
+html.calma .prod-tile-emoji.cf.cf.cf{--cf:42px;justify-self:center}
+html.calma .xs-emoji.cf.cf.cf{--cf:58px;padding:6px}
+html.calma .sx-e.cf.cf.cf{--cf:36px}
+html.calma .sx-ed-e.cf.cf.cf,html.calma .sx-preg-e.cf.cf.cf{--cf:46px}
+html.calma .price-result>.cf.cf.cf{--cf:48px;padding:4px;justify-self:center}
+html.calma .product-pick .emoji.cf.cf.cf{--cf:38px}
+html.calma .ci-e.cf.cf.cf{--cf:36px}

@@ -46,7 +46,7 @@ m=L.getItem('aramo_calma');if(!(m==='1'||(DEF&&m!=='0')))return;
 h.classList.add('calma');
 if(L.getItem('aramo_grande')==='1'&&(c=d.querySelector('meta[name=viewport]'))){var a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),o=(screen.orientation||{}).type||'';
 if(a<700){h.classList.add('grande');c.content=c.content.replace(/width=device-width/,'width='+Math.max(320,Math.round((/landscape/.test(o)?b:a)/1.15))).replace(/,\s*(initial|maximum|minimum)-scale=[\d.]+/g,'');}}
-d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="calma-feria.css"><script defer src="iconos.js"><\/script><script defer src="calma.js"><\/script><script defer src="calma-feria.js"><\/script>');
+d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="calma-feria.css"><script defer src="iconos.js"><\/script><script defer src="calma.js"><\/script><script defer src="calma-feria.js"><\/script><script defer src="calma-fotos.js"><\/script>');
 }catch(e){}})(document);/* fin Calma */</script>
 <script>try{var t=localStorage.getItem('cn_theme')||'light';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(/[?&]mini=1/.test(location.search)){document.documentElement.classList.add('mini');var m=location.search.match(/[?&]tema=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1];}}catch(e){}</script>
 <script src="aramo-reinicio.js?v=20261126-reinicio-apps" data-apps="feria"></script>
