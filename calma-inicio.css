@@ -645,6 +645,17 @@ html.calma .loc6 .loc-op .loc-t{flex:1 1 0;min-width:0}   /* el texto no ensanch
 html.calma #loc.loc.open{grid-template-columns:minmax(0,1fr)}
 html.calma #loc .loc-in,html.calma #loc .loc6-ops,html.calma #loc .loc6-op{min-width:0;max-width:100%}
 
+/* ── Pantalla 1 · el paso: la nota de «conectá el aparato» y Ajustes · Personas que entran ── */
+html.calma #loc .cae-nota{display:flex;align-items:flex-start;gap:8px;margin-top:12px;font:500 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma #loc .cae-nota .ic{flex:none;margin-top:2px;color:var(--ar-tinta-3)}
+html.calma .cae-pe-lista{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+html.calma .cae-pe-lista li{display:flex;align-items:center;gap:4px;min-height:56px;padding:4px 6px 4px 14px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
+html.calma .cae-pe-n{flex:1;min-width:0;overflow-wrap:anywhere;font:700 16px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .cae-pe-b{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:none;color:var(--ar-tinta-2);cursor:pointer;touch-action:manipulation}
+html.calma .cae-pe-b:disabled{opacity:.3;cursor:default}
+html.calma .cae-pe-b:active:not(:disabled){background:var(--ar-hundido)}
+html.calma .cae-pe-x{color:var(--ar-peligro)}
+html.calma .cae-pe-nuevo{display:grid;gap:10px;margin-top:4px}
 /* ═════════════════════════════════════════════════════════════════════════
    8 · LA EMERGENCIA: «N pedidos nuevos esperando» (debajo del saludo, una tarjeta muy delgada; solo cuando hay pedidos nuevos)
    Es urgencia, no error: ámbar quemado suave con un punto que late (como el pedido nuevo), más notorio que las fichas de las tarjetas del POS

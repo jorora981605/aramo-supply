@@ -215,7 +215,7 @@
       masAbierto = !masAbierto; masL.hidden = !masAbierto; mas.setAttribute('aria-expanded', String(masAbierto));
       if (masAbierto) setTimeout(function () { try { masL.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
     });
-    var nodos = [tit, sub, grupo('Este equipo'), lista([window.CalmaCuenta ? window.CalmaCuenta.fila() : null, f.tienda, f.tema, f.avisos, pan, f.clave]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio, f.compartir]), lista([mas]), masL, ver];
+    var nodos = [tit, sub, grupo('Este equipo'), lista([window.CalmaCuenta ? window.CalmaCuenta.fila() : null, f.tienda, f.tema, f.avisos, pan, f.clave, window.CalmaEntrada ? window.CalmaEntrada.filaPersonas() : null]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio, f.compartir]), lista([mas]), masL, ver];
     a.replaceChildren.apply(a, nodos.filter(Boolean));
     a.setAttribute('data-cai', 'lista');
   }
@@ -422,7 +422,7 @@
     });
     if (s0.tipo !== 'fuera') sabeListo();                                   // se va sabiendo si la nube ya tiene los códigos
   }
-  window.CalmaCuenta = { boton: boton, fila: fila, estado: estado, refrescar: refrescar, abrir: function () { abrirCuenta(); } };
+  window.CalmaCuenta = { boton: boton, fila: fila, estado: estado, refrescar: refrescar, abrir: function () { abrirCuenta(); }, rpc: function (n, a) { return rpcCon(n, a || {}); } };
 
   /* ── Abrir la hoja de siempre desde cualquier lado (sin copiar su lógica: se toca su propio botón) ── */
   function abrirCuenta() {
@@ -728,6 +728,8 @@
   function el(tag, cls, html) { var e = d.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 
   C.iconos().retroceso = '<path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/>';
+  // iconos.js (que corre después de este archivo) rehace la lista de íconos: los nuestros se vuelven a poner al dibujar
+  function misIconos() { var P = C.iconos(); if (!P.arriba) P.arriba = '<path d="m18 15-6-6-6 6"/>'; if (!P.abajo) P.abajo = '<path d="m6 9 6 6 6-6"/>'; if (!P.retroceso) P.retroceso = '<path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/>'; }
   var K = { personas: 'aramo_personas', entradas: 'aramo_entradas', sesion: 'aramo_quien_sesion', intentos: 'aramo_entrada_intentos', claves: 'aramo_claves_entrada' };
   var FABRICA = '1234', NOMBRES = { moravia: 'Moravia', angeles: 'Los Ángeles', todas: 'Las dos' };
   function jl(k, ses) { try { return JSON.parse((ses ? sessionStorage : localStorage).getItem(k) || 'null'); } catch (e) { return null; } }
@@ -764,7 +766,10 @@
   function entradas() { return jl(K.entradas) || {}; }
   function quienSesion() { var q = jl(K.sesion, true); return q && q.nombre ? q : null; }
   function registrar(k, nombre) {
-    var L = personas(k).filter(function (x) { return !igual(x, nombre); }); L.unshift(nombre); ponerPersonas(k, L);   // quien entró último, primero
+    var N = window.CalmaNubeP && window.CalmaNubeP.activa() ? window.CalmaNubeP : null;
+    var L = personas(k).filter(function (x) { return !igual(x, nombre); });
+    if (!(N && N.lista(k).some(function (x) { return igual(x, nombre); }))) { L.unshift(nombre); ponerPersonas(k, L); }   // quien entró último, primero (los de la nube ya están en la lista de todos)
+    if (window.CalmaNubeP) window.CalmaNubeP.anotar(k, nombre);                  // la entrada también se anota en la nube, en segundo plano: entrar nunca la espera
     var e = entradas(); e[k] = { at: Date.now(), quien: nombre }; js(K.entradas, e);
     js(K.sesion, { k: k, nombre: nombre, at: e[k].at }, true);
   }
@@ -877,6 +882,7 @@
     var L = loc(); if (!L) return;
     L.classList.remove('cae-en-paso');
     var viejo = L.querySelector(':scope > .cae-paso'); if (viejo) viejo.remove();
+    if (window.CalmaNubeP && L.classList.contains('open')) window.CalmaNubeP.refrescar();   // las listas y las últimas entradas de todos, en segundo plano
     var en = entradas();
     L.querySelectorAll('.loc6-op').forEach(function (b) {
       var k = b.getAttribute('data-loc'), sm = b.querySelector('.loc-t small'); if (!sm) return;
@@ -884,6 +890,8 @@
       var vieja = sm.querySelector('.cai-ult'); if (vieja) vieja.remove();
       // «Última entrada» SIEMPRE a la vista: con fecha y hora (y quién entró, si se sabe); sin registro, lo dice. Ya no hace falta «ARAMO» / «LASR».
       var r = en[k] && en[k].at ? en[k] : null;
+      var rn = window.CalmaNubeP && window.CalmaNubeP.activa() ? window.CalmaNubeP.ultima(k) : null;   // la más reciente de esa tienda entre TODOS los aparatos
+      if (rn && (!r || rn.at >= r.at)) r = rn;
       // «Última entrada» en UN solo renglón, completo: se escoge la forma más completa que quepa (ajustarLineas, más abajo)
       var l = d.createElement('span'); l.className = 'cae-ult'; l.setAttribute('data-quien', r && r.quien ? r.quien : ''); l.setAttribute('data-at', r ? String(r.at) : '');
       l.innerHTML = '<span class="cae-ult-vis" aria-hidden="true"></span><span class="cae-sr"></span>';
@@ -903,7 +911,8 @@
     if (!at) return { completo: 'Última entrada: todavía ninguna en este aparato', lista: ['Última entrada: todavía ninguna en este aparato', 'Sin entradas todavía'] };
     var dia = cuando(+at), nom = q ? ' · ' + q : '';
     var L = [];
-    if (nom) L.push('Última entrada: ' + dia + nom);
+    // el nombre de quien entró (de cualquier aparato) vale más que la palabra «entrada»: primero se acorta la etiqueta, y el nombre se quita al final
+    if (nom) L.push('Última entrada: ' + dia + nom, 'Última: ' + dia + nom, dia + nom);
     L.push('Última entrada: ' + dia, 'Última: ' + dia, dia);
     return { completo: 'Última entrada: ' + dia + nom, lista: L };
   }
@@ -916,7 +925,7 @@
       var intento = function (txt, px) { vis.textContent = txt; l.style.fontSize = px ? px + 'px' : ''; return l.scrollWidth <= l.clientWidth + 0.5; };
       var tamanos = [0, 13];
       // primero las formas con las palabras de adelante (a 14 y a 13 px); el día y la hora no se quitan nunca
-      for (var t = 0; t < tamanos.length && !ok; t++) for (var i = 0; i < f.lista.length - 1 && !ok; i++) ok = intento(f.lista[i], tamanos[t]);
+      for (var i = 0; i < f.lista.length - 1 && !ok; i++) for (var t = 0; t < tamanos.length && !ok; t++) ok = intento(f.lista[i], tamanos[t]);
       if (!ok) { var ult = f.lista[f.lista.length - 1]; ok = intento(ult, 0) || intento(ult, 13); }
       l.setAttribute('data-forma', vis.textContent);
     });
@@ -927,6 +936,11 @@
     try { if (d.fonts) { d.fonts.ready.then(otra); d.fonts.addEventListener('loadingdone', otra); } } catch (e) {}
     try { if (window.ResizeObserver) { var ro = new ResizeObserver(otra), vigila = function () { var L = loc(); if (L) { ro.observe(L); L.querySelectorAll('.loc-op').forEach(function (b) { ro.observe(b); }); } }; vigila(); d.addEventListener('DOMContentLoaded', vigila); window.__caeVigilar = vigila; } } catch (e) {}
   })();
+  function repintar() {
+    var L = loc(); if (!L) return;
+    if (!L.classList.contains('cae-en-paso')) { var li = L.querySelector(':scope > .loc-in'); if (li) decorar(); }
+    else { var f = d.activeElement; if (!(f && f.id === 'caeNombre')) render(); }
+  }
   function observarLoc() {
     var L = loc(); if (!L) return false;
     new MutationObserver(function () { var li = L.querySelector(':scope > .loc-in'); if (li && !li.__cae) { li.__cae = true; decorar(); if (window.__caeVigilar) window.__caeVigilar(); } }).observe(L, { childList: true });
@@ -936,13 +950,22 @@
   if (!observarLoc()) d.addEventListener('DOMContentLoaded', observarLoc);
 
   /* ── El paso «¿Quién entra?» ── */
-  function modoNuevo() { return E.nuevo || personas(E.k).length === 0; }
+  function nubeP() { return window.CalmaNubeP && window.CalmaNubeP.activa() ? window.CalmaNubeP : null; }
+  // {nube: nombres definidos en Ajustes (iguales en todos los aparatos), extras: nombres que solo están en este aparato, todos: unos y otros}
+  function listaPaso(k) {
+    var loc = personas(k), N = nubeP();
+    if (!N) return { nube: [], extras: loc, todos: loc, conNube: false };
+    var nb = N.lista(k), ex = loc.filter(function (x) { return !nb.some(function (y) { return igual(x, y); }); });
+    return { nube: nb, extras: ex, todos: nb.concat(ex), conNube: true };
+  }
+  function modoNuevo() { return E.nuevo || listaPaso(E.k).todos.length === 0; }
   function personaElegida() { if (modoNuevo()) return limpiar(E.texto); return E.sel || ''; }
   function inicial(n) { return (String(n).replace(/^(don|doña)\s+/i, '').charAt(0) || '?').toUpperCase(); }
 
   function render() {
     var L = loc(); if (!L) return;
-    var k = E.k, lista = personas(k), nuevo = modoNuevo(), max = largoMax(k);
+    misIconos();
+    var k = E.k, lp = listaPaso(k), lista = E.editar ? lp.extras : lp.todos, nuevo = modoNuevo(), max = largoMax(k);
     var dots = ''; for (var i = 0; i < Math.max(4, Math.min(max, 8)); i++) dots += '<span class="' + (i < E.clave.length ? 'f' : '') + '">' + (i < E.clave.length ? '•' : '') + '</span>';
     var pad = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (x) {
       return x === '' ? '<span class="cae-vacio" aria-hidden="true"></span>' : '<button type="button" data-cae-k="' + x + '"' + (x === '⌫' ? ' aria-label="Borrar el último número"' : '') + '>' + (x === '⌫' ? ic('retroceso', 26) : x) + '</button>';
@@ -952,10 +975,11 @@
       var on = !nuevo && E.sel && igual(E.sel, n);
       return '<button type="button" class="cae-per' + (on ? ' on' : '') + '" data-cae-per="' + esc(n) + '" aria-pressed="' + (on ? 'true' : 'false') + '"><i>' + esc(inicial(n)) + '</i><span>' + esc(n) + '</span>' + (on ? ic('ok', 20) : '') + '</button>';
     }).join('');
-    if (lista.length && !E.editar) quien += '<button type="button" class="cae-per cae-per--otra' + (nuevo ? ' on' : '') + '" data-cae="otra" aria-pressed="' + (nuevo ? 'true' : 'false') + '"><i>+</i><span>Otra persona</span></button>';
+    if (lp.todos.length && !E.editar) quien += '<button type="button" class="cae-per cae-per--otra' + (nuevo ? ' on' : '') + '" data-cae="otra" aria-pressed="' + (nuevo ? 'true' : 'false') + '"><i>+</i><span>Otra persona</span></button>';
     var conf = E.quitando ? '<div class="cae-confirma" role="alertdialog" aria-label="Quitar de la lista"><p>¿Quitar a <b>' + esc(E.quitando) + '</b> de la lista?</p><div><button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae="no-quitar">No</button><button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-cae="si-quitar">Sí, quitar</button></div></div>' : '';
     var pt = k === 'todas' ? '<i class="cae-punto cae-punto--dos" aria-hidden="true"><b></b><b></b></i>' : '<i class="cae-punto cae-punto--' + k + '" aria-hidden="true"></i>';
-    var sec = lista.length ? '<button type="button" class="cae-editar" data-cae="editar">' + (E.editar ? 'Listo' : 'Quitar un nombre') + '</button>' : '';
+    var sec = lp.extras.length ? '<button type="button" class="cae-editar" data-cae="editar">' + (E.editar ? 'Listo' : 'Quitar un nombre') + '</button>' : '';
+    var nota = '';   // sin avisos ni textos extra en la pantalla 1: sin la nube de personas el paso usa la lista del aparato, callado
     L.classList.add('cae-en-paso');
     var p = L.querySelector(':scope > .cae-paso');
     if (!p) { p = el('div', 'cae-paso'); p.setAttribute('role', 'region'); p.setAttribute('aria-labelledby', 'caeTit'); L.appendChild(p); }
@@ -964,10 +988,10 @@
       '<div class="loc6-logo" aria-hidden="true">ARAMO' + ic('hoja', 18) + '</div>' +
       '<div class="cae-arriba"><button type="button" class="cae-atras" data-cae="atras">' + ic('atras', 20) + 'Cambiar tienda</button></div>' +
       '<h1 id="caeTit" class="cae-tit">' + pt + esc(nombreTienda(k)) + '</h1>' +
-      '<div class="cae-sec-fila"><h2 class="cae-sec">' + (lista.length ? '¿Quién entra?' : 'Tu nombre') + '</h2>' + sec + '</div>' +
+      '<div class="cae-sec-fila"><h2 class="cae-sec">' + (lp.todos.length ? '¿Quién entra?' : 'Tu nombre') + '</h2>' + sec + '</div>' +
       (E.editar ? '<p class="cae-ayuda">Tocá el nombre que querés quitar.</p>' : '') +
-      (quien ? '<div class="cae-quien" role="group" aria-label="Quién entra">' + quien + '</div>' : '') + conf +
-      (nuevo && !E.editar ? '<label class="cae-campo"><span class="cae-campo-et">' + (lista.length ? 'Nombre de la otra persona' : 'Escribí tu nombre') + '</span><input id="caeNombre" class="ui-campo-in" type="text" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="' + esc(E.texto) + '"></label>' : '') +
+      (quien ? '<div class="cae-quien" role="group" aria-label="Quién entra">' + quien + '</div>' : '') + conf + nota +
+      (nuevo && !E.editar ? '<label class="cae-campo"><span class="cae-campo-et">' + (lp.todos.length ? 'Nombre de la otra persona' : 'Escribí tu nombre') + '</span><input id="caeNombre" class="ui-campo-in" type="text" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="' + esc(E.texto) + '"></label>' : '') +
       '<h2 class="cae-sec cae-sec--clave">Contraseña de 4 números</h2>' +
       '<div class="loc-clave cae-clave"><div class="loc-dig" id="caeDig" role="img" aria-label="Números escritos: ' + E.clave.length + '">' + dots + '</div>' +
       '<p class="cae-error" id="caeError" role="alert" hidden></p>' +
@@ -1056,7 +1080,7 @@
     if (a === 'otra') { E.nuevo = true; E.sel = null; render(); var f = loc().querySelector('#caeNombre'); if (f) f.focus(); return; }
     if (a === 'editar') { E.editar = !E.editar; E.quitando = null; render(); return; }
     if (a === 'no-quitar') { E.quitando = null; render(); return; }
-    if (a === 'si-quitar') { var q = E.quitando; E.quitando = null; quitarPersona(E.k, q); if (E.sel && igual(E.sel, q)) E.sel = null; if (!personas(E.k).length) E.editar = false; render(); return; }
+    if (a === 'si-quitar') { var q = E.quitando; E.quitando = null; quitarPersona(E.k, q); if (E.sel && igual(E.sel, q)) E.sel = null; if (!listaPaso(E.k).extras.length) E.editar = false; render(); return; }
     if (a === 'entrar') { entrar(); return; }
   }, true);
   d.addEventListener('input', function (e) {
@@ -1122,6 +1146,7 @@
 
   /* ═══ C · AJUSTES · Contraseña de entrada (una por tienda) ═══ */
   function ajustes(c) {
+    if (window.__caePersonas) { window.__caePersonas = false; editorPersonas(c); return; }
     var sel = tiendaDelAparato();
     c.textContent = '';
     var card = el('section', 'cai-card cae-aj');
@@ -1153,8 +1178,160 @@
     pinta(); c.appendChild(card);
   }
 
+  /* ═══ C2 · AJUSTES · Personas que entran (una lista por tienda; en la nube si ya está pegado el SQL) ═══ */
+  function filaPersonas() {
+    var b = el('button', 'ui-lista-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('clientes', 22) + '</span><span>Personas que entran<small>Los nombres que salen al entrar</small></span>' + ic('siguiente', 20));
+    b.type = 'button'; b.setAttribute('data-cae-aj', 'personas'); return b;
+  }
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-cae-aj="personas"]'); if (!b) return;
+    var f = d.querySelector('#moSheet [data-sec="clave"]'); if (!f) return;
+    e.preventDefault(); e.stopPropagation(); window.__caePersonas = true; f.click();   // se abre una hoja de Ajustes de las de siempre y se llena con este editor
+  }, true);
+  function editorPersonas(c) {
+    misIconos();
+    var a = c.parentNode, tit = a && a.querySelector('.aj6-tit'); if (tit) tit.textContent = 'Personas que entran';
+    var sel = tiendaDelAparato(), card = el('section', 'cai-card cae-aj cae-pe'), msgT = '', msgMal = false, ocupado = false;
+    c.textContent = '';
+    function N() { return window.CalmaNubeP && window.CalmaNubeP.activa() ? window.CalmaNubeP : null; }
+    function actual(k) { return N() ? N().lista(k) : personas(k); }
+    function nota() {
+      return '<p class="aj6-txt">' + (N() ? 'Estos nombres salen en todos los teléfonos de la tienda. Se cambian aquí, una sola vez.' : 'Estos nombres son solo de este aparato.') + '</p>';
+    }
+    function pinta() {
+      var L = actual(sel);
+      card.innerHTML = nota() +
+        '<div class="ui-opciones cae-aj-tiendas" role="group" aria-label="Tienda">' + ['moravia', 'angeles', 'todas'].map(function (k) {
+          return '<button type="button" class="ui-opcion' + (k === sel ? ' on' : '') + '" data-cae-pe="t" data-k="' + k + '" aria-pressed="' + (k === sel) + '"><span>' + esc(nombreTienda(k)) + '</span></button>';
+        }).join('') + '</div>' +
+        '<h3 class="ui-grupo-tit cai-tit">Quién entra a ' + esc(nombreTienda(sel)) + '</h3>' +
+        (L.length ? '<ul class="cae-pe-lista">' + L.map(function (n, i) {
+          return '<li><span class="cae-pe-n">' + esc(n) + '</span>' +
+            '<button type="button" class="cae-pe-b" data-cae-pe="sube" data-i="' + i + '" aria-label="Subir a ' + esc(n) + '"' + (i === 0 ? ' disabled' : '') + '>' + ic('arriba', 20) + '</button>' +
+            '<button type="button" class="cae-pe-b" data-cae-pe="baja" data-i="' + i + '" aria-label="Bajar a ' + esc(n) + '"' + (i === L.length - 1 ? ' disabled' : '') + '>' + ic('abajo', 20) + '</button>' +
+            '<button type="button" class="cae-pe-b cae-pe-x" data-cae-pe="quita" data-i="' + i + '" aria-label="Quitar a ' + esc(n) + '">' + ic('cerrar', 20) + '</button></li>';
+        }).join('') + '</ul>' : '<p class="aj6-txt">Todavía no hay nombres. Agregá el primero.</p>') +
+        '<div class="cae-pe-nuevo"><label class="ui-campo"><span class="ui-campo-et">Agregar a alguien</span><input class="ui-campo-in" id="caePeNombre" type="text" maxlength="30" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label>' +
+        '<button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-cae-pe="agrega"' + (ocupado ? ' disabled' : '') + '>Agregar</button></div>' +
+        '<p class="cae-aj-msg' + (msgMal ? ' mal' : ' bien') + '" id="caePeMsg" role="' + (msgMal ? 'alert' : 'status') + '"' + (msgT ? '' : ' hidden') + '>' + esc(msgT) + '</p>';
+    }
+    function decir(t, mal) { msgT = t; msgMal = !!mal; var m = card.querySelector('#caePeMsg'); if (m) { m.textContent = t; m.hidden = !t; m.className = 'cae-aj-msg' + (mal ? ' mal' : ' bien'); m.setAttribute('role', mal ? 'alert' : 'status'); } }
+    // guardar la lista nueva: en la nube (se ve en todos) o, sin nube, en este aparato
+    function poner(L, okTxt) {
+      if (!N()) { ponerPersonas(sel, L); pinta(); decir(okTxt, false); return; }
+      ocupado = true; var viejo = actual(sel); decir('Guardando…', false);
+      N().guardarLista(sel, L).then(function (r) {
+        ocupado = false; pinta();
+        if (r && r.ok) decir(okTxt, false);
+        else { pinta(); decir(r && r.motivo === 'tope' ? 'Caben 20 nombres por tienda.' : r && r.motivo === 'permiso' ? 'Esta cuenta no puede cambiar los nombres.' : 'No se pudo guardar en la nube. Probá de nuevo en un momento.', true); }
+      });
+    }
+    function agregar() {
+      var inp = card.querySelector('#caePeNombre'), n = limpiar(inp ? inp.value : ''), L = actual(sel);
+      if (!n) { decir('Escribí el nombre.', true); if (inp) inp.focus(); return; }
+      if (L.some(function (x) { return igual(x, n); })) { decir(n + ' ya está en la lista.', true); return; }
+      if (L.length >= 20) { decir('Caben 20 nombres por tienda.', true); return; }
+      poner(L.concat([n]), 'Listo: ' + n + ' ya sale al entrar.');
+    }
+    card.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-cae-pe]'); if (!b || b.disabled || ocupado) return;
+      var a = b.getAttribute('data-cae-pe'), i = +b.getAttribute('data-i'), L = actual(sel);
+      if (a === 't') { sel = b.getAttribute('data-k'); msgT = ''; pinta(); return; }
+      if (a === 'agrega') { agregar(); return; }
+      if (a === 'quita') { var q = L[i]; poner(L.filter(function (_, j) { return j !== i; }), q + ' ya no sale al entrar.'); return; }
+      if (a === 'sube' && i > 0) { var A = L.slice(); var t = A[i - 1]; A[i - 1] = A[i]; A[i] = t; poner(A, 'Orden cambiado.'); return; }
+      if (a === 'baja' && i < L.length - 1) { var B = L.slice(); var u = B[i + 1]; B[i + 1] = B[i]; B[i] = u; poner(B, 'Orden cambiado.'); return; }
+    });
+    card.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'caePeNombre') { e.preventDefault(); agregar(); } });
+    pinta(); c.appendChild(card);
+    // al abrir se trae lo último de la nube (segundo plano) y se vuelve a dibujar
+    if (window.CalmaNubeP) window.CalmaNubeP.refrescar(true).then(function () { if (card.isConnected && !ocupado) pinta(); });
+  }
+
   window.CalmaEntrada = {
-    pastilla: pastilla, quien: quienSesion, cuando: cuando, hojaPersona: hojaPersona, irAPaso: irAPaso, salir: salir, ajustes: ajustes,
+    repintar: repintar, filaPersonas: filaPersonas, pastilla: pastilla, quien: quienSesion, cuando: cuando, hojaPersona: hojaPersona, irAPaso: irAPaso, salir: salir, ajustes: ajustes,
     personas: personas, entradas: entradas, nombre: function () { var q = quienSesion(); return q ? q.nombre : ''; }
   };
+})();
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   6 · PERSONAS Y ENTRADAS EN LA NUBE  (window.CalmaNubeP)
+   Una lista de personas por tienda que se define UNA vez (Ajustes → Personas que entran) y sale en todos los aparatos, y la entrada anotada para
+   todos («Última entrada» de la más reciente entre TODOS los aparatos de esa tienda). Va en dos tablas privadas de la nube, por funciones
+   (5-PERSONAS-Y-ENTRADAS.sql) que se llaman con la llave pública, igual que Inventario y el POS: no hace falta ninguna cuenta de personal.
+   Reglas: cada tienda aparte (la función siempre trabaja con una sola); entrar NUNCA espera a la nube (todo es en segundo plano y con
+   tiempo límite); sin el SQL pegado o sin conexión todo sigue como antes (lista y horas del aparato) y no sale ningún aviso. Lo último que
+   contestó la nube se guarda en el aparato (aramo_nube_personas) para que los nombres salgan también si la nube tarda.
+   ═════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var d = document, C = window.Calma;
+  if (!C) return;
+  var CK = 'aramo_nube_personas', TIEMPO = 5000, URL = 'https://gtzkrdefkcbrjzwoehth.supabase.co';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0emtyZGVma2Nicmp6d29laHRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5OTUxMzMsImV4cCI6MjA5NTU3MTEzM30.S32-f2m32VR-oAQaeOLi0XjZZqlBlotJFMQxsOuQh48';
+  var S = { listo: null, tl: 0, personas: null, ultimas: null, t: 0, cargando: null, listoP: null };
+  try { var g = JSON.parse(localStorage.getItem(CK) || 'null'); if (g && g.personas) { S.personas = g.personas; S.ultimas = g.ultimas || {}; S.t = g.t || 0; S.listo = true; } } catch (e) {}
+  function guardar() { try { localStorage.setItem(CK, JSON.stringify({ personas: S.personas, ultimas: S.ultimas, t: S.t })); } catch (e) {} }
+  function llamar(fn, args) {
+    var f = window.fetch ? window.fetch.bind(window) : null; if (!f) return Promise.reject(new Error('sin fetch'));
+    var p = f(URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) })
+      .then(function (r) { return r.json().then(function (j) { return { st: r.status, j: j }; }, function () { return { st: r.status, j: null }; }); });
+    return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('tarda')); }, TIEMPO); })]);
+  }
+  function avisarCambio() { try { if (window.CalmaEntrada && window.CalmaEntrada.repintar) window.CalmaEntrada.repintar(); } catch (e) {} }
+  // ¿está pegado el SQL? (true · false si la función no existe · null si no se sabe). Si todavía no estaba, se vuelve a preguntar al minuto.
+  function sabeListo() {
+    if (S.listo === true) return Promise.resolve(true);
+    if (S.listo === false && Date.now() - S.tl < 60000) return Promise.resolve(false);
+    if (S.listoP) return S.listoP;
+    S.listoP = llamar('aramo_personas_listo').then(function (r) {
+      if (r.st === 200 && r.j === true) S.listo = true;
+      else if (r.st === 404 || (r.j && /PGRST202|Could not find the function/i.test(JSON.stringify(r.j)))) { S.listo = false; S.tl = Date.now(); }
+      return S.listo;
+    }, function () { return S.listo; }).then(function (v) { S.listoP = null; return v; });
+    return S.listoP;
+  }
+  // traer las listas y las últimas entradas (segundo plano; nunca bloquea nada)
+  function refrescar(forzar) {
+    if (S.cargando) return S.cargando;
+    if (!forzar && S.listo === true && Date.now() - S.t < 15000) return Promise.resolve(!!S.personas);
+    S.cargando = sabeListo().then(function (ok) {
+      if (ok !== true) return false;
+      return Promise.all([llamar('aramo_personas_leer'), llamar('aramo_entradas_ultimas')]).then(function (r) {
+        var a = r[0], b = r[1], antes = JSON.stringify([S.personas, S.ultimas]);
+        if (a.st === 200 && a.j && a.j.ok) { S.personas = a.j.personas || {}; }
+        if (b.st === 200 && b.j && b.j.ok) { S.ultimas = b.j.ultimas || {}; }
+        S.t = Date.now(); guardar();
+        if (JSON.stringify([S.personas, S.ultimas]) !== antes) avisarCambio();
+        return !!S.personas;
+      });
+    }).catch(function () { return false; }).then(function (v) { S.cargando = null; return v; });
+    return S.cargando;
+  }
+  // anotar la entrada (como marcar tarjeta): la hora la pone la nube; si falla, la entrada igual queda en el aparato
+  function anotar(k, nombre) {
+    return sabeListo().then(function (ok) {
+      if (ok !== true) return false;
+      return llamar('aramo_entrada_anotar', { p_sucursal: k, p_nombre: nombre }).then(function (r) {
+        if (r.st === 200 && r.j && r.j.ok) { S.ultimas = S.ultimas || {}; S.ultimas[k] = { at_ms: r.j.at_ms, nombre: nombre }; S.t = Date.now(); guardar(); return true; }
+        return false;
+      });
+    }).catch(function () { return false; });
+  }
+  // cambiar la lista de una tienda (Ajustes); devuelve {ok, nombres} o {ok:false, motivo}
+  function guardarLista(k, nombres) {
+    return llamar('aramo_personas_guardar', { p_sucursal: k, p_nombres: nombres }).then(function (r) {
+      if (r.st === 200 && r.j && r.j.ok) { S.personas = S.personas || {}; S.personas[k] = r.j.nombres; S.t = Date.now(); guardar(); avisarCambio(); return r.j; }
+      return { ok: false, motivo: (r.j && r.j.motivo) || 'nube' };
+    }, function () { return { ok: false, motivo: 'tarda' }; });
+  }
+  // ¿se usan los nombres de la nube? (SQL pegado y la lista a mano)
+  function activa() { return S.listo === true && !!S.personas; }
+  function lista(k) { var l = S.personas && S.personas[k]; return Array.isArray(l) ? l.slice() : []; }
+  function ultima(k) { var u = S.ultimas && S.ultimas[k]; return u && u.at_ms ? { at: +u.at_ms, quien: u.nombre || '' } : null; }
+  window.CalmaNubeP = { activa: activa, lista: lista, ultima: ultima, refrescar: refrescar, anotar: anotar, guardarLista: guardarLista, listo: function () { return S.listo; } };
+
+  C.listo(function () {
+    refrescar(true);
+  });
 })();
