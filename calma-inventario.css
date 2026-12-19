@@ -27,8 +27,6 @@ html.liviano.calma .topbar{-webkit-backdrop-filter:none;backdrop-filter:none;bac
 /* El nombre: ARAMO chiquito arriba, «Inventario» grande */
 html.calma .logo{display:flex;flex-direction:column-reverse;gap:1px;min-width:0;margin:0 auto 0 4px;font:800 13px/1.1 var(--ar-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--ar-tinta-3)}
 html.calma .logo span{font:700 22px/1.1 var(--ar-f-display);letter-spacing:-.01em;text-transform:none;color:var(--ar-tinta)}
-/* Con «Reiniciar» a la vista, en teléfono el nombre cede su lugar (la pantalla ya dice dónde estás) */
-@media (max-width:560px){html.calma .topbar:has(#inventoryTools:not([hidden])) .logo{display:none}}
 /* Reiniciar: una pastilla tranquila (el rojo fuerte queda para la confirmación) */
 html.calma .inventory-reset-btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px 0 12px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);
   color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);letter-spacing:0;white-space:nowrap;touch-action:manipulation}
@@ -894,7 +892,6 @@ html.calma .loc6-ult{font-size:13px}
 /* Letra grande (el teléfono se comporta como uno de ~340 px): «Inicio» no se esconde, «Reiniciar» baja a su renglón */
 @media (max-width:360px){
   html.calma .topbar{flex-wrap:wrap;row-gap:8px}
-  html.calma .topbar #inventoryTools{order:3;flex:1 0 100%}
   html.calma .topbar > div[style]{margin-left:auto}
   html.calma .ci-prov-tiendas{grid-template-columns:minmax(0,1fr)}
   html.calma .ci-prov-tiendas>span{flex-wrap:wrap}
@@ -1229,7 +1226,7 @@ html.calma #priceModalTitle + div{display:none}                                 
 html.calma #modalProvEdit .modal > .cfg-acc-sub{display:none}                    /* editor del proveedor: «Nombre, WhatsApp, productos, unidad y precio…» */
 html.calma #modalProvEdit .provider-wa-box label span{display:none}              /* … «si se envía a varios números, se abren en fila» */
 html.calma .product-picker-help{display:none}                                    /* «Añadir productos con un toque»: «Tocá un producto y se agrega…» */
-html.calma #pedidoBody .sx-pdf-btn:not(.au-btn) .sx-pdf-t small{display:none}    /* «PDF del pedido»: «Se abre para verlo · el envío se hace desde Ambos» */
+html.calma #pedidoBody .sx-pdf-btn:not(.au-btn) .sx-pdf-t small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}    /* «PDF del pedido»: no se ve el texto de ayuda (queda para lectores de pantalla) */
 html.calma #provSuggest{display:none}                                            /* «Repetir último pedido» no se ve */
 
 /* =========================================================
@@ -1243,11 +1240,11 @@ html.calma{
   --ca-in-urg:var(--ar-peligro); --ca-in-urg-s:var(--ar-peligro-suave); --ca-in-urg-t:var(--ar-peligro-tinta);
 }
 /* fichas del héroe (sobre verde oscuro: tonos claros) */
-html.calma .pdx-chip.pend.urg,html.calma .pdx-chip.urg{background:rgba(232,58,42,.5);box-shadow:inset 0 0 0 1.5px rgba(255,150,132,.85)}
+html.calma .pdx-chip.pend.urg,html.calma .pdx-chip.urg{border-radius:14px;background:rgba(232,58,42,.5);box-shadow:inset 0 0 0 1.5px rgba(255,150,132,.85)}
 html.calma .pdx-chip.pend.urg .pdx-chip-l{color:#ffd0c6}
 html.calma .pdx-chip.pend.urg .pdx-st>span i{box-shadow:0 0 0 2px rgba(255,160,142,.55)}
 html.calma .pdx-chip.urg b,html.calma .pdx-chip.urg span{color:#fff}
-html.calma .pdx-chip.pend.ok,html.calma .pdx-chip.ok{background:rgba(93,214,128,.2);box-shadow:inset 0 0 0 1.5px rgba(150,235,175,.6)}
+html.calma .pdx-chip.pend.ok,html.calma .pdx-chip.ok{border-radius:14px;background:rgba(93,214,128,.2);box-shadow:inset 0 0 0 1.5px rgba(150,235,175,.6)}
 html.calma .pdx-chip.pend.ok .pdx-chip-l{color:#c9f7d6}
 html.calma .pdx-chip[role="progressbar"] span{color:#c9f7d6}
 html.calma .pdx-chip[role="progressbar"] u::after{background:#7df0a1}
@@ -1272,3 +1269,138 @@ html.calma .pv-card.pending{box-shadow:0 0 0 2px var(--ca-in-urg),var(--ca-s-1)}
 /* ficha de estado de un proveedor (pantalla de un proveedor) */
 html.calma .status-badge.sb-pending{background:var(--ca-in-urg-s);color:var(--ca-in-urg-t);box-shadow:inset 0 0 0 1.5px var(--ca-in-urg)}
 html.calma .status-badge.sb-sent{background:var(--ca-in-env-s);color:var(--ca-in-env);box-shadow:inset 0 0 0 1.5px var(--ca-in-env)}
+
+/* =========================================================
+   16 · PROVEEDORES PARA PEDIR, PEDIDO PARA VER  (orden del dueño, 17 dic 2026)
+   ========================================================= */
+/* «Proveedores» también en «Ambos» (la app de siempre lo esconde ahí) */
+html.calma body[data-order-scope="both"] .nav-btn.nav-prov{display:flex!important}
+/* «Reiniciar» vive en la pestaña Pedido (arriba, a la derecha). Es el mismo #inventoryTools de siempre */
+html.calma #view-pedido #inventoryTools,html.calma #view-pedido #inventoryTools[hidden]{display:flex!important;justify-content:flex-end;position:relative;width:min(var(--ca-ancho),100%);margin:6px auto 0;padding:0 var(--ca-margen)}
+html.calma #view-pedido .inventory-reset-menu{left:auto;right:var(--ca-margen)}
+html.calma #view-pedido .inventory-reset-menu[hidden]{display:none}
+/* Proveedores es para pedir: la rejilla de proveedores se ve siempre (sin la barra «Proveedores · tocá para ver todos») */
+html.calma #view-proveedores .pv-wrap:not(.sx-abierto) #providersNavList{display:grid}
+html.calma #view-proveedores #sxProvBar{display:none}
+/* lo ya pedido, a la vista en la búsqueda de Proveedores */
+html.calma .pv-offer .ca-in-q{display:inline-flex;align-items:baseline;gap:4px;margin-left:8px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.2);font:800 14px/1.2 var(--ar-f-ui);font-style:normal}
+html.calma .pv-offer .ca-in-q b{font-weight:800;color:inherit}
+html.calma .pv-offer .ca-in-q i{font-style:normal;opacity:.8}
+html.calma .pv-offer .ca-in-q small{font:700 13px/1.2 var(--ar-f-ui);color:inherit;opacity:.9}
+html.calma .pv-offer.on{height:auto;min-height:48px;padding-top:6px;padding-bottom:6px;flex-wrap:wrap;justify-content:center}
+
+/* =========================================================
+   18 · PROVEEDORES EN CUADRITOS Y PEDIDO MÁS LIMPIO  (orden del dueño, 17 dic 2026)
+   ========================================================= */
+/* Proveedores: sin tarjeta que los envuelva; cuadritos angostos, 4 por fila, solo el nombre */
+html.calma #view-proveedores #sxProvBar{display:none}
+html.calma #view-proveedores .pv-wrap:not(.sx-abierto) #providersNavList,html.calma #view-proveedores #providersNavList{display:grid}
+html.calma #view-proveedores #providersNavList[hidden]{display:none}
+html.calma #view-proveedores .pv-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
+html.calma #view-proveedores .pv-item{position:relative;min-width:0}
+html.calma #view-proveedores .pv-card{width:100%;min-height:52px;height:100%;padding:6px 4px;gap:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma #view-proveedores .pv-av,html.calma #view-proveedores .pv-state,html.calma #view-proveedores .pv-edit{display:none}
+html.calma #view-proveedores .pv-name{display:block;max-width:100%;padding:0;font:800 14px/1.2 var(--ar-f-ui);text-align:center;text-wrap:balance;overflow-wrap:anywhere;hyphens:none;overflow:hidden;max-height:2.45em}
+html.calma #view-proveedores .pv-card.ca-in-pend{background:var(--ca-in-urg-s);box-shadow:inset 0 0 0 2px var(--ca-in-urg)}
+html.calma #view-proveedores .pv-card.ca-in-pend .pv-name{color:var(--ca-in-urg-t)}
+html.calma #view-proveedores .pv-card.ca-in-env{background:var(--ca-in-env-s);box-shadow:inset 0 0 0 2px var(--ca-in-env)}
+html.calma #view-proveedores .pv-card.ca-in-env .pv-name{color:var(--ca-in-env)}
+@media (min-width:700px){html.calma #view-proveedores .pv-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
+/* Pedido: sin la frase «Podés revisar y completar esta tienda aquí…» (la regla sigue: el PDF de tienda solo se abre y el envío es desde Ambos) */
+html.calma .pd-solo-pedido{display:none}
+/* la fecha corta («jueves 17/12») cabe en un renglón */
+html.calma #pedidoBody .pdx-fecha{text-wrap:balance}
+
+/* «Enviado» = verde de verdad (el tono «hecho» de la guía es gris): se redefinen las fichas de la sección 15 */
+html.calma{--ca-in-env:var(--ar-v700);--ca-in-env-s:color-mix(in srgb,var(--ar-v500) 15%,var(--ar-sup));--ca-in-env-l:var(--ar-v600)}
+html.calma[data-theme="dark"]{--ca-in-env:var(--ar-v300);--ca-in-env-l:var(--ar-v500)}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"]{--ca-in-env:var(--ar-v300);--ca-in-env-l:var(--ar-v500)}}
+html.calma .pdx-filtros button[data-pdx-f="env"].on{box-shadow:inset 0 0 0 2px var(--ca-in-env-l)}
+html.calma .status-badge.sb-sent{box-shadow:inset 0 0 0 1.5px var(--ca-in-env-l)}
+html.calma #view-proveedores .pv-card.ca-in-env{box-shadow:inset 0 0 0 2px var(--ca-in-env-l)}
+html.calma .pd2-estado.ok{background:var(--ca-in-env-s);color:var(--ca-in-env)}
+html.calma .sx-card.enviado .sx-card-t small i{background:var(--ca-in-env-l)}
+
+/* =========================================================
+   19 · VENTANA DE UN PRODUCTO TIPO FORMULARIO  (orden del dueño, 17 dic 2026)
+   ========================================================= */
+html.calma .xs-pad,html.calma #xsTotal,html.calma .xs-actions [data-xs="copy"]{display:none}
+/* cada tienda: nombre a la izquierda, «− cantidad +» a la derecha y la nota debajo */
+html.calma .xs-side{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"top qty" "note note";align-items:center;gap:10px 10px;margin-bottom:10px;padding:12px 12px 12px 16px}
+html.calma .xs-side-top{grid-area:top;display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0;min-width:0}
+html.calma .xs-side-top span{font:800 18px/1.2 var(--ar-f-ui)}
+html.calma .xs-side-top small{font:700 15px/1.2 var(--ar-f-ui)}
+html.calma .xs-side-top small:empty{display:none}
+html.calma .xs-qty{grid-area:qty;display:grid;grid-template-columns:48px 64px 48px;gap:8px;margin:0}
+html.calma .xs-qty button{height:52px;border-radius:16px;font:700 30px/1 var(--ar-f-ui)}
+html.calma .xs-qty input{height:52px;min-width:0;padding:0 4px;border-radius:16px;font:800 26px/1 var(--ar-f-ui);text-align:center}
+html.calma .xs-note{grid-area:note;margin:0;min-height:48px}
+/* unidad igual; abajo, en UNA fila, «Precio costo» y «Pedírselo a» */
+html.calma .xs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-top:4px}
+html.calma .xs-grid .xs-field.wide:first-child{grid-column:1/-1}
+html.calma .xs-grid .xs-field.wide:not(:first-child){grid-column:auto}
+html.calma .xs-grid .xs-field:nth-child(2):last-child{grid-column:1/-1}
+html.calma .xs-field select,html.calma .xs-field input{height:52px;min-width:0}
+html.calma .xs-actions{gap:0}
+html.calma .xs-actions .primary{flex:1}
+
+/* =========================================================
+   20 · UN PROVEEDOR  (orden del dueño, 17 dic 2026)
+   Sin el botón «Proveedores» (se vuelve con la barra de abajo); nombre centrado; el estado debajo, bien visible.
+   «Sin pedido» va en naranja quemado (ni rojo ni verde: el rojo es de «Por enviar» y el verde de «Enviado»).
+   ========================================================= */
+html.calma #view-prov .prov-topbar{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:8px;padding:12px 16px 6px}
+html.calma #view-prov .prov-topbar .back-btn{display:none}
+html.calma #view-prov .prov-topbar-name{grid-column:2;grid-row:1;order:0;text-align:center;font:700 30px/1.1 var(--ar-f-display);text-wrap:balance}
+html.calma #view-prov .prov-edit-btn{grid-column:3;grid-row:1;order:0;justify-self:end}
+html.calma #view-prov .prov-topbar .status-badge{grid-column:1/-1;grid-row:2;order:0;margin:2px auto 0;justify-self:center;min-height:44px;padding:0 22px}
+html.calma #view-prov .status-badge::after{font:800 16px/1 var(--ar-f-ui)}
+html.calma #view-prov .status-badge.sb-empty{background:var(--ar-o700);color:#fff;box-shadow:0 8px 18px -8px color-mix(in srgb,var(--ar-o700) 80%,transparent)}
+html.calma[data-theme="dark"] #view-prov .status-badge.sb-empty{background:var(--ar-nota-fondo);color:var(--ar-nota-tinta);box-shadow:inset 0 0 0 1.5px var(--ar-nota-borde)}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"] #view-prov .status-badge.sb-empty{background:var(--ar-nota-fondo);color:var(--ar-nota-tinta);box-shadow:inset 0 0 0 1.5px var(--ar-nota-borde)}}
+html.calma #view-prov .status-badge.sb-empty::before{content:"";flex:none;width:20px;height:20px;margin-right:8px;background:currentColor;-webkit-mask:var(--ca-i-alerta) center/contain no-repeat;mask:var(--ca-i-alerta) center/contain no-repeat}
+@media (min-width:800px){html.calma #view-prov .prov-topbar{width:min(var(--ca-ancho),100%)}}
+/* «+ Producto» → «Crear producto nuevo» (un solo guardado: el de Productos y precios) */
+html.calma .ca-in-crear{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0 0 12px;padding:8px 16px 8px 14px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-v700);color:#fff;text-align:left;cursor:pointer;touch-action:manipulation}
+html.calma .ca-in-crear-t{flex:1;min-width:0}
+html.calma .ca-in-crear-t b{display:block;font:800 17px/1.25 var(--ar-f-ui)}
+html.calma .ca-in-crear-t small{display:block;font:500 14px/1.3 var(--ar-f-ui);opacity:.9}
+html.calma .ca-in-crear:active{transform:scale(.99)}
+html.calma #modalAddProduct .manual-product-label,html.calma #modalAddProduct .new-prov-row{display:none}   /* el creador rápido de antes: ahora hay UN solo camino */
+
+/* =========================================================
+   21 · EDITOR DEL PROVEEDOR  (orden del dueño, 17 dic 2026)
+   ========================================================= */
+html.calma .ca-in-rot{display:block;margin:0 0 6px;font:700 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma #modalProvEdit .prov-cfg-item{margin-bottom:10px;padding:12px 14px 14px}
+html.calma #modalProvEdit .prov-cfg-hdr{min-height:0;padding:0;gap:10px}
+html.calma #modalProvEdit .prov-cfg-hdr .prov-av{flex:none;width:44px!important;height:44px!important;font-size:18px!important;border-radius:50%;background:var(--ar-sup-2)!important;box-shadow:none}
+html.calma #modalProvEdit .prov-cfg-hdr .prov-cfg-toggle{display:none}
+html.calma #modalProvEdit .prov-cfg-hdr input{min-height:48px;font:800 18px/1.2 var(--ar-f-ui)!important}
+html.calma #modalProvEdit .prov-cfg-body{padding:12px 0 0;border-top:0}
+html.calma #modalProvEdit .provider-wa-box{margin:0 0 6px}
+html.calma #modalProvEdit .provider-wa-box > label{display:block;margin:0 0 6px;font:700 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma #modalProvEdit .wa-contact-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+html.calma .ca-in-pref{display:inline-flex;align-items:center;justify-content:center;flex:none;height:52px;padding:0 12px;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font:800 17px/1 var(--ar-f-ui)}
+html.calma #modalProvEdit .wa-contact-row input{flex:1;min-width:0;min-height:52px;font:700 18px/1.2 var(--ar-f-ui);letter-spacing:.02em}
+html.calma .ca-in-eliminar{display:flex;margin-top:14px;padding-top:12px;border-top:1px solid var(--ca-linea)}
+html.calma .ca-in-eliminar .del-prov-btn{width:100%;min-height:48px;padding:0 16px!important;border:1.5px solid var(--ar-peligro);border-radius:var(--ca-r-dentro);background:transparent;color:var(--ar-peligro-tinta);font:700 15px/1 var(--ar-f-ui)!important}
+html.calma .ca-in-eliminar .del-prov-btn.armed{background:var(--ar-peligro);color:#fff}
+
+
+/* =========================================================
+   22 · PRODUCTOS Y PRECIOS: COSTO Y GANANCIA EN LA VENTANA DE UN PRODUCTO  (orden del dueño, 17 dic 2026)
+   ========================================================= */
+/* Ventana de un producto: costo y ganancia junto a cada precio de venta */
+html.calma #priceModalVenta .pmv-fila{flex-wrap:wrap}
+html.calma .ca-in-gan{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:2px 0 0;padding-top:10px;border-top:1px solid var(--ca-linea)}
+html.calma .ca-in-gan-c{display:flex;align-items:center;gap:8px;margin:0}
+html.calma .ca-in-gan-c > span:first-child{font:700 15px/1 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ca-in-gan-i{display:inline-flex;align-items:center;gap:6px}
+html.calma .ca-in-gan-i i{font:800 17px/1 var(--ar-f-ui);font-style:normal;color:var(--ar-tinta-2)}
+html.calma .ca-in-gan input{width:116px;min-height:48px;padding:0 10px;border:1px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:800 18px/1 var(--ar-f-ui);text-align:right;font-variant-numeric:tabular-nums}
+html.calma .ca-in-gan-m{flex:1 1 150px;margin:0;font:700 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ca-in-gan-m.gana{color:var(--ar-hecho,var(--ar-v700))}
+html.calma .ca-in-gan-m.bajo{color:var(--ar-nota-tinta)}
+html.calma[data-theme="dark"] .ca-in-gan-m.gana{color:var(--ar-v300)}
+html.calma .ca-in-gan-m:empty{display:none}
