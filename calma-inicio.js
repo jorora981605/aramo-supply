@@ -728,7 +728,8 @@
   function el(tag, cls, html) { var e = d.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 
   C.iconos().retroceso = '<path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/>';
-  C.iconos().arriba = '<path d="m18 15-6-6-6 6"/>'; C.iconos().abajo = '<path d="m6 9 6 6 6-6"/>';
+  // iconos.js (que corre después de este archivo) rehace la lista de íconos: los nuestros se vuelven a poner al dibujar
+  function misIconos() { var P = C.iconos(); if (!P.arriba) P.arriba = '<path d="m18 15-6-6-6 6"/>'; if (!P.abajo) P.abajo = '<path d="m6 9 6 6 6-6"/>'; if (!P.retroceso) P.retroceso = '<path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/>'; }
   var K = { personas: 'aramo_personas', entradas: 'aramo_entradas', sesion: 'aramo_quien_sesion', intentos: 'aramo_entrada_intentos', claves: 'aramo_claves_entrada' };
   var FABRICA = '1234', NOMBRES = { moravia: 'Moravia', angeles: 'Los Ángeles', todas: 'Las dos' };
   function jl(k, ses) { try { return JSON.parse((ses ? sessionStorage : localStorage).getItem(k) || 'null'); } catch (e) { return null; } }
@@ -962,6 +963,7 @@
 
   function render() {
     var L = loc(); if (!L) return;
+    misIconos();
     var k = E.k, lp = listaPaso(k), lista = E.editar ? lp.extras : lp.todos, nuevo = modoNuevo(), max = largoMax(k);
     var dots = ''; for (var i = 0; i < Math.max(4, Math.min(max, 8)); i++) dots += '<span class="' + (i < E.clave.length ? 'f' : '') + '">' + (i < E.clave.length ? '•' : '') + '</span>';
     var pad = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (x) {
@@ -977,7 +979,7 @@
     var pt = k === 'todas' ? '<i class="cae-punto cae-punto--dos" aria-hidden="true"><b></b><b></b></i>' : '<i class="cae-punto cae-punto--' + k + '" aria-hidden="true"></i>';
     var sec = lp.extras.length ? '<button type="button" class="cae-editar" data-cae="editar">' + (E.editar ? 'Listo' : 'Quitar un nombre') + '</button>' : '';
     // un aparato sin conectar sigue con su lista; se le dice, tranquilo, cómo tener los nombres de todos
-    var nota = lp.conNube || E.editar ? '' : '<p class="cae-nota">' + ic('info', 16) + '<span>Para que salgan los nombres de todos, conectá este aparato a la nube: Ajustes, Cuenta de personal.</span></p>';
+    var nota = lp.conNube || E.editar || (window.CalmaNubeP && window.CalmaNubeP.conectado()) ? '' : '<p class="cae-nota">' + ic('info', 16) + '<span>Para que salgan los nombres de todos, conectá este aparato a la nube: Ajustes, Cuenta de personal.</span></p>';
     L.classList.add('cae-en-paso');
     var p = L.querySelector(':scope > .cae-paso');
     if (!p) { p = el('div', 'cae-paso'); p.setAttribute('role', 'region'); p.setAttribute('aria-labelledby', 'caeTit'); L.appendChild(p); }
@@ -1187,6 +1189,7 @@
     e.preventDefault(); e.stopPropagation(); window.__caePersonas = true; f.click();   // se abre una hoja de Ajustes de las de siempre y se llena con este editor
   }, true);
   function editorPersonas(c) {
+    misIconos();
     var a = c.parentNode, tit = a && a.querySelector('.aj6-tit'); if (tit) tit.textContent = 'Personas que entran';
     var sel = tiendaDelAparato(), card = el('section', 'cai-card cae-aj cae-pe'), msgT = '', msgMal = false, ocupado = false;
     c.textContent = '';
