@@ -1,8 +1,8 @@
 // REGLA PARA QUIEN PUBLIQUE: en cada publicación, subir el número de CACHE_NAME Y cambiar la frase de CAMBIO.
 // El dueño lleva el control de cada cambio con este número y esta frase en la pantalla 1.
-const CACHE_NAME = 'aramo-shell-v138-pantalla-1-sin-avisos-e-inicio-compacto';
+const CACHE_NAME = 'aramo-shell-v142-inventario-sencillo-completo';
 // Qué trae esta versión, en una frase corta en español (sale debajo del número en la pantalla 1).
-const CAMBIO = 'Pantalla 1: la versión siempre a la vista, sin avisos, sin tienda marcada y última entrada con día y hora. Inicio más compacto.';
+const CAMBIO = 'Inventario sencillo completo: ventana del producto tipo formulario, proveedores en cuadritos de 4 por fila, pantalla del proveedor, lapicito ordenado y ganancia en vivo en Productos y precios.';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.

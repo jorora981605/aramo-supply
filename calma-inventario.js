@@ -4,7 +4,7 @@
 // Lo que hace (nada de esto toca la lógica, los datos ni la nube):
 //   1 · Cambia los emojis de los CONTROLES (💵 💳 📖 🧾 ⚠️ 📝…) por íconos de trazo. Los dibujos de los PRODUCTOS no se tocan,
 //       ni el texto de los mensajes de WhatsApp.
-//   2 · Pone en «Config» la entrada «Pantalla» (letra grande y diseño de la app).
+//   2 · (La entrada «Pantalla» de Config se quitó el 17 dic por orden del dueño: sigue en Ajustes del Inicio.)
 (function () {
   'use strict';
   if (!window.Calma) return;
@@ -63,17 +63,6 @@
     var w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), lista = [], n;
     while ((n = w.nextNode())) lista.push(n);
     lista.forEach(cambiarTexto);
-  }
-
-  // ── La entrada «Pantalla» en Config ──
-  function ponerPantalla() {
-    var sec = document.querySelector('#view-config .sec');
-    if (!sec || sec.querySelector('[data-calma="pantalla"]')) return;
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'ca-in-pantalla'; b.setAttribute('data-calma', 'pantalla');
-    b.innerHTML = '<span class="ca-ico ca-ico--suave ca-t-verde">' + Calma.icono('letra', { t: 24 }) + '</span>' +
-      '<span class="ca-fila-t"><b>Pantalla</b><small>Letra grande y diseño de la app</small></span>' + Calma.icono('siguiente', { t: 22 });
-    sec.appendChild(b);
   }
 
   // ── Las ventanas de siempre: X arriba y los botones de abajo en una barra fija ──
@@ -155,7 +144,6 @@
   }
 
   Calma.listo(function () {
-    ponerPantalla();
     marcas(document.body);
     rotular(document.body);
     limpiarPagos(document.body);
@@ -424,5 +412,398 @@
     var L = window.AramoLeido;
     if (L && typeof L.tocar === 'function' && !L.__caPrT) { var t0 = L.tocar; L.__caPrT = true; L.tocar = function () { var r = t0.apply(this, arguments); traer(); return r; }; }
     window.CalmaProveedor = { traer: traer, decorar: decorarTodo, estado: function () { return ok; } };
+  });
+})();
+
+/* =========================================================
+   Barra de abajo y Config  (orden del dueño, 17 dic 2026)
+   · «Inicio» (volver al menú) sale de la barra de arriba y pasa a ser el primer botón de abajo, a la izquierda de «Proveedores».
+     Es el MISMO botón de siempre (#puHome, con su id y su oyente): solo se cambia de lugar.
+   · «Productos y precios» deja la barra de abajo y se abre desde una tarjeta chica dentro de Config; adentro hay un «← Config» para volver.
+   · El enlace de lectura y «Importar lista Excel» quedan en tarjetas delgadas. Sin renglón de versión, sin fila «Pantalla» ni párrafo de ayuda.
+   Nada de esto toca la lógica ni los datos: son las mismas pantallas de siempre, reacomodadas.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function $(id) { return document.getElementById(id); }
+
+  // ── «Inicio» abajo, a la izquierda ──
+  function ponerInicio() {
+    var nav = document.querySelector('.nav-bottom'), h = $('puHome');
+    if (!nav || !h) return;
+    if (h.parentNode !== nav || nav.firstElementChild !== h) nav.insertBefore(h, nav.firstChild);
+    h.classList.add('ca-in-inicio');
+  }
+
+  // ── Config: la tarjeta «Productos y precios» ──
+  function ponerProductos() {
+    var sec = document.querySelector('#view-config .sec');
+    if (!sec || sec.querySelector('[data-calma="productos"]')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'ca-in-tarj'; b.setAttribute('data-calma', 'productos');
+    b.innerHTML = '<span class="ca-ico ca-ico--suave ca-t-verde">' + Calma.icono('precio', { t: 22 }) + '</span>' +
+      '<span class="ca-in-tarj-t"><b>Productos y precios</b><small>Buscar, cambiar precios, agregar</small></span>' + Calma.icono('siguiente', { t: 22 });
+    b.addEventListener('click', function () { if (typeof switchView === 'function') switchView('productos'); });
+    sec.insertBefore(b, sec.firstChild);
+  }
+  // ── Productos y precios: la salida de vuelta a Config ──
+  function ponerAtrasConfig() {
+    var sec = document.querySelector('#view-productos .sec');
+    if (!sec || sec.querySelector('[data-calma="atras-config"]')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'ca-in-atras'; b.setAttribute('data-calma', 'atras-config'); b.setAttribute('aria-label', 'Volver a Config');
+    b.innerHTML = Calma.icono('atras', { t: 22 }) + '<span>Config</span>';
+    b.addEventListener('click', function () { if (typeof switchView === 'function') switchView('config'); });
+    sec.insertBefore(b, sec.firstChild);
+  }
+  // ── El título del enlace de lectura, corto (la tarjeta es delgada); el estado ya explica lo demás ──
+  function acortarEnlace() {
+    var b = document.querySelector('#view-config .leido-cfg-t > b');
+    if (!b || b.getAttribute('data-ca-corto')) return;
+    var hecho = false;
+    [].slice.call(b.childNodes).forEach(function (n) {
+      if (n.nodeType === 3 && /enlace de lectura/i.test(n.nodeValue)) { n.nodeValue = ' Enlace de lectura'; hecho = true; }
+    });
+    if (hecho) b.setAttribute('data-ca-corto', '1');
+  }
+
+  // ── «Pedidos guardados» (lo que dejó «Reiniciar») pasa a Config, como otra tarjeta delgada. Es el MISMO #surtidoHistory de siempre ──
+  function ponerGuardados() {
+    var sec = document.querySelector('#view-config .sec'), h = $('surtidoHistory');
+    if (!sec || !h) return;
+    if (h.parentNode !== sec) { var ref = sec.querySelector('[data-calma="productos"]'); sec.insertBefore(h, ref ? ref.nextSibling : sec.firstChild); }
+  }
+  // lo guardado lo escribe express.js al entrar a Proveedores: al abrir Config se vuelve a escribir para que esté al día
+  function repintarGuardados() {
+    var v = $('view-config'); if (!v || !v.classList.contains('active') || typeof window.renderProveedoresNav !== 'function') return;
+    var t = $('inventoryTools'), oculto = t ? t.hidden : null;
+    try { window.renderProveedoresNav(); } catch (e) {}
+    if (t && oculto !== null) t.hidden = oculto;   // esa función también prende «Reiniciar» de arriba: se deja como estaba
+  }
+  // ── En el Pedido, el título de la lista de proveedores dice «Pedido» ──
+  function tituloPedido() {
+    var h = document.querySelector('#pedidoBody .pdx-barra-f > h3');
+    if (h && h.textContent.trim() === 'Proveedores') h.textContent = 'Pedido';
+  }
+
+  function todo() { ponerInicio(); ponerProductos(); ponerGuardados(); ponerAtrasConfig(); acortarEnlace(); tituloPedido(); }
+  Calma.listo(function () {
+    todo();
+    // la pieza «Menú» la arma puerta.js un poco después y el título del enlace lo escribe el JS de siempre: se vuelve a mirar sin gastar
+    [300, 1200, 3000].forEach(function (ms) { setTimeout(todo, ms); });
+    var pend = false;
+    new MutationObserver(function () {
+      tituloPedido();   // sin esperar al dibujo: el título cambia antes de que se pinte
+      if (pend) return; pend = true;
+      requestAnimationFrame(function () { pend = false; var h = $('puHome'), nav = document.querySelector('.nav-bottom'); if (h && nav && h.parentNode !== nav) ponerInicio(); acortarEnlace(); });
+    }).observe(document.body, { childList: true, subtree: true });
+    var cfg = $('view-config');
+    if (cfg) { new MutationObserver(function () { if (cfg.classList.contains('active')) repintarGuardados(); }).observe(cfg, { attributes: true, attributeFilter: ['class'] }); repintarGuardados(); }
+  });
+})();
+
+/* =========================================================
+   Proveedores para PEDIR, Pedido para VER  (orden del dueño, 17 dic 2026)
+   · «Proveedores» sale en la barra de abajo en las tres vistas (también en «Ambos»): ahí se entra a cada proveedor y se ponen las cantidades.
+     En «Ambos» la app de siempre manda esa pestaña al Pedido; aquí se abre por el mismo camino del botón «Ir a proveedores» del Pedido vacío
+     (el botón de siempre, `data-pd="go"`, que ya sabe abrirla). Cuando se quiera, el cambio limpio es en express.js (switchView, línea
+     `if(name==='proveedores'&&scopeSide()==='both'&&!XP.verProv)name='pedido'`).
+   · «← Proveedores» y «Listo · volver a proveedores» de un proveedor vuelven a Proveedores también en «Ambos».
+   · «Reiniciar» (el mismo #inventoryTools, con su menú de una tienda por vez, su confirmación y su copia) pasa a la pestaña «Pedido».
+   · En Proveedores, lo que ya se pidió sigue a la vista: el proveedor marcado en una búsqueda muestra su cantidad.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function $(id) { return document.getElementById(id); }
+  function esAmbos() { return document.body.getAttribute('data-order-scope') === 'both'; }
+
+  // ── abrir Proveedores en «Ambos» ──
+  function irAProveedores() {
+    if (typeof switchView !== 'function') return;
+    if (!esAmbos()) { switchView('proveedores'); return; }
+    var cuerpo = $('pedidoBody');
+    if (!cuerpo) { switchView('proveedores'); return; }
+    var b = document.createElement('button');
+    b.type = 'button'; b.hidden = true; b.setAttribute('data-pd', 'go');   // el botón «Ir a proveedores» de siempre
+    cuerpo.appendChild(b);
+    try { b.click(); } finally { b.remove(); }
+  }
+  document.addEventListener('click', function (e) {
+    var n = e.target.closest && e.target.closest('.nav-btn[data-view="proveedores"]');
+    if (n && esAmbos()) { e.preventDefault(); e.stopPropagation(); irAProveedores(); }
+  }, true);
+  document.addEventListener('click', function (e) {
+    // los botones de siempre de un proveedor ya mandaron a «proveedores» (que en Ambos cae en Pedido): se termina el viaje
+    if (esAmbos() && e.target.closest && e.target.closest('#backBtn,#btnListoProv')) irAProveedores();
+  });
+
+  // ── «Reiniciar» en la pestaña Pedido ──
+  function ponerReiniciar() {
+    var sc = document.querySelector('#view-pedido > .scroll'), t = $('inventoryTools');
+    if (!sc || !t) return;
+    if (t.parentNode !== sc || sc.firstElementChild !== t) sc.insertBefore(t, sc.firstChild);
+  }
+
+  // ── lo ya pedido sigue a la vista en la búsqueda de Proveedores ──
+  function cantidades(raiz) {
+    var lista = (raiz || document).querySelectorAll ? (raiz || document).querySelectorAll('#pvResults .pv-offer.on') : [];
+    [].forEach.call(lista, function (o) {
+      if (o.querySelector('.ca-in-q')) return;
+      var prov = o.getAttribute('data-prov'), pid = o.getAttribute('data-pid'), p = (typeof S !== 'undefined' && S.pedidos) ? S.pedidos[prov] : null;
+      if (!p || !p.qtys || typeof activeOrderSides !== 'function') return;
+      var lados = activeOrderSides(), partes = [], unidad = '';
+      lados.forEach(function (s) {
+        var q = p.qtys[s] && p.qtys[s][pid]; if (!q || !(+q.qty > 0)) return;
+        unidad = unidad || q.unit || '';
+        partes.push({ s: s, n: Number(q.qty).toLocaleString('es-CR', { maximumFractionDigits: 2 }) });
+      });
+      if (!partes.length) return;
+      var h = partes.map(function (x) { return '<b class="' + x.s + '">' + (lados.length > 1 ? (x.s === 'moravia' ? 'M ' : 'LA ') : '') + x.n + '</b>'; }).join('<i> · </i>');
+      var em = document.createElement('em'); em.className = 'ca-in-q'; em.innerHTML = h + (unidad ? ' <small>' + Calma.esc(unidad) + '</small>' : '');
+      o.appendChild(em);
+    });
+  }
+
+  function todo() { ponerReiniciar(); cantidades(); }
+  Calma.listo(function () {
+    todo();
+    [300, 1200, 3000].forEach(function (ms) { setTimeout(todo, ms); });
+    var pend = false;
+    new MutationObserver(function (rs) {
+      var res = false;
+      for (var i = 0; i < rs.length && !res; i++) { var t = rs[i].target; if (t && t.closest && t.closest('#pvResults')) res = true; }
+      if (res) cantidades();
+      if (pend) return; pend = true;
+      requestAnimationFrame(function () { pend = false; ponerReiniciar(); });
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
+
+/* =========================================================
+   Proveedores en cuadritos, fecha corta en el Pedido  (orden del dueño, 17 dic 2026)
+   · Cada cuadrito de proveedor lleva el tinte de su estado (verde = enviado, rojo = por enviar; sin tinte = nada pedido). Sin texto extra.
+   · En el Pedido, la fecha va como «jueves 17/12» (día de la semana + día/mes en números).
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  var MESES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+  function fechaCorta() {
+    var h = document.querySelector('#pedidoBody .pdx-fecha');
+    if (!h || h.getAttribute('data-ca-f')) return;
+    var m = h.textContent.trim().match(/^([A-Za-zÁÉÍÓÚáéíóúñÑ]+)\s+(\d{1,2})\s+de\s+([A-Za-zÁÉÍÓÚáéíóúñ]+)/);
+    if (!m || !MESES[m[3].toLowerCase()]) return;
+    h.textContent = m[1].toLowerCase() + ' ' + (+m[2]) + '/' + MESES[m[3].toLowerCase()];
+    h.setAttribute('data-ca-f', '1');
+  }
+  function estados() {
+    [].forEach.call(document.querySelectorAll('#providersNavList .pv-card[data-prov]'), function (c) {
+      var p = c.getAttribute('data-prov'), pend = false, env = false;
+      try { pend = hasData(p) && !isSent(p); env = hasData(p) && isSent(p); } catch (e) {}
+      c.classList.toggle('ca-in-pend', pend); c.classList.toggle('ca-in-env', env);
+    });
+  }
+  function todo() { fechaCorta(); estados(); }
+  Calma.listo(function () {
+    todo();
+    new MutationObserver(function (rs) {
+      for (var i = 0; i < rs.length; i++) { var t = rs[i].target; if (t && t.closest && (t.closest('#pedidoBody') || t.closest('#providersNavList') || t.id === 'providersNavList' || t.id === 'pedidoBody')) { todo(); return; } }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
+
+/* =========================================================
+   Ventana de un producto tipo formulario  (orden del dueño, 17 dic 2026)
+   Es la MISMA ficha de siempre (#xpSheet): mismos botones, mismo guardado. Solo cambia la cara:
+   sin el teclado de números en pantalla (al tocar la cantidad sale el del teléfono), por tienda «− cantidad +» y su nota,
+   y abajo, en una fila, «Precio costo» y «Pedírselo a». Fuera «Igual en ambas» y el subtotal.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function ficha() {
+    [].forEach.call(document.querySelectorAll('#xpSheetBody .xs-field > span'), function (sp) {
+      if (/^Precio\s*₡?$/.test(sp.textContent.trim())) sp.textContent = 'Precio costo';
+    });
+  }
+  // al tocar la cantidad se selecciona completa: lo que se escribe la reemplaza
+  document.addEventListener('focusin', function (e) {
+    var t = e.target; if (t && t.matches && t.matches('#xpSheetBody [data-xs-q]')) { try { t.select(); } catch (x) {} }
+  });
+  Calma.listo(function () {
+    ficha();
+    var cuerpo = document.getElementById('xpSheetBody');
+    if (cuerpo) new MutationObserver(ficha).observe(cuerpo, { childList: true, subtree: true });
+  });
+})();
+
+/* =========================================================
+   Un proveedor: «+ Producto» también crea producto nuevo  (orden del dueño, 17 dic 2026)
+   «Crear producto nuevo» abre la ventana de siempre de «Agregar producto nuevo» (la misma de Productos y precios, el MISMO guardado),
+   con el proveedor de esta pantalla ya escogido. Al guardar, la lista del proveedor se repinta.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function $(id) { return document.getElementById(id); }
+  function ponerCrear() {
+    var cuerpo = $('addProductBody');
+    if (!cuerpo || cuerpo.querySelector('.ca-in-crear')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'ca-in-crear';
+    b.innerHTML = Calma.icono('mas', { t: 22 }) + '<span class="ca-in-crear-t"><b>Crear producto nuevo</b><small>Queda en la lista de Productos y precios</small></span>';
+    b.addEventListener('click', function () {
+      var prov = (typeof S !== 'undefined' && S) ? S.currentProv : null;
+      if (typeof closeAddProductModal === 'function') closeAddProductModal();
+      if (typeof openNewCatalogProductModal !== 'function') return;
+      openNewCatalogProductModal();
+      var sel = $('newCatalogProductProvider');
+      if (sel && prov) { sel.value = prov; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    cuerpo.insertBefore(b, cuerpo.firstChild);
+  }
+  // al guardar el producto nuevo, la lista del proveedor se repinta (el guardado lo hace la app de siempre)
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#saveNewCatalogProduct')) return;
+    setTimeout(function () { if (window.xpRefresh) window.xpRefresh(); }, 120);
+  });
+  Calma.listo(function () {
+    ponerCrear();
+    var pend = false;
+    new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; ponerCrear(); }); }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
+
+/* =========================================================
+   Editor del proveedor (el lapicito)  (orden del dueño, 17 dic 2026)
+   Más simple y ordenado: rótulo «Nombre» arriba del nombre; el WhatsApp con «+506» fijo y solo los 8 números (el verdecito se queda);
+   «Eliminar» baja al final. Es PRESENTACIÓN: el dato guardado no cambia mientras nadie lo edite, y al enviar la app ya completa el 506
+   (normalizeCostaRicaPhone), así que 8 números funcionan igual que hoy.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function ocho(v) {
+    var d = String(v || '').replace(/\D/g, '');
+    return /^506\d{8}$/.test(d) ? d.slice(3, 7) + ' ' + d.slice(7) : null;   // solo cambia lo que se MUESTRA, y solo si trae el 506 completo
+  }
+  function editor() {
+    var cuerpo = document.getElementById('provEditBody'); if (!cuerpo) return;
+    var item = cuerpo.querySelector('.prov-cfg-item');
+    if (item && !item.querySelector('.ca-in-rot')) {
+      var hdr = item.querySelector('.prov-cfg-hdr'), inp = hdr && hdr.querySelector('input');
+      if (hdr && inp) {
+        var l = document.createElement('label'); l.className = 'ca-in-rot'; l.textContent = 'Nombre';
+        if (!inp.id) inp.id = 'caProvNombre'; l.setAttribute('for', inp.id);
+        item.insertBefore(l, hdr);
+      }
+    }
+    // «Eliminar» (el mismo botón, con su doble toque) baja al final del editor: arriba estorbaba al nombre
+    if (item && !item.querySelector('.ca-in-eliminar')) {
+      var del = item.querySelector('.prov-cfg-hdr .del-prov-btn');
+      if (del) { var pie = document.createElement('div'); pie.className = 'ca-in-eliminar'; item.appendChild(pie); pie.appendChild(del); }
+    }
+    [].forEach.call(cuerpo.querySelectorAll('.wa-contact-row'), function (fila) {
+      if (fila.getAttribute('data-ca-wa')) return;
+      fila.setAttribute('data-ca-wa', '1');
+      var inp = fila.querySelector('input'); if (!inp) return;
+      var p = document.createElement('span'); p.className = 'ca-in-pref'; p.textContent = '+506'; p.setAttribute('aria-hidden', 'true');
+      fila.insertBefore(p, inp);
+      var o = ocho(inp.value); if (o) inp.value = o;
+      inp.setAttribute('placeholder', '8888 8888');
+      inp.setAttribute('aria-label', (inp.getAttribute('aria-label') || 'WhatsApp') + ' (sin el 506)');
+    });
+  }
+  Calma.listo(function () {
+    editor();
+    var pend = false;
+    new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; editor(); }); }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
+
+
+/* =========================================================
+   Productos y precios → ventana de un producto  (orden del dueño, 17 dic 2026)
+   «Datos del producto» (con el nombre, que se cambia ahí mismo con «Guardar cambios») va primero. Debajo del precio de venta de cada tienda:
+   el costo (se corrige ahí mismo: es el mismo campo de «Costo por proveedor», con su mismo guardado) y, EN VIVO, cuánto se gana,
+   en ₡ y en % SOBRE EL COSTO. El cálculo vive en UN solo lugar: ganancia().
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function $(id) { return document.getElementById(id); }
+  function num(v) { return parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')) || 0; }
+  function plata(n) { return '₡' + (typeof fmt === 'function' ? fmt(Math.round(n)) : Math.round(n)); }
+
+  // ── Ventana de un producto ──
+  function ordenar() {
+    var m = $('modalPriceCompare'); if (!m || m.getAttribute('data-ca-ord')) return;
+    var edit = $('priceModalEdit'), venta = $('pmVentaT'); if (!edit || !venta) return;
+    var sub = edit.previousElementSibling;   // el rótulo «Datos del producto»
+    venta.parentNode.insertBefore(sub, venta);
+    venta.parentNode.insertBefore(edit, venta);
+    m.setAttribute('data-ca-ord', '1');
+  }
+  // ÚNICO lugar donde se calcula la ganancia. Hoy es porcentaje sobre el COSTO.
+  // Si el dueño la quiere sobre la venta: pct = venta > 0 ? monto / venta * 100 : null.
+  function ganancia(venta, costo) {
+    var monto = venta - costo;
+    return { monto: monto, pct: costo > 0 ? monto / costo * 100 : null };
+  }
+  function costoDestino() {
+    var ins = [].slice.call(document.querySelectorAll('#priceCompareList .compare-price')), mejor = null;
+    ins.forEach(function (i) { var v = num(i.value); if (v > 0 && (!mejor || v < num(mejor.value))) mejor = i; });
+    return ins.length ? (mejor || ins[0]) : null;
+  }
+  function pintarMensaje(caja) {
+    var t = caja.getAttribute('data-t'), vi = document.querySelector('#priceModalVenta [data-venta="' + t + '"]'), ci = caja.querySelector('[data-ca-costo]'), m = caja.querySelector('.ca-in-gan-m');
+    if (!m) return;
+    var v = vi ? num(vi.value) : 0, c = ci ? num(ci.value) : 0, cls = '', txt = '';
+    if (!ci) { txt = 'Sin proveedor: no hay costo para calcular.'; cls = 'nada'; }
+    else if (!(v > 0)) { txt = ''; }
+    else if (!(c > 0)) { txt = 'Falta el costo para saber cuánto ganás.'; cls = 'nada'; }
+    else {
+      var g = ganancia(v, c);
+      if (g.monto >= 0) { txt = 'Ganás ' + plata(g.monto) + ' (' + Math.round(g.pct) + ' %)'; cls = 'gana'; }
+      else { txt = 'Queda ' + plata(-g.monto) + ' por debajo del costo'; cls = 'bajo'; }
+    }
+    m.textContent = txt; m.className = 'ca-in-gan-m' + (cls ? ' ' + cls : '');
+  }
+  function ganancias() {
+    var box = $('priceModalVenta'); if (!box) return;
+    var filas = box.querySelectorAll('.pmv-fila'), dest = costoDestino();
+    [].forEach.call(filas, function (fila) {
+      if (fila.querySelector('.ca-in-gan')) return;
+      var t = (fila.querySelector('[data-venta]') || {}).getAttribute ? fila.querySelector('[data-venta]').getAttribute('data-venta') : '';
+      var c = document.createElement('div'); c.className = 'ca-in-gan'; c.setAttribute('data-t', t);
+      if (dest) {
+        c.innerHTML = '<label class="ca-in-gan-c"><span>Costo</span><span class="ca-in-gan-i"><i aria-hidden="true">₡</i><input type="number" inputmode="decimal" min="0" step="0.01" data-ca-costo data-prov="' + Calma.esc(dest.getAttribute('data-prov')) + '" data-pid="' + Calma.esc(dest.getAttribute('data-pid')) + '" value="' + Calma.esc(dest.value) + '" placeholder="0" aria-label="Costo de este producto"></span></label><p class="ca-in-gan-m" role="status" aria-live="polite"></p>';
+      } else c.innerHTML = '<p class="ca-in-gan-m nada" role="status"></p>';
+      fila.appendChild(c); pintarMensaje(c);
+    });
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !t.matches) return;
+    if (t.matches('[data-ca-costo]')) {
+      // el costo se corrige en el mismo campo de «Costo por proveedor» (con su mismo guardado)
+      var d = document.querySelector('#priceCompareList .compare-price[data-prov="' + t.getAttribute('data-prov').replace(/"/g, '\\"') + '"][data-pid="' + t.getAttribute('data-pid').replace(/"/g, '\\"') + '"]');
+      if (d) { d.value = t.value; d.dispatchEvent(new Event('input', { bubbles: true })); }
+      [].forEach.call(document.querySelectorAll('#priceModalVenta [data-ca-costo]'), function (o) { if (o !== t) o.value = t.value; });
+      [].forEach.call(document.querySelectorAll('#priceModalVenta .ca-in-gan'), pintarMensaje);
+    } else if (t.matches('#priceModalVenta [data-venta]')) {
+      var caja = t.closest('.pmv-fila').querySelector('.ca-in-gan'); if (caja) pintarMensaje(caja);
+    } else if (t.matches('#priceCompareList .compare-price')) {
+      [].forEach.call(document.querySelectorAll('#priceModalVenta [data-ca-costo]'), function (o) { if (o.getAttribute('data-prov') === t.getAttribute('data-prov') && o.getAttribute('data-pid') === t.getAttribute('data-pid') && o !== document.activeElement) o.value = t.value; });
+      [].forEach.call(document.querySelectorAll('#priceModalVenta .ca-in-gan'), pintarMensaje);
+    }
+  });
+
+  function todo() { ordenar(); ganancias(); }
+  Calma.listo(function () {
+    todo();
+    var pend = false;
+    new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; todo(); }); }).observe(document.body, { childList: true, subtree: true });
   });
 })();
