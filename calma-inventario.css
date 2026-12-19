@@ -1273,12 +1273,7 @@ html.calma .status-badge.sb-sent{background:var(--ca-in-env-s);color:var(--ca-in
 /* =========================================================
    16 · PROVEEDORES PARA PEDIR, PEDIDO PARA VER  (orden del dueño, 17 dic 2026)
    ========================================================= */
-/* «Proveedores» también en «Ambos» (la app de siempre lo esconde ahí) */
-html.calma body[data-order-scope="both"] .nav-btn.nav-prov{display:flex!important}
-/* «Reiniciar» vive en la pestaña Pedido (arriba, a la derecha). Es el mismo #inventoryTools de siempre */
-html.calma #view-pedido #inventoryTools,html.calma #view-pedido #inventoryTools[hidden]{display:flex!important;justify-content:flex-end;position:relative;width:min(var(--ca-ancho),100%);margin:6px auto 0;padding:0 var(--ca-margen)}
-html.calma #view-pedido .inventory-reset-menu{left:auto;right:var(--ca-margen)}
-html.calma #view-pedido .inventory-reset-menu[hidden]{display:none}
+/* (19 dic 2026) En «Ambos» no hay «Proveedores» en la barra y «Reiniciar» va arriba, en la barra del título: ver la sección 23 */
 /* Proveedores es para pedir: la rejilla de proveedores se ve siempre (sin la barra «Proveedores · tocá para ver todos») */
 html.calma #view-proveedores .pv-wrap:not(.sx-abierto) #providersNavList{display:grid}
 html.calma #view-proveedores #sxProvBar{display:none}
@@ -1404,3 +1399,79 @@ html.calma .ca-in-gan-m.gana{color:var(--ar-hecho,var(--ar-v700))}
 html.calma .ca-in-gan-m.bajo{color:var(--ar-nota-tinta)}
 html.calma[data-theme="dark"] .ca-in-gan-m.gana{color:var(--ar-v300)}
 html.calma .ca-in-gan-m:empty{display:none}
+
+/* =========================================================
+   23 · AJUSTES DEL DUEÑO (19 dic 2026)
+   ========================================================= */
+/* (a) «Reiniciar» arriba, entre «Inventario» y la tienda, sin que nada se monte. Solo se ve en la pestaña Pedido */
+html.calma .topbar #inventoryTools,html.calma .topbar #inventoryTools[hidden]{display:none!important}
+html.calma body:has(#view-pedido.active) .topbar #inventoryTools,html.calma body:has(#view-pedido.active) .topbar #inventoryTools[hidden]{display:flex!important;position:static;flex:none;margin:0}
+html.calma body:has(#view-pedido.active) .topbar{flex-wrap:nowrap;gap:8px}
+html.calma body:has(#view-pedido.active) .topbar .logo{flex:0 1 auto;min-width:0;margin:0 auto 0 2px;overflow:hidden}
+html.calma body:has(#view-pedido.active) .topbar .logo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.calma body:has(#view-pedido.active) .topbar > div[style]{flex:none;margin-left:0!important}
+html.calma .topbar .inventory-reset-btn{min-height:44px;padding:0 13px 0 10px;gap:6px}
+html.calma .topbar .inventory-reset-btn span{font:700 14px/1 var(--ar-f-ui)}
+html.calma .topbar .inventory-reset-btn::before{width:18px;height:18px}
+html.calma .topbar .inventory-reset-menu{position:absolute;top:calc(100% - 2px);left:50%;right:auto;transform:translateX(-50%);z-index:5;width:min(280px,calc(100vw - 32px))}
+html.calma .topbar .inventory-reset-menu[hidden]{display:none}
+@media (max-width:400px){html.calma body:has(#view-pedido.active) .topbar{padding-left:12px;padding-right:12px;gap:6px}html.calma body:has(#view-pedido.active) .topbar .logo span{font-size:19px}html.calma body:has(#view-pedido.active) .topbar .scope-switch{padding:0 8px 0 10px;gap:6px}}
+@media (max-width:360px){html.calma body:has(#view-pedido.active) .topbar .logo{display:flex}html.calma body:has(#view-pedido.active) .topbar .logo span{font-size:17px}html.calma body:has(#view-pedido.active) .topbar .inventory-reset-btn{padding:0 10px 0 8px}}
+
+/* (b) La tarjeta verde del Pedido, ordenada: fecha y total arriba; las dos tiendas; y abajo «Por enviar» (lo importante) con los enviados.
+       Fuera «N productos». Los montos, de un tamaño parejo. «Enviar uno por uno» y los tres puntos van FUERA, debajo (.ca-in-envio) */
+html.calma .pdx-hero{padding:16px 18px 16px}
+html.calma .pdx-top{align-items:end;gap:4px 12px}
+html.calma .pdx-fecha{font-size:20px}
+html.calma .pdx-total{text-align:right}
+html.calma .pdx-total strong{display:block;font:800 22px/1.1 var(--ar-f-ui);letter-spacing:0;font-variant-numeric:tabular-nums}
+html.calma .pdx-total span{display:block;margin-top:2px;font:600 13px/1.2 var(--ar-f-ui)}
+html.calma .pd-sent-time{margin:6px 0 0;font-size:13px}
+html.calma .pdx-cuerpo{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--ca-heroe-linea)}
+html.calma .pdx-cuerpo > .pdx-col{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+html.calma .pdx-ley{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html.calma .pdx-ley b{display:block;margin-top:2px;font:800 18px/1.15 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .pdx-chips > .pdx-chip:first-child{display:none}
+html.calma .pdx-chips,html.calma .pdx-chips.uno{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding-top:0;border-top:0}
+html.calma .pdx-chips > .pdx-chip{min-width:0;margin:0;border-left:0!important}
+html.calma .pdx-chip.pend.urg,html.calma .pdx-chip.pend.ok,html.calma .pdx-chip.urg,html.calma .pdx-chip.ok{margin:0;padding:10px 12px}
+html.calma .pdx-chip.pend .pdx-chip-l{display:block;margin:0 0 6px;font:800 15px/1.2 var(--ar-f-ui)}
+html.calma .pdx-st{display:grid;gap:5px}
+html.calma .pdx-st>span{display:flex;align-items:center;gap:8px;font:700 15px/1.25 var(--ar-f-ui)}
+html.calma .pdx-st>span b{margin-left:auto;font:800 18px/1.1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .pdx-chip[role="progressbar"]{min-width:84px;padding:0 2px 0 0;text-align:left}
+html.calma .pdx-chip b{font-size:20px}
+/* el renglón de enviar, fuera de la tarjeta */
+html.calma .ca-in-envio{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:10px;margin:0 0 14px}
+html.calma .ca-in-envio .pdx-cta{grid-column:1;display:flex;align-items:center;gap:12px;width:100%;max-width:none;min-height:60px;margin:0;padding:8px 14px 8px 8px;border:0;border-radius:18px;background:var(--ar-v700);color:#fff;box-shadow:var(--ca-s-primario);text-align:left;touch-action:manipulation}
+html.calma .ca-in-envio .pdx-cta-i{flex:none;width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);color:#fff}
+html.calma .ca-in-envio .pdx-cta-t{flex:1;min-width:0}
+html.calma .ca-in-envio .pdx-cta-t b{display:block;font:800 17px/1.15 var(--ar-f-ui);color:#fff}
+html.calma .ca-in-envio .pdx-cta-t small{display:block;margin-top:2px;font:600 13px/1.3 var(--ar-f-ui);color:rgba(255,255,255,.88)}
+html.calma .ca-in-envio .pdx-cta-f{display:none}
+html.calma .ca-in-envio .ca-in-mas{grid-column:2;min-height:60px;border-radius:18px;background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma .ca-in-envio .ca-in-mas[aria-expanded="true"]{background:var(--ar-sup-2)}
+html.calma .ca-in-envio .pdx-acc2{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+html.calma .ca-in-envio .pdx-acc2 button,html.calma .ca-in-envio .pdx-listo button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 10px;border:0;border-radius:16px;background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1);font:700 14px/1.15 var(--ar-f-ui)}
+html.calma .ca-in-envio .pdx-listo{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;margin:0;padding:6px 6px 6px 14px;border:0;border-radius:18px;background:var(--ca-in-env-s);box-shadow:inset 0 0 0 1.5px var(--ca-in-env-l)}
+html.calma .ca-in-envio .pdx-listo>span{display:inline-flex;align-items:center;gap:8px;font:800 16px/1.2 var(--ar-f-ui);color:var(--ca-in-env)}
+
+/* (c) La ventana de un producto: el nombre de la tienda a todo lo ancho; debajo «− cantidad +»; debajo la nota. Y el encabezado más apretado */
+html.calma .xs-head{gap:10px;margin:0 0 8px;align-items:center}
+html.calma .xs-emoji{width:44px;height:44px;font-size:25px}
+html.calma .xs-title{font-size:21px;line-height:1.1}
+html.calma .xs-sub{margin-top:1px;font-size:14px;line-height:1.25}
+html.calma .xs-x{width:44px;height:44px}
+html.calma .xs-side{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "qty" "note";gap:8px;margin-bottom:8px;padding:10px 12px 12px 16px}
+html.calma .xs-side-top{flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px}
+html.calma .xs-side-top span{white-space:nowrap}
+html.calma .xs-qty{grid-template-columns:56px minmax(0,1fr) 56px;gap:8px}
+html.calma .xs-qty button,html.calma .xs-qty input{height:48px}
+
+/* (d) Un proveedor: el nombre y su estado, más apretados (que no se vea cargado) */
+html.calma #view-prov .prov-topbar{gap:2px 8px;padding:4px 16px 4px}
+html.calma #view-prov .prov-topbar-name{font-size:24px}
+html.calma #view-prov .prov-topbar .status-badge{min-height:32px;margin:0 auto;padding:0 14px}
+html.calma #view-prov .status-badge::after{font-size:14px}
+html.calma #view-prov .status-badge.sb-empty{box-shadow:none}
+html.calma #view-prov .status-badge.sb-empty::before{width:16px;height:16px;margin-right:6px}

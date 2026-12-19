@@ -517,33 +517,17 @@
   'use strict';
   if (!window.Calma) return;
   function $(id) { return document.getElementById(id); }
-  function esAmbos() { return document.body.getAttribute('data-order-scope') === 'both'; }
 
-  // ── abrir Proveedores en «Ambos» ──
-  function irAProveedores() {
-    if (typeof switchView !== 'function') return;
-    if (!esAmbos()) { switchView('proveedores'); return; }
-    var cuerpo = $('pedidoBody');
-    if (!cuerpo) { switchView('proveedores'); return; }
-    var b = document.createElement('button');
-    b.type = 'button'; b.hidden = true; b.setAttribute('data-pd', 'go');   // el botón «Ir a proveedores» de siempre
-    cuerpo.appendChild(b);
-    try { b.click(); } finally { b.remove(); }
-  }
-  document.addEventListener('click', function (e) {
-    var n = e.target.closest && e.target.closest('.nav-btn[data-view="proveedores"]');
-    if (n && esAmbos()) { e.preventDefault(); e.stopPropagation(); irAProveedores(); }
-  }, true);
-  document.addEventListener('click', function (e) {
-    // los botones de siempre de un proveedor ya mandaron a «proveedores» (que en Ambos cae en Pedido): se termina el viaje
-    if (esAmbos() && e.target.closest && e.target.closest('#backBtn,#btnListoProv')) irAProveedores();
-  });
+  // (19 dic 2026, orden del dueño) En «Ambos» ya NO hay «Proveedores» en la barra: vuelve a mandar la app de siempre
+  // (en Ambos esa pestaña cae en el Pedido; desde un Pedido vacío «Ir a proveedores» sigue abriéndola).
 
-  // ── «Reiniciar» en la pestaña Pedido ──
+  // ── «Reiniciar»: arriba, en la barra del título, entre «Inventario» y la tienda. Solo se ve en la pestaña Pedido (lo decide el CSS) ──
+  // Es el mismo #inventoryTools de siempre, con su menú de una tienda por vez, su confirmación y su copia.
   function ponerReiniciar() {
-    var sc = document.querySelector('#view-pedido > .scroll'), t = $('inventoryTools');
-    if (!sc || !t) return;
-    if (t.parentNode !== sc || sc.firstElementChild !== t) sc.insertBefore(t, sc.firstChild);
+    var barra = document.querySelector('.topbar'), t = $('inventoryTools');
+    if (!barra || !t || t.parentNode === barra) return;
+    var logo = barra.querySelector('.logo');
+    barra.insertBefore(t, logo ? logo.nextSibling : barra.firstChild);
   }
 
   // ── lo ya pedido sigue a la vista en la búsqueda de Proveedores ──
@@ -805,5 +789,31 @@
     todo();
     var pend = false;
     new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; todo(); }); }).observe(document.body, { childList: true, subtree: true });
+  });
+})();
+
+/* =========================================================
+   Pedido más ordenado  (orden del dueño, 19 dic 2026)
+   «Enviar uno por uno» y los tres puntos (con «Todo en 1 mensaje» y «Lista a contactos») salen de la tarjeta verde
+   y quedan en su propio renglón, justo debajo. Son los MISMOS botones de siempre (data-pd), solo cambian de lugar,
+   y siguen dentro de #pedidoBody, que es quien escucha los toques. La tarjeta verde queda solo para leer.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function sacarEnvio() {
+    var body = document.getElementById('pedidoBody'); if (!body) return;
+    var hero = body.querySelector('.pdx-hero'); if (!hero) return;
+    var piezas = hero.querySelectorAll('.pdx-cuerpo .pdx-cta, .pdx-cuerpo .ca-in-mas, .pdx-cuerpo .pdx-acc2, .pdx-cuerpo .pdx-listo');
+    if (!piezas.length) return;
+    var caja = body.querySelector('.ca-in-envio');
+    if (caja) caja.textContent = '';
+    else { caja = document.createElement('div'); caja.className = 'ca-in-envio'; hero.parentNode.insertBefore(caja, hero.nextSibling); }
+    [].forEach.call(piezas, function (x) { caja.appendChild(x); });
+  }
+  Calma.listo(function () {
+    sacarEnvio();
+    var body = document.getElementById('pedidoBody');
+    if (body) new MutationObserver(sacarEnvio).observe(body, { childList: true, subtree: true });
   });
 })();
