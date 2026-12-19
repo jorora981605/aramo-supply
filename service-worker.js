@@ -1,8 +1,8 @@
 // REGLA PARA QUIEN PUBLIQUE: en cada publicación, subir el número de CACHE_NAME Y cambiar la frase de CAMBIO.
 // El dueño lleva el control de cada cambio con este número y esta frase en la pantalla 1.
-const CACHE_NAME = 'aramo-shell-v143-pedido-ordenado-y-reiniciar-arriba';
+const CACHE_NAME = 'aramo-shell-v144-fotos-de-productos-en-inventario';
 // Qué trae esta versión, en una frase corta en español (sale debajo del número en la pantalla 1).
-const CAMBIO = 'Pedido más ordenado: Reiniciar arriba junto a la tienda, tarjeta verde limpia y enviar fuera de ella; ventana del producto con la cantidad debajo de la tienda; en Ambos sin Proveedores.';
+const CAMBIO = 'Fotos de productos en Inventario: cada producto con foto que calza con su nombre (los que no tienen siguen con su dibujito), livianas y solo se bajan al verse.';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.
