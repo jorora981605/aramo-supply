@@ -1,8 +1,8 @@
 // REGLA PARA QUIEN PUBLIQUE: en cada publicación, subir el número de CACHE_NAME Y cambiar la frase de CAMBIO.
 // El dueño lleva el control de cada cambio con este número y esta frase en la pantalla 1.
-const CACHE_NAME = 'aramo-shell-v148-diseno-nuevo-para-todos';
+const CACHE_NAME = 'aramo-shell-v149-nunca-una-version-vieja';
 // Qué trae esta versión, en una frase corta en español (sale debajo del número en la pantalla 1).
-const CAMBIO = 'El diseño nuevo queda prendido para todos, personal y clientes, sin tener que prenderlo en cada aparato.';
+const CAMBIO = 'Ningún aparato se queda con una versión vieja: la app abierta se pone al día sola y el diseño nuevo ya no se puede apagar en un aparato.';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.

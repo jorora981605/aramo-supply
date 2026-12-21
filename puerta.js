@@ -130,6 +130,10 @@ function usarLocal(k){
 // («inicio-mas-compacto» → «inicio mas compacto»); nunca un texto roto.
 // «Hay una nueva» solo si la versión que quedó instalada trae archivos distintos a los de esta página (la misma prueba que usa APP.html para recargar).
 let _verCarga=null;   // versión con la que arrancó ESTA página
+// El compilador le pone a cada página el número de la versión con la que se armó (<meta name="aramo-ver">). Con eso la página sabe
+// qué versión ES, sin fiarse de lo que diga el service worker: el 21 dic 2026 la 148 solo cambió una línea DENTRO de la página, los
+// archivos eran los mismos, y los aparatos con la app abierta dijeron «Versión 148» sin recargarse (se quedaron con el diseño viejo).
+const VER_PAGINA=(()=>{try{const n=+document.querySelector('meta[name="aramo-ver"]')?.content;return n>0?n:null;}catch{return null;}})();
 const _numVer=n=>{const m=/^aramo-shell-v(\d+)/.exec(n||'');return m?+m[1]:null;};
 const _cambioDe=n=>{const m=/^aramo-shell-v\d+-(.+)$/.exec(n||'');return m?m[1].replace(/-+/g,' ').trim():'';};
 // Pregunta a un service worker (el que controla la página, o el que se pasa) → {cache,cambio} o null
@@ -177,6 +181,9 @@ async function _paginaAlDia(nombre){
     if(!r)return false;
     const txt=await r.text();
     const usa=[...document.querySelectorAll('script[src],link[rel="stylesheet"][href]')].map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(u=>!/^https?:/.test(u));
+    // si las dos páginas traen sello y no es el mismo número, esta página NO es la nueva (aunque los archivos sean los mismos)
+    const s=/aramo-ver"\s*content="(\d+)"/.exec(txt);
+    if(VER_PAGINA&&s&&+s[1]!==VER_PAGINA)return false;
     return usa.length>0&&usa.every(u=>txt.includes(u));
   }catch{return false;}
 }
@@ -184,9 +191,14 @@ async function pintarVersion(){
   const el=$('locVer');if(!el)return;
   const a=await _verActiva();
   if(!a){el.hidden=true;return;}
-  if(_verCarga==null)_verCarga=a.n;
   let n=a.n,nueva=false;
-  if(a.n!==_verCarga){if(await _paginaAlDia(a.nombre))_verCarga=a.n;else{n=_verCarga;nueva=true;}}
+  if(VER_PAGINA){
+    // Se dice SIEMPRE la versión de la página que se está viendo. Si ya hay una más nueva (instalada o publicada), esta es vieja: se recarga.
+    n=_verCarga=VER_PAGINA;nueva=a.n>VER_PAGINA;
+  }else{
+    if(_verCarga==null)_verCarga=a.n;
+    if(a.n!==_verCarga){if(await _paginaAlDia(a.nombre))_verCarga=a.n;else{n=_verCarga;nueva=true;}}
+  }
   if(!$('locVer'))return;
   // La nueva ya quedó instalada y esta página es vieja: se pone al día sola (si nadie está a medio escribir).
   if(nueva)_verRecargar(a.n);else _verEspera=false;
@@ -216,7 +228,7 @@ function _verRecargar(n){
   location.reload();
 }
 // Se anota la versión con la que arrancó esta página lo antes posible (antes de que una actualización la cambie).
-_verActiva().then(a=>{if(a&&_verCarga==null)_verCarga=a.n;});
+if(VER_PAGINA)_verCarga=VER_PAGINA;else _verActiva().then(a=>{if(a&&_verCarga==null)_verCarga=a.n;});
 // Una actualización nueva toma el control mientras la pantalla 1 está a la vista: se vuelve a leer.
 try{navigator.serviceWorker?.addEventListener('controllerchange',()=>{if($('loc')?.classList.contains('open'))pintarVersion();});}catch{}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('loc')?.classList.contains('open'))pintarVersion();});
@@ -226,22 +238,6 @@ function vigilarVersion(){
   clearInterval(_verReloj);let k=0;
   _verReloj=setInterval(()=>{if(!$('loc')?.classList.contains('open')||(++k>40&&!_verEspera)){clearInterval(_verReloj);return;}pintarVersion();},2500);
 }
-// El dueño prende (o apaga) el diseño nuevo en ESTE aparato sin necesidad de un enlace: cinco toques seguidos en «ARAMO» o en
-// «Versión N» de la pantalla 1, y dice que sí. Hace falta para la app instalada en el teléfono (el ícono de la pantalla de inicio),
-// que no toma el interruptor de un enlace abierto en el navegador. Nadie lo prende sin querer: son cinco toques en 3 s y una pregunta.
-let _dnToques=0,_dnT0=0;
-document.addEventListener('click',e=>{
-  if(!e.target.closest||!e.target.closest('#loc .loc6-logo,#locVer'))return;
-  const ya=Date.now();if(ya-_dnT0>3000){_dnToques=0;_dnT0=ya;}
-  if(++_dnToques<5)return;
-  _dnToques=0;_dnT0=0;
-  let on=false;try{on=document.documentElement.classList.contains('calma');}catch{}
-  let si=false;try{si=window.confirm(on?'¿Volver al diseño de siempre en este aparato?':'¿Prender el diseño nuevo en este aparato?');}catch{}
-  if(!si)return;
-  try{localStorage.setItem('aramo_calma',on?'0':'1');}catch{return;}
-  try{flushPersist();}catch{}
-  location.reload();
-});
 let _trasLocal=null,_locCancelar=null;
 // Elegir tienda (rediseño, Fase 2): una lista con las tres opciones; la última usada lleva "Último".
 // Al arrancar elegir es obligatorio; desde el Inicio (o al salir de "Las dos") se puede cancelar.

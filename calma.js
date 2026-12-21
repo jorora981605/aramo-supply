@@ -8,7 +8,7 @@
 //   Calma.pantalla()            → abre la hoja «Pantalla»: letra grande y volver al diseño de antes
 //   Calma.hoja(título, html)    → una hoja sencilla que sirve en cualquier página · Calma.cerrar()
 //   Calma.grande() / Calma.ponerGrande(sí)   → letra grande (solo teléfonos)
-//   Calma.apagar()              → vuelve al diseño de antes en este aparato
+//   Calma.apagar()              → ya no hace nada (el diseño nuevo es para todos desde el 21 dic 2026)
 //   Calma.listo(fn)             → corre fn cuando la página y los archivos de la app ya corrieron (usar SIEMPRE esto
 //                                 en calma-<área>.js: estos archivos corren antes que los de la app)
 //   Calma.colorBarra([color])   → pone la barra del teléfono del color del fondo (o del que se pase)
@@ -72,7 +72,7 @@
 
   function recargar() { try { location.reload(); } catch (e) {} }
   function ponerGrande(si) { pon('aramo_grande', si ? '1' : '0'); recargar(); }
-  function apagar() { pon('aramo_calma', '0'); recargar(); }
+  function apagar() {}   // 21 dic 2026: el diseño nuevo es para todos; ya no hay forma de apagarlo en un aparato
 
   // ── Una hoja sencilla, propia, que sirve en cualquier página ──
   var H = null, V = null, antes = null, alCerrar = null;
@@ -122,16 +122,13 @@
         (esTel() ? '<div class="ca-ajuste"><span class="ca-ico ca-ico--suave ca-t-verde">' + icono('letra', { t: 24 }) + '</span>' +
           '<span class="ca-ajuste-t"><b>Letra grande</b><small>Todo se ve más grande y más fácil de leer.</small></span>' +
           '<button type="button" class="ca-llave" role="switch" aria-checked="' + g + '" aria-label="Letra grande" data-ca="grande"></button></div>' : '') +
-        '<div class="ca-ajuste"><span class="ca-ico ca-ico--suave ca-t-naranja">' + icono('brillo', { t: 24 }) + '</span>' +
-          '<span class="ca-ajuste-t"><b>Diseño nuevo</b><small>Es una prueba y solo se ve en este aparato.</small></span>' +
-          '<button type="button" class="ca-llave" role="switch" aria-checked="true" aria-label="Diseño nuevo" data-ca="apagar"></button></div>' +
+        (esTel() ? '' : '<div class="ca-ajuste"><span class="ca-ajuste-t"><b>Letra grande</b><small>Solo hace falta en el teléfono.</small></span></div>') +
       '</div>' +
-      '<p class="ca-hoja-pie">Al cambiar algo, la app se vuelve a abrir sola.<br>Si apagás el diseño nuevo, lo volvés a ver abriendo otra vez el enlace de prueba.</p>');
+      '<p class="ca-hoja-pie">Al cambiar algo, la app se vuelve a abrir sola.</p>');
     el.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-ca]'); if (!b) return;
       var que = b.getAttribute('data-ca');
       if (que === 'grande') { b.setAttribute('aria-checked', String(!g)); setTimeout(function () { ponerGrande(!g); }, 220); }
-      else if (que === 'apagar') { b.setAttribute('aria-checked', 'false'); setTimeout(apagar, 220); }
     });
     return el;
   }

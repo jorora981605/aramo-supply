@@ -64,7 +64,7 @@ async function procesar(rel) {
   if (!listo && (ext === '.js' || ext === '.css' || ext === '.html')) {
     const texto = await fs.readFile(de, 'utf8');
     let salida;
-    if (ext === '.html') salida = await minify(versiones(await sacarDePagina(texto, rel), rel), HTML);
+    if (ext === '.html') salida = await minify(versiones(await sacarDePagina(sellar(texto), rel), rel), HTML);
     else salida = await comprimir(texto, ext.slice(1));
     await fs.writeFile(a, salida);
     huellas.set(posix(rel), huella(salida));
@@ -75,6 +75,11 @@ async function procesar(rel) {
     if (ext === '.js' || ext === '.css') huellas.set(posix(rel), huella(await fs.readFile(de)));
   }
 }
+// El sello: cada página lleva el número de la versión con la que se armó (el mismo de CACHE_NAME en service-worker.js).
+// Así una página que quedó abierta en un aparato sabe que es vieja aunque sus archivos no hayan cambiado, y se recarga sola.
+let VERSION = '';
+try { VERSION = (/aramo-shell-v(\d+)/.exec(await fs.readFile(path.join(ORIGEN, 'service-worker.js'), 'utf8')) || [])[1] || ''; } catch {}
+const sellar = html => VERSION && !/name="aramo-ver"/.test(html) ? html.replace(/<head(\s[^>]*)?>/i, m => m + `<meta name="aramo-ver" content="${VERSION}">`) : html;
 // Cada página pide sus .js y .css con ?v=<huella del contenido>: si un archivo cambia, el
 // navegador baja el nuevo; si no, usa el guardado. Nadie tiene que acordarse de cambiar ?v=.
 const huellas = new Map();

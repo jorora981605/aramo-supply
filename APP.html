@@ -734,11 +734,12 @@ html[data-theme="dark"] .today-money-card{background:linear-gradient(145deg,#125
 <link rel="stylesheet" href="leido.css?v=1">
 <script>/* Calma: el diseño nuevo de prueba. Apagado no carga nada: la app queda igual que siempre.
    ?calma=1 lo prende en este aparato y ?calma=0 lo apaga (queda guardado en aramo_calma). ?grande=1 es la letra grande. */
-(function(d){try{var L=localStorage,q=location.search,h=d.documentElement,m,c,DEF=/*CALMA_DEFECTO*/true;
-if((m=q.match(/[?&]calma=([01])/)))L.setItem('aramo_calma',m[1]);
+(function(d){try{var L=localStorage,q=location.search,h=d.documentElement,m,c,una,DEF=/*CALMA_DEFECTO*/true;
+if((m=q.match(/[?&]calma=([01])/))){if(DEF&&m[1]==='0')una=1;else L.setItem('aramo_calma',m[1]);}
 if((c=q.match(/[?&]grande=([01])/)))L.setItem('aramo_grande',c[1]);
 if(m||c)history.replaceState(history.state,'',location.pathname+q.replace(/[?&](calma|grande)=[01]/g,'').replace(/^&/,'?')+location.hash);
-m=L.getItem('aramo_calma');if(!(m==='1'||(DEF&&m!=='0')))return;
+m=L.getItem('aramo_calma');if(DEF&&m==='0'){L.removeItem('aramo_calma');m=null;}   /* 21 dic 2026: el diseño nuevo es para todos; un apagado viejo ya no deja a nadie en el de antes */
+if(una||!(m==='1'||DEF))return;
 h.classList.add('calma');
 if(L.getItem('aramo_grande')==='1'&&(c=d.querySelector('meta[name=viewport]'))){var a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),o=(screen.orientation||{}).type||'';
 if(a<700){h.classList.add('grande');c.content=c.content.replace(/width=device-width/,'width='+Math.max(320,Math.round((/landscape/.test(o)?b:a)/1.15))).replace(/,\s*(initial|maximum|minimum)-scale=[\d.]+/g,'');}}
@@ -4325,6 +4326,9 @@ if('serviceWorker' in navigator){
       if(!r)return false;
       const txt=await r.text();
       const usa=[...document.querySelectorAll('script[src],link[rel="stylesheet"][href]')].map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(u=>!/^https?:/.test(u));
+      // el sello del compilador (versión de cada página): si no es el mismo, esta página es vieja aunque los archivos sean iguales
+      const mia=document.querySelector('meta[name="aramo-ver"]')?.content,s=/aramo-ver"\s*content="(\d+)"/.exec(txt);
+      if(mia&&s&&s[1]!==mia)return false;
       return usa.length>0&&usa.every(u=>txt.includes(u));
     }catch{return false;}
   };
