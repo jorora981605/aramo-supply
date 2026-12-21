@@ -79,7 +79,7 @@ async function procesar(rel) {
 // Así una página que quedó abierta en un aparato sabe que es vieja aunque sus archivos no hayan cambiado, y se recarga sola.
 let VERSION = '';
 try { VERSION = (/aramo-shell-v(\d+)/.exec(await fs.readFile(path.join(ORIGEN, 'service-worker.js'), 'utf8')) || [])[1] || ''; } catch {}
-const sellar = html => VERSION && !/name="aramo-ver"/.test(html) ? html.replace(/<head(\s[^>]*)?>/i, m => m + `<meta name="aramo-ver" content="${VERSION}">`) : html;
+const sellar = html => VERSION && !/<meta name="aramo-ver"/.test(html) ? html.replace(/<head(\s[^>]*)?>/i, m => m + `<meta name="aramo-ver" content="${VERSION}">`) : html;
 // Cada página pide sus .js y .css con ?v=<huella del contenido>: si un archivo cambia, el
 // navegador baja el nuevo; si no, usa el guardado. Nadie tiene que acordarse de cambiar ?v=.
 const huellas = new Map();
