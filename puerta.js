@@ -20,6 +20,9 @@
 const N=window.AramoNube,CFG=window.ARAMO_CANASTA;
 if(!N||!CFG)return;
 const $=id=>document.getElementById(id);
+// REGLA DEL DUEÑO (17 y 21 dic 2026): en la pantalla 1 (escoger la tienda) NO sale ningún aviso de pedidos: ni burbuja, ni sonido,
+// ni vibración, ni notificación del sistema. El pedido queda anotado y la alarma suena al entrar (se repite hasta abrirlo). Vale para las dos caras.
+const enPantalla1=()=>!!$('loc')?.classList.contains('open');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
 const buzz=p=>{try{if(navigator.userActivation?.hasBeenActive!==false)navigator.vibrate&&navigator.vibrate(p);}catch{}};
@@ -78,7 +81,7 @@ let _tt=0;
 function toast(m){AramoUI.aviso(m,{id:'moToast',arriba:true,icono:false});}
 // La campana suena SOLO cuando llega un pedido nuevo al Mostrador (y en "Probar").
 function campana(fuerte){
-  if(!R.sonido)return;
+  if(!R.sonido||enPantalla1())return;
   try{const a=new (window.AudioContext||window.webkitAudioContext)();(fuerte?[660,880,990,1320,990,1320]:[660,880,990]).forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.14;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.35);});}catch{}
 }
 
@@ -2229,6 +2232,7 @@ function repetirAlarma(){
   _rep=setInterval(()=>{
     const pend=[...sinAbrir].map(id=>N.get(id)).filter(o=>o&&o.estado==='nuevo'&&paraMi(o));
     if(!pend.length){clearInterval(_rep);return;}
+    if(enPantalla1())return;
     campana(true);buzz([200,100,200]);
   },25000);
 }
@@ -2244,14 +2248,17 @@ function vigilar(){
     const llegoTraspaso=!!antes&&sA!==o.sucursal&&o.estado==='nuevo'&&paraMi(o)&&R.suc!=='todas';
     if((!antes&&o.estado==='nuevo'&&paraMi(o))||llegoTraspaso){
       nuevos++;if(llegoTraspaso)traspasos++;sinAbrir.add(o.id);
-      if(R.sonido)N.avisos.mostrar(`${llegoTraspaso?'🔀 Pedido pasado a tu tienda':'🛎️ Pedido nuevo'} · ${o.ref}`,`${o.cliente.nombre} · ${o.items.length} productos · ${sucNom(o.sucursal)} · ${o.retiro.envio?'envío':'recoge'} ${fh(o.retiro.at)}`,{tag:'nuevo-'+o.id,fijo:true,url:new URL('APP.html#ver='+o.id,location.href).href});
+      if(R.sonido&&!enPantalla1())N.avisos.mostrar(`${llegoTraspaso?'🔀 Pedido pasado a tu tienda':'🛎️ Pedido nuevo'} · ${o.ref}`,`${o.cliente.nombre} · ${o.items.length} productos · ${sucNom(o.sucursal)} · ${o.retiro.envio?'envío':'recoge'} ${fh(o.retiro.at)}`,{tag:'nuevo-'+o.id,fijo:true,url:new URL('APP.html#ver='+o.id,location.href).href});
     }
     else if(antes&&o.estado==='cancelado'&&eA!=='cancelado'&&paraMi(o))sinAbrir.delete(o.id); // el aviso sale en la bitácora de eventos
   });
   if(nuevos){
     const o=[...sinAbrir].map(id=>N.get(id)).filter(Boolean)[0];
-    toast(`${traspasos&&nuevos===traspasos?'🔀':'🛎️'} ${nuevos>1?nuevos+' pedidos nuevos':(traspasos?'Pedido pasado a tu tienda ':'Pedido nuevo ')+o.ref+' · '+o.cliente.nombre}`);
-    campana(true);buzz([120,60,120,60,240]);repetirAlarma();
+    if(!enPantalla1()){
+      toast(`${traspasos&&nuevos===traspasos?'🔀':'🛎️'} ${nuevos>1?nuevos+' pedidos nuevos':(traspasos?'Pedido pasado a tu tienda ':'Pedido nuevo ')+o.ref+' · '+o.cliente.nombre}`);
+      campana(true);buzz([120,60,120,60,240]);
+    }
+    repetirAlarma();   // en la pantalla 1 queda callada y suena al entrar
   }
   guardarSinAbrir();
   const n=activos().filter(o=>o.estado==='nuevo'&&paraMi(o)).length;
@@ -2270,11 +2277,13 @@ function avisoEvento(o,l){
   const [e,t]=EVT[l.tipo],quien=l.by==='cliente'?'el cliente':(l.q||'la tienda');
   const detalle=[o.cliente?.nombre,l.monto!=null?$c(l.monto):'',l.metodo||'',l.tipo==='traspaso'?'de '+sucNom(l.de)+' a '+sucNom(l.a):'','por '+quien].filter(Boolean).join(' · ');
   const nom1=String(o.cliente?.nombre||'').split(' ')[0];
+  const callado=enPantalla1();   // en la pantalla 1 no sale nada; lo que hay que recordar (camSin) se anota igual
   if(l.tipo==='cambiado'){
-    toast(`✏️ ${nom1} cambió su pedido ${o.ref}${l.monto!=null?' · '+$c(l.monto):''}`);
-    if(R.sonido)N.avisos.mostrar(`✏️ ${nom1} cambió su pedido ${o.ref}`,l.txt||detalle,{tag:'ev-'+o.id+'-cambiado',fijo:true,url:new URL('APP.html#ver='+o.id,location.href).href});
-    camSin.add(o.id);guardarCamSin();campana(true);buzz([120,60,120,60,240]);return;
+    if(!callado)toast(`✏️ ${nom1} cambió su pedido ${o.ref}${l.monto!=null?' · '+$c(l.monto):''}`);
+    if(R.sonido&&!callado)N.avisos.mostrar(`✏️ ${nom1} cambió su pedido ${o.ref}`,l.txt||detalle,{tag:'ev-'+o.id+'-cambiado',fijo:true,url:new URL('APP.html#ver='+o.id,location.href).href});
+    camSin.add(o.id);guardarCamSin();if(!callado){campana(true);buzz([120,60,120,60,240]);}return;
   }
+  if(callado)return;
   toast(`${e} ${o.ref} · ${t}${l.monto!=null?' · '+$c(l.monto):''}`);
   if(R.sonido)N.avisos.mostrar(`${e} ${o.ref} · ${t}`,detalle,{tag:'ev-'+o.id+'-'+l.tipo,url:new URL('APP.html#ver='+o.id,location.href).href});
   if(['cot-no','recibido-no'].includes(l.tipo))buzz([200,100,200]);
