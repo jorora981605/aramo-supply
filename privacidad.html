@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacidad · ARAMO</title><style>body{font:16px/1.6 system-ui;max-width:760px;margin:40px auto;padding:0 20px;color:#193022}h1{color:#0b7a4b}h2{margin-top:28px}li{margin:7px 0}.pendiente{padding:12px 14px;border-left:4px solid #e87518;background:#fff4e9}</style><script>/* Calma: el diseño nuevo de prueba. Apagado no carga nada: la app queda igual que siempre.
    ?calma=1 lo prende en este aparato y ?calma=0 lo apaga (queda guardado en aramo_calma). ?grande=1 es la letra grande. */
-(function(d){try{var L=localStorage,q=location.search,h=d.documentElement,m,c,DEF=/*CALMA_DEFECTO*/false;
+(function(d){try{var L=localStorage,q=location.search,h=d.documentElement,m,c,DEF=/*CALMA_DEFECTO*/true;
 if((m=q.match(/[?&]calma=([01])/)))L.setItem('aramo_calma',m[1]);
 if((c=q.match(/[?&]grande=([01])/)))L.setItem('aramo_grande',c[1]);
 if(m||c)history.replaceState(history.state,'',location.pathname+q.replace(/[?&](calma|grande)=[01]/g,'').replace(/^&/,'?')+location.hash);
