@@ -1045,7 +1045,7 @@ function feriaFila(e){
 // Pone en el tiquete el precio que falta (el cliente pidió una medida que no tiene precio, como «2 cajas»)
 async function feriaPonerPrecio(id){
   const C=COTZ(),f=C&&C.sinPrecio(feriaLineasTk(id));if(!f)return feriaPanel(true);
-  const etq='Precio '+(f.u==='kg'?'por kg':'de cada uno')+' (₡)';
+  const de=/\(por ([^)]+)\)/.exec(f.n||''),etq='Precio '+(f.u==='kg'?'por kg':de?'por '+de[1]:'por unidad')+' (₡)';
   const v=window.AramoUI&&AramoUI.pedir?await AramoUI.pedir({titulo:'Falta el precio de '+f.n,texto:'Lleva '+C.qTxt(f.q,f.u)+'.',etiqueta:etq,tipo:'decimal',si:'Guardar precio'}):prompt('Falta el precio de '+f.n+' · '+etq,'');
   if(v==null)return;
   const p=Math.round(+String(v).trim().replace(/[.,]\d{1,2}$/,'').replace(/\D/g,''));if(!(p>0)){aviso('Falta el precio de '+f.n);return;}

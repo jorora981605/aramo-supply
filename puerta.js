@@ -49,7 +49,7 @@ const esHoy=d=>fdia(d)==='hoy';
 function fq(n){n=+n||0;if(Number.isInteger(n))return String(n);const w=Math.floor(n),f=+(n-w).toFixed(2),fr={.25:'¼',.5:'½',.75:'¾'}[f];return fr?(w||'')+fr:String(+n.toFixed(2)).replace('.',',');}
 const UNIDADES=[['kg','kilo (kg)'],['unid','unidad'],['rollo','rollo / mazo'],['paquete','paquete'],['bolsa','bolsa'],['bolsita','bolsita'],['cartón','cartón'],['frasco','frasco'],['botella','botella']];
 const UNI={kg:'kg',unid:'unid.',rollo:'rollo',paquete:'paq.',bolsita:'bolsita',bolsa:'bolsa','cartón':'cartón',frasco:'frasco',botella:'botella'};
-const qtxt=(q,u)=>fq(q)+' '+(UNI[u]||u);
+const qtxt=(q,u)=>fq(q)+' '+(UNI[u]||(+q>1&&/[aeo]$/.test(u||'')?u+'s':u)); // «2 cajas»: las medidas que escribe el cliente van enteras
 const _nfKg=new Intl.NumberFormat('es-CR',{maximumFractionDigits:3});const kg=n=>_nfKg.format(Math.round((+n||0)*1000)/1000);
 const telDig=t=>String(t||'').replace(/\D/g,'').replace(/^506(?=\d{8}$)/,'');
 const fmtTel=t=>{const d=telDig(t);return d.length===8?d.slice(0,4)+'-'+d.slice(4):d;};
@@ -847,7 +847,7 @@ function frenaPrecio(o){
   return true;
 }
 async function pedirPrecio(id,it){
-  const kgU=it.u==='kg',cant=qtxt(qReal(it),it.u),etq='Precio '+(kgU?'por kg':'de cada uno')+' (₡)';
+  const kgU=it.u==='kg',cant=qtxt(qReal(it),it.u),etq='Precio '+(kgU?'por kg':!it.u||it.u==='unid'?'por unidad':'por '+it.u)+' (₡)';
   const v=window.AramoUI?.pedir?await AramoUI.pedir({titulo:'Falta el precio de '+it.n,texto:'Lleva '+cant+'. Poné el precio para poder seguir.',etiqueta:etq,tipo:'decimal',si:'Guardar precio'}):prompt('Falta el precio de '+it.n+' · '+etq,'');
   if(v==null)return;
   const n=Math.round(+String(v).trim().replace(/[.,]\d{1,2}$/,'').replace(/\D/g,''));if(!(n>0)){toast('Falta el precio de '+it.n);return;}
