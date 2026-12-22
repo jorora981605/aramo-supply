@@ -775,7 +775,7 @@ async function reiniciarApp(el){
 // «2 pedidos nuevos esperando» (dueño, 22 dic 2026): antes de abrir se escoge en cuál ARAMO POS. Los dos traen los mismos pedidos de ESTA tienda.
 function preguntarPOS(){
   if(LOCAL==='todas'){toast('🧾 Para abrir el POS elegí Moravia o LASR en el selector de local');return;}
-  AramoUI.elegir({titulo:'¿En cuál POS los abrís?',texto:`Pedidos de ${suc(localK())?.zona||''}. Son los mismos en los dos.`,
+  AramoUI.elegir({clase:'pe-cual',titulo:'¿En cuál POS los abrís?',texto:`Pedidos de ${suc(localK())?.zona||''}. Son los mismos en los dos.`,
     opciones:[{v:'compu',t:'POS computadora',icono:'pantalla'},{v:'celular',t:'POS celular',icono:'telefono'}]})
     .then(v=>{if(v)irAPedidosPOS(null,v);});
 }
@@ -1854,7 +1854,7 @@ function pintarCompartir(){
   if(window.qrcode){const q=window.qrcode(0,'M');q.addData(url);q.make();qr=q.createSvgTag({cellSize:4,margin:0,scalable:true});}
   const CL=MODO_POS?clientesAhora():[];   // el teléfono de quien tiene pedido ahora, con el enlace a la mano
   abrirHoja(`<div class="mo-h">📣 Compartir La Feria</div><div class="mo-s">Pegá este QR en caja o mandá el link: tus clientes arman su pedido en La Feria y lo recogen listo o les llega a casa.</div>
-    ${CL.length?`<div class="mo-blk mo-tels" style="margin-top:12px"><h4>Clientes con pedido ahora</h4>${CL.map(o=>`<div class="mo-tel-f"><a class="mo-btn mo-tel" href="tel:+${numWA(o.cliente.tel)}" aria-label="Llamar a ${esc(o.cliente.nombre)}">📞 ${esc(verNum(o.cliente.tel))}</a><span>${esc(o.cliente.nombre)}</span><button type="button" class="mo-btn" data-mo="wa-share" data-id="${o.id}" aria-label="Mandarle el link a ${esc(o.cliente.nombre)}">💬</button></div>`).join('')}</div>`:''}
+    ${CL.length?`<div class="mo-blk mo-tels" style="margin-top:12px"><h4>Clientes con pedido ahora</h4>${CL.map(o=>`<div class="mo-tel-f"><a class="mo-btn mo-tel" href="tel:+${numWA(o.cliente.tel)}" aria-label="Llamar a ${esc(o.cliente.nombre)}">${ICO('telefono',18)}${esc(verNum(o.cliente.tel))}</a><span>${esc(o.cliente.nombre)}</span><button type="button" class="mo-btn" data-mo="wa-share" data-id="${o.id}" aria-label="Mandarle el link a ${esc(o.cliente.nombre)}">${ICO('mensaje',20)}</button></div>`).join('')}</div>`:''}
     ${qr?`<div class="mo-qr">${qr}</div>`:''}<code class="mo-code">${esc(url)}</code>
     <div class="mo-btns"><button type="button" class="mo-btn" data-mo="copiar" data-v="${esc(url)}">📋 Copiar link</button><button type="button" class="mo-btn p" data-mo="wa-share">💬 Mandar por WhatsApp</button></div>
     <a class="mo-btn w" style="margin-top:8px" href="${urlFeria()}">👀 Verlo como cliente</a>
@@ -2456,6 +2456,7 @@ else{
   const h=location.hash;
   pedirLocal(()=>{if(h&&location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h);arrancar();});
 }
+document.documentElement.classList.remove('arranca');   // ya hay Inicio, pantalla 1 o Pedidos: Inventario puede volver a existir debajo
 window.addEventListener('hashchange',porHash);
 $('puFoto')?.remove(); // la foto del arranque ya no hace falta: la portada de verdad está lista
 {const p=window.__puPend;delete window.__puPend;if(['surtido','canasta','pos','mostrador'].includes(p)&&$('puerta')?.classList.contains('open'))ACT[p]();}

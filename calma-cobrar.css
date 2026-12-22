@@ -571,6 +571,7 @@ html.calma .cb-estado b{display:grid;justify-items:center;gap:1px;line-height:1.
 html.calma .cb-estado b::before{display:none}
 html.calma .cb-cual{font:700 14px/1.15 var(--ar-f-ui);font-style:normal;color:var(--ar-tinta-2)}
 html.calma .cb-arriba{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+html.calma .cb-vista[data-v="venta"] .cb-arriba #cbPedidos{margin:0}
 html.calma .cb-arriba > #cbPedidos:empty,html.calma .cb-arriba > #cbCuentas:empty{display:none}
 html.calma .cb-arriba .cb-pedidos-bar,html.calma .cb-arriba .cb-pedidos-bar:not(.hay){width:auto;min-height:48px;margin:0;padding:0 16px 0 8px;gap:8px;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);font:700 15px/1 var(--ar-f-ui)}
 html.calma .cb-arriba .cb-pedidos-bar .cb-pedidos-t{flex:none;color:var(--ar-tinta)}

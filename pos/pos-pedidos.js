@@ -88,7 +88,8 @@ function porEnlace(){
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
   const id=m[2]?decodeURIComponent(m[2]):null;
   const ir=()=>{if(!abrir(id,!!m[1]))setTimeout(ir,400);};
-  if(D.body)ir();else D.addEventListener('DOMContentLoaded',ir,{once:true});
+  if(D.body)ir();
+  else{const o=new MutationObserver(()=>{if(D.body){o.disconnect();ir();}});o.observe(D.documentElement,{childList:true});}   // apenas existe la página, antes de que se vea el POS
   return true;
 }
 window.addEventListener('hashchange',porEnlace);
