@@ -2366,5 +2366,5 @@ N.avisos.insignia(sinAbrir.size);
 if(sinAbrir.size)repetirAlarma();
 setTimeout(sincronizarPOS,3000);setInterval(sincronizarPOS,60000);
 setTimeout(revisarPOS,1200); // una contraseña del POS que quedó guardada mientras la app estaba cerrada
-window.AramoPuerta={abrirPuerta,abrirSurtidoAmbos,abrirMostrador,pintarMostrador,abrirCobro,autoPrecios,R};
+window.AramoPuerta={usarLocal,abrirPuerta,abrirSurtidoAmbos,abrirMostrador,pintarMostrador,abrirCobro,autoPrecios,R};
 })();

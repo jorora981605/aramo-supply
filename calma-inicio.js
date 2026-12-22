@@ -992,14 +992,14 @@
     p.className = 'cae-paso cae-k-' + k;
     p.innerHTML =
       '<div class="loc6-logo" aria-hidden="true">ARAMO' + ic('hoja', 18) + '</div>' +
-      '<div class="cae-arriba"><button type="button" class="cae-atras" data-cae="atras">' + ic('atras', 20) + 'Cambiar tienda</button></div>' +
+      '<div class="cae-arriba"><button type="button" class="cae-atras" data-cae="atras">' + ic('atras', 20) + '<span>' + (E.cambio ? 'Volver' : 'Cambiar tienda') + '</span></button></div>' +
       '<h1 id="caeTit" class="cae-tit">' + pt + esc(nombreTienda(k)) + '</h1>' +
       '<div class="cae-sec-fila"><h2 class="cae-sec">' + (lp.todos.length ? '¿Quién entra?' : 'Tu nombre') + '</h2>' + sec + '</div>' +
       (E.editar ? '<p class="cae-ayuda">Tocá el nombre que querés quitar.</p>' : '') +
-      (quien ? '<div class="cae-quien" role="group" aria-label="Quién entra">' + quien + '</div>' : '') + conf + nota +
+      (quien ? '<div class="cae-quien' + (lista.length > 1 ? ' cae-quien--3' : '') + '" role="group" aria-label="Quién entra">' + quien + '</div>' : '') + conf + nota +
       (nuevo && !E.editar ? '<label class="cae-campo"><span class="cae-campo-et">' + (lp.todos.length ? 'Nombre de la otra persona' : 'Escribí tu nombre') + '</span><input id="caeNombre" class="ui-campo-in" type="text" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="' + esc(E.texto) + '"></label>' : '') +
       '<h2 class="cae-sec cae-sec--clave">Contraseña de 4 números</h2>' +
-      '<div class="loc-clave cae-clave"><div class="loc-dig" id="caeDig" role="img" aria-label="Números escritos: ' + E.clave.length + '">' + dots + '</div>' +
+      '<div class="loc-clave cae-clave cae-caja"><div class="loc-dig" id="caeDig" role="img" aria-label="Números escritos: ' + E.clave.length + '">' + dots + '</div>' +
       '<p class="cae-error" id="caeError" role="alert" hidden></p>' +
       '<div class="loc-pad" id="caePad">' + pad + '</div></div>' +
       '<div class="cae-pie"><button type="button" class="cae-entrar" id="caeEntrar" data-cae="entrar" disabled>Entrar</button><p class="cae-hint" id="caeHint"></p></div>';
@@ -1027,18 +1027,22 @@
     if (dg) dg.classList.toggle('mal', !!m);
   }
 
-  function abrirPaso(k) {
+  function abrirPaso(k, cambio) {
     var L = loc(); if (!L || !L.classList.contains('open')) return;
-    E = { k: k, sel: null, nuevo: false, texto: '', clave: '', editar: false, quitando: null };
+    E = { k: k, sel: null, nuevo: false, texto: '', clave: '', editar: false, quitando: null, cambio: cambio || null };
+    // cambiando de tienda desde adentro: quien está usando ARAMO ya sale puesto (solo falta la contraseña de la otra tienda)
+    var q = cambio && quienSesion();
+    if (q) { var ya = listaPaso(k).todos.filter(function (x) { return igual(x, q.nombre); })[0]; if (ya) E.sel = ya; else { E.nuevo = true; E.texto = q.nombre; } }
     render();
     var p = L.querySelector(':scope > .cae-paso'); try { L.scrollTop = 0; } catch (e) {}
-    setTimeout(function () { var f = p && (p.querySelector('#caeNombre') || p.querySelector('.cae-per')); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }, 40);
+    if (!E.cambio || !personaElegida()) setTimeout(function () { var f = p && (p.querySelector('#caeNombre') || p.querySelector('.cae-per')); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }, 40);
   }
   function cerrarPaso(foco) {
     var L = loc(); if (!L) return;
     L.classList.remove('cae-en-paso'); var p = L.querySelector(':scope > .cae-paso'); if (p) p.remove();
     if (reloj) { clearInterval(reloj); reloj = 0; }
     var k = E.k; E.k = null;
+    if (E.cambio) { E.cambio = null; L.classList.remove('open'); d.body.classList.remove('pu-lock'); return; }   // se sigue donde estaba
     if (foco && k) { var b = L.querySelector('[data-loc="' + k + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
   }
   var enviando = false;
@@ -1059,6 +1063,7 @@
       }
       limpiarIntentos();
       registrar(k, pers);
+      if (E.cambio) { var hecho = E.cambio; cerrarPaso(false); hecho(k); return; }
       var L = loc(), b = L && L.querySelector('.loc-in [data-loc="' + k + '"]');
       cerrarPaso(false);
       if (b) { pasando = true; try { b.click(); } finally { pasando = false; } }
@@ -1069,7 +1074,27 @@
     if (x === '⌫') E.clave = E.clave.slice(0, -1);
     else if (E.clave.length < LARGO) E.clave += x;
     ponerError(''); estado();
+    if (E.cambio && E.clave.length === LARGO && personaElegida()) setTimeout(entrar, 120);   // cambiando de tienda: con el cuarto número pasa solo
   }
+
+  /* ── Cambiar de tienda en Inventario (el botón de arriba a la derecha): SIEMPRE con la contraseña de la tienda a la que se pasa ──
+     Orden del dueño (22 dic 2026): «si me voy a cambiar me tiene que pedir nuevamente la contraseña… cada uno es independiente… que el proceso
+     sea automático, pero con contraseña». Se frena el toque de la hoja «¿Qué tienda querés ver?», sale el mismo paso de la entrada con la persona
+     ya puesta y, al escribir el cuarto número, el aparato queda en esa tienda sin salir de Inventario. «Atrás» deja todo como estaba. */
+  var A_TIENDA = { moravia: 'moravia', lasr: 'angeles', both: 'todas' };
+  function cambiarTienda(k, hecho) {
+    var L = loc(); if (!L) return;
+    L.textContent = ''; L.classList.add('open'); d.body.classList.add('pu-lock');
+    abrirPaso(k, hecho);
+  }
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#scopePicker [data-order-scope]'); if (!b) return;
+    var alc = b.getAttribute('data-order-scope'), ahora = d.body.dataset.orderScope, P = window.AramoPuerta;
+    if (alc === ahora || !A_TIENDA[alc] || !(P && P.usarLocal)) return;                // la misma tienda: solo se cierra la hoja
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (window.closeScopePicker) window.closeScopePicker();
+    cambiarTienda(A_TIENDA[alc], function (k) { P.usarLocal(k); });
+  }, true);
 
   // frenar el toque a una tienda y mostrar el paso nuevo; y los botones del paso
   d.addEventListener('click', function (e) {
