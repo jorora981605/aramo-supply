@@ -49,6 +49,8 @@ window.addEventListener('message',e=>{
   else if(e.data.tipo==='aramo-pedidos-estado'){cuenta={nuevos:+e.data.nuevos||0,alistando:+e.data.alistando||0,listos:+e.data.listos||0};pintar();}
 });
 D.addEventListener('keydown',e=>{if(e.key==='Escape'&&abierto())cerrar();});
+// El POS termina de cargar debajo: que no le robe el teclado a Pedidos
+D.addEventListener('focusin',e=>{if(abierto()&&capa&&!capa.contains(e.target)&&e.target.blur){e.target.blur();try{marco.focus();}catch(x){}}},true);
 // El número sin abrir Pedidos: los pedidos de esta tienda que ya conoce este aparato
 function contar(){
   const N=window.AramoNube;if(!N||typeof N.lista!=='function')return;
@@ -83,11 +85,12 @@ function iniciar(o){
   porEnlace();
 }
 // Desde el menú principal de ARAMO (o un aviso de pedido nuevo) se llega con #pedidos o #pedidos=<id>: se abre Pedidos de una.
-function porEnlace(){
+// Con el POS ya abierto (hashchange) «Atrás» vuelve a ese POS: no se cierra lo que se estaba cobrando.
+function porEnlace(ev){
   const m=location.hash.match(/^#pedidos(~inicio)?(?:=(.+))?$/);if(!m)return false;
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
   const id=m[2]?decodeURIComponent(m[2]):null;
-  const ir=()=>{if(!abrir(id,!!m[1]))setTimeout(ir,400);};
+  const ir=()=>{if(!abrir(id,!!m[1]&&!ev))setTimeout(ir,400);};
   if(D.body)ir();
   else{const o=new MutationObserver(()=>{if(D.body){o.disconnect();ir();}});o.observe(D.documentElement,{childList:true});}   // apenas existe la página, antes de que se vea el POS
   return true;

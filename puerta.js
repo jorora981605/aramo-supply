@@ -897,7 +897,7 @@ function pintarMostrador(){limpiarTiquetesPOS();
   if(M.tab&&grupos[M.tab]){
     const L=grupos[M.tab],vacio={nuevo:'Sin pedidos nuevos.',alistando:'Nada alistándose ahora.',listo:'Nada esperando entrega.',hecho:'Todavía no se ha entregado nada hoy.'}[M.tab];
     $('moAhora').innerHTML='';
-    $('moLista').innerHTML=(M.tab==='hecho'?'<h3 class="mo-lista-h">Entregados hoy</h3>':'')+(L.length?L.map(tarjeta).join(''):`<div class="mo-vacio">${vacio}${M.tab==='nuevo'&&!CALMA?'<br><button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>':''}</div>`);
+    $('moLista').innerHTML=(M.tab==='hecho'&&!CALMA?'<h3 class="mo-lista-h">Entregados hoy</h3>':'')+(L.length?L.map(tarjeta).join(''):`<div class="mo-vacio">${vacio}${M.tab==='nuevo'&&!CALMA?'<br><button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>':''}</div>`);
   }else{
     $('moLista').innerHTML='';
     $('moAhora').innerHTML=ur?(CALMA?'':urgeHtml(ur)):`<div class="mo-calma"><b class="ok">✓</b><strong>Todo al día</strong><small>No hay pedidos esperando.</small>${CALMA?'':'<button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>'}</div>`;
