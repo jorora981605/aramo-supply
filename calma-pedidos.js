@@ -472,7 +472,10 @@
     var t = TEXTOS[tipo]; if (!t || !o) return null;
     return llenar(t.texto, datosDe(o));
   }
-  function abrirWA(o, texto) {
+  function abrirWA(o, texto, listo) {
+    // primero se ve el número del cliente (se puede cambiar o poner otro); «listo» corre cuando de verdad se abre WhatsApp
+    if (window.AramoWA) { window.AramoWA.mandar({ tel: o.cliente.tel, nombre: o.cliente.nombre, id: o.id, texto: texto, alMandar: listo }); return; }
+    if (listo) listo();
     var url = N().wa(o.cliente.tel, texto), w = window.open(url, '_blank');
     if (w) { try { w.opener = null; } catch (e) {} } else location.href = url;
   }
@@ -499,7 +502,7 @@
   function anotado(o) { return !!(o && (o.anotado || (o.marketing && o.marketing.source === 'tienda'))); }
   function quien() {   // igual que quienAtiende() de puerta.js: «mauricio · Moravia», o «Pedidos Moravia» si no hay cuenta de personal
     var N = window.AramoNube, a = (N.authEstado && N.authEstado()) || {}, lg = $('moLugar'), zona = '';
-    try { zona = (lg ? lg.textContent : '').replace(/^\s*Pedidos\s*/i, '').trim().replace(/^Ambas tiendas$/i, ''); } catch (e) {}
+    try { var zs = lg && lg.querySelector('small'); zona = (zs ? zs.textContent : (lg ? lg.textContent : '').replace(/^[^·]*·?/, '')).trim().replace(/^Ambas tiendas$/i, ''); } catch (e) {}
     var who = a.personal && a.email ? String(a.email).split('@')[0] : '';
     return who ? (who + (zona ? ' · ' + zona : '')) : ('Pedidos' + (zona ? ' ' + zona : ''));
   }
@@ -766,7 +769,7 @@
     }
     function mandar(o, tipo) {
       var t = MSG().armar(tipo, o); if (!t) return false;
-      MSG().abrirWA(o, t); marcar(o.id, tipo); return true;
+      MSG().abrirWA(o, t, function () { marcar(o.id, tipo); botones(); }); return true;
     }
     d.addEventListener('click', function (e) {
       var t = e.target; if (!t || !t.closest) return;
@@ -777,7 +780,7 @@
       if (a === 'ir') { id = tarjeta && tarjeta.getAttribute('data-id'); tipo = tarjeta && tarjeta.getAttribute('data-tipo'); }
       else { id = b.getAttribute('data-id'); tipo = b.getAttribute('data-tipo'); }
       var o = id && N.get(id); if (!o || !tipo) return;
-      e.preventDefault(); mandar(o, tipo); if (a === 'ir') quitar(); else botones();
+      e.preventDefault(); mandar(o, tipo); if (a === 'ir') quitar();
     });
 
     /* ── el cambio acaba de pasar en este aparato ── */
@@ -821,7 +824,7 @@
       var o = ordenDeLaHoja(), tp = o && MSG().tipoActual(o);
       // Solo donde el 💬 de siempre mandaba el total o la cotización (regla del dueño: ese es el WhatsApp de la hoja); en los demás estados sigue como antes
       if (!o || !/^(cotizacion|listo_recoger|listo_domicilio)$/.test(tp || '') || !MSG().telOk(o)) return;
-      e.stopPropagation(); e.preventDefault(); mandar(o, tp); botones();
+      e.stopPropagation(); e.preventDefault(); mandar(o, tp);
     }, true);
     botones();
   });

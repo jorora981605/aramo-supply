@@ -66,6 +66,7 @@ window.POSWEB={
     return result;
   },
   send(c){if(c==='app:force-close')salirYa();},
+  salir:()=>salirYa(),   // «Inicio» de la barra de Pedidos (pos-pedidos.js)
   on(c,cb){(ESCUCHAS[c]=ESCUCHAS[c]||[]).push(cb);},
   off(c){delete ESCUCHAS[c];},
   estado:()=>({SUC,version,sucio,dueno,soloLectura,offline,info,DISP,NOMBRE,compartida:COLA.lista&&!dueno,cola:COLA.lista}),
@@ -1044,7 +1045,7 @@ async function feriaClick(ev){
   if(a==='abrir'){FP.chico=false;return feriaPanel(true);}
   if(a==='volver'){if(window.PosPedidos&&window.PosPedidos.abrir())return;try{window.close();}catch(e){}setTimeout(()=>{if(!document.hidden)location.href='../APP.html';},500);return;}
   if(!n||!C||!id)return;
-  if(a==='wa'){const o=n.get(id);if(o&&o.cliente&&o.cliente.tel)window.open(n.wa(o.cliente.tel,C.waTexto(o)),'_blank');return;}
+  if(a==='wa'){const o=n.get(id);if(o&&o.cliente&&o.cliente.tel){if(window.AramoWA)window.AramoWA.mandar({tel:o.cliente.tel,nombre:o.cliente.nombre,texto:C.waTexto(o)});else window.open(n.wa(o.cliente.tel,C.waTexto(o)),'_blank');}return;}
   FP.ocupado=true;b.disabled=true;
   try{
     let uber=0;

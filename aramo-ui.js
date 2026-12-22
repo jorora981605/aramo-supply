@@ -147,7 +147,7 @@
     o = o || {};
     return new Promise(res => {
       let elegido = null;
-      const h = hoja({ titulo: o.titulo || '', clase: 'ui-hoja--dialogo', alCerrar: () => res(elegido) });
+      const h = hoja({ titulo: o.titulo || '', clase: 'ui-hoja--dialogo' + (o.clase ? ' ' + o.clase : ''), alCerrar: () => res(elegido) });
       if (o.texto) h.cuerpo.appendChild(el('p', 'ui-hoja-texto', o.texto));
       const lista = el('div', 'ui-opciones');
       (o.opciones || []).forEach((op, i) => {

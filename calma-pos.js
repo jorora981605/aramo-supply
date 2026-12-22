@@ -202,6 +202,23 @@
     }).observe(d.body, { childList: true, subtree: true, characterData: true });
   }
 
+  /* ---- WhatsApp: antes de abrirlo se ve el número del cliente; se puede cambiar o poner otro. El 506 se pone solo (dueño, 22 dic 2026) ---- */
+  window.AramoWA = { mandar: function (o) {
+    var N = window.AramoNube, esc = window.Calma.esc, nom = String(o.nombre || '').trim().split(/\s+/)[0] || 'el cliente';
+    var h = window.Calma.hoja('Mandar por WhatsApp', '<p class="ca-po-wa-t">Este es el número que puso ' + esc(nom) + '. Podés cambiarlo o poner otro.</p>' +
+      '<label class="ca-po-wa"><b aria-hidden="true">+506</b><input type="tel" inputmode="tel" maxlength="22" autocomplete="off" aria-label="Número de WhatsApp" value="' + esc(N.verNum(o.tel)) + '"></label>' +
+      '<p class="ca-po-wa-m" role="alert"></p><button type="button" class="ca-po-wa-b">Abrir WhatsApp</button>', { clase: 'ca-po-hwa' });
+    var i = h.querySelector('input'), m = h.querySelector('.ca-po-wa-m'), pre = h.querySelector('.ca-po-wa b');
+    function mirar() { var s = i.value.trim(); pre.hidden = /^(\+|00)/.test(s) || s.replace(/\D/g, '').length > 8; m.textContent = ''; }
+    function ir() {
+      var n = N.numWA(i.value); if (!n) { m.textContent = 'Ese número no está completo: son 8 números. Si es de otro país, empezalo con +.'; i.focus(); return; }
+      window.Calma.cerrar(); window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(o.texto || ''), '_blank', 'noopener');
+    }
+    i.addEventListener('input', mirar); mirar();
+    i.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') ir(); });
+    h.querySelector('.ca-po-wa-b').addEventListener('click', ir);
+  } };
+
   window.Calma.listo(function () {
     ponerTienda();
     boton();

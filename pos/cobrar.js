@@ -224,6 +224,17 @@ function preguntar(o){
     {click(a,el){if(a==='op')cerrarHoja(o.opciones[+el.dataset.i].v);}});
 }
 
+// WhatsApp: antes de abrirlo se ve el número del cliente; se puede cambiar o poner otro. El 506 se pone solo (dueño, 22 dic 2026).
+async function mandarWA(o){
+  const num=x=>window.AramoNube.numWA(x),ver=x=>window.AramoNube.verNum(x);let v=o.tel?ver(o.tel):'',mal=false;
+  for(;;){
+    const t=await pedirTexto({titulo:o.titulo||'¿A qué número lo mandamos?',sub:mal?'Ese número no está completo: son 8 números. Si es de otro país, empezalo con +.':o.tel?'Es el número que puso el cliente. Podés cambiarlo o poner otro. El 506 se pone solo.':'El WhatsApp del cliente, sin el 506.',tipo:'tel',max:22,pista:'8888-8888',valor:v,ok:'Abrir WhatsApp'});
+    if(t===undefined)return null;
+    const n=num(t);if(n){window.open('https://wa.me/'+n+'?text='+encodeURIComponent(typeof o.texto==='function'?o.texto():o.texto),'_blank','noopener');return ver(t);}
+    v=t;mal=true;
+  }
+}
+
 // ── La nube y la caja (lo lleva pos-web.js; aquí solo se muestra) ──
 function pw(a){
   const pill=D.getElementById('pwPill'),menu=D.getElementById('pwMenu');if(!pill||!menu)return false;
@@ -249,7 +260,7 @@ const EST={ok:['En vivo','Todo guardado en la nube'],sube:['Guardando','Subiendo
 function pintarEstado(){
   const el=D.getElementById('cbEstado');
   if(el){const k=S.est.k||'ok';el.className='cb-estado '+(k==='comp'?'ok':k);const vn=vendeValido()?S.vende.n:'';   // quién vende, en la misma línea del estado (con la caja en la compu: «Con la compu»)
-    el.innerHTML=`<b>${esc(SUCS[S.suc]||'ARAMO')}</b><span><i></i>${k==='comp'&&vn?'Con la compu':EST[k][0]}${vn?' · vende '+esc(vn):k==='comp'?' · con '+esc(S.est.d||'la compu'):''}</span>`;el.title=(k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1])+(vn?' · Vende '+vn:'');}
+    el.innerHTML=`<b><em class="cb-cual">POS celular</em>${esc(SUCS[S.suc]||'ARAMO')}</b><span><i></i>${k==='comp'&&vn?'Con la compu':EST[k][0]}${vn?' · vende '+esc(vn):k==='comp'?' · con '+esc(S.est.d||'la compu'):''}</span>`;el.title=(k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1])+(vn?' · Vende '+vn:'');}
   const al=D.getElementById('cbAlerta');
   if(al)al.innerHTML=S.est.k==='lee'?`<div class="cb-alerta"><div><b>La caja está en ${esc(S.est.d||'otro aparato')}</b><small>Aquí ves todo al día. Para cobrar desde este teléfono, pasala para acá.</small></div><button type="button" class="cb-alerta-b" data-a="tomar">Cobrar aquí</button></div>`:'';
   const n=D.getElementById('cbListoNube');
@@ -271,8 +282,8 @@ V.venta=()=>barra({izq:`<button type="button" class="cb-pastilla" data-a="salir"
     der:`<button type="button" class="cb-redondo" data-a="mas" aria-label="Más opciones">${ic('menu',22)}</button>`})+
   `<div class="cb-cuerpo" id="cbCuerpo">
     <div id="cbAlerta"></div>
-    <div id="cbPedidos"></div>
-    <div class="cb-cuentas" id="cbCuentas"></div>
+    <div class="cb-arriba"><div id="cbPedidos"></div>
+    <div class="cb-cuentas" id="cbCuentas"></div></div>
     <div class="cb-busca" id="cbBusca"><span class="cb-busca-ic">${ic('buscar',26)}</span>
       <input id="cbQ" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="¿Qué producto?" value="${esc(S.q)}" aria-label="Escribí el producto">
       <button type="button" class="cb-busca-x" data-a="limpiar" aria-label="Borrar lo escrito" ${S.q?'':'hidden'}>${ic('cerrar',20)}</button>
@@ -343,12 +354,13 @@ function pedidos(){
 function pintarPedidos(){
   const el=D.getElementById('cbPedidos');if(!el)return;
   const PP=window.PosPedidos,l=PP?pedidos().filter(o=>o.estado==='nuevo'):pedidos(),nv=l.filter(o=>o.estado==='nuevo').length;
-  // «Pedidos» (antes Mostrador) vive dentro del POS: ahí se aceptan, se pesan, el cliente confirma y se cobran
-  el.innerHTML=(PP?`<button type="button" class="cb-pedidos-bar${nv?' hay':''}" data-a="pedidos"><span class="cb-pedidos-ic">${ic('canasta',20)}</span><span class="cb-pedidos-t">Pedidos</span><b>${nv?(nv===1?'1 nuevo':nv+' nuevos'):'Abrir'}</b>${ic('siguiente',18)}</button>`:'')+l.slice(0,PP?3:4).map(o=>{
+  // «Pedidos» (antes Mostrador) vive dentro del POS: ahí se aceptan, se pesan, el cliente confirma y se cobran.
+  // (dueño, 22 dic 2026) aquí va solo el botón «Pedidos» con cuántos nuevos hay: sin la tarjeta «Ver y aceptar», que era demasiada información a la vez.
+  el.innerHTML=(PP?`<button type="button" class="cb-pedidos-bar${nv?' hay':''}" data-a="pedidos" aria-label="Pedidos${nv?' · '+(nv===1?'1 nuevo':nv+' nuevos'):''}"><span class="cb-pedidos-ic">${ic('canasta',20)}</span><span class="cb-pedidos-t">Pedidos</span>${nv?`<b>${nv}</b>`:''}</button>`:'')+(PP?[]:l.slice(0,4)).map(o=>{
     const nuevo=o.estado==='nuevo',n=(o.items||[]).filter(i=>i.estado!=='nohay').length,tot=N.totalDe?N.totalDe(o):0;
     return `<div class="cb-ped${nuevo?' nuevo':''}"><span class="cb-ped-ic">${ic('canasta',22)}</span><div class="cb-ped-t"><b>${nuevo?'Pedido nuevo':'Pedido'} de ${esc(o.cliente&&o.cliente.nombre||'un cliente')}</b>
       <small>La Feria ${esc(o.ref||'')} · ${n} ${n===1?'producto':'productos'}${tot?' · '+col(tot):''}${o.retiro&&o.retiro.envio?' · a domicilio':o.retiro&&o.retiro.at?' · recoge '+hora(o.retiro.at):''}</small></div>
-      <button type="button" class="cb-ped-b" data-a="${PP?'ped-abrir':'ped-aceptar'}" data-id="${esc(o.id)}">${PP?'Ver y aceptar':nuevo?'Aceptar':'Abrir'}</button></div>`;
+      <button type="button" class="cb-ped-b" data-a="ped-aceptar" data-id="${esc(o.id)}">${nuevo?'Aceptar':'Abrir'}</button></div>`;
   }).join('');
   const nuevos=l.filter(o=>o.estado==='nuevo').length;
   if(nuevos>S.nPedidos)vib([30,60,30,60,60]);
@@ -1005,14 +1017,8 @@ function facturaTxt(v){
   return L.filter((x,i)=>x!==''||L[i-1]!=='').join('\n');
 }
 async function enviarFactura(v,tel){
-  tel=telLimpio(tel);
-  if(!tel){
-    const t=await pedirTexto({titulo:'¿A qué número se la enviamos?',sub:'El WhatsApp del cliente (8 números).',tipo:'tel',max:14,pista:'8888-8888',ok:'Enviar por WhatsApp'});
-    if(t===undefined)return;
-    tel=telLimpio(t);if(!tel){aviso('El teléfono lleva 8 números');return;}
-    if(S.ultima&&S.ultima.v===v)S.ultima.tel=tel;
-  }
-  window.open('https://wa.me/506'+tel+'?text='+encodeURIComponent(facturaTxt(v)),'_blank','noopener');
+  const n=await mandarWA({titulo:'¿A qué número se la enviamos?',tel:tel||'',texto:()=>facturaTxt(v)});
+  if(n&&S.ultima&&S.ultima.v===v)S.ultima.tel=telLimpio(n)||S.ultima.tel;
 }
 function imprimirFactura(v){
   const de=descDe(v);
@@ -1280,13 +1286,13 @@ async function pagarFiado(){
     const ahora=r.pendiente?Math.max(0,c.debe-n):+r.debe||0;
     await verFiado(c.clave);await cargarHoy();pintar();
     const avisar=c.tel?await preguntar({titulo:r.pendiente?'Pago en la fila':`Listo: ahora debe ${col(ahora)}`,texto:metodo==='efectivo'?`Entraron ${col(n)} al cajón.`:'',opciones:[{n:'Mandarle el comprobante',v:true},{n:'Listo',v:false}]}):(aviso(`Listo: ahora debe ${col(ahora)}`,4200),false);
-    if(avisar)window.open('https://wa.me/506'+c.tel+'?text='+encodeURIComponent(`*${S.cfg.empresa_nombre||'ARAMO'}* · ${SUCS[S.suc]||''}\nRecibimos su pago de ${col(n)} (${(METODOS[metodo]||{n:metodo}).n}).\n${ahora>0?'Queda debiendo '+col(ahora)+'.':'¡Quedó al día! Gracias.'}`),'_blank','noopener');
+    if(avisar)await mandarWA({tel:c.tel,texto:`*${S.cfg.empresa_nombre||'ARAMO'}* · ${SUCS[S.suc]||''}\nRecibimos su pago de ${col(n)} (${(METODOS[metodo]||{n:metodo}).n}).\n${ahora>0?'Queda debiendo '+col(ahora)+'.':'¡Quedó al día! Gracias.'}`});
   }catch(e){if(!errorCaja(e))aviso('No se pudo anotar el pago: '+(e&&e.message||e),5000);}
 }
 function recordarFiado(){
   const c=S.fiadoCli;if(!c||!c.tel)return;
   const pend=c.ventas.filter(v=>!v.pagada).map(v=>`· ${diaHora(v.fecha)}: ${col(v.total-(v.abonado||0))}`).slice(-8).join('\n');
-  window.open('https://wa.me/506'+c.tel+'?text='+encodeURIComponent(`Hola ${c.cliente||''}, le saluda ${S.cfg.empresa_nombre||'ARAMO'} (${SUCS[S.suc]||''}).\nLe recordamos que tiene pendiente *${col(c.debe)}*:\n${pend}\n¡Gracias!`),'_blank','noopener');
+  mandarWA({tel:c.tel,texto:`Hola ${c.cliente||''}, le saluda ${S.cfg.empresa_nombre||'ARAMO'} (${SUCS[S.suc]||''}).\nLe recordamos que tiene pendiente *${col(c.debe)}*:\n${pend}\n¡Gracias!`});
 }
 async function verPagoFiado(id){
   const p=(S.fiadoCli&&S.fiadoCli.pagos||[]).find(x=>x.id===id);if(!p)return;
@@ -1362,7 +1368,8 @@ const ACC={
       <div class="cb-hoja-bot">${tel?`<button type="button" class="cb-segundo cb-wa" data-h="wa"><span>Avisarle por WhatsApp</span></button>`:''}
       <button type="button" class="cb-segundo" data-h="si"><span>Ya me dijo que sí · cobrar</span></button>
       <button type="button" class="cb-segundo" data-h="no"><span>Seguir pesando</span></button></div>`,{
-      click(a){if(a==='wa'){try{window.open(N.wa(tel,COT.waTexto(N.get(o.id)||o)),'_blank');}catch(e){}return;}if(a==='si'||a==='no')cerrarHoja(a);}});
+      click(a){if(a==='wa'||a==='si'||a==='no')cerrarHoja(a);}});
+    if(r==='wa'){await mandarWA({tel,texto:()=>COT.waTexto(N.get(o.id)||o)});return cotEstado(t)==='esperando'?ACC['cot-espera'](op):undefined;}
     if(r!=='si')return;
     try{await COT.confirmarTienda(o.id,S.cajero&&S.cajero.nombre||miNombre(),'ARAMO POS celular');}catch(e){return aviso('No se pudo guardar. Revisá el internet y probá otra vez.',5000);}
     repintarVenta();
@@ -1417,7 +1424,6 @@ const ACC={
   'venta-ver'(b){verVenta(+b.dataset.id);},
   'ped-aceptar'(b){aceptarPedido(b.dataset.id);},
   pedidos(){if(window.PosPedidos)window.PosPedidos.abrir();},
-  'ped-abrir'(b){if(window.PosPedidos)window.PosPedidos.abrir(b.dataset.id);},
   async 'fiado-ver'(b){if(await verFiado(b.dataset.k))ir('fiadoCli');},
   'fiado-pagar':pagarFiado,'fiado-quien':seleccionarResponsableFiado,
   bascula:conectarBascula,'fiado-recordar':recordarFiado,

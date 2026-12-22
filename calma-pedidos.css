@@ -1073,3 +1073,73 @@ html.calma .ca-avi-b:active{transform:scale(.985)}
 html.calma .ca-avi-b-t{flex:1;min-width:0}
 html.calma .ca-avi-b-t b{display:block;font:800 15px/1.2 var(--ar-f-ui)}
 html.calma .ca-avi-b-t small{display:block;margin-top:2px;font:500 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2)}
+
+/* =========================================================
+   PEDIDOS DENTRO DEL POS · orden del dueño, 22 dic 2026
+   Abajo, la barra «Atrás · Inicio · POS · Más» con la misma cara que la de Inventario (calma-inventario.css, .nav-bottom);
+   al entrar a Nuevos, Alistando, Listos o Entregados se ve solo «Entregados hoy» y las tarjetas.
+   ========================================================= */
+html.calma body.solo-pedidos .mo-in{padding-bottom:calc(76px + 32px + env(safe-area-inset-bottom,0px))}
+html.calma .mo-barra{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:stretch;gap:0;width:100%;min-height:76px;margin:0 auto;padding:0 6px env(safe-area-inset-bottom,0px);
+  background:var(--ar-sup);box-shadow:var(--ca-s-pie)}
+html.calma .mo-bb{position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-width:0;min-height:64px;margin:6px 2px;padding:5px 2px 4px;
+  border:0;border-radius:18px;background:transparent;color:var(--ar-tinta-2);font:700 13px/1.15 var(--ar-f-ui);text-align:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color var(--ar-m2)}
+html.calma .mo-bb > i{display:grid;place-items:center;flex:none;width:56px;height:32px;border-radius:999px}
+html.calma .mo-bb > i::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+html.calma .mo-bb.i-atras{--i:var(--ca-i-atras)}html.calma .mo-bb.i-inicio{--i:var(--ca-i-inicio)}html.calma .mo-bb.i-pos{--i:var(--ca-i-caja)}html.calma .mo-bb.i-mas{--i:var(--ca-i-menu)}
+html.calma .mo-bb:active{transform:scale(.95)}
+@media (min-width:800px){
+  html.calma .mo-barra{width:min(640px,100%);padding:0 10px env(safe-area-inset-bottom,0px);border-radius:26px 26px 0 0}
+  html.calma .mo-bb{flex-direction:row;justify-content:center;gap:10px;min-height:56px;padding:0 10px;font-size:14px}
+  html.calma .mo-bb > i{width:30px;height:30px}
+}
+/* «Cerrar» y las herramientas de antes ya no van: volver está en la barra y lo demás en «Más» (o en Ajustes) */
+html.calma body.solo-pedidos .mo-top .bk{visibility:hidden;width:48px;padding:0;overflow:hidden}
+html.calma body.solo-pedidos .mo-lugar{cursor:default}
+html.calma body.solo-pedidos .mo .mo-herr{display:none}
+@media (min-width:640px){html.calma body.solo-pedidos .mo-top .bk{width:150px}}
+
+/* El botón del teléfono (números de los clientes y el link) también en la computadora lleva su teléfono */
+@media (min-width:640px){html.calma .mo-top .pu-nube::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:var(--ca-i-telefono) center/contain no-repeat;mask:var(--ca-i-telefono) center/contain no-repeat}}
+
+/* Adentro de un estado: la fila de estados no se repite */
+html.calma .mo[data-tab] #moTabs,html.calma .mo[data-tab] #moAlarma,html.calma .mo[data-tab] #moAvisos,html.calma .mo[data-tab] #moReclamos,html.calma .mo[data-tab] #moFaltan,
+html.calma .mo[data-tab] #moAhora,html.calma .mo[data-tab] .ca-an-entrada,html.calma .mo[data-tab="hecho"] #moHoy,html.calma .mo[data-tab] .mo-caja{display:none}
+@media (min-width:1000px){html.calma .mo[data-tab] .mo-cols{grid-template-columns:minmax(0,720px)}}
+
+/* La hoja «Más» de la barra */
+html.calma .pe-mas-t{margin:2px 56px 14px 2px;font:var(--ca-t-pantalla);letter-spacing:-.015em;color:var(--ar-tinta)}
+html.calma .pe-mas .ui-lista{border-radius:var(--ca-r-tarjeta);box-shadow:var(--ca-s-1);overflow:hidden}
+html.calma .pe-mas .ui-lista-fila{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px;border:0;background:var(--ar-sup);font:700 16px/1.25 var(--ar-f-ui);color:var(--ar-tinta);text-align:left;cursor:pointer}
+html.calma .pe-mas .ui-lista-fila > span{flex:1;min-width:0}
+html.calma .pe-mas .ui-lista-fila + .ui-lista-fila{border-top:0;box-shadow:inset 0 1px 0 var(--ca-linea)}
+html.calma .pe-mas .ui-lista-fila small{display:block;margin-top:1px;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .pe-mas .ui-lista-fila > .ic:first-child{color:var(--ar-tinta-2)}
+html.calma .pe-mas .ui-lista-fila > .ic:last-child{color:var(--ar-tinta-3)}
+
+/* El teléfono del cliente, a la vista */
+html.calma .mo-banda-tel{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;margin-top:12px;padding:0 16px;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 16px/1 var(--ar-f-ui);text-decoration:none;font-variant-numeric:tabular-nums}
+html.calma .mo-btn.mo-tel{width:auto;padding:0 14px;gap:8px;font:700 16px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+html.calma .mo-tel-f{display:flex;align-items:center;gap:10px;min-height:60px;padding:6px 0}
+html.calma .mo-tel-f + .mo-tel-f{box-shadow:inset 0 1px 0 var(--ca-linea)}
+html.calma .mo-tel-f > span{flex:1;min-width:0;font:700 15px/1.25 var(--ar-f-ui);overflow-wrap:anywhere}
+html.calma .mo-tel-f .mo-btn{flex:none;margin:0}
+
+/* las esquinas de abajo de estas ventanitas (en la compu el pie las tapaba) */
+.ui-hoja.pe-cual,.ui-hoja.wa-hoja{overflow:hidden}
+/* ¿En cuál POS? Dos botones grandes, uno al lado del otro */
+html.calma .pe-cual .ui-opciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+html.calma .pe-cual .ui-opcion{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:132px;margin:0;padding:16px 8px;text-align:center;font:800 17px/1.2 var(--ar-f-ui)}
+html.calma .pe-cual .ui-opcion .ic{width:36px;height:36px;color:var(--ar-v700)}
+html.calma[data-theme="dark"] .pe-cual .ui-opcion .ic{color:var(--ar-v300)}
+html.calma .pe-cual .ui-opcion > span{flex:none}
+
+/* El número antes de abrir WhatsApp (puerta.js, AramoWA) */
+.wa-num{display:flex;align-items:center;gap:8px}
+.wa-num > b{flex:none;font:700 17px/1 var(--ar-f-ui,system-ui);color:var(--ar-tinta-2)}
+.wa-num > b[hidden]{display:none}
+.wa-num > input{flex:1;min-width:0;min-height:56px!important;font:800 22px/1 var(--ar-f-ui,system-ui)!important;font-variant-numeric:tabular-nums}
+.wa-sug{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.wa-sug:empty{display:none}
+.wa-sug button{display:grid;gap:3px;min-height:52px;padding:8px 14px;border:0;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta);text-align:left;cursor:pointer;font:600 14px/1.2 var(--ar-f-ui,system-ui)}
+.wa-sug span{color:var(--ar-tinta-2);font-variant-numeric:tabular-nums}

@@ -747,14 +747,25 @@ d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="ca
 }catch(e){}})(document);/* fin Calma */</script>
 </head>
 <body>
+<!-- Pedidos (?solo=pedidos, dentro del POS) y los avisos de un pedido (#ver=…): Inventario NO se asoma mientras carga (dueño, 22 dic 2026).
+     puerta.js quita y pone la clase; si algo fallara al cargar, se quita sola. -->
+<style>html.solo-ped .app,html.solo-ped #scopePicker,html.solo-ped #puFoto,html.solo-ped #puerta,html.solo-ped .nav-bottom{display:none!important}
+html.solo-ped #pedEspera{position:fixed;inset:0;z-index:1;display:grid;place-items:center;font:700 17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#4a4f49;background:#f6f4ef}
+/* Al abrir la app (o volver del POS), hasta que puerta.js pinte el Inicio tampoco se asoma Inventario */
+html.arranca .app,html.arranca #scopePicker,html.arranca .nav-bottom{visibility:hidden!important}
+html.solo-ped.calma #pedEspera{color:var(--ar-tinta-2);background:var(--ar-fondo);font-family:var(--ar-f-ui)}html:not(.solo-ped) #pedEspera{display:none}</style>
+<div id="pedEspera" role="status">Abriendo Pedidos…</div>
 <script>
+(function(h){h.classList.add('arranca');setTimeout(function(){h.classList.remove('arranca');},15000);   // la quita puerta.js
+ if(/[?&]solo=pedidos/.test(location.search)||/^#(ver|encargo)=|^#mostrador/.test(location.hash)){h.classList.add('solo-ped');
+  setTimeout(function(){if(!window.AramoWA)h.classList.remove('solo-ped');},20000);}})(document.documentElement);
 // Arranque al instante: al volver del Taller, del POS o al reabrir en la misma sesión, se pinta
 // enseguida la última portada guardada (una foto). puerta.js la cambia por la de verdad en cuanto
 // termina de cargar; así no se ve pasar la pantalla de Surtido mientras tanto.
 (function(){try{
-  if(location.hash||/[?&](pos|portada)=/.test(location.search)||!sessionStorage.getItem('aramo_local_sesion'))return;
-  // Solo la foto del Inicio nuevo (portada 6, Fase 2 del rediseño): una foto de una portada vieja no se pinta.
-  var f=JSON.parse(localStorage.getItem('aramo_portada_foto')||'null');if(!f||!f.html||f.v!==6)return;
+  if(location.hash||/[?&](pos|portada|solo)=/.test(location.search)||!sessionStorage.getItem('aramo_local_sesion'))return;
+  // Solo la foto del Inicio que toca (7 con el diseño nuevo, 6 con el de antes): una foto de una portada vieja no se pinta.
+  var f=JSON.parse(localStorage.getItem('aramo_portada_foto')||'null');if(!f||!f.html||f.v!==(document.documentElement.classList.contains('calma')?7:6))return;
   var t=localStorage.getItem('aramo_theme')||'light';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
   document.documentElement.dataset.theme=t;
   document.body.insertAdjacentHTML('afterbegin','<div class="pu open" id="puFoto" data-portada="'+f.v+'" aria-hidden="true"><div class="'+f.cls+'">'+f.html+'</div></div>');

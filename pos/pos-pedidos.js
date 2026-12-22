@@ -7,11 +7,13 @@
    · «✕ Cerrar» de Pedidos avisa con postMessage {tipo:'aramo-pedidos-cerrar'} y se vuelve al POS donde estaba.
    · Pedidos manda cada 4 s {tipo:'aramo-pedidos-estado',nuevos,alistando,listos}: el número del botón. Sin Pedidos abierto,
      el número sale de los pedidos que ya conoce este aparato (aramo-nube.js).
-   · PosPedidos.abrir(id) abre Pedidos directo en ese pedido (#ver=<id>). */
+   · PosPedidos.abrir(id) abre Pedidos directo en ese pedido (#ver=<id>).
+   · (22 dic 2026) Con #pedidos, Pedidos se abre YA, antes de que el POS termine de cargar: no se asoma ni el POS ni Inventario.
+     «#pedidos~inicio» = se llegó desde el Inicio: «Atrás» de la barra de abajo devuelve al Inicio; si se abrió desde el POS, al POS. */
 window.PosPedidos=(function(){
 'use strict';
 const D=document;
-let capa=null,marco=null,boton=null,cargado=false,cuenta={nuevos:0,alistando:0,listos:0};
+let capa=null,marco=null,boton=null,cargado=false,desdeInicio=false,cuenta={nuevos:0,alistando:0,listos:0};
 const subs=new Set();
 const suc=()=>{try{const s=window.POSWEB&&window.POSWEB.estado().SUC;if(s)return s;}catch(e){}return new URLSearchParams(location.search).get('suc')||'';};
 const url=id=>'../APP.html?solo=pedidos&suc='+encodeURIComponent(suc())+(id?'#ver='+encodeURIComponent(id):'');
@@ -19,11 +21,19 @@ function armar(){
   if(capa)return;
   capa=D.createElement('div');capa.className='pp-capa';capa.hidden=true;capa.setAttribute('role','dialog');capa.setAttribute('aria-label','Pedidos');
   marco=D.createElement('iframe');marco.className='pp-marco';marco.title='Pedidos';marco.setAttribute('allow','clipboard-write');
-  capa.appendChild(marco);D.body.appendChild(capa);
+  const esp=D.createElement('p');esp.className='pp-espera';esp.setAttribute('role','status');esp.textContent='Abriendo Pedidos…';
+  capa.append(esp,marco);D.body.appendChild(capa);
 }
-function abrir(id){
+const espera=t=>{const e=capa&&capa.querySelector('.pp-espera');if(e){e.textContent=t;capa.classList.toggle('pp-tapa',t!=='Abriendo Pedidos…');}};
+// Al Inicio de ARAMO: el POS guarda y suelta la caja como siempre (salirYa); mientras tanto no se ve el POS
+function alInicio(){
+  espera('Volviendo al Inicio…');
+  try{if(window.POSWEB&&window.POSWEB.salir){window.POSWEB.salir();setTimeout(()=>espera('Abriendo Pedidos…'),20000);return;}}catch(e){}
+  location.href='../APP.html';
+}
+function abrir(id,inicio){
   if(!suc())return false;
-  armar();
+  armar();desdeInicio=!!inicio;
   if(!cargado||id){marco.src=url(id);cargado=true;}   // la primera vez, o directo en un pedido
   capa.hidden=false;D.documentElement.classList.add('pp-abierto');
   pintar();return true;
@@ -34,9 +44,13 @@ window.addEventListener('message',e=>{
   if(e.origin!==location.origin||!e.data||typeof e.data!=='object')return;
   if(!marco||e.source!==marco.contentWindow)return;
   if(e.data.tipo==='aramo-pedidos-cerrar')cerrar();
+  else if(e.data.tipo==='aramo-pedidos-inicio')alInicio();
+  else if(e.data.tipo==='aramo-pedidos-atras'){if(desdeInicio)alInicio();else cerrar();}
   else if(e.data.tipo==='aramo-pedidos-estado'){cuenta={nuevos:+e.data.nuevos||0,alistando:+e.data.alistando||0,listos:+e.data.listos||0};pintar();}
 });
 D.addEventListener('keydown',e=>{if(e.key==='Escape'&&abierto())cerrar();});
+// El POS termina de cargar debajo: que no le robe el teclado a Pedidos
+D.addEventListener('focusin',e=>{if(abierto()&&capa&&!capa.contains(e.target)&&e.target.blur){e.target.blur();try{marco.focus();}catch(x){}}},true);
 // El número sin abrir Pedidos: los pedidos de esta tienda que ya conoce este aparato
 function contar(){
   const N=window.AramoNube;if(!N||typeof N.lista!=='function')return;
@@ -71,14 +85,17 @@ function iniciar(o){
   porEnlace();
 }
 // Desde el menú principal de ARAMO (o un aviso de pedido nuevo) se llega con #pedidos o #pedidos=<id>: se abre Pedidos de una.
-function porEnlace(){
-  const m=location.hash.match(/^#pedidos(?:=(.+))?$/);if(!m)return false;
+// Con el POS ya abierto (hashchange) «Atrás» vuelve a ese POS: no se cierra lo que se estaba cobrando.
+function porEnlace(ev){
+  const m=location.hash.match(/^#pedidos(~inicio)?(?:=(.+))?$/);if(!m)return false;
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
-  const id=m[1]?decodeURIComponent(m[1]):null;
-  const ir=()=>{if(!abrir(id))setTimeout(ir,400);};
-  if(D.body)ir();else D.addEventListener('DOMContentLoaded',ir,{once:true});
+  const id=m[2]?decodeURIComponent(m[2]):null;
+  const ir=()=>{if(!abrir(id,!!m[1]&&!ev))setTimeout(ir,400);};
+  if(D.body)ir();
+  else{const o=new MutationObserver(()=>{if(D.body){o.disconnect();ir();}});o.observe(D.documentElement,{childList:true});}   // apenas existe la página, antes de que se vea el POS
   return true;
 }
 window.addEventListener('hashchange',porEnlace);
+porEnlace();   // de una: sin esperar a que el POS cargue
 return{abrir,cerrar,abierto,iniciar,contar,on:f=>{subs.add(f);return()=>subs.delete(f);},get cuenta(){return cuenta;}};
 })();

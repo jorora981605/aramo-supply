@@ -637,7 +637,17 @@ function qtyItem(it){return it.estado==='nohay'?0:(it.qr!=null&&it.qr!==''?+it.q
 // El premio canjeado con hojas 🍃 se descuenta del total (nunca baja de cero).
 function totalDe(o){return redondear5(Math.max(0,(o?.items||[]).reduce((t,it)=>t+qtyItem(it)*(it.pr!=null&&it.pr!==''?+it.pr:+it.p||0),0)+(+o?.retiro?.envio?.costo||0)-(+o?.premio?.valor||0)));}
 function esAprox(o){return !['listo','entregado'].includes(o?.estado)&&(o?.items||[]).some(it=>it.u==='kg'&&it.qr==null);}
-function telCR(t){const d=String(t||'').replace(/\D/g,'');return d.length===8?'506'+d:d;}
+function telCR(t){const d=String(t||'').replace(/\D/g,'').replace(/^00/,'');return d.length===8?'506'+d:d;}
+// numWA(«8888-7777» | «506 8888 7777» | «+1 305 555 1234») → el número para wa.me, o '' si no está completo. El 506 se pone solo;
+// uno que ya trae 506, +506 o el de otro país va tal cual. (Uno de 8 números que empieza con 506 es de aquí: no se le quita nada.)
+function numWA(t){
+  const s=String(t||'').trim(),mas=/^(\+|00)/.test(s),d=s.replace(/\D/g,'').replace(/^00/,'');
+  if(!mas&&d.length===8)return '506'+d;
+  if(d.startsWith('506'))return d.length===11?d:'';
+  return d.length>=10&&d.length<=15?d:'';
+}
+// verNum → cómo se enseña y se guarda: los de aquí sin el 506 («8888-7777»); los de otro país con su +
+function verNum(t){const n=numWA(t);return n?(n.startsWith('506')?n.slice(3,7)+'-'+n.slice(7):'+'+n):String(t||'');}
 function wa(tel,texto){const n=telCR(tel);return 'https://wa.me/'+(n||'')+'?text='+encodeURIComponent(texto);}
 
 // ── Lealtad: hojas 🍃 ──
@@ -925,7 +935,7 @@ window.AramoNube={
   tienda,guardarTienda,catalogo,recetas,waDe,sinpeDe,sinpeDestinosDe,posEnviar,posVaciar,posRegistradas,avisos,
   pack,unpack,enlace,
   envioCfg,estimarEnvio,rangoEnvio,repartoEnvio,costoRealUber,puedeCambiar,aplicarCambioCliente,simularCambio,restaurarDeNube,rechazo,get ultimoError(){return ultimoError;},productosDe,ubiSuc,tarifaKmAprendida,distKm,
-  nuevoId,nuevoRef,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,wa,
+  nuevoId,nuevoRef,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
   FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
   authEstado,actualizarCuenta:refrescarAuth,registrarCorreo,entrarCorreo,recuperarCorreo,enviarCodigo,verificarCodigo,salir,direcciones,guardarDireccion,borrarDireccion,

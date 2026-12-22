@@ -28,7 +28,7 @@
     try {
       var pf = d.getElementById('puFoto'), f = null;
       try { f = JSON.parse(lee('aramo_portada_foto') || 'null'); } catch (e) {}
-      var entra = !location.hash && !/[?&](pos|portada)=/.test(location.search) && sessionStorage.getItem('aramo_local_sesion');
+      var entra = !location.hash && !/[?&](pos|portada|solo)=/.test(location.search) && sessionStorage.getItem('aramo_local_sesion');
       if (pf) {
         pf.remove();
         addEventListener('load', function () { if (!d.querySelector('.pu.open,.mo.open')) d.body.classList.remove('pu-lock'); });
@@ -138,14 +138,6 @@
       '</div>';
   }
 
-  // «Atender» (ACT.mostrador) cierra el Inicio antes de abrir el POS; si el POS se abre en OTRA pestaña (compu), esta pestaña no debe quedarse sin Inicio
-  d.addEventListener('click', function (e) {
-    if (!(e.target.closest && e.target.closest('.cai-urgente'))) return;
-    setTimeout(function () {
-      var pu = d.getElementById('puerta'), m = d.getElementById('mostrador');
-      if (pu && !pu.classList.contains('open') && !(m && m.classList.contains('open')) && window.AramoPuerta && window.AramoPuerta.abrirPuerta) { try { window.AramoPuerta.abrirPuerta(); } catch (x) {} }
-    }, 900);
-  });
   function pintar(root, D) {
     var html = armar(D);
     if (root.dataset.v !== String(VERSION) || !root.firstElementChild || root.__cai !== html) {
@@ -208,14 +200,15 @@
     var zona = f.tienda && f.tienda.querySelector('em') ? f.tienda.querySelector('em').textContent : '';
     var sub = el('p', 'cai-aj-sub'); sub.textContent = zona ? 'Este equipo trabaja en ' + zona + '.' : '';
     // «Más ajustes»: una fila como las demás (ícono, nombre, qué trae y flecha), no un botón aparte
-    var mas = el('button', 'ui-lista-fila cai-mas', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('mas', 22) + '</span><span>Más ajustes<small>Hojas, legales y avanzado</small></span>' + ic('bajar', 20));
+    var mas = el('button', 'ui-lista-fila cai-mas', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('mas', 22) + '</span><span>Más ajustes<small>Hojas, legales, avanzado y reiniciar pedidos</small></span>' + ic('bajar', 20));
     mas.type = 'button'; mas.setAttribute('aria-expanded', String(masAbierto)); mas.setAttribute('aria-controls', 'caiMas');
-    var masL = lista([f.programa, sw, f.actualizar, f.legales, f.avanzado]); masL.id = 'caiMas'; masL.classList.add('cai-mas-lista'); masL.hidden = !masAbierto;
+    var masL = lista([f.programa, sw, f.actualizar, f.legales, f.avanzado, f.prueba, f['reiniciar-ped']]); masL.id = 'caiMas'; masL.classList.add('cai-mas-lista'); masL.hidden = !masAbierto;
     mas.addEventListener('click', function () {
       masAbierto = !masAbierto; masL.hidden = !masAbierto; mas.setAttribute('aria-expanded', String(masAbierto));
       if (masAbierto) setTimeout(function () { try { masL.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
     });
-    var nodos = [tit, sub, grupo('Este equipo'), lista([window.CalmaCuenta ? window.CalmaCuenta.fila() : null, f.tienda, f.tema, f.avisos, pan, f.clave, window.CalmaEntrada ? window.CalmaEntrada.filaPersonas() : null]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio, f.compartir]), lista([mas]), masL, ver];
+    var nodos = [tit, sub, grupo('Este equipo'), lista([window.CalmaCuenta ? window.CalmaCuenta.fila() : null, f.tienda, f.tema, f.avisos, pan, f.clave, window.CalmaEntrada ? window.CalmaEntrada.filaPersonas() : null]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio, f.compartir]),
+      grupo('Pedidos de clientes'), lista([f.vitrina, f.clientes, f.recetario, f.caja]), lista([mas]), masL, ver];   // lo que salió de «Más» de Pedidos (22 dic 2026)
     a.replaceChildren.apply(a, nodos.filter(Boolean));
     a.setAttribute('data-cai', 'lista');
   }
@@ -287,8 +280,9 @@
     if (!esProg && !esComp) return;
     if (sh.querySelector('.cai-vuelta')) return;
     var x = sh.querySelector('.mo-x'), aClientes = esProg && origenPrograma === 'clientes';
-    var b = el('button', 'aj6-volver cai-vuelta', ic('atras', 20) + (aClientes ? 'Clientes' : 'Ajustes'));
-    b.type = 'button'; b.setAttribute('data-mo', aClientes ? 'clientes' : 'ajustes-app');
+    var enPed = d.body.classList.contains('solo-pedidos');   // dentro de Pedidos no hay Ajustes: se vuelve a Pedidos
+    var b = el('button', 'aj6-volver cai-vuelta', ic('atras', 20) + (aClientes ? 'Clientes' : enPed ? 'Pedidos' : 'Ajustes'));
+    b.type = 'button'; b.setAttribute('data-mo', aClientes ? 'clientes' : enPed ? 'cerrar' : 'ajustes-app');
     sinEmoji(sh);
     // lo de adentro va en un rollo que se desplaza; la ✕ queda siempre a la vista
     var rollo = el('div', 'aj6 cai-rollo'); rollo.setAttribute('data-cai', 'viejo');
