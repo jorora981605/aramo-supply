@@ -712,9 +712,10 @@
        frena el toque (en captura) y sale el paso nuevo ENCIMA. Con persona y contraseña buenas se le devuelve el toque a la tienda
        (así entrarLocal / usarLocal / abrirPuerta son los de siempre). Para eso, con Calma «Pedir contraseña al abrir» queda siempre
        en falso: la contraseña la pide este paso, no la de puerta.js (una sola idea de contraseña).
-     · La contraseña es la MISMA que ya existía: huella SHA-256 de 'aramo:'+números en tienda().acceso.claves[tienda] (esa ficha vive
-       en este aparato: la nube le quita 'acceso'). Si no hay ninguna guardada vale 1234. Se copia a aramo_claves_entrada porque la ficha
-       local puede perderse cuando otro aparato guarda una más nueva.
+     · La contraseña es SIEMPRE de 4 números y de fábrica 1234 (orden del dueño, 22 dic 2026). Solo cuenta otra si se cambió con ESTE
+       diseño (Ajustes → Contraseña de entrada): huella SHA-256 de 'aramo:'+números en tienda().acceso.claves[tienda] con la marca
+       acceso.cuatro[tienda], y copia en aramo_claves_entrada. Las del diseño anterior (4 a 8 números, sin marca) NO cuentan: la cuenta
+       de personal del dueño traía una y el paso pedía 8 números y rechazaba 1234.
      · Las personas y las horas de entrada viven solo en este aparato (localStorage) y NUNCA en la ficha pública de la tienda.
      · «Quién atiende»: puerta.js lo saca de AramoNube.authEstado() (personal + correo). Con una persona dentro, authEstado devuelve
        su nombre en `email` (la cuenta real queda en authEstadoReal): así puerta.js, la bitácora y «Anotado por…» dicen su nombre.
@@ -775,23 +776,27 @@
     js(K.sesion, { k: k, nombre: nombre, at: e[k].at }, true);
   }
 
-  /* ── La contraseña: la que ya existía (huella en tienda().acceso.claves[tienda]) + una copia en este aparato ── */
+  /* ── La contraseña: 4 números, 1234 mientras no se cambie en Ajustes (las del diseño anterior no cuentan) ── */
   function huella(t) {
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode('aramo:' + t)).then(function (b) {
       return Array.prototype.map.call(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, '0'); }).join('');
     });
   }
   function espejo() { var e = jl(K.claves) || {}; e.claves = e.claves || {}; e.n = e.n || {}; return e; }
-  function hashGuardado(k) { var a = tiendaReal().acceso || {}; return (a.claves && a.claves[k]) || espejo().claves[k] || null; }
-  // cuántos números tiene la contraseña de esa tienda: las que se cambian con Calma son de 4; una vieja (de «Contraseña de entrada» de antes) pudo ser de 4 a 8
-  function largoMax(k) { var g = hashGuardado(k), e = espejo(); if (!g) return 4; return e.claves[k] === g && e.n[k] ? e.n[k] : 8; }
+  var LARGO = 4;
+  // la contraseña que alguien puso con este diseño (marcada como «de 4»), o nada: entonces vale 1234
+  function hashGuardado(k) {
+    var a = tiendaReal().acceso || {}, h = a.claves && a.claves[k], e = espejo();
+    if (h && a.cuatro && a.cuatro[k] === h) return h;
+    return e.claves[k] && e.n[k] === LARGO ? e.claves[k] : null;
+  }
   function claveOk(k, txt) { var g = hashGuardado(k); return Promise.all([huella(txt), g ? Promise.resolve(g) : huella(FABRICA)]).then(function (r) { return r[0] === r[1]; }); }
   function guardarClave(k, txt) {
     return huella(txt).then(function (h) {
-      var n = nube(), a = tiendaReal().acceso || {}, claves = Object.assign({}, a.claves || {});
-      claves[k] = h;
-      if (n && n.guardarTienda) n.guardarTienda({ acceso: Object.assign({}, a, { claves: claves }) });
-      var e = espejo(); e.claves[k] = h; e.n[k] = 4; js(K.claves, e);
+      var n = nube(), a = tiendaReal().acceso || {}, claves = Object.assign({}, a.claves || {}), cuatro = Object.assign({}, a.cuatro || {});
+      claves[k] = h; cuatro[k] = h;
+      if (n && n.guardarTienda) n.guardarTienda({ acceso: Object.assign({}, a, { claves: claves, cuatro: cuatro }) });
+      var e = espejo(); e.claves[k] = h; e.n[k] = LARGO; js(K.claves, e);
     });
   }
   /* Intentos seguidos: a la 5.ª mala hay que esperar 30 s; cada una más duplica la espera (tope 5 min). Queda en el aparato (recargar no lo borra). */
@@ -966,8 +971,8 @@
   function render() {
     var L = loc(); if (!L) return;
     misIconos();
-    var k = E.k, lp = listaPaso(k), lista = E.editar ? lp.extras : lp.todos, nuevo = modoNuevo(), max = largoMax(k);
-    var dots = ''; for (var i = 0; i < Math.max(4, Math.min(max, 8)); i++) dots += '<span class="' + (i < E.clave.length ? 'f' : '') + '">' + (i < E.clave.length ? '•' : '') + '</span>';
+    var k = E.k, lp = listaPaso(k), lista = E.editar ? lp.extras : lp.todos, nuevo = modoNuevo();
+    var dots = ''; for (var i = 0; i < LARGO; i++) dots += '<span class="' + (i < E.clave.length ? 'f' : '') + '">' + (i < E.clave.length ? '•' : '') + '</span>';
     var pad = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (x) {
       return x === '' ? '<span class="cae-vacio" aria-hidden="true"></span>' : '<button type="button" data-cae-k="' + x + '"' + (x === '⌫' ? ' aria-label="Borrar el último número"' : '') + '>' + (x === '⌫' ? ic('retroceso', 26) : x) + '</button>';
     }).join('');
@@ -1062,7 +1067,7 @@
   function tecla(x) {
     if (esperaMs() || !E.k) return;
     if (x === '⌫') E.clave = E.clave.slice(0, -1);
-    else if (E.clave.length < largoMax(E.k)) E.clave += x;
+    else if (E.clave.length < LARGO) E.clave += x;
     ponerError(''); estado();
   }
 
@@ -1151,7 +1156,7 @@
     var sel = tiendaDelAparato();
     c.textContent = '';
     var card = el('section', 'cai-card cae-aj');
-    function campoAj(id, et) { return '<label class="ui-campo"><span class="ui-campo-et">' + et + '</span><input class="ui-campo-in" id="' + id + '" type="password" inputmode="numeric" maxlength="8" autocomplete="off" pattern="[0-9]*"></label>'; }
+    function campoAj(id, et) { return '<label class="ui-campo"><span class="ui-campo-et">' + et + '</span><input class="ui-campo-in" id="' + id + '" type="password" inputmode="numeric" maxlength="4" autocomplete="off" pattern="[0-9]*"></label>'; }
     function pinta() {
       card.innerHTML = '<p class="aj6-txt">Cada tienda tiene la suya, de 4 números. Se pide al entrar, junto con el nombre de quien entra. Si nunca la cambiaste, es 1234.</p>' +
         '<div class="ui-opciones cae-aj-tiendas" role="group" aria-label="Tienda">' + ['moravia', 'angeles', 'todas'].map(function (k) {
@@ -1250,6 +1255,7 @@
   }
 
   window.CalmaEntrada = {
+    guardarClave: guardarClave,
     repintar: repintar, filaPersonas: filaPersonas, pastilla: pastilla, quien: quienSesion, cuando: cuando, hojaPersona: hojaPersona, irAPaso: irAPaso, salir: salir, ajustes: ajustes,
     personas: personas, entradas: entradas, nombre: function () { var q = quienSesion(); return q ? q.nombre : ''; }
   };
