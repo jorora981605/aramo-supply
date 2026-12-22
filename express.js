@@ -1699,10 +1699,10 @@ function ciRenderTab(){
   if(CI.fecha&&!ops.some(o=>o.f===CI.fecha)){CI.fecha=null;ops=ciOpciones();}
   const st=ciCargar(ops),f=ciFechaDe(st),op=ops.find(o=>o.f===f)||{f,pedido:st.pedido,hoy:f===ciHoy()},fut=!!op.futuro;
   const c=ciCalc(st),ed=!!st.edita,curso=!fut&&(ed||ciVigente(st)&&ciTieneDatos(st)),hay=ciPuede(op)||curso,hist=LS.get('aramo_cierres',[])||[];
-  const conAlgo=c.provs.filter(p=>!p.vacio),n=conAlgo.length,listos=conAlgo.filter(p=>p.visto&&!p.faltan).length,man=ops.find(o=>o.futuro);
+  const conAlgo=c.provs.filter(p=>!p.vacio&&!(p.otros&&!p.items.length)),n=conAlgo.length,listos=conAlgo.filter(p=>p.visto&&!p.faltan).length,man=ops.find(o=>o.futuro);
   const deCual=op.hoy?'de hoy':'del '+ciDiaCorto(f);
   const sub=fut?`Se recoge mañana: ese día se hace el cierre`:ed?'Ya está guardado · lo que cambiés se guarda en ese mismo':curso?`${listos} de ${n} proveedores listos`:n?'Ya viene con lo que pidieron las dos tiendas':man?'El pedido de hoy se cierra mañana':'Todavía no hay pedido para cerrar';
-  const nProd=conAlgo.reduce((k,p)=>k+p.items.length+p.mas.length,0);
+  const nProd=c.provs.reduce((k,p)=>k+p.items.length+p.mas.length,0);
   const chip=o=>`<button type="button" role="radio" aria-checked="${o.f===f}" class="${o.f===f?'on':''}${o.futuro?' fut':''}" data-ci-fecha="${o.f}"><b>${o.hoy?'Hoy · ':''}${esc(ciDiaCorto(o.f))}</b><small>${o.futuro?'Hasta mañana':o.guardado&&!o.medias?'✓ Guardado':o.medias?'A medias':o.provs?'Sin cerrar':'Sin pedido'}</small></button>`;
   box.innerHTML=`<div class="cit">
     <section class="cit-hoy${hay?'':' vacio'}">
@@ -2198,7 +2198,7 @@ const ciQU=(q,u)=>hojaTxt(fmtQ(q)+(u?' '+u:''));
 // columnas; abajo, los gastos del viaje y (solo en Ambos) el cuadre del efectivo. La letra es la más grande que quepa.
 // solo: 'moravia' | 'angeles' → el PDF de esa tienda sola; sin solo → Ambos.
 function ciPdfDibujar(doc,c,solo){
-  const C=CI_PDF,W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=26,R=W-M,GRIS=[150,158,154];
+  const C=CI_PDF,W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=22,R=W-M,GRIS=[128,137,132],RH=1.5;
   const S1=solo==='moravia'||solo==='angeles'?solo:null,esM=S1==='moravia',NOM=S1==='moravia'?'Moravia':S1==='angeles'?'Los Ángeles (LASR)':'';
   const col=s=>s==='moravia'?C.mor:C.ang,colF=s=>s==='moravia'?C.morF:C.angF;
   const fu=(sz,est='normal',cl=C.tinta)=>{doc.setFont('helvetica',est);doc.setFontSize(sz);doc.setTextColor(...cl);};
@@ -2220,7 +2220,7 @@ function ciPdfDibujar(doc,c,solo){
   // ── Los totales, con lo que se pagó en cada forma ──
   const cards=S1?[['Total de '+NOM,t[S1].total,t[S1].pago||{},t[S1].gastos,col(S1),colF(S1)]]
     :[['Total',c.total,c.porPago||{},c.gastado,C.tinta,C.fondo],['Moravia',t.moravia.total,t.moravia.pago||{},t.moravia.gastos,C.mor,C.morF],['Los Ángeles',t.angeles.total,t.angeles.pago||{},t.angeles.gastos,C.ang,C.angF]];
-  const cw=(R-M-8*(cards.length-1))/cards.length,altoC=S1?44:66;
+  const cw=(R-M-8*(cards.length-1))/cards.length,altoC=S1?42:62;
   cards.forEach(([l,v,pg,gs,cl,f],i)=>{
     const x=M+i*(cw+8),pagos=CI_PAGOS.filter(([k])=>pg[k]>0);
     caja(x,y,cw,altoC,f,8);
@@ -2229,14 +2229,14 @@ function ciPdfDibujar(doc,c,solo){
     if(S1){const lin=[...pagos.map(([k,,n])=>n+' '+ciM(pg[k])),...(gs?['incluye gastos '+ciM(gs)]:[])].join('   ·   ');cabe(lin,x+cw-10,y+28,cw-150,9,'normal',C.tinta,{align:'right'});}
     else{
       cabe(pagos.map(([k,,n])=>n+' '+ciM(pg[k])).join(' · ')||'-',x+10,y+45,cw-20,7.8,'normal',C.tinta);
-      if(gs)cabe('Incluye gastos del viaje '+ciM(gs),x+10,y+56.5,cw-20,7.2,'normal',C.suave);
+      if(gs)cabe('Incluye gastos del viaje '+ciM(gs),x+10,y+54.5,cw-20,7.2,'normal',C.suave);
     }
   });
-  y+=altoC+9;
+  y+=altoC+8;
   // ── Pie: gastos del viaje y, en Ambos, el cuadre del efectivo ──
   const gastos=c.gastos.map(g=>({t:g.t||'Gasto',pago:g.pago,v:S1?(esM?g.gm:g.ga):g.monto})).filter(g=>g.v>0),cuadre=!S1&&c.llevo!=null;
   const altoG=gastos.length?20+Math.min(76,gastos.length*11.5)+5:0,altoP=Math.max(altoG,cuadre?58:0);
-  const PIE=H-M-9,y2=PIE-(altoP?altoP+9:3);
+  const PIE=H-M,y2=PIE-(altoP?altoP+7:3);
   // ── Las compras ──
   const deTienda=(o,s)=>s==='moravia'?{p:o.pm,q:o.qm,m:o.sm}:{p:o.pa,q:o.qa,m:o.sa};
   const lados=S1?[S1]:CI_TIENDAS,bl=[];
@@ -2247,7 +2247,7 @@ function ciPdfDibujar(doc,c,solo){
     if(f.length)bl.push({p,f,tot:S1?(esM?p.tm:p.ta):p.total});
   });
   // Alturas en renglones: encabezado del proveedor 1,35 · nombres de las tiendas 1 (solo Ambos) · producto 1 · aire ,55
-  const CAB=1.35,SUB=S1?0:1,AIRE=.55;
+  const CAB=1.35,SUB=S1?0:1,AIRE=.45;
   const acomodar=(rh,n)=>{
     const max=(y2-y)/rh,sal=[];let k=0,h=0;
     for(const b of bl){
@@ -2267,10 +2267,10 @@ function ciPdfDibujar(doc,c,solo){
   let mejor=null;
   for(let n=1;n<=3;n++){
     const w=(R-M-12*(n-1))/n,tope=Math.min(10.5,w/(S1?19:25.5));
-    for(let f=tope;f>=2.5;f-=.1){const s=acomodar(f*1.6,n);if(s){if(!mejor||f>mejor.f+.25)mejor={f,n,w,s};break;}}
+    for(let f=tope;f>=2.5;f-=.1){const s=acomodar(f*RH,n);if(s){if(!mejor||f>mejor.f+.25)mejor={f,n,w,s};break;}}
   }
   if(mejor){
-    const{f,w,s}=mejor,rh=f*1.6,cel=S1?w*.36:w*.285;
+    const{f,w,s}=mejor,rh=f*RH,cel=S1?w*.36:w*.285;
     s.forEach(({b,k,h,desde,n,sigue})=>{
       const x=M+k*(w+12),r=x+w;let yy=y+h*rh;
       const cx=lados.map((_,i)=>r-cel*(lados.length-1-i));   // borde derecho de cada tienda

@@ -1522,9 +1522,9 @@ html.calma .ci-f.moravia,html.calma .ci-f.moravia + .ci-f.angeles,html.calma .ci
 html.calma .ci-f.moravia{border-color:var(--ar-v600);background:color-mix(in srgb,var(--ar-v600) 13%,var(--ar-sup))}
 html.calma .ci-f.angeles,html.calma .ci-f + .ci-f.angeles{border-color:var(--ar-o500);background:color-mix(in srgb,var(--ar-o500) 15%,var(--ar-sup))}
 html.calma .ci-f .ci-fn{flex:1 0 100%;display:flex;align-items:center;gap:8px;min-width:0}
-html.calma .ci-f .ci-fn b{flex:none;padding:5px 12px;border-radius:999px;color:#fff;font:800 14px/1.2 var(--ar-f-ui)}
-html.calma .ci-f.moravia .ci-fn b{background:var(--ar-v700)}
-html.calma .ci-f.angeles .ci-fn b{background:var(--ar-o700)}
+html.calma .ci-f .ci-fn b{flex:none;padding:5px 12px;border-radius:999px;font:800 14px/1.2 var(--ar-f-ui)}
+html.calma .ci-f.moravia .ci-fn b{background:var(--ar-v700);color:#fff}
+html.calma .ci-f.angeles .ci-fn b{background:var(--ar-o700);color:#fff}
 html.calma .ci-f .ci-fn small{font:600 14px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .ci-f .ci-q{background:var(--ar-sup)}
 html.calma .ci-f .ci-u{flex:none}
@@ -1539,11 +1539,12 @@ html.calma .ci-td strong,html.calma .ci-td small,html.calma .ci-td .ci-td-p{colo
 html.calma .ci-td{padding:14px}
 html.calma .ci-prov-tiendas i{background:#fff}
 /* la foto de la factura, debajo de cómo se le pagó */
-.ci-fac{margin:0 0 16px}
-.ci-fac-t{display:block;margin-bottom:8px;font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
-.ci-fac>div{display:flex;flex-wrap:wrap;gap:8px}
+.ci-fac{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 16px}
+.ci-fac-t{flex:none;font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.ci-fac>div{flex:1;min-width:150px;display:flex;flex-wrap:wrap;gap:8px}
 .ci-fac-add{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;flex:1 1 130px;min-height:56px;padding:0 14px;border:2px dashed var(--ar-borde-campo,var(--ar-borde));border-radius:16px;color:var(--ar-tinta);font:700 15px/1.2 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
 .ci-fac.con .ci-fac-add{flex:0 0 auto}
+@media (max-width:480px){html.calma .ci-cab-t h3{font-size:19px}}
 .ci-fac-add input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 .ci-fac-add:focus-within{border-color:var(--ar-v600);box-shadow:var(--ar-foco)}
 .ci-fac-m{position:relative;flex:none;width:56px;height:56px;padding:0;border:2px solid var(--ar-borde-campo,var(--ar-borde));border-radius:14px;overflow:hidden;background:var(--ar-hundido);cursor:pointer}
