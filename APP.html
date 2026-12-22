@@ -2246,7 +2246,45 @@ function markUnsent(prov,side='both'){
   // Hora en que se modificó por última vez el pedido de cada tienda a este proveedor. Viaja a la
   // nube dentro de notes (n|__upd_moravia), así todos los teléfonos la ven igual. Solo se llama
   // cuando el pedido cambia de verdad (abrir la app o un proveedor no la toca).
-  const ahora=Date.now();(side==='both'?['moravia','angeles']:[side]).forEach(s=>{p.notes['__upd_'+s]=ahora;});
+  const ahora=Date.now();(side==='both'?['moravia','angeles']:[side]).forEach(s=>{pedidoMarcarDia(p,s,ahora);p.notes['__upd_'+s]=ahora;});
+}
+// ── DE QUÉ DÍA ES CADA PEDIDO (orden del dueño, 22 dic 2026) ──
+// El pedido de un día se recoge al día siguiente en la mañana, y el Cierre de compras se hace con ese día. Como el
+// pedido vive en una sola lista que nunca se vacía sola, cada tienda × proveedor lleva anotado de qué día es
+// (notes.__dia_moravia = '2026-12-21'; viaja a la nube con las demás notas, igual que la hora).
+//   · Lo que se cambia en la mañana (antes de las 12) sobre un pedido de ayer sigue siendo el pedido de ayer: es lo
+//     que se está recogiendo. Lo que se cambia de tarde o de noche ya es el pedido nuevo, para mañana.
+//   · Si el cierre de hoy ya se terminó, lo que se cambie ya es para mañana.
+//   · De medianoche a las 4 a. m. todavía cuenta como el día anterior.
+const PEDIDO_MEDIODIA=12,PEDIDO_MADRUGADA=4;
+function aramoDiaMas(fecha,n){const d=new Date(fecha+'T12:00:00');d.setDate(d.getDate()+n);return aramoLocalDate(d);}
+function pedidoDiaDeHora(ms){return aramoLocalDate(new Date(+ms-PEDIDO_MADRUGADA*3600e3));}
+function _pedidoDiaCon(dia,ms){   // el día que queda cuando a un pedido de «dia» se le hace algo a la hora «ms»
+  const d=pedidoDiaDeHora(ms);
+  if(!dia)return d;
+  if(d<=dia)return dia;
+  return new Date(+ms).getHours()<PEDIDO_MEDIODIA&&dia===aramoDiaMas(d,-1)?dia:d;
+}
+// El día del pedido de una tienda a un proveedor ('' = no se sabe).
+function pedidoDia(p,side){
+  const n=p?.notes||{},upd=+n['__upd_'+side]||0,env=+n['__sentAt_'+side]||0;let dia=String(n['__dia_'+side]||'');
+  if(!dia&&!upd&&!pedidoTieneLado(p,side))return'';   // reiniciado: la hora de envío que queda es la del pedido anterior
+  if(!dia&&env&&(!upd||env<upd))dia=pedidoDiaDeHora(env);
+  if(upd)dia=_pedidoDiaCon(dia,upd);
+  if(env)dia=_pedidoDiaCon(dia,env);
+  return dia;
+}
+function pedidoMarcarDia(p,side,ms){
+  const hoy=pedidoDiaDeHora(ms),ayer=aramoDiaMas(hoy,-1);
+  const antes=p.notes['__dia_'+side]||p.notes['__upd_'+side]?pedidoDia(p,side):'';
+  const temprano=new Date(ms).getHours()<PEDIDO_MEDIODIA;
+  let dia;
+  if(antes===hoy||!temprano)dia=antes&&antes>hoy?antes:hoy;
+  else if((LS.get('aramo_cierres',[])||[]).some(x=>x&&(x.fecha||(x.inicio?aramoLocalDate(new Date(x.inicio)):''))===hoy))dia=hoy;   // el de hoy ya se cerró
+  else if(antes)dia=_pedidoDiaCon(antes,ms);
+  // Algo nuevo en la mañana mientras se recoge lo de ayer: es del mismo viaje.
+  else dia=Object.values(S.pedidos||{}).some(x=>['moravia','angeles'].some(s=>pedidoTieneLado(x,s)&&(x!==p||s!==side)&&pedidoDia(x,s)===ayer))?ayer:hoy;
+  p.notes['__dia_'+side]=dia;
 }
 function pedidoTieneLado(p,side){return Object.values(p?.qtys?.[side]||{}).some(v=>+v?.qty>0)||(p?.extras?.[side]||[]).some(x=>+x?.qty>0);}
 

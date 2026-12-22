@@ -1475,3 +1475,96 @@ html.calma #view-prov .prov-topbar .status-badge{min-height:32px;margin:0 auto;p
 html.calma #view-prov .status-badge::after{font-size:14px}
 html.calma #view-prov .status-badge.sb-empty{box-shadow:none}
 html.calma #view-prov .status-badge.sb-empty::before{width:16px;height:16px;margin-right:6px}
+
+/* =========================================================
+   CIERRE DE COMPRAS · fechas, cuadros gruesos, facturas y guardados comprimidos  (orden del dueño, 22 dic 2026)
+   · Arriba, de qué día es el cierre y de qué día es el pedido; si hay varios sin cerrar, se escoge la fecha.
+   · Cada producto en su cuadro de línea gruesa; adentro, Moravia (verde) y Los Ángeles (naranja) cada una en su propia tarjeta.
+   · Los guardados salen solo con la fecha: se toca y se abre.
+   ========================================================= */
+html.calma .cit-pedido{margin:4px 0 0;font:600 16px/1.3 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
+.cit-fechas{display:flex;gap:8px;margin:14px -4px 0;padding:2px 4px;overflow-x:auto;scrollbar-width:none}
+.cit-fechas::-webkit-scrollbar{display:none}
+.cit-fechas button{flex:1 0 auto;min-width:118px;min-height:56px;padding:8px 12px;border:2px solid rgba(255,255,255,.34);border-radius:16px;background:rgba(255,255,255,.08);color:#fff;text-align:left;cursor:pointer;touch-action:manipulation}
+.cit-fechas b{display:block;font:800 15px/1.2 var(--ar-f-ui);white-space:nowrap}
+.cit-fechas small{display:block;margin-top:2px;font:600 13px/1.2 var(--ar-f-ui);color:rgba(255,255,255,.8);white-space:nowrap}
+.cit-fechas .on{border-color:#fff;background:#fff;color:#0e4a30}
+.cit-fechas .on small{color:#3d5a4b}
+html.calma .cit-hoy .cit-cta:disabled{opacity:1;background:rgba(255,255,255,.16);color:#fff;box-shadow:none}
+html.calma .cit-hoy .cit-cta:disabled small{color:rgba(255,255,255,.84)}
+html.calma .cit-hoy .cit-cta:disabled .cit-cta-i{background:rgba(255,255,255,.16)}
+html.calma .cit-hoy .cit-cta:disabled .cit-cta-f{display:none}
+/* guardados: solo la fecha */
+html.calma .cit-g{display:block;margin-bottom:8px;padding:0;border-radius:var(--ca-r-fila);overflow:hidden}
+.cit-g>summary{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 16px;list-style:none;cursor:pointer;touch-action:manipulation}
+.cit-g>summary::-webkit-details-marker{display:none}
+.cit-g>summary b{flex:1;min-width:0;font:800 17px/1.25 var(--ar-f-ui)}
+.cit-g>summary small{font:600 14px/1 var(--ar-f-ui);color:var(--ar-tinta-3)}
+.cit-g-f{flex:none;width:10px;height:10px;margin:0 4px 4px 0;border:solid var(--ar-tinta-3);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .2s}
+.cit-g[open] .cit-g-f{transform:rotate(-135deg);margin:4px 4px 0 0}
+.cit-g-c{padding:0 16px 16px}
+html.calma .cit-g-t b{font:600 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.cit-g-fac{margin-top:12px}
+.cit-g-fac>p{margin:0 0 6px;font:800 15px/1.2 var(--ar-f-ui)}
+.cit-g-fac>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--ar-borde)}
+.cit-g-fac span{flex:1;min-width:90px;font:700 15px/1.2 var(--ar-f-ui)}
+.cit-g-corr,.cit-mas{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin-top:12px;border:1.5px dashed var(--ar-borde-campo,var(--ar-borde));border-radius:16px;background:none;color:var(--ar-tinta);font:700 15px/1.2 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+/* cada producto, un cuadro de línea gruesa */
+html.calma .ci-items{gap:16px}
+html.calma .ci-it{padding:12px 12px 12px;border:3px solid color-mix(in srgb,var(--ar-tinta) 62%,var(--ar-sup));border-radius:18px;box-shadow:none}
+html.calma .ci-it.falta{border-color:var(--ar-peligro);box-shadow:none}
+html.calma .ci-it.cero{border-style:dashed}
+html.calma .ci-fs{display:grid;gap:8px;margin-top:10px}
+/* adentro, cada tienda en su tarjeta: el nombre en una pastilla llena del color de la tienda */
+html.calma .ci-f{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:8px 10px 8px 8px;border:2px solid;border-radius:14px}
+html.calma .ci-f + .ci-f{margin:0;border-top:2px solid}
+html.calma .ci-f.moravia,html.calma .ci-f.moravia + .ci-f.angeles,html.calma .ci-f.angeles{box-shadow:none}
+html.calma .ci-f.moravia{border-color:var(--ar-v600);background:color-mix(in srgb,var(--ar-v600) 13%,var(--ar-sup))}
+html.calma .ci-f.angeles,html.calma .ci-f + .ci-f.angeles{border-color:var(--ar-o500);background:color-mix(in srgb,var(--ar-o500) 15%,var(--ar-sup))}
+html.calma .ci-f .ci-fn{flex:1 0 100%;display:flex;align-items:center;gap:8px;min-width:0}
+html.calma .ci-f .ci-fn b{flex:none;padding:5px 12px;border-radius:999px;color:#fff;font:800 14px/1.2 var(--ar-f-ui)}
+html.calma .ci-f.moravia .ci-fn b{background:var(--ar-v700)}
+html.calma .ci-f.angeles .ci-fn b{background:var(--ar-o700)}
+html.calma .ci-f .ci-fn small{font:600 14px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ci-f .ci-q{background:var(--ar-sup)}
+html.calma .ci-f .ci-u{flex:none}
+html.calma .ci-f em{flex:1;text-align:right;font:800 20px/1.1 var(--ar-f-ui);font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
+html.calma .ci-f.moravia em{color:var(--ca-in-m)}
+html.calma .ci-f.angeles em{color:var(--ca-in-a)}
+html.calma .ci-ped:empty{display:none}
+/* lo de cada tienda en el proveedor y en el total: fondo lleno del color */
+html.calma .ci-prov-tiendas>.moravia,html.calma .ci-td.moravia{background:var(--ar-v700);color:#fff;box-shadow:none}
+html.calma .ci-prov-tiendas>.angeles,html.calma .ci-td.angeles{background:var(--ar-o700);color:#fff;box-shadow:none}
+html.calma .ci-td strong,html.calma .ci-td small,html.calma .ci-td .ci-td-p{color:#fff}
+html.calma .ci-td{padding:14px}
+html.calma .ci-prov-tiendas i{background:#fff}
+/* la foto de la factura, debajo de cómo se le pagó */
+.ci-fac{margin:0 0 16px}
+.ci-fac-t{display:block;margin-bottom:8px;font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+.ci-fac>div{display:flex;flex-wrap:wrap;gap:8px}
+.ci-fac-add{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;flex:1 1 130px;min-height:56px;padding:0 14px;border:2px dashed var(--ar-borde-campo,var(--ar-borde));border-radius:16px;color:var(--ar-tinta);font:700 15px/1.2 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+.ci-fac.con .ci-fac-add{flex:0 0 auto}
+.ci-fac-add input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.ci-fac-add:focus-within{border-color:var(--ar-v600);box-shadow:var(--ar-foco)}
+.ci-fac-m{position:relative;flex:none;width:56px;height:56px;padding:0;border:2px solid var(--ar-borde-campo,var(--ar-borde));border-radius:14px;overflow:hidden;background:var(--ar-hundido);cursor:pointer}
+.ci-fac-m img{display:block;width:100%;height:100%;object-fit:cover}
+.ci-fac-m img:not([src]){visibility:hidden}
+.ci-fac-m.no::after{content:"En otro teléfono";position:absolute;inset:0;display:grid;place-items:center;padding:2px;font:600 11px/1.15 var(--ar-f-ui);color:var(--ar-tinta-2);text-align:center}
+.ci-foto{position:fixed;inset:0;z-index:10080;display:none;flex-direction:column;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px));background:rgba(8,12,10,.94);color:#fff}
+.ci-foto.open{display:flex}
+.ci-foto-h{flex:none;display:flex;align-items:center;gap:12px}
+.ci-foto-h b{flex:1;min-width:0;font:800 19px/1.2 var(--ar-f-ui)}
+.ci-foto-i{flex:1;min-height:0;display:grid;place-items:center;overflow:auto}
+.ci-foto-i img{max-width:100%;max-height:100%;border-radius:12px;object-fit:contain}
+.ci-foto-q{flex:none;min-height:54px;border:2px solid rgba(255,255,255,.4);border-radius:16px;background:none;color:#fff;font:700 16px/1.2 var(--ar-f-ui);cursor:pointer}
+/* el botón de terminar dice de qué día es */
+html.calma .ci-sig.guardar span{display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center}
+html.calma .ci-sig.guardar small{font:600 13px/1.2 var(--ar-f-ui);opacity:.9}
+/* ventana bajita: que el producto se vea completo */
+@media (max-height:640px){
+  html.calma .ci-cab{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:4px}
+  html.calma .ci-pasos{padding-bottom:8px}
+  html.calma .ci-pasos button{min-height:42px}
+  html.calma .ci-pie{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  html.calma .ci-sig,html.calma .ci-ant{min-height:52px}
+}

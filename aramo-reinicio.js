@@ -31,6 +31,7 @@
        aramo_syncbase           foto de lo ya sincronizado de esos pedidos
        aramo_cierre             estado del Cierre de compras en curso
        aramo_cierres            cierres ya hechos (historial) en este aparato
+       aramo_cierre_otros       cierres a medio llenar de otras fechas · aramo_pedido_dias: copia de los últimos pedidos por día
        aramo_surtido_hist_v1    historial de envíos de Inventario
        aramo_pedido_ultimo_dia  marca del cambio de día del pedido
        aramo_leido_pend / _cache / _avisados   enlaces "Leído" pendientes, su caché y lo ya avisado
@@ -99,7 +100,7 @@ const MENSAJE='Quedó en cero para empezar a probar. Se guardó una copia.';
 const ENCARGOS=['aramo_encargos_v1','aramo_encargos_pend','aramo_encargos_changes'];
 const DEFS={
   inventario:{
-    claves:['aramo_hist','aramo_syncbase','aramo_cierre','aramo_cierres','aramo_surtido_hist_v1','aramo_pedido_ultimo_dia','aramo_leido_pend','aramo_leido_cache','aramo_leido_avisados'],
+    claves:['aramo_hist','aramo_syncbase','aramo_cierre','aramo_cierres','aramo_cierre_otros','aramo_pedido_dias','aramo_surtido_hist_v1','aramo_pedido_ultimo_dia','aramo_leido_pend','aramo_leido_cache','aramo_leido_avisados'],
     prefijos:[],
     parciales:{aramo4:{pedidos:{}}}
   },
