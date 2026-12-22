@@ -836,8 +836,32 @@ function faltas(o){
   if(o.pago?.metodo==='sinpe'&&!o.comprobante&&!pagado(o)&&fase!=='confirmacion'&&(o.estado==='listo'||(o.estado==='alistando'&&N.definitivo?.(o))))L.push('Falta el comprobante');
   return L;
 }
+// Un renglón sin precio (el cliente pidió «2 cajas» y esa medida no tiene precio): mientras falte, no se manda el total ni se cobra.
+const sinPrecio=o=>(o?.items||[]).find(it=>it&&it.estado!=='nohay'&&!(precioIt(it)>0))||null;
+// Frena, dice cuál falta y abre ahí mismo el cuadro para ponerlo. true = frenado.
+function frenaPrecio(o){
+  const it=sinPrecio(o);if(!it)return false;
+  if(M.abierto!==o.id||!$('moSheet')?.classList.contains('open'))abrirEncargo(o.id);
+  toast('Falta el precio de '+it.n);buzz([40,40,40]);
+  pedirPrecio(o.id,it);
+  return true;
+}
+async function pedirPrecio(id,it){
+  const kgU=it.u==='kg',cant=qtxt(qReal(it),it.u),etq='Precio '+(kgU?'por kg':'de cada uno')+' (₡)';
+  const v=window.AramoUI?.pedir?await AramoUI.pedir({titulo:'Falta el precio de '+it.n,texto:'Lleva '+cant+'. Poné el precio para poder seguir.',etiqueta:etq,tipo:'decimal',si:'Guardar precio'}):prompt('Falta el precio de '+it.n+' · '+etq,'');
+  if(v==null)return;
+  const n=Math.round(+String(v).trim().replace(/[.,]\d{1,2}$/,'').replace(/\D/g,''));if(!(n>0)){toast('Falta el precio de '+it.n);return;}
+  const x=await N.cambiar(id,y=>{const t=y.items.find(z=>z.k===it.k&&!(precioIt(z)>0));if(t)t.pr=n;},'tienda',`Precio de ${it.n}: ${$c(n)}`);
+  if(M.abierto===id&&$('moSheet')?.classList.contains('open'))repintar(pintarEncargo);
+  pintarMostrador();
+  const otro=x&&sinPrecio(x);if(otro)toast('Falta también el precio de '+otro.n);
+}
 // El siguiente paso de un pedido: lo usan «Lo que urge» y el botón grande de la hoja
 function siguiente(o){
+  const sg=siguientePaso(o),f=['listo','marcar-listo'].includes(sg.acc)?sinPrecio(o):null;
+  return f?{...sg,txt:'Poner el precio de '+f.n}:sg;
+}
+function siguientePaso(o){
   const {r,n}=avance(o),fase=N.faseDe?.(o)||'enviado',nom=o.cliente.nombre.split(' ')[0],env=o.retiro.envio;
   if(o.estado==='nuevo')return{acc:'aceptar',txt:'Aceptar a '+nom};
   if(fase==='confirmacion'&&['alistando','listo'].includes(o.estado))return{acc:'abrir',txt:'Ver el pedido de '+nom,espera:true};
@@ -1043,8 +1067,12 @@ function sellarCotizacion(x,origen){
 async function aplicarPOS(id,manual){
   const key='aramo_pos_cotizacion_'+id,d=LS.get(key,null),o=N.get(id);
   if(!o||!d?.items?.length||['entregado','cancelado'].includes(o.estado))return false;
+  const conPOS=items=>items.map((it,i)=>{const n=d.items.find(v=>v.k===it.k)||d.items[i];if(!n)return it;const q=Math.max(0,+n.q||0),p=Math.max(0,+n.p||it.p);return {...it,q0:it.q0??it.q,p0:it.p0??it.p,q,p,qr:q,estado:q===0?'nohay':'listo'};});
+  // Sin precio no sale la cotización: queda guardada hasta que lo pongan (sola no molesta; con el botón, lo pide)
+  const falta=sinPrecio({items:conPOS(o.items)});
+  if(falta){if(manual)frenaPrecio({...o,items:conPOS(o.items)});return manual?null:false;}
   const x=await N.cambiar(id,y=>{
-    y.items=y.items.map((it,i)=>{const n=d.items.find(v=>v.k===it.k)||d.items[i];if(!n)return it;const q=Math.max(0,+n.q||0),p=Math.max(0,+n.p||it.p);return {...it,q0:it.q0??it.q,p0:it.p0??it.p,q,p,qr:q,estado:q===0?'nohay':'listo'};});
+    y.items=conPOS(y.items);
     if(!sinUber(y))sellarCotizacion(y,'POS'); // con envío, la cotización sale cuando se anota el costo del Uber
   },'tienda','Cotización del POS aplicada · con envío falta el costo del Uber para mandarla');
   if(!x)return false;
@@ -1309,7 +1337,7 @@ function confirmarPeso(forzar){
   N.cambiar(o.id,x=>{const t=x.items.find(y=>y.k===k);if(!t)return;t.qr=v;t.estado=v===0?'nohay':'listo';},'tienda').then(()=>{repintar(pintarEncargo);pintarMostrador();});
 }
 function terminarPesaje(){
-  const o=N.get(M.abierto);if(!o)return;
+  const o=N.get(M.abierto);if(!o||frenaPrecio(o))return;
   const faltan=o.items.filter(x=>x.estado!=='listo'&&x.estado!=='nohay').length;
   if(faltan&&!confirm(`Faltan ${faltan} producto${faltan>1?'s':''}: se marcan como lo pidió el cliente. ¿Seguimos?`))return;
   borrarBorr(o.id,'pk');
@@ -1374,6 +1402,7 @@ function abrirCobro(id,opc={}){
   if(o.estado==='nuevo'||o.estado==='alistando'){toast('Primero alistalo y pesalo: el cobro sale del peso real');abrirEncargo(id);return;}
   if(o.estado==='cancelado'){toast('Ese pedido está cancelado');return;}
   if(o.cobro){toast('Ese pedido ya está cobrado');M.abierto=id;M.vista='tiquete';pintarEncargo();return;}
+  if(frenaPrecio(o))return;
   M.abierto=id;
   const ya=o.pago?.estado==='verificado'?o.pago.metodo:null;
   M.cobro={metodo:ya||o.pago?.metodo||'efectivo',recibido:o.pago?.conCuanto||0,entregar:opc.entregar??(opc.arrastre||o.estado==='listo'),codigo:'',desdePin:!!opc.desdePin,sa:sdDefecto(o.sucursal),mxT:0,mxS:0};
@@ -1408,6 +1437,7 @@ async function cobrarYa(){
   if(o.cobro){toast('Ese pedido ya está cobrado');M.vista='tiquete';pintarEncargo();return;}
   if(N.faseDe?.(o)==='confirmacion'){toast('Esperá a que el cliente confirme la cotización');return;}
   if(N.porConfirmar?.(o)){toast('Cambió el total: el cliente tiene que confirmarlo antes de cobrar');M.vista='encargo';pintarEncargo();return;}
+  if(sinPrecio(o)){M.vista='encargo';pintarEncargo();frenaPrecio(o);return;}
   const tot=N.totalDe(o);
   if(c.metodo==='efectivo'&&c.recibido&&+c.recibido<tot){toast('Lo recibido es menos que el total');return;}
   if(c.codigo&&c.codigo.length===4&&c.codigo!==o.pin){toast('Ese código no coincide con el del pedido');buzz([60,40,60]);return;}
@@ -2036,7 +2066,7 @@ const ACT={
     const u='pos/index.html?suc='+encodeURIComponent(k)+'&encargo='+encodeURIComponent(o.id);
     toast('🧾 Abriendo POS con '+o.ref+'…');abrir(u);
   },
-  'aplicar-pos'(){aplicarPOS(M.abierto,true).then(ok=>{if(!ok)toast('No hay cotización del POS para aplicar');});},
+  'aplicar-pos'(){aplicarPOS(M.abierto,true).then(ok=>{if(ok===false)toast('No hay cotización del POS para aplicar');});},
   aceptar(){N.cambiar(M.abierto,o=>{if(o.estado!=='nuevo')return;o.estado='alistando';o.fase='recibido';o._ev={tipo:'aceptado'};},'tienda','La tienda aceptó el pedido y empezó a pesar').then(o=>{M.tab='alistando';M.vista='pesar';M.pk=pkInicial(o);pintarEncargo();pintarMostrador();toast('⚖️ A pesar: tocá los números y Siguiente');});},
   rechazar(){
     const o=N.get(M.abierto);const m=prompt('¿Por qué no se puede hacer? (se lo decimos al cliente)','No tenemos varios productos hoy');
@@ -2068,6 +2098,7 @@ const ACT={
   },
   'corregir-cot'(){N.cambiar(M.abierto,o=>{o.estado='alistando';o.fase='recibido';delete o.confirmacion;},'tienda','Volvió a pesar: se corrige la cotización').then(()=>{M.tab='alistando';pintarEncargo();pintarMostrador();});},
   'marcar-listo'(){
+    if(frenaPrecio(N.get(M.abierto)))return;
     if(N.porConfirmar?.(N.get(M.abierto))){toast('Cambió el total: primero se le manda al cliente para que lo confirme');return ACT.listo();}
     N.cambiar(M.abierto,o=>{if(o.estado!=='alistando')return;o.estado='listo';o.totalFinal=N.totalDe(o);o._ev={tipo:'listo',monto:o.totalFinal};},'tienda','Pedido listo para entregar').then(o=>{
       if(!o)return;M.tab='listo';pintarEncargo();pintarMostrador();
@@ -2079,7 +2110,7 @@ const ACT={
   'sub-prop'(el){const o=N.get(M.abierto),i=+el.dataset.i;if(!o||o.sust!=='avisar')return toast('El cliente eligió otra opción para los faltantes');const it=o.items[i],nombre=prompt('¿Qué producto proponés en lugar de '+it.n+'?',N.catalogo().find(p=>p.k!==it.k&&!p.agotado)?.n||'');if(!nombre?.trim())return;const p=N.catalogo().find(x=>nrm(x.n)===nrm(nombre))||N.catalogo().find(x=>nrm(x.n).includes(nrm(nombre)));if(!p)return toast('No encontré ese producto en la vitrina');const precio=+prompt('Precio por '+(p.u==='kg'?'kg':'unidad'),String(p.p||0));if(!(precio>=0))return;N.cambiar(o.id,x=>{x.items[i].subPropuesta={k:p.k,n:p.n,e:p.e,u:p.u,q:x.items[i].q,p:precio};x.items[i].estado='nohay';},'tienda','Se propuso sustitución para '+it.n).then(()=>{repintar(pintarEncargo);pintarMostrador();toast('🔁 Propuesta enviada al cliente');});},
   'todo-ok'(){N.cambiar(M.abierto,o=>{o.items.forEach(it=>{if(it.estado!=='nohay'){it.estado='listo';if(it.qr==null||it.qr==='')it.qr=it.q;}});},'tienda').then(()=>{repintar(pintarEncargo);pintarMostrador();});},
   'todo-y-listo'(){
-    const o0=N.get(M.abierto);if(sinUber(o0)){pedirUber(o0);return;}
+    const o0=N.get(M.abierto);if(frenaPrecio(o0))return;if(sinUber(o0)){pedirUber(o0);return;}
     N.cambiar(M.abierto,o=>{o.items.forEach(it=>{if(it.estado!=='nohay'){it.estado='listo';if(it.qr==null||it.qr==='')it.qr=it.q;}});sellarCotizacion(o);},'tienda','Cotización final enviada al cliente para confirmación').then(o=>{
       if(!o)return;
       M.tab='alistando';pintarEncargo();pintarMostrador();
@@ -2093,7 +2124,7 @@ const ACT={
     N.cambiar(o.id,x=>{x.items[i].pr=n;},'tienda',`Precio de ${it.n}: ${$c(n)}`).then(()=>{repintar(pintarEncargo);pintarMostrador();});
   },
   listo(){
-    const o0=N.get(M.abierto);if(sinUber(o0)){pedirUber(o0);return;}
+    const o0=N.get(M.abierto);if(frenaPrecio(o0))return;if(sinUber(o0)){pedirUber(o0);return;}
     N.cambiar(M.abierto,o=>{sellarCotizacion(o);},'tienda','Cotización final enviada al cliente · esperando su confirmación').then(o=>{
       if(!o)return;
       M.tab='alistando';pintarEncargo();pintarMostrador();

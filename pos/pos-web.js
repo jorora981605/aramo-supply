@@ -927,7 +927,7 @@ function feriaLineas(d){
     // si el POS lo vende en otra unidad (kilo contra unidad), va como línea suelta con la unidad y el precio del pedido
     let pr=feriaProducto(it);const cant=(it.qr!=null&&it.qr!=='')?+it.qr:+it.q||0;
     if(pr&&((pr.unidad==='kg')!==(it.u==='kg')))pr=null;
-    return{k:it.k,pid:pr?pr.id:null,nombre:pr?pr.nombre:it.n,precio:+it.p>0?+it.p:(pr?+pr.precio||0:0),cantidad:cant,
+    return{k:it.k,pid:pr?pr.id:null,nombre:pr?pr.nombre:it.n,precio:+it.p>0?+it.p:+it.pr>0?+it.pr:(pr?+pr.precio||0:0),cantidad:cant,
       unidad:pr?pr.unidad:(it.u==='kg'?'kg':'unidad'),tasa:pr?+pr.tasa_impuesto||0:0,cabys:(pr&&pr.cabys_codigo)||it.cabys||''};
   });
 }
@@ -1011,7 +1011,7 @@ function feriaPanel(forzar){
   FP.firma=firma;
   if(!box){box=document.createElement('aside');box.id='pwFeria';box.setAttribute('role','region');box.setAttribute('aria-label','Pedidos de La Feria');document.body.appendChild(box);box.addEventListener('click',feriaClick);}
   box.className='pw-feria'+(FP.chico?' chico':'');
-  const falta=E.some(e=>e.st==='mandar')?' · falta mandar el total':E.some(e=>e.st==='esperando')?' · esperando al cliente':'';
+  const falta=E.some(e=>e.st==='precio')?' · falta un precio':E.some(e=>e.st==='mandar')?' · falta mandar el total':E.some(e=>e.st==='esperando')?' · esperando al cliente':'';
   if(FP.chico){box.innerHTML=`<button type="button" class="pw-feria-pill" data-fr="abrir">🧺 ${ids.length===1?'1 pedido':ids.length+' pedidos'} de La Feria${falta}</button>`;return;}
   box.innerHTML=`<div class="pw-feria-cab"><b>🧺 Pedidos de La Feria en este POS</b><button type="button" data-fr="chico" aria-label="Achicar este cuadro">–</button></div>`
     +E.map(feriaFila).join('')+`<button type="button" class="pw-feria-volver" data-fr="volver">🧺 Abrir Pedidos</button>`;
@@ -1023,7 +1023,11 @@ function feriaFila(e){
   if(e.st==='sin')tx='Cargando el pedido…';
   else if(e.st==='cobrado')tx=`Este pedido ya se cobró${o.cobro&&o.cobro.porPOS?' en el POS':' en Pedidos'}. Descartá este tiquete para no cobrarlo dos veces.`;
   else if(e.st==='cancelado')tx=o.rechazo&&o.rechazo.por==='cliente'?`<b>${uno} no aceptó el total nuevo</b>${o.rechazo.motivo?' («'+esc(o.rechazo.motivo)+'»)':''}. No lo cobrés como pedido.`:'<b>El pedido se canceló.</b> No lo cobrés como pedido.';
-  else if(e.st==='mandar'){
+  else if(e.st==='precio'){
+    const f=C.sinPrecio(e.L);
+    tx=`<b>Falta el precio de ${esc(f.n)}.</b> Ponelo y seguí: sin precio no se manda el total ni se cobra.`;
+    bt=`<button type="button" class="pw-feria-p" data-fr="precio" data-id="${esc(e.id)}">Poner el precio de ${esc(f.n)}</button>`;
+  }else if(e.st==='mandar'){
     const tot=C.totalCon(o,e.L),dif=C.diferencias(o,e.L);
     tx=`<b>Cambió lo que pidió:</b> ${dif.slice(0,3).map(c=>esc(C.cambioTxt(c,col))).join(' · ')}${dif.length>3?' · …':''}. Mandale el total nuevo: se cobra cuando lo confirme.`;
     bt=(C.necesitaUber(o)?`<label class="pw-feria-uber">Uber ₡<input type="text" inputmode="numeric" data-fr-uber="${esc(e.id)}" placeholder="costo" autocomplete="off"></label>`:'')
@@ -1038,6 +1042,23 @@ function feriaFila(e){
   }
   return `<div class="pw-feria-f st-${e.st}"><div class="pw-feria-t"><small>${ref}</small><b>${nom}</b></div><p>${tx}</p>${bt?`<div class="pw-feria-b">${bt}</div>`:''}</div>`;
 }
+// Pone en el tiquete el precio que falta (el cliente pidió una medida que no tiene precio, como «2 cajas»)
+async function feriaPonerPrecio(id){
+  const C=COTZ(),f=C&&C.sinPrecio(feriaLineasTk(id));if(!f)return feriaPanel(true);
+  const etq='Precio '+(f.u==='kg'?'por kg':'de cada uno')+' (₡)';
+  const v=window.AramoUI&&AramoUI.pedir?await AramoUI.pedir({titulo:'Falta el precio de '+f.n,texto:'Lleva '+C.qTxt(f.q,f.u)+'.',etiqueta:etq,tipo:'decimal',si:'Guardar precio'}):prompt('Falta el precio de '+f.n+' · '+etq,'');
+  if(v==null)return;
+  const p=Math.round(+String(v).trim().replace(/[.,]\d{1,2}$/,'').replace(/\D/g,''));if(!(p>0)){aviso('Falta el precio de '+f.n);return;}
+  const t=window.posTiquetes.leer(id);if(!t)return;
+  let puesto=false;
+  const L=(t.cart||[]).map(c=>{
+    const l={k:c.feriaK||'',pid:c.productoId||null,nombre:c.nombre,precio:+c.precio_cobrado||0,cantidad:+c.cantidad||0,unidad:c.unidad==='kg'?'kg':'unidad',tasa:+c.tasa_impuesto||0,cabys:c.cabys_codigo||''};
+    if(!puesto&&!(l.precio>0)&&l.cantidad>0&&l.nombre===f.n&&l.k===f.k){l.precio=p;puesto=true;}
+    return l;});
+  const P=feriaPendientes(),q=P.find(x=>x.id===id);if(q){q.lineas=L;feriaGuardar(P);}
+  window.posTiquetes.montar({id,ref:(NUBE().get(id)||{}).ref||'',nombre:t.nombre,lineas:L});
+  setTimeout(()=>feriaPanel(true),60);
+}
 async function feriaClick(ev){
   const b=ev.target.closest('[data-fr]');if(!b||FP.ocupado)return;
   const a=b.dataset.fr,id=b.dataset.id,n=NUBE(),C=COTZ();
@@ -1045,6 +1066,7 @@ async function feriaClick(ev){
   if(a==='abrir'){FP.chico=false;return feriaPanel(true);}
   if(a==='volver'){if(window.PosPedidos&&window.PosPedidos.abrir())return;try{window.close();}catch(e){}setTimeout(()=>{if(!document.hidden)location.href='../APP.html';},500);return;}
   if(!n||!C||!id)return;
+  if(a==='precio')return feriaPonerPrecio(id);
   if(a==='wa'){const o=n.get(id);if(o&&o.cliente&&o.cliente.tel){if(window.AramoWA)window.AramoWA.mandar({tel:o.cliente.tel,nombre:o.cliente.nombre,texto:C.waTexto(o)});else window.open(n.wa(o.cliente.tel,C.waTexto(o)),'_blank');}return;}
   FP.ocupado=true;b.disabled=true;
   try{
@@ -1073,7 +1095,8 @@ async function feriaPuedeCobrar(datos){
   const o=(n.lista()||[]).find(x=>x&&x.ref===m[1]&&window.posTiquetes.tiene(x.id));if(!o)return;
   await n.refrescarPedido(o.id).catch(()=>null);
   const e=feriaEstado(o.id),uno=String(o.cliente&&o.cliente.nombre||'el cliente').trim().split(' ')[0];
-  if(e.st==='mandar'||e.st==='esperando'||e.st==='cobrado'){FP.chico=false;feriaPanelIniciar(o.id);feriaPanel(true);}
+  if(e.st==='precio'||e.st==='mandar'||e.st==='esperando'||e.st==='cobrado'){FP.chico=false;feriaPanelIniciar(o.id);feriaPanel(true);}
+  if(e.st==='precio')throw new Error('falta el precio de '+C.sinPrecio(e.L).n+'. Ponelo en el cuadro «Pedidos de La Feria» y seguí.');
   if(e.st==='mandar')throw new Error('cambió el pedido de '+uno+'. Primero mandale el total nuevo (en el cuadro «Pedidos de La Feria»): se cobra cuando lo confirme.');
   if(e.st==='esperando')throw new Error(uno+' todavía no confirmó el total nuevo. Esperá su confirmación o tocá «Ya me dijo que sí».');
   if(e.st==='cobrado')throw new Error('ese pedido ya se cobró. Descartá este tiquete.');

@@ -43,11 +43,14 @@ function diferencias(o,lineas){
   extra.forEach(l=>out.push({k:l.k||'',n:l.n,u:l.u,antes:0,ahora:r3(l.q),pAntes:0,pAhora:+l.p||0,nuevo:true}));
   return out;
 }
-// cobrar · mandar (cambió algo) · esperando (ya se le mandó y no ha confirmado) · cobrado · cancelado
+// Un renglón que va en la cuenta y no tiene precio (el cliente pidió «2 cajas» y esa medida no tiene precio)
+const sinPrecio=lineas=>(lineas||[]).find(l=>l&&r3(l.q)>0&&!(+l.p>0))||null;
+// precio (falta uno: ni se manda ni se cobra) · cobrar · mandar (cambió algo) · esperando (ya se le mandó y no ha confirmado) · cobrado · cancelado
 function estado(o,lineas){
   if(!o)return 'cobrar';
   if(o.cobro)return 'cobrado';
   if(o.estado==='cancelado')return 'cancelado';
+  if(sinPrecio(lineas))return 'precio';
   if(diferencias(o,lineas).length)return 'mandar';
   if(fase(o)==='confirmacion')return 'esperando';
   const n=N();if(n&&n.porConfirmar&&n.porConfirmar(o))return 'mandar'; // cambió en otro lado (el Mostrador) después de que confirmó
@@ -80,6 +83,7 @@ function totalCon(o,lineas){
 }
 async function mandar(id,lineas,origen,quien){
   const n=N();if(!n)throw new Error('Sin conexión con los pedidos');
+  const f=sinPrecio(lineas);if(f)throw new Error('Falta el precio de '+(f.n||'un producto'));
   return n.cambiar(id,y=>{
     if(y.cobro||y.estado==='cancelado'||y.estado==='entregado')return;
     aplicar(y,lineas);
@@ -118,5 +122,5 @@ function waTexto(o,cambios){
   const lista=L.length?'\n\nQué cambió:\n'+L.map(c=>'• '+cambioTxt(c,col)).join('\n'):'';
   return `¡Hola${nom?' '+nom:''}! 👋\n🧾 Ya pesamos tu pedido ${o.ref||''}. El total nuevo es *${col(tot)}*${env}.${lista}\n\nRevisalo y confirmalo en La Feria${link?' 👉 '+link:''}`;
 }
-return{acordado,diferencias,estado,necesitaUber,mandar,confirmarTienda,confirmado,totalCon,waTexto,cambioTxt,qTxt};
+return{acordado,diferencias,sinPrecio,estado,necesitaUber,mandar,confirmarTienda,confirmado,totalCon,waTexto,cambioTxt,qTxt};
 })();

@@ -468,6 +468,7 @@ function sincEnvio(t){
 }
 function cotNota(t){
   const st=cotEstado(t),o=N&&t.pedido?N.get(t.pedido.id):null,c=COT&&o?COT.confirmado(o):null;
+  if(st==='precio')return `. <b>Falta el precio de ${esc(COT.sinPrecio(lineasDe(t)).n)}</b>: ponelo para mandar el total o cobrar.`;
   if(st==='mandar')return '. <b>Cambió lo que pidió:</b> mandale el total nuevo y se cobra cuando lo confirme.';
   if(st==='esperando')return '. Le mandamos el total nuevo: se cobra cuando lo confirme en La Feria o te diga que sí.';
   if(c)return `. <b>${c.por==='cliente'?'Confirmó':'Te dijo que sí a'} ${col(c.total)}</b>: ya se puede cobrar.`;
@@ -935,7 +936,8 @@ async function pagar(){
   if(esDesecho&&P.desechoGuardando){aviso('Esperá a que se guarde el costo en Inventario');return;}
   if(esDesecho&&!(costo>0)){aviso('Falta el costo de uno o más productos. Ponelo en Inventario antes de anotarlo.',5000);return;}
   if(t.pedido){S.pagando=true;const ok=await pedidoLibre(t).finally(()=>{S.pagando=false;});if(!ok){if(estadoPedido(t)){pila.length=1;pintar('atras');}return;}
-    const st=cotEstado(t);if(st==='mandar'||st==='esperando'){pila.length=1;pintar('atras');return ACC[st==='mandar'?'cot-mandar':'cot-espera']();}}
+    const st=cotEstado(t);if(st==='precio'){pila.length=1;pintar('atras');return abrirCobroYa();}
+    if(st==='mandar'||st==='esperando'){pila.length=1;pintar('atras');return ACC[st==='mandar'?'cot-mandar':'cot-espera']();}}
   // Si el efectivo de «dos partes» ya cubre el total (le hicieron un descuento después), es un cobro en efectivo: antes salía tarjeta negativa
   if(P.parte&&!(+P.parte.efectivo<T.total)){P.parte=null;P.metodo='efectivo';pintarPago();}
   // Pasada la medianoche se vuelve a pedir quién vende (antes quedaba como vendedor el que abrió la caja)
@@ -1335,6 +1337,7 @@ const ACC={
     if(estadoPedido(t)){repintarVenta();return;}
     let o=N.get(t.pedido.id);if(!o)return aviso('No encuentro ese pedido');
     const L=lineasDe(t),dif=COT.diferencias(o,L);
+    if(COT.sinPrecio(L)){repintarVenta();return abrirCobroYa();} // ahí dice cuál falta y abre ese producto
     if(!dif.length){repintarVenta();return cotEstado(t)==='esperando'?ACC['cot-espera']():abrirCobroYa();}
     const uber=COT.necesitaUber(o),nom=esc(String(nombreTk(t)).split(' ')[0]),antes=N.totalDe(o),ahora=COT.totalCon(o,L);
     const r=await abrirHoja(`<h2 class="cb-hoja-t">Mandarle el total nuevo a ${nom}</h2>
