@@ -4301,7 +4301,9 @@ document.querySelectorAll('.overlay').forEach(el=>modalScrollObserver.observe(el
 // plano, o en el menú principal sin nada abierto ni tocado hace 2,5 s. Nunca con
 // el Mostrador a la vista (los avisos con sonido piden un toque para volver a sonar).
 if('serviceWorker' in navigator){
-  const hadController=!!navigator.serviceWorker.controller;
+  // ¿ya había un service worker al arrancar? Un aparato que abre ARAMO por PRIMERA vez arranca sin él: el primer cambio es solo la instalación,
+  // pero los siguientes SÍ son versiones nuevas. (Hasta la v150 era fijo y ese aparato, si dejaba la app abierta, no se actualizaba nunca.)
+  let hadController=!!navigator.serviceWorker.controller;
   let nueva=false,saliendo=false,ultimoToque=0;
   ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ultimoToque=Date.now();},true));
   ['beforeunload','pagehide'].forEach(ev=>window.addEventListener(ev,()=>{saliendo=true;}));
@@ -4319,6 +4321,15 @@ if('serviceWorker' in navigator){
   };
   // Al abrir con internet la página ya llega nueva: si su código es el mismo que quedó
   // guardado en la versión nueva, no hace falta recargar.
+  // ¿la página guardada en la versión instalada trae OTRO sello que esta?
+  const otraVersion=async()=>{
+    try{
+      const nombre=(await caches.keys()).filter(k=>k.startsWith('aramo-shell-')).pop();
+      const r=nombre&&await (await caches.open(nombre)).match('./APP.html',{ignoreSearch:true}),mia=document.querySelector('meta[name="aramo-ver"]')?.content;
+      const s=r&&/aramo-ver"\s*content="(\d+)"/.exec(await r.text());
+      return !!(mia&&s&&s[1]!==mia);
+    }catch{return false;}
+  };
   const yaEsNueva=async()=>{
     try{
       const nombre=(await caches.keys()).filter(k=>k.startsWith('aramo-shell-')).pop();
@@ -4333,7 +4344,8 @@ if('serviceWorker' in navigator){
     }catch{return false;}
   };
   navigator.serviceWorker.addEventListener('controllerchange',async()=>{
-    if(!hadController)return;
+    const primera=!hadController;hadController=true;
+    if(primera&&!(await otraVersion()))return;
     try{flushPersist();}catch{}
     if(await yaEsNueva())return;
     nueva=true;

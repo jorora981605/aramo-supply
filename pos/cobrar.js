@@ -1537,7 +1537,7 @@ function quizasRecargar(ya){
   const quieto=vista()==='venta'&&!S.q&&hojaEl.hidden&&D.activeElement!==D.getElementById('cbQ')&&(S.viejo||!tk().items.length);
   if(quieto&&(ya||Date.now()-S.toque>2500)){guardar();location.reload();}
 }
-try{if('serviceWorker' in navigator){const tenia=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(tenia)S.nueva=true;});}}catch{}
+try{if('serviceWorker' in navigator){let tenia=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(tenia)S.nueva=true;tenia=true;});}}catch{}
 setInterval(()=>quizasRecargar(false),4000);
 setInterval(()=>{if(S.est.k==='lee'&&D.visibilityState==='visible')try{window.POSWEB.latido();}catch{}},10000); // mirando: pregunta más seguido si hay algo nuevo
 

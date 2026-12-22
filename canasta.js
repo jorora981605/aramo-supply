@@ -1720,9 +1720,9 @@ if(!MINI){
   if('serviceWorker' in navigator){
     // Versión nueva publicada: se recarga sola en cuanto el cliente está en el inicio sin nada
     // abierto, o cuando deja la app en segundo plano. Nunca a mitad de un pedido.
-    const habia=!!navigator.serviceWorker.controller;let nueva=false;
+    let habia=!!navigator.serviceWorker.controller,nueva=false;   // la primera vez que se abre, el primer cambio es solo la instalación; los demás son versiones nuevas
     const recargar=()=>{if(nueva&&(document.visibilityState==='hidden'||((C.paso==='armar'||C.paso==='cat')&&!C.actual&&!H&&!C.q&&!C.parse)))location.reload();};
-    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(habia){nueva=true;recargar();}});
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(habia){nueva=true;recargar();}habia=true;});
     document.addEventListener('visibilitychange',recargar);
     document.addEventListener('click',()=>setTimeout(recargar,0),true);
     navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(reg=>{
