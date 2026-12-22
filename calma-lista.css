@@ -1,0 +1,44 @@
+/* calma-lista.css — «Agregar lista» de Inventario (calma-lista.js). Todo empieza por html.calma. */
+html.calma .cal-abrir{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:0;padding:0 16px;border:1.5px dashed var(--ar-primario);border-radius:18px;background:color-mix(in srgb,var(--ar-primario) 7%,var(--ar-sup));color:var(--ar-primario);font:800 16px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .cal-abrir:active{transform:scale(.985)}
+html.calma #view-proveedores .pv-wrap.sx-buscando .cal-abrir{display:none}
+html.calma body[data-order-scope="both"] .cal-abrir{display:none}
+html.calma .cal-hoja{--cal:var(--ar-v700)}
+html.calma .cal-hoja.cal-angeles{--cal:var(--ar-o700)}
+html.calma .cal-hoja .ui-hoja-sub{color:var(--cal);font-weight:800}
+html.calma .cal-ayuda{margin:0 0 12px;font:500 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .cal-falta{font-weight:800;color:var(--ar-peligro)}
+html.calma .cal-tx{display:block;width:100%;box-sizing:border-box;min-height:210px;padding:14px 16px;border:1.5px solid var(--ar-borde-campo);border-radius:18px;background:var(--ar-sup);color:var(--ar-tinta);font:600 17px/1.55 var(--ar-f-ui);resize:vertical}
+html.calma .cal-tx:focus{border-color:var(--cal);box-shadow:var(--ar-foco);outline:none}
+html.calma .cal-tx::placeholder{color:var(--ar-tinta-3);opacity:.75}
+html.calma .cal-pegar{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px}
+html.calma .cal-otra{display:flex;gap:10px;margin:0 0 12px;padding:12px 14px;border-radius:16px;background:var(--ar-nota-fondo);font:700 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .cal-otra .ic{flex:none}
+html.calma .cal-l{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+html.calma .cal-f{padding:12px;border:2.5px solid color-mix(in srgb,var(--cal) 55%,var(--ar-sup));border-radius:20px;background:var(--ar-sup)}
+html.calma .cal-f--no{border-color:var(--ar-peligro);background:color-mix(in srgb,var(--ar-peligro) 4%,var(--ar-sup))}
+html.calma .cal-f--ojo{border-color:var(--cc-aviso,#c98a00)}
+html.calma .cal-cab{display:flex;align-items:center;gap:10px}
+html.calma .cal-foto{display:grid;place-items:center;flex:none;width:44px;height:44px;overflow:hidden;font-size:26px}
+html.calma .cal-foto.cf{font-size:0}
+html.calma .cal-foto .cf-img{width:44px;height:44px;object-fit:contain}
+html.calma .cal-duda{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:var(--ar-peligro);color:#fff;font:800 20px/1 var(--ar-f-ui)}
+html.calma .cal-n{flex:1;min-width:0}
+html.calma .cal-n b{display:block;font:800 18px/1.2 var(--ar-f-ui);color:var(--ar-tinta);overflow-wrap:anywhere}
+html.calma .cal-n small{display:block;margin-top:2px;font:500 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2);overflow-wrap:anywhere}
+html.calma .cal-x{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:var(--ar-sup-2);color:var(--ar-tinta-2);cursor:pointer}
+html.calma .cal-cant{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px}
+html.calma .cal-cant button{flex:none;width:48px;height:48px;margin:0;padding:0;border:0;border-radius:14px;background:color-mix(in srgb,var(--cal) 12%,var(--ar-sup));color:var(--cal);font:800 26px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .cal-cant input{width:72px;height:48px;box-sizing:border-box;padding:0;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:800 21px/1 var(--ar-f-ui);text-align:center}
+html.calma .cal-hoja select{height:48px;min-width:0;padding:0 10px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:700 16px/1 var(--ar-f-ui)}
+html.calma .cal-det{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-top:10px}
+html.calma .cal-det label{min-width:0}
+html.calma .cal-det span{display:block;margin:0 0 4px 4px;font:700 13px/1.2 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .cal-det select{width:100%;height:44px;font-size:15px}
+html.calma .cal-av{margin:10px 0 0;font:600 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .cal-f--ojo .cal-av:first-of-type{color:var(--ar-tinta);font-weight:800}
+html.calma .cal-par{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+html.calma .cal-par button{min-height:44px;margin:0;padding:0 14px;border:1.5px solid var(--ar-borde-campo);border-radius:999px;background:var(--ar-sup);color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);cursor:pointer}
+html.calma .cal-otro{display:flex;gap:8px;margin-top:10px}
+html.calma .cal-otro input{flex:1;min-width:0;height:46px;box-sizing:border-box;padding:0 14px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:600 16px/1 var(--ar-f-ui)}
+html.calma .cal-otro button{flex:none;min-height:46px;padding:0 14px;border:0;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);cursor:pointer}

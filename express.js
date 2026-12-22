@@ -181,6 +181,8 @@ function xpParse(text,defBranch){
     .replace(/\blos\s+angeles\b/g,' angeles ')
     .replace(/\b(?:las|los)\s+dos(?:\s+(?:sucursales|tiendas|locales))?\b/g,' ambos ')
     .replace(/(\d),(\d)/g,'$1.$2')
+    .replace(/\s*½/g,' 1/2').replace(/\b(\d+)\s+1\/2\b/g,'$1.5')
+    .replace(new RegExp('\\b(\\d+(?:\\.\\d+)?|'+NUM_ALT+')\\s*(kilos?|kgs?|k|cajas?|unidad(?:es)?)\\s+y\\s+medi[oa]\\b','g'),(m,a,u)=>' '+((NUM[a]??+a)+.5)+' '+u+' ')   // «2 kilos y medio» = 2.5 (antes salía ½)
     .replace(/(\d)\s*(?:kgs?|k)\b/g,'$1 kg ')
     .replace(/(\d)\s*u\b/g,'$1 unidad ')
     .replace(new RegExp('\\b(veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)\\s+y\\s+(uno|una|un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\\b','g'),(m,a,b)=>' '+(NUM[a]+NUM[b])+' ')
@@ -2798,6 +2800,8 @@ function xpRefresh(){
   });
 }
 window.xpRefresh=xpRefresh;
+// «Agregar lista» (calma-lista.js) usa el mismo lector y el mismo guardado de aquí
+window.XPLista={parse:xpParse,indice:xpIndex,grupo:xpGroupOf,prod:xpProd,tokens:xpTokens,puntaje:groupScore,oferta:xpTargetOffer,tiene:xpHasQty,cantidad:xpQty,poner:xpSet,lados:activeOrderSides};
 
 function wrap(name,after){
   const orig=window[name];
