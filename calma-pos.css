@@ -1119,6 +1119,8 @@ html.calma[data-ca-suc="angeles"] .apertura-card > div:nth-child(1) > div:nth-ch
 html.calma[data-ca-suc="moravia"] .apertura-card > div:nth-child(1) > div:nth-child(2)::before{content:"Moravia · ";font-weight:800}
 
 /* El número antes de abrir WhatsApp (calma-pos.js, AramoWA) */
+html.calma .ca-hoja.ca-po-hwa{z-index:2147481860}
+html.calma .ca-velo:has(+ .ca-po-hwa){z-index:2147481850}
 html.calma .ca-po-wa-t{margin:0 0 12px;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2)}
 html.calma .ca-po-wa{display:flex;align-items:center;gap:10px}
 html.calma .ca-po-wa b{font:700 17px/1 var(--ar-f-ui);color:var(--ar-tinta-2)}

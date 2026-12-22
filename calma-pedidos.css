@@ -1125,6 +1125,8 @@ html.calma .mo-tel-f + .mo-tel-f{box-shadow:inset 0 1px 0 var(--ca-linea)}
 html.calma .mo-tel-f > span{flex:1;min-width:0;font:700 15px/1.25 var(--ar-f-ui);overflow-wrap:anywhere}
 html.calma .mo-tel-f .mo-btn{flex:none;margin:0}
 
+/* las esquinas de abajo de estas ventanitas (en la compu el pie las tapaba) */
+.ui-hoja.pe-cual,.ui-hoja.wa-hoja{overflow:hidden}
 /* ¿En cuál POS? Dos botones grandes, uno al lado del otro */
 html.calma .pe-cual .ui-opciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 html.calma .pe-cual .ui-opcion{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:132px;margin:0;padding:16px 8px;text-align:center;font:800 17px/1.2 var(--ar-f-ui)}

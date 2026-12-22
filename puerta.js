@@ -1933,9 +1933,9 @@ const ACT={
   },
   // 🔄 Reiniciar (a la vista, por tienda, como el del Inventario): borra los pedidos de ESA tienda y su Caja de hoy, en todos los equipos.
   // Precios, recetas y ajustes no se tocan. Este equipo guarda una copia por si hace falta. (Ya no hay «Deshacer reinicio».)
-  async reiniciar(){
+  async reiniciar(el,solo){   // solo: desde Ajustes, únicamente la tienda de este aparato (cada una es independiente)
     const act=(T().sucursales||[]).filter(x=>x.activa!==false);
-    const k=await AramoUI.elegir({titulo:'¿Cuál tienda reiniciás?',texto:'Se borran los pedidos y la Caja de hoy de esa tienda, en todos los equipos. La otra tienda queda igual.',
+    const k=solo||await AramoUI.elegir({titulo:'¿Cuál tienda reiniciás?',texto:'Se borran los pedidos y la Caja de hoy de esa tienda, en todos los equipos. La otra tienda queda igual.',
       opciones:act.map(x=>{const n=N.lista().filter(o=>o.sucursal===x.k).length;return{v:x.k,t:'Reiniciar '+x.zona,sub:n+' pedido'+(n===1?'':'s')+' · '+x.n};})});
     if(!k)return;
     const L=N.lista().filter(o=>o.sucursal===k),zona=suc(k)?.zona||k;
@@ -2007,7 +2007,7 @@ const ACT={
     if(sec==='compartir'){ACT.compartir();return;}
     // Lo que se quitó del «Más» de Pedidos (dueño, 22 dic 2026) se abre desde aquí
     if(['vitrina','clientes','recetario','caja','prueba'].includes(sec)){if(sec==='prueba'){cerrarHoja();toast('🧪 Pedido de prueba creado: está en Pedidos');}ACT[sec](el);return;}
-    if(sec==='reiniciar-ped'){ACT.reiniciar();return;}
+    if(sec==='reiniciar-ped'){ACT.reiniciar(null,localK());return;}
     if(sec==='actualizar'){AramoUI.confirmar({titulo:'¿Actualizar la app?',texto:'Baja otra vez lo último que se publicó. No borra pedidos, el Inventario ni los ajustes.',si:'Actualizar'}).then(ok=>{if(ok)reiniciarApp();});return;}
     pintarAjSec(sec);
   },
