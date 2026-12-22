@@ -74,28 +74,38 @@ Calma.listo(function () {
       return '<ol class="ca-fe-pasos" aria-label="Avance del pedido">' + F.map(function (x, i) { return '<li class="' + (i < idx || (i === idx && p === 'entregado') ? 'si' : i === idx ? 'ya' : '') + '"><span class="sr">' + esc(x.n) + '</span></li>'; }).join('') + '</ol>';
     } catch (e) { return ''; }
   }
-  var CAT_FOTO = { frutas: 'manzana', verduras: 'lechuga', hierbas: 'culantro', despensa: 'huevos', raices: 'papa' };
+  var CAT_FOTO = { frutas: 'manzana', verduras: 'cat_verduras', hierbas: 'cat_hierbas', despensa: 'huevos', raices: 'papa', recetas: 'cat_recetas' };
+  var hayFoto = function (k) { return !!(window.ARAMO_FOTOS && window.ARAMO_FOTOS[k]); };
   var CAT_ICO = { frutas: 'manzana', verduras: 'hoja', hierbas: 'hoja', raices: 'zanahoria', despensa: 'huevo', recetas: 'libro' };
 
   /* ───────────────────────── INICIO ───────────────────────── */
+  // Los pedidos en curso: TODOS arriba del saludo y todos iguales (dueño, 2026-12-22). Antes el más nuevo salía en la pieza verde y los
+  // demás en una franja aparte.
+  function pedidosArriba(ini) {
+    var frs = ini.querySelectorAll('.franja'); if (!frs.length) return null;
+    var box = d.createElement('section'); box.className = 'ca-fe-pedidos' + (frs.length > 1 ? ' varios' : ''); box.setAttribute('aria-label', frs.length > 1 ? 'Tus pedidos' : 'Tu pedido');
+    frs.forEach(function (fr) { var t = tarjetaPedido(fr, frs.length > 1); if (t) box.appendChild(t); });
+    return box.children.length ? box : null;
+  }
+  function tarjetaPedido(fr, varios) {
+    var o = N.get(fr.getAttribute('data-id')); if (!o) return null;
+    var box = d.createElement('section');
+    var k = (fr.className.match(/\bf-(\w+)/) || [])[1] || 'enviado', conf = /cotizaci/i.test(fr.textContent || '');
+    var q = k === 'alistando' ? quienAtiende(o) : '', env = !!(o.retiro && o.retiro.envio);
+    var tit = conf ? 'Revisá tu cotización' : k === 'enviado' ? 'Ya se lo mandamos a la tienda' : k === 'recibido' ? 'La tienda ya lo recibió' : k === 'alistando' ? (q ? q + ' lo está alistando' : 'Lo estamos alistando') : k === 'listo' ? (env ? 'Tu pedido va en camino' : 'Tu pedido está listo') : 'Tu pedido';
+    var def = false; try { def = !!N.definitivo(o); } catch (e) {}
+    var tot = 0; try { tot = N.totalDe(o); } catch (e) {}
+    box.className = 'ca-fe-heroe ca-fe-h-pedido' + (varios ? ' ca-fe-h-corto' : '');
+    box.innerHTML = '<p class="ca-fe-sobre"><i></i>Tu pedido ' + esc(o.ref) + '</p><h3 class="ca-fe-h-tit">' + esc(tit) + '</h3>' +
+      '<p class="ca-fe-h-txt">' + colones(tot) + ' · ' + (def ? 'total definitivo' : 'total estimado') + '</p>' + pasos4(o) +
+      '<button type="button" class="ca-fe-h-btn" data-act="ver" data-id="' + esc(o.id) + '">' + (conf ? 'Ver la cotización' : 'Ver cómo va') + ico('siguiente', 20) + '</button>';
+    fr.classList.add('ca-fe-oculta');
+    return box;
+  }
   function heroeDe(ini) {
-    var fr = ini.querySelector('.franja'), card = ini.querySelector('.pm-inicio .pm-card.oro:not(.suave),.pm-inicio .pm-card.gano,.pm-inicio .pm-card.verde,.pm-inicio .pm-card.regalo[data-act="perfil"]');
+    var card = ini.querySelector('.pm-inicio .pm-card.oro:not(.suave),.pm-inicio .pm-card.gano,.pm-inicio .pm-card.verde,.pm-inicio .pm-card.regalo[data-act="perfil"]');
     var box = d.createElement('section');
     box.className = 'ca-fe-heroe';
-    if (fr) { // un pedido en curso
-      var o = N.get(fr.getAttribute('data-id')); if (!o) return null;
-      var k = (fr.className.match(/\bf-(\w+)/) || [])[1] || 'enviado', conf = /cotizaci/i.test(fr.textContent || '');
-      var q = k === 'alistando' ? quienAtiende(o) : '', env = !!(o.retiro && o.retiro.envio);
-      var tit = conf ? 'Revisá tu cotización' : k === 'enviado' ? 'Ya se lo mandamos a la tienda' : k === 'recibido' ? 'La tienda ya lo recibió' : k === 'alistando' ? (q ? q + ' lo está alistando' : 'Lo estamos alistando') : k === 'listo' ? (env ? 'Tu pedido va en camino' : 'Tu pedido está listo') : 'Tu pedido';
-      var def = false; try { def = !!N.definitivo(o); } catch (e) {}
-      var tot = 0; try { tot = N.totalDe(o); } catch (e) {}
-      box.className += ' ca-fe-h-pedido';
-      box.innerHTML = '<p class="ca-fe-sobre"><i></i>Tu pedido ' + esc(o.ref) + '</p><h3 class="ca-fe-h-tit">' + esc(tit) + '</h3>' +
-        '<p class="ca-fe-h-txt">' + colones(tot) + ' · ' + (def ? 'total definitivo' : 'total estimado') + '</p>' + pasos4(o) +
-        '<button type="button" class="ca-fe-h-btn" data-act="ver" data-id="' + esc(o.id) + '">' + (conf ? 'Ver la cotización' : 'Ver cómo va') + ico('siguiente', 20) + '</button>';
-      fr.classList.add('ca-fe-oculta');
-      return box;
-    }
     if (card) { // un premio o una reposición esperando
       var act = card.getAttribute('data-act') || 'pm-promos', id = card.getAttribute('data-id');
       var go = card.querySelector('.pm-go'), lab = go && !go.hasAttribute('aria-hidden') ? go.textContent.trim() : 'Ver mis premios';
@@ -136,14 +146,17 @@ Calma.listo(function () {
     var ini = $('tlIni'); if (!ini || ini.getAttribute('data-ca')) return; ini.setAttribute('data-ca', '1');
     // 1 · saludo
     var t = ini.querySelector('.ini-t'); if (t) t.innerHTML = saludo();
-    // 2 · pieza héroe
-    var h = null; try { h = heroeDe(ini); } catch (e) { h = null; }
+    // 2 · los pedidos en curso, arriba del saludo; si no hay, la pieza héroe de siempre (un premio)
+    var ps = null; try { ps = pedidosArriba(ini); } catch (e) { ps = null; }
+    if (ps) ini.insertBefore(ps, ini.firstChild);
+    var h = null; try { h = ps ? null : heroeDe(ini); } catch (e) { h = null; }
     if (h) (t || ini.firstChild).insertAdjacentElement('afterend', h);
     // 3 · «Más ideas» pasa a ser la sexta categoría
     var nav = $('tlPasillos'), ideas = $('tlIdeas');
     if (nav && ideas) {
-      ideas.className = 'qd qd-recetas ca-fe-ideas';
-      ideas.innerHTML = '<span class="qd-e">' + ico('libro', 34) + '</span><b>Recetas</b><small>Para armar tu canasta</small>';
+      var fr = hayFoto(CAT_FOTO.recetas);
+      ideas.className = 'qd qd-recetas ca-fe-ideas' + (fr ? ' qd-foto' : '');
+      ideas.innerHTML = '<span class="qd-e">' + (fr ? A.foto(CAT_FOTO.recetas, '', 'cat-f') : ico('libro', 34)) + '</span><b>Recetas</b><small>Para armar tu canasta</small>';
       nav.appendChild(ideas);
     }
     // 4 · Lo de siempre
