@@ -64,7 +64,7 @@ function inicio(){
     const b=c.bienvenida,primero=P.primerPedido(L);
     if(b.activa&&primero&&cuenta())out.push(`<button type="button" class="pm-card regalo" data-act="pm-promos"><span class="pm-e" aria-hidden="true">🎁</span><span class="pm-t"><b>Tu primer pedido va con regalo</b><small>Envío gratis + ${esc(b.regalo.toLowerCase())}${+b.minimo?` en pedidos desde ${$c(b.minimo)}`:''}.</small></span><span class="pm-go" aria-hidden="true">›</span></button>`);
     else if(b.activa&&primero)out.push(`<button type="button" class="pm-card regalo" data-act="perfil"><span class="pm-e" aria-hidden="true">🎁</span><span class="pm-t"><b>Primer pedido: envío gratis + fruta sorpresa</b><small>Entrá o creá tu cuenta y te lo dejamos listo${+b.minimo?` (pedidos desde ${$c(b.minimo)})`:''}.</small></span><span class="pm-go">Entrar</span></button>`);
-    else if(c.raspa.activa)out.push(`<button type="button" class="pm-card oro suave" data-act="pm-promos"><span class="pm-e" aria-hidden="true">🎟️</span><span class="pm-t"><b>Cada pedido trae una raspadita</b><small>En pedidos desde ${$c(c.raspa.minimo)}: fruta sorpresa, hojas dobles, envío gratis… o la canasta sorpresa.</small></span><span class="pm-go" aria-hidden="true">›</span></button>`);
+    else if(c.raspa.activa)out.push(`<button type="button" class="pm-card oro suave" data-act="pm-promos"><span class="pm-e" aria-hidden="true">🎟️</span><span class="pm-t"><b>Cada pedido trae una raspadita digital</b><small>Se raspa aquí, con el dedo. En pedidos desde ${$c(c.raspa.minimo)}: fruta sorpresa, hojas dobles, envío gratis… o la canasta sorpresa.</small></span><span class="pm-go" aria-hidden="true">›</span></button>`);
   }
   return out.length?`<div class="pm-inicio">${out.join('')}</div>`:'';
 }
@@ -91,7 +91,7 @@ function canasta(){
   const b=c.bienvenida;
   if(b.activa&&cuenta()&&P.primerPedido(pedidos())&&tot<+b.minimo)nudges.push(`Con <b>${$c(b.minimo-tot)}</b> más, tu primer pedido lleva ${env?'envío gratis y ':''}una fruta sorpresa.`);
   if(c.raspa.activa&&tot<+c.raspa.minimo)nudges.push(`Con <b>${$c(c.raspa.minimo-tot)}</b> más, este pedido trae una raspadita 🎟️.`);
-  else if(c.raspa.activa)nudges.push('Este pedido trae una raspadita 🎟️: la raspás cuando te llegue.');
+  else if(c.raspa.activa)nudges.push('Este pedido trae una raspadita digital 🎟️: la raspás aquí cuando te llegue.');
   if(!L.length&&!nudges.length)return '';
   return `<section class="pm-lleva" aria-label="Regalos de este pedido">${L.length?`<p class="pm-lleva-t">🎁 Este pedido lleva de regalo</p><ul>${L.join('')}</ul>`:''}${nudges.map(n=>`<p class="pm-nudge">${n}</p>`).join('')}</section>`;
 }
@@ -172,13 +172,12 @@ function hojaPromesa(){
     <li><span aria-hidden="true">🥑</span><div><b>Escogido como para vos</b><p>Escribile al verdulero cómo lo querés: «maduros para hoy», «pintones», «grandes».</p></div></li>
     ${g.activa?`<li><span aria-hidden="true">🔁</span><div><b>¿Llegó algo feo? Te lo reponemos</b><p>Avisá con una foto en las ${+g.horas||48} horas siguientes. Va gratis en tu próximo pedido, o te devolvemos la plata.</p></div></li>`:''}
   </ol>
-  ${promosResumen(c)}
   <p class="pm-pie"><a href="condiciones.html" target="_blank" rel="noopener">Condiciones</a></p>`;
 }
 function promosResumen(c){
   const L=[];
   if(c.bienvenida.activa)L.push(`<li><span aria-hidden="true">🎁</span><div><b>Primer pedido con regalo</b><p>Envío gratis (si es a domicilio) y ${esc(c.bienvenida.regalo.toLowerCase())}${+c.bienvenida.minimo?`, en pedidos desde ${$c(c.bienvenida.minimo)}`:''}. Con tu cuenta.</p></div></li>`);
-  if(c.raspa.activa)L.push(`<li><span aria-hidden="true">🎟️</span><div><b>Raspadita en cada pedido</b><p>Cada pedido entregado desde ${$c(c.raspa.minimo)} trae una. Premios: ${P.PREMIOS.map(p=>p.e+' '+esc(p.corto.toLowerCase())).join(', ')}. El premio se usa solo en el pedido siguiente (${+c.raspa.dias||30} días).</p></div></li>`);
+  if(c.raspa.activa)L.push(`<li><span aria-hidden="true">🎟️</span><div><b>Raspadita digital</b><p>Se raspa aquí, en tu teléfono: no lleva papel. Cada pedido entregado desde ${$c(c.raspa.minimo)} trae una. Premios: ${P.PREMIOS.map(p=>p.e+' '+esc(p.corto.toLowerCase())).join(', ')}. El premio se usa solo en el pedido siguiente (${+c.raspa.dias||30} días).</p></div></li>`);
   return L.length?`<p class="grupo-h">Y además</p><ol class="pm-lista">${L.join('')}</ol>`:'';
 }
 function hojaPromos(){

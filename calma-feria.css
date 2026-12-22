@@ -1006,3 +1006,63 @@ html.calma .cat-switch-btn.on .ic{color:var(--ar-fondo)}
 
 /* ═══ f-feria2 (2026-12-16): franja de arriba del iPhone con el fondo de Calma (la de feria.css, con su degradado) ═══ */
 html.calma[data-app="taller"] body::before,html.calma[data-app="taller"] body[data-pantalla="pedido"]::before{background:var(--ca-ambiente),var(--ar-fondo);background-repeat:no-repeat;background-attachment:fixed}
+
+/* ═══ lista del dueño del 22 dic 2026 (La Feria) ═══ */
+/* 12 · la lista pegada: un renglón por producto, con «Editar» */
+html.calma .pl-filas{display:flex;flex-direction:column;gap:10px;margin:12px 0 0}
+html.calma .pl{display:grid;grid-template-columns:44px 44px minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:8px;border:2px solid var(--fe-borde);border-radius:18px;background:var(--ar-sup);color:var(--ar-tinta)}
+html.calma .pl.on{border-color:var(--ar-primario)}
+html.calma .pl.no{grid-template-columns:44px minmax(0,1fr);border-style:dashed}
+html.calma .pl-ck.chip{display:grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:14px;background:none;box-shadow:none}
+html.calma .pl-ck.chip::before,html.calma .pl-ck.chip::after{content:none}
+html.calma .pl-ck>span{display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--ar-tinta-3);border-radius:9px;font:900 17px/1 var(--ar-f-ui);color:#fff}
+html.calma .pl-ck.on>span{border-color:var(--ar-primario);background:var(--ar-primario)}
+html.calma .pl-e{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--ar-sup-2);font-size:22px;color:var(--ca-fe-verde);overflow:hidden}
+html.calma .pl-e img{width:36px;height:36px;object-fit:contain}
+html.calma .pl-e .ca-fe-i{margin:0}
+html.calma .pl-t{min-width:0}
+html.calma .pl-t b{display:block;font:800 16px/1.2 var(--ar-f-ui)}
+html.calma .pl-t small{display:block;margin-top:2px;font:500 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .pl-t strong{font-weight:800;color:var(--ar-tinta)}
+html.calma .pl-ed{min-height:44px;padding:0 14px;border:0;border-radius:999px;background:var(--ts);color:var(--ca-fe-verde);font:800 15px var(--ar-f-ui)}
+html.calma .pl.abierto .pl-ed{background:var(--ar-primario);color:#fff}
+html.calma .pl-edit{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px 2px 6px}
+html.calma .pl-uni{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}
+html.calma .pl-uni button{min-height:44px;padding:0 14px;border:2px solid var(--fe-borde);border-radius:999px;background:var(--ar-sup);color:var(--ar-tinta);font:700 15px var(--ar-f-ui)}
+html.calma .pl-uni button.on{border-color:var(--ar-primario);background:var(--ar-primario);color:#fff}
+html.calma .pl-q label{display:flex;align-items:center;justify-content:center;gap:4px;min-width:112px;font:700 15px var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .pl-q input{width:58px;height:44px;padding:0;border:0;border-radius:12px;background:var(--ar-sup);text-align:center;font:800 18px var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .pl-q small{font:600 14px var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .pl-nota{margin:0;text-align:center;font:500 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma #tlSheet .pl-uni{margin:12px 0 4px}
+html.calma #tlSheet .h-otra{display:flex;justify-content:center;width:100%;min-height:44px}
+html.calma .pt .pt-c .step-q em.larga{font-size:13px}
+
+/* 13 · la canasta: un cuadro de línea gruesa por producto; − cantidad + en el centro */
+html.calma{--fe-borde:color-mix(in srgb,var(--ar-tinta) 40%,var(--ar-sup))}
+html.calma .grupo.cesta{display:flex;flex-direction:column;gap:12px;padding:0;border:0;background:none;box-shadow:none;overflow:visible}
+html.calma .grupo.cesta>.linea,html.calma.grande .grupo.cesta>.linea{grid-template-columns:56px minmax(0,1fr) auto;grid-template-areas:"e t pz" "q q q";row-gap:10px;padding:12px;border:2.5px solid var(--fe-borde);border-radius:20px;background:var(--ar-sup);box-shadow:none}
+html.calma .grupo.cesta>.linea+.linea{border-top:2.5px solid var(--fe-borde)}
+html.calma .grupo.cesta>.linea::before,html.calma .grupo.cesta>.linea::after{content:none}
+html.calma .grupo.cesta>.linea .step-q,html.calma.grande .grupo.cesta>.linea .step-q{justify-self:center}
+html.calma .grupo.cesta>.linea .step-q em{min-width:92px;font-size:17px}
+html.calma .grupo.cesta>.agregar-mas{border:2px dashed var(--fe-borde);border-radius:20px;background:none}
+
+/* 14 · la hora es un ejemplo */
+html.calma .hora-aprox{margin:10px 2px 0;padding:12px 16px;border-radius:var(--ca-r-fila);background:var(--ts);color:var(--ar-tinta);font:600 15px/1.4 var(--ar-f-ui)}
+
+/* 16 · los pedidos en curso: arriba del saludo y todos iguales */
+html.calma .ca-fe-pedidos{order:0;display:flex;flex-direction:column;gap:12px;margin:8px 0 16px}
+html.calma .ca-fe-pedidos .ca-fe-heroe{order:0;margin:0}
+html.calma .ini.buscando>.ca-fe-pedidos{display:none}
+html.calma .ca-fe-h-corto{padding:16px 18px}
+html.calma .ca-fe-h-corto .ca-fe-h-tit{margin-top:4px;font-size:21px}
+html.calma .ca-fe-h-corto .ca-fe-h-txt{margin-top:4px;font-size:15px}
+html.calma .ca-fe-h-corto .ca-fe-pasos{margin-top:12px}
+html.calma .ca-fe-h-corto .ca-fe-h-btn{min-height:46px;margin-top:12px;font-size:16px}
+
+/* 17 · Verduras, Hierbas y Recetas con foto entera */
+html.calma .qd-foto .qd-e{overflow:hidden;background:var(--ar-sup-2)}
+html.calma .qd-foto .qd-e .ft,html.calma .qd-foto .qd-e .cat-f{width:100%;height:100%;object-fit:cover;filter:none}
+html.calma .cat-switch-btn img[src*="fotos/cat_"]{width:100%;height:100%;border-radius:50%;object-fit:cover}
+html.calma .pl-t small.pl-duda{color:var(--ar-nota-tinta,#7a5600);font-weight:700}
