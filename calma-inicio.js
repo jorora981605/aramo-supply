@@ -770,6 +770,7 @@
     var L = personas(k).filter(function (x) { return !igual(x, nombre); });
     if (!(N && N.lista(k).some(function (x) { return igual(x, nombre); }))) { L.unshift(nombre); ponerPersonas(k, L); }   // quien entró último, primero (los de la nube ya están en la lista de todos)
     if (window.CalmaNubeP) window.CalmaNubeP.anotar(k, nombre);                  // la entrada también se anota en la nube, en segundo plano: entrar nunca la espera
+    if (window.CalmaNubeP && window.CalmaNubeP.sumar) window.CalmaNubeP.sumar(k, [nombre]);   // y el nombre queda en la lista de esa tienda para todos los teléfonos (22 dic 2026)
     var e = entradas(); e[k] = { at: Date.now(), quien: nombre }; js(K.entradas, e);
     js(K.sesion, { k: k, nombre: nombre, at: e[k].at }, true);
   }
@@ -1325,13 +1326,44 @@
       return { ok: false, motivo: (r.j && r.j.motivo) || 'nube' };
     }, function () { return { ok: false, motivo: 'tarda' }; });
   }
+  // Sumar nombres a la lista de una tienda SIN pisar lo que otro aparato acaba de guardar: primero se trae la lista al día y después se guarda la unión.
+  // Así los nombres se llenan solos: el que alguien usa para entrar en un teléfono sale ya puesto en todos los demás de esa tienda (orden del dueño:
+  // «ya deberían estar preseleccionados los nombres»). Tope de la nube: 20 por tienda. Quitar uno se hace en Ajustes → Personas que entran.
+  function mismo(a, b) { var f = function (x) { return String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }; return f(a) === f(b); }
+  function sumar(k, nombres) {
+    if (['moravia', 'angeles', 'todas'].indexOf(k) < 0) return Promise.resolve(false);
+    return sabeListo().then(function (ok) {
+      if (ok !== true) return false;
+      return refrescar(true).then(function () {
+        if (!S.personas) return false;
+        var ya = lista(k), faltan = [];
+        (nombres || []).forEach(function (n) { n = String(n || '').trim(); if (n && !ya.concat(faltan).some(function (y) { return mismo(y, n); })) faltan.push(n); });
+        if (!faltan.length) return true;
+        var nueva = ya.concat(faltan).slice(0, 20);
+        if (nueva.length === ya.length) return false;                       // la lista de la nube ya está llena
+        return guardarLista(k, nueva).then(function (r) { return !!(r && r.ok); });
+      });
+    }).catch(function () { return false; });
+  }
+  // Una sola vez por aparato y por tienda: los nombres que este aparato ya tenía guardados suben a la lista de todos.
+  function sembrar() {
+    if (S.listo !== true || !S.personas) return;
+    var hecho = {}, loc = {};
+    try { hecho = JSON.parse(localStorage.getItem('aramo_personas_subidas') || '{}') || {}; } catch (e) {}
+    try { loc = JSON.parse(localStorage.getItem('aramo_personas') || '{}') || {}; } catch (e) {}
+    ['moravia', 'angeles', 'todas'].reduce(function (antes, k) {
+      var l = Array.isArray(loc[k]) ? loc[k].filter(function (x) { return typeof x === 'string' && x; }) : [];
+      if (hecho[k] || !l.length) return antes;
+      return antes.then(function () { return sumar(k, l); }).then(function (ok) { if (ok) { hecho[k] = 1; try { localStorage.setItem('aramo_personas_subidas', JSON.stringify(hecho)); } catch (e) {} } });
+    }, Promise.resolve()).catch(function () {});
+  }
   // ¿se usan los nombres de la nube? (SQL pegado y la lista a mano)
   function activa() { return S.listo === true && !!S.personas; }
   function lista(k) { var l = S.personas && S.personas[k]; return Array.isArray(l) ? l.slice() : []; }
   function ultima(k) { var u = S.ultimas && S.ultimas[k]; return u && u.at_ms ? { at: +u.at_ms, quien: u.nombre || '' } : null; }
-  window.CalmaNubeP = { activa: activa, lista: lista, ultima: ultima, refrescar: refrescar, anotar: anotar, guardarLista: guardarLista, listo: function () { return S.listo; } };
+  window.CalmaNubeP = { activa: activa, lista: lista, ultima: ultima, refrescar: refrescar, anotar: anotar, guardarLista: guardarLista, sumar: sumar, listo: function () { return S.listo; } };
 
   C.listo(function () {
-    refrescar(true);
+    refrescar(true).then(sembrar);
   });
 })();
