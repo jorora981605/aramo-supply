@@ -2259,11 +2259,12 @@ function markUnsent(prov,side='both'){
 const PEDIDO_MEDIODIA=12,PEDIDO_MADRUGADA=4;
 function aramoDiaMas(fecha,n){const d=new Date(fecha+'T12:00:00');d.setDate(d.getDate()+n);return aramoLocalDate(d);}
 function pedidoDiaDeHora(ms){return aramoLocalDate(new Date(+ms-PEDIDO_MADRUGADA*3600e3));}
+function pedidoEsManana(ms){const h=new Date(+ms).getHours();return h>=PEDIDO_MADRUGADA&&h<PEDIDO_MEDIODIA;}
 function _pedidoDiaCon(dia,ms){   // el día que queda cuando a un pedido de «dia» se le hace algo a la hora «ms»
   const d=pedidoDiaDeHora(ms);
   if(!dia)return d;
   if(d<=dia)return dia;
-  return new Date(+ms).getHours()<PEDIDO_MEDIODIA&&dia===aramoDiaMas(d,-1)?dia:d;
+  return pedidoEsManana(ms)&&dia===aramoDiaMas(d,-1)?dia:d;
 }
 // El día del pedido de una tienda a un proveedor ('' = no se sabe).
 function pedidoDia(p,side){
@@ -2277,7 +2278,7 @@ function pedidoDia(p,side){
 function pedidoMarcarDia(p,side,ms){
   const hoy=pedidoDiaDeHora(ms),ayer=aramoDiaMas(hoy,-1);
   const antes=p.notes['__dia_'+side]||p.notes['__upd_'+side]?pedidoDia(p,side):'';
-  const temprano=new Date(ms).getHours()<PEDIDO_MEDIODIA;
+  const temprano=pedidoEsManana(ms);
   let dia;
   if(antes===hoy||!temprano)dia=antes&&antes>hoy?antes:hoy;
   else if((LS.get('aramo_cierres',[])||[]).some(x=>x&&(x.fecha||(x.inicio?aramoLocalDate(new Date(x.inicio)):''))===hoy))dia=hoy;   // el de hoy ya se cerró
