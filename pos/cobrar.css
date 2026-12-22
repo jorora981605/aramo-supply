@@ -46,6 +46,7 @@ html[data-theme="dark"] .cb-body{
 .cb-barra>:first-child{justify-self:start}
 .cb-barra>:last-child{justify-self:end}
 .cb-hueco{width:48px}
+.cb-cual{display:block;font:700 12.5px/1.2 var(--ar-f-ui);font-style:normal;color:var(--ar-tinta-2)}
 .cb-pastilla{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 16px 0 12px;border-radius:var(--ar-r-full);background:var(--ar-sup);box-shadow:var(--ar-s1);font:700 15px/1 var(--ar-f-ui);white-space:nowrap}
 .cb-pastilla.cb-mal{color:var(--ar-peligro-tinta)}
 .cb-redondo{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--ar-sup);box-shadow:var(--ar-s1);flex:none}

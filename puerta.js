@@ -34,6 +34,7 @@ const POS=window.aramoPOS||null;           // presente solo dentro de ARAMO POS
 const QS=new URLSearchParams(location.search);
 const SOLO_PEDIDOS=QS.get('solo')==='pedidos';
 const MODO_POS=POS||/[?&]pos=1/.test(location.search)||SOLO_PEDIDOS;
+const CALMA=document.documentElement.classList.contains('calma');   // el diseño nuevo (para todos desde la v148)
 const $c=N.colones;
 const T=()=>N.tienda();
 const suc=k=>(T().sucursales||[]).find(s=>s.k===k);
@@ -50,7 +51,7 @@ const UNIDADES=[['kg','kilo (kg)'],['unid','unidad'],['rollo','rollo / mazo'],['
 const UNI={kg:'kg',unid:'unid.',rollo:'rollo',paquete:'paq.',bolsita:'bolsita',bolsa:'bolsa','cartón':'cartón',frasco:'frasco',botella:'botella'};
 const qtxt=(q,u)=>fq(q)+' '+(UNI[u]||u);
 const _nfKg=new Intl.NumberFormat('es-CR',{maximumFractionDigits:3});const kg=n=>_nfKg.format(Math.round((+n||0)*1000)/1000);
-const telDig=t=>String(t||'').replace(/\D/g,'').replace(/^506/,'');
+const telDig=t=>String(t||'').replace(/\D/g,'').replace(/^506(?=\d{8}$)/,'');
 const fmtTel=t=>{const d=telDig(t);return d.length===8?d.slice(0,4)+'-'+d.slice(4):d;};
 const MAD={hoy:'para comer hoy',semana:'para la semana',verde:'bien verde'};
 const SUST={avisar:'📞 Avisarle',similar:'🔁 Algo parecido',quitar:'✖️ Quitarlo'};
@@ -76,6 +77,35 @@ function uberLink(o){
 }
 // window.open con 'noopener' SIEMPRE devuelve null: antes Pedidos también se iba al link (WhatsApp, Uber, mapa), hasta dentro del POS
 function abrir(url){const w=window.open(url,'_blank');if(w){try{w.opener=null;}catch{}}else location.href=url;}
+// ── WhatsApp con el cliente (dueño, 22 dic 2026): ANTES de abrirlo se ve el número que puso el cliente; se puede cambiar o poner otro
+// (por ejemplo, el de quien está en el local). El 506 se pone solo. Un número con 506, +506 o de otro país se manda tal cual. ──
+const numWA=t=>N.numWA(t),verNum=t=>N.verNum(t);   // aramo-nube.js: lo usan también los dos POS
+// o: {tel, nombre, texto | armar:()=>texto, id (del pedido: recuerda en este aparato el otro número), sugeridos:[{nombre,tel}], alMandar}
+function mandarWA(o){
+  o=o||{};const otros=LS.get('aramo_wa_otro',{}),nom=String(o.nombre||'').trim().split(/\s+/)[0]||'',suyo=verNum(o.tel),ult=o.id&&otros[o.id]?verNum(otros[o.id]):'';
+  const url=()=>{const n=numWA(inp.value);return n?'https://wa.me/'+n+'?text='+encodeURIComponent(o.armar?o.armar():o.texto||''):'';};
+  const h=AramoUI.hoja({titulo:nom?'Mandarle a '+nom+' por WhatsApp':'Mandar por WhatsApp',clase:'ui-hoja--dialogo wa-hoja',foco:'titulo'});
+  h.cuerpo.innerHTML=`<p class="ui-hoja-texto">${suyo?'Este es el número que puso '+esc(nom||'el cliente')+'. Podés cambiarlo o poner otro.':'Poné el número. No hace falta el 506.'}</p>
+    <label class="ui-campo"><span class="ui-campo-et">Número de WhatsApp</span><span class="wa-num"><b aria-hidden="true">+506</b><input class="ui-campo-in" id="waNum" type="tel" inputmode="tel" autocomplete="off" maxlength="22" placeholder="8888-8888" value="${esc(ult||suyo)}"></span><span class="ui-campo-error" role="alert"></span></label>
+    <div class="wa-sug"></div>`;
+  const inp=h.cuerpo.querySelector('#waNum'),campo=h.cuerpo.querySelector('.ui-campo'),err=h.cuerpo.querySelector('.ui-campo-error'),pre=h.cuerpo.querySelector('.wa-num b');
+  const S=[...(ult&&ult!==suyo?[{nombre:'El del pedido',tel:suyo}]:[]),...(o.sugeridos||[])].filter((x,i,L)=>numWA(x.tel)&&L.findIndex(y=>numWA(y.tel)===numWA(x.tel))===i).slice(0,6);
+  h.cuerpo.querySelector('.wa-sug').innerHTML=S.map(x=>`<button type="button" data-wa-sug="${esc(verNum(x.tel))}"><b>${esc(x.nombre)}</b><span>${esc(verNum(x.tel))}</span></button>`).join('');
+  // el «+506» se ve solo cuando se va a poner solo (número de aquí)
+  const mirar=()=>{const s=inp.value.trim();pre.hidden=/^(\+|00)/.test(s)||s.replace(/\D/g,'').length>8;err.textContent='';campo.classList.remove('error');};
+  inp.addEventListener('input',mirar);mirar();
+  h.cuerpo.addEventListener('click',e=>{const b=e.target.closest('[data-wa-sug]');if(b){inp.value=b.dataset.waSug;mirar();}});
+  const no=document.createElement('button'),si=document.createElement('button');
+  no.type=si.type='button';no.className='ui-btn ui-btn--secundario ui-btn--l';no.textContent='Cancelar';si.className='ui-btn ui-btn--primario ui-btn--l ui-crece';si.textContent='Abrir WhatsApp';si.id='waAbrir';
+  const mandar=()=>{const u=url();
+    if(!u){campo.classList.add('error');err.textContent='Ese número no está completo: son 8 números. Si es de otro país, empezalo con +.';inp.focus();return;}
+    if(o.id&&numWA(inp.value)!==numWA(o.tel)){otros[o.id]=verNum(inp.value);const K=Object.keys(otros);while(K.length>80)delete otros[K.shift()];LS.set('aramo_wa_otro',otros);}
+    else if(o.id&&otros[o.id]){delete otros[o.id];LS.set('aramo_wa_otro',otros);}
+    h.cerrar();abrir(u);o.alMandar?.(numWA(inp.value));};
+  no.addEventListener('click',()=>h.cerrar());si.addEventListener('click',mandar);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();mandar();}});
+  h.pie.append(no,si);
+}
+window.AramoWA={mandar:mandarWA,numero:numWA,ver:verNum};
 let _tt=0;
 // Un solo sistema de avisos (aramo-ui.js). Arriba, como siempre: abajo taparía Pesar y Cobrar.
 function toast(m){AramoUI.aviso(m,{id:'moToast',arriba:true,icono:false});}
@@ -451,6 +481,12 @@ function montar(){
       </div></div>
       <aside class="mo-caja" id="moCaja" aria-label="Caja"></aside></div></div>`;
   document.body.appendChild(mo);
+  // Barra de abajo (dueño, 22 dic 2026), como la de Inventario: Atrás · Inicio · POS · Más. Solo cuando Pedidos va dentro del POS.
+  if(SOLO_PEDIDOS&&CALMA)mo.insertAdjacentHTML('beforeend',`<nav class="mo-barra" id="moBarra" data-ui-abajo aria-label="Pedidos">
+    <button type="button" class="mo-bb i-atras" data-mo="atras"><i aria-hidden="true"></i><span id="moAtrasT">Atrás</span></button>
+    <button type="button" class="mo-bb i-inicio" data-mo="ir-inicio"><i aria-hidden="true"></i><span>Inicio</span></button>
+    <button type="button" class="mo-bb i-pos" data-mo="ir-pos"><i aria-hidden="true"></i><span>POS</span></button>
+    <button type="button" class="mo-bb i-mas" data-mo="mas-hoja"><i aria-hidden="true"></i><span>Más</span></button></nav>`);
   const extraTools=$('moMas');if(extraTools)extraTools.insertAdjacentHTML('beforeend','<button type="button" data-mo="promos"><b>✨</b>Promos y ofertas</button><button type="button" data-mo="analitica"><b>📊</b>Métricas</button><button type="button" data-mo="personal"><b>🔐</b>Cuenta de personal</button>');
 
   const bg=document.createElement('div');bg.className='mo-bg';bg.id='moBg';document.body.appendChild(bg);
@@ -633,8 +669,10 @@ function escalarMinis(){
     const f=v.querySelector('iframe');if(f){f.style.width=vw+'px';f.style.height=vh+'px';}
   });
 }
+const enMarco=()=>{try{return !!window.parent&&window.parent!==window;}catch{return false;}};
+const alPOS=tipo=>window.parent.postMessage({tipo},location.origin);
 function cerrarSolo(){
-  try{if(window.parent&&window.parent!==window){window.parent.postMessage({tipo:'aramo-pedidos-cerrar'},location.origin);return;}}catch{}
+  try{if(enMarco()){alPOS('aramo-pedidos-cerrar');return;}}catch{}
   const v=QS.get('volver')||'';
   if(v&&!/^[a-z]+:|^\/\//i.test(v)){location.href=v;return;}            // solo páginas de ARAMO
   if(history.length>1)history.back();else location.href='pos/index.html?suc='+encodeURIComponent(localK());
@@ -704,7 +742,10 @@ function entrar(cara){
     location.href=urlFeria();return;
   }
   if(cara==='surtido'){if(LOCAL==='todas')abrirSurtidoAmbos();else cerrarPuerta();}
-  else if(cara==='mostrador'){M.tab=null;cerrarPuerta();abrirMostrador();}
+  else if(cara==='mostrador'){
+    if(!MODO_POS&&CALMA){preguntarPOS();return;}   // el Inicio NO se cierra: si se cerraba, se asomaba Inventario mientras abría el POS
+    M.tab=null;cerrarPuerta();abrirMostrador();
+  }
   primeraVez=false;
 }
 // ↻ Reiniciar: la app vuelve a arrancar desde cero, con lo último publicado. Borra solo lo
@@ -731,15 +772,24 @@ async function reiniciarApp(el){
 // ══════════════ Mostrador ══════════════
 // Pedidos vive SOLO dentro del ARAMO POS (dueño, 2026-11-28). Fuera del POS (el menú, un aviso, un enlace)
 // se va al POS de la tienda con Pedidos abierto (pos-pedidos.js lee #pedidos[=id]).
-function irAPedidosPOS(id){
+// «2 pedidos nuevos esperando» (dueño, 22 dic 2026): antes de abrir se escoge en cuál ARAMO POS. Los dos traen los mismos pedidos de ESTA tienda.
+function preguntarPOS(){
+  if(LOCAL==='todas'){toast('🧾 Para abrir el POS elegí Moravia o LASR en el selector de local');return;}
+  AramoUI.elegir({titulo:'¿En cuál POS los abrís?',texto:`Pedidos de ${suc(localK())?.zona||''}. Son los mismos en los dos.`,
+    opciones:[{v:'compu',t:'POS computadora',icono:'pantalla'},{v:'celular',t:'POS celular',icono:'telefono'}]})
+    .then(v=>{if(v)irAPedidosPOS(null,v);});
+}
+// modo: 'compu' | 'celular' (escogido en el Inicio); sin modo —un aviso, un enlace— va al del aparato
+function irAPedidosPOS(id,modo){
   // Un aparato de «Ambos» no tiene tienda propia (localK() daba Moravia): el pedido se atiende en el POS de SU tienda.
-  const po=LOCAL==='todas'&&id?N.get(id)?.sucursal:'',k=po==='moravia'||po==='angeles'?po:localK(),cel=!esCompu(),u=(cel?'pos/cobrar.html':'pos/index.html')+'?suc='+encodeURIComponent(k)+'#pedidos'+(id?'='+encodeURIComponent(id):'');
-  toast('🧾 Pedidos está dentro del ARAMO POS · abriendo…');
-  if(!cel){const w=window.open(u,'aramo-pos-'+k);if(w)return;}
+  const po=LOCAL==='todas'&&id?N.get(id)?.sucursal:'',k=po==='moravia'||po==='angeles'?po:localK(),cel=modo?modo==='celular':!esCompu(),u=(cel?'pos/cobrar.html':'pos/index.html')+'?suc='+encodeURIComponent(k)+'#pedidos'+(modo?'~inicio':'')+(id?'='+encodeURIComponent(id):'');
+  toast(modo?'🧾 Abriendo los pedidos en el POS '+(cel?'celular':'computadora')+'…':'🧾 Pedidos está dentro del ARAMO POS · abriendo…');
+  if(!cel&&esCompu()){const w=window.open(u,'aramo-pos-'+k);if(w)return;}
   location.href=u;
 }
 function abrirMostrador(id){
   if(!MODO_POS){irAPedidosPOS(id);return;}
+  if(SOLO_PEDIDOS)document.documentElement.classList.add('solo-ped');   // tapa Inventario (APP.html): solo «No hubo hoy: pedirlo en Inventario» lo destapa
   $('mostrador').classList.add('open');document.body.classList.add('pu-lock');
   pintarMostrador();autoPrecios();pantallaEncendida();
   if(id)abrirEncargo(id);
@@ -825,27 +875,32 @@ function urgeHtml(o){
 function pintarMostrador(){limpiarTiquetesPOS();
   if(!$('mostrador')?.classList.contains('open'))return;
   pintarNube();
-  const lg=$('moLugar');if(lg)lg.textContent='Pedidos · '+(R.suc==='todas'?'Ambas tiendas':(suc(R.suc)?.zona||suc(R.suc)?.n||''));
+  // Adentro de Nuevos, Alistando, Listos o Entregados (diseño nuevo) la pantalla lleva ese nombre y no repite la fila de estados
+  const TIT={nuevo:'Nuevos',alistando:'Alistando',listo:'Listos',hecho:'Entregados hoy'},enTab=CALMA&&TIT[M.tab]||'',moEl=$('mostrador');
+  if((moEl.dataset.tab||'')!==(enTab?M.tab:'')){if(enTab)moEl.dataset.tab=M.tab;else delete moEl.dataset.tab;moEl.scrollTop=0;}
+  const at=$('moAtrasT');if(at)at.textContent=enTab?'Pedidos':'Atrás';
+  const lg=$('moLugar');if(lg)lg.textContent=(enTab||'Pedidos')+' · '+(R.suc==='todas'?'Ambas tiendas':(suc(R.suc)?.zona||suc(R.suc)?.n||''));
   const A=filtrar(activos()),H=filtrar(cerradosHoy());
   const grupos={nuevo:A.filter(o=>o.estado==='nuevo'),alistando:A.filter(o=>o.estado==='alistando'),listo:A.filter(o=>o.estado==='listo'),hecho:H};
   Object.values(grupos).forEach(L=>L.sort((a,b)=>Date.parse(a.retiro.at)-Date.parse(b.retiro.at)));
   const ur=masUrgente(grupos);
   // La franja de pedido nuevo se calla si «Lo que urge» ya muestra ese mismo pedido (ahí está su botón)
   const sin=[...sinAbrir].map(id=>N.get(id)).filter(o=>o&&o.estado==='nuevo'&&paraMi(o));
-  const alarma=sin.length===1&&ur&&sin[0].id===ur.id?'':alarmaHtml();
+  // (dueño, 22 dic 2026) en el diseño nuevo no va ni «Lo que urge» ni la franja: con ver «2 Nuevos» ya se sabe
+  const alarma=CALMA||(sin.length===1&&ur&&sin[0].id===ur.id)?'':alarmaHtml();
   $('moAlarma').innerHTML=alarma;
   const perm=N.avisos.permiso();
-  $('moAvisos').innerHTML=N.avisos.soportado()
+  $('moAvisos').innerHTML=N.avisos.soportado()&&!(SOLO_PEDIDOS&&CALMA)   // en el diseño nuevo, los avisos están en «Más» (barra de abajo)
     ?`<button type="button" class="mo-activar${R.sonido?'':' apagado'}" data-mo="${perm==='granted'?'avisos-toggle':'avisos-on'}"><span>${R.sonido?'🔔':'🔕'}</span><span><b>${perm==='denied'?'Avisos bloqueados: permitilos en el navegador':perm==='granted'?(R.sonido?'Avisos activos · silenciar':'Avisos silenciados · activar'):'Activá los avisos en este equipo'}</b></span></button>`:'';
   $('moTabs').innerHTML=FILAS.map(([k,n])=>`<button type="button" class="mo-fila f-${k}${M.tab===k?' on':''}" data-mo="tab" data-k="${k}" aria-pressed="${M.tab===k}"><span>${n}</span><b>${grupos[k].length}</b></button>`).join('');
   $('moHoy').innerHTML=`<button type="button" class="mo-hoy${M.tab==='hecho'?' on':''}" data-mo="tab" data-k="hecho" aria-pressed="${M.tab==='hecho'}">Entregados hoy: ${grupos.hecho.length} ${M.tab==='hecho'?'▾':'›'}</button>`;
   if(M.tab&&grupos[M.tab]){
     const L=grupos[M.tab],vacio={nuevo:'Sin pedidos nuevos.',alistando:'Nada alistándose ahora.',listo:'Nada esperando entrega.',hecho:'Todavía no se ha entregado nada hoy.'}[M.tab];
     $('moAhora').innerHTML='';
-    $('moLista').innerHTML=(M.tab==='hecho'?'<h3 class="mo-lista-h">Entregados hoy</h3>':'')+(L.length?L.map(tarjeta).join(''):`<div class="mo-vacio">${vacio}${M.tab==='nuevo'?'<br><button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>':''}</div>`);
+    $('moLista').innerHTML=(M.tab==='hecho'?'<h3 class="mo-lista-h">Entregados hoy</h3>':'')+(L.length?L.map(tarjeta).join(''):`<div class="mo-vacio">${vacio}${M.tab==='nuevo'&&!CALMA?'<br><button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>':''}</div>`);
   }else{
     $('moLista').innerHTML='';
-    $('moAhora').innerHTML=ur?urgeHtml(ur):`<div class="mo-calma"><b class="ok">✓</b><strong>Todo al día</strong><small>No hay pedidos esperando.</small><button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button></div>`;
+    $('moAhora').innerHTML=ur?(CALMA?'':urgeHtml(ur)):`<div class="mo-calma"><b class="ok">✓</b><strong>Todo al día</strong><small>No hay pedidos esperando.</small>${CALMA?'':'<button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>'}</div>`;
   }
   const falt=[...new Map(A.concat(H).flatMap(o=>(o.items||[]).filter(i=>i.estado==='nohay').map(i=>[i.k,i]))).values()];
   $('moFaltan').innerHTML=falt.length?`<div class="mo-faltan"><h4>🚚 No hubo hoy: pedirlo en Inventario</h4><div>${falt.map(i=>`<button type="button" class="mo-chip" data-mo="surtir" data-n="${esc(i.n)}">${i.e} ${esc(i.n)}</button>`).join('')}</div></div>`:'';
@@ -1159,7 +1214,7 @@ function pintarEncargo(){
     <div class="mo-s" style="margin-top:10px">Pedido ${esc(o.ref)} · sellado ${fdia(o.created)} ${fh(o.created)} · ${esc(sucNom(o.sucursal))}</div>
   </div></details>`;
   const etq=o.estado==='nuevo'?'Nuevo':fase==='confirmacion'&&['alistando','listo'].includes(o.estado)?'Esperando al cliente':o.estado==='alistando'?(fase==='recibido'?'Pesando ':'Alistando ')+r+'/'+n:verd[0];
-  const banda=`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)} · ${esc(o.ref)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>${nProd(n)} · ${entregaTxt(o)} · ${esc(s?.zona||'')}</p><div class="mo-banda-t"><span>${esc(cuandoDe(o))}</span><b>${N.esAprox(o)?'~':''}${$c(tot)}</b></div></div>`;
+  const banda=`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)} · ${esc(o.ref)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>${nProd(n)} · ${entregaTxt(o)} · ${esc(s?.zona||'')}</p><div class="mo-banda-t"><span>${esc(cuandoDe(o))}</span><b>${N.esAprox(o)?'~':''}${$c(tot)}</b></div>${numWA(o.cliente.tel)?`<a class="mo-banda-tel" href="tel:+${numWA(o.cliente.tel)}" aria-label="Llamar a ${esc(nom1)}">📞 <b>${esc(verNum(o.cliente.tel))}</b></a>`:''}</div>`;
   abrirHoja(`${banda}<div class="mo-cuerpo">
     ${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
     ${cambioBox}${enCel?'':draftBox}${notas}${window.PedidosPromos?.aviso?.(o)||''}${activo&&!enCel?posBox:''}
@@ -1168,7 +1223,7 @@ function pintarEncargo(){
       ${o.retiro.envio&&+o.retiro.envio.costo?`<div class="mo-tot m"><span>🛵 Envío Uber · parte del cliente</span><span>${$c(o.retiro.envio.costo)}</span></div>`:''}
       ${o.premio?`<div class="mo-tot m o"><span>🎁 Premio con hojas (${+o.premio.hojas} 🍃)</span><span>−${$c(o.premio.valor)}</span></div>`:''}
       <div class="mo-tot"><span>${N.esAprox(o)?'Total aproximado':'Total exacto'}</span><b>${$c(tot)}</b></div>${o.nota?`<div class="mo-s" style="margin-top:8px">📝 ${esc(o.nota)}</div>`:''}</div>
-    <div class="mo-blk"><h4>Cliente</h4><div class="mo-row"><span style="flex:1"><strong style="font-size:18px">${esc(o.cliente.nombre)}</strong><br><small style="color:var(--m)">${esc(fmtTel(o.cliente.tel))}${o.cliente.correo?`<br>${esc(o.cliente.correo)}`:''}</small></span><a class="mo-btn" href="tel:${esc(telDig(o.cliente.tel))}" aria-label="Llamar">📞</a><button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬</button></div>${lealtadHtml(o)}</div>
+    <div class="mo-blk"><h4>Cliente</h4><div class="mo-row"><span style="flex:1"><strong style="font-size:18px">${esc(o.cliente.nombre)}</strong>${o.cliente.correo?`<br><small style="color:var(--m)">${esc(o.cliente.correo)}</small>`:''}</span><a class="mo-btn mo-tel" href="tel:${numWA(o.cliente.tel)?'+'+numWA(o.cliente.tel):esc(telDig(o.cliente.tel))}" aria-label="Llamar a ${esc(nom1)}">📞 ${esc(verNum(o.cliente.tel))}</a><button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬</button></div>${lealtadHtml(o)}</div>
     ${o.retiro.envio?envioHtml(o):`<div class="mo-blk"><h4>Retiro</h4><div style="font-weight:900">${esc(sucNom(o.sucursal))}</div><div class="mo-s">${fdia(o.retiro.at)} a las ${fh(o.retiro.at)} (${falta(o.retiro.at)}) · ${o.retiro.carro?'🚗 al carro'+(o.retiro.placa?': '+esc(o.retiro.placa):''):'🚶 adentro'}</div></div>`}
     <div class="mo-blk"><h4>Pago</h4><div style="font-weight:900">${P.e||''} ${esc(P.n||'')} ${o.cobro?`<span class="mo-pill g">🧾 cobrado ${$c(o.cobro.total)}${o.cobro.venta?' · '+esc(o.cobro.venta):''}</span>`:o.pago.estado==='verificado'?'<span class="mo-pill g">✓ pagado</span>':o.pago.estado==='reportado'?'<span class="mo-pill o">el cliente dice que pagó</span>':'<span class="mo-pill">pendiente</span>'}</div>${o.pago.conCuanto?`<div class="mo-s">Paga con ${$c(o.pago.conCuanto)} → vuelto ${$c(Math.max(0,o.pago.conCuanto-tot))}</div>`:''}${o.comprobante&&!sinpeBox?comprobanteHtml(o):''}${o.cobro?.sinpeA?`<div class="mo-s">📲 SINPE a ${esc(o.cobro.sinpeA)}</div>`:''}${enPOSHtml(o)}</div>
     ${masD}
@@ -1697,7 +1752,13 @@ function pintarAjustesApp(){
       ${fila('envio','camion','Envío a domicilio',t.envio===false?'Apagado':t.envioConfig?.tarifaBase?$c(t.envioConfig.tarifaBase):'Activo')}
       ${fila('programa','hoja','Programa de hojas',N.lealtad().activa?'Activo':'Apagado')}
       ${fila('compartir','qr','Compartir La Feria')}
+      ${fila('vitrina','precio','Precios de La Feria','','Precio, foto, agotado y ocultar')}
+      ${fila('clientes','clientes','Clientes','','Sus pedidos y sus hojas')}
+      ${fila('recetario','libro','Recetario')}
+      ${fila('caja','caja','Caja de pedidos de hoy')}
       ${fila('legales','libro','Textos legales')}
+      ${fila('prueba','probar','Pedido de prueba')}
+      ${fila('reiniciar-ped','reiniciar','Reiniciar los pedidos de clientes','','Borra los pedidos y su caja de hoy, con copia')}
       ${fila('avanzado','ajustes','Avanzado')}
     </div>
     ${ver?`<p class="aj6-ver">ARAMO · versión ${esc(ver)} · se actualiza sola</p>`:''}</div>`);
@@ -1770,12 +1831,30 @@ function pintarReceptor(){
   $('rSon').addEventListener('change',e=>{R.sonido=e.target.checked;guardarR();});
   $('rPan').addEventListener('change',e=>{R.pantalla=e.target.checked;guardarR();pantallaEncendida();toast(R.pantalla?'💡 La pantalla se queda encendida':'Pantalla normal');});
 }
+// ── «Más» de la barra de abajo (dueño, 22 dic 2026): solo lo que pidió dejar. Lo demás está en Ajustes ──
+function pintarMasHoja(){
+  const fila=(at,ico,tit,sub)=>`<button type="button" class="ui-lista-fila" ${at}>${ICO(ico,22)}<span>${tit}${sub?`<small>${sub}</small>`:''}</span>${ICO('siguiente',20)}</button>`;
+  const perm=N.avisos.permiso(),sop=N.avisos.soportado();
+  abrirHoja(`<div class="pe-mas"><h2 class="pe-mas-t">Más</h2><div class="ui-lista">
+    ${fila('data-mo="compartir"','compartir','Compartir La Feria')}
+    ${fila('data-mo="promos"','estrella','Promos y ofertas')}
+    ${fila('data-mo="analitica"','grafico','Métricas')}
+    ${fila('data-mo="personal"','candado','Cuenta de personal','Con ella este aparato recibe los pedidos')}
+    ${fila('data-calma="pantalla"','pantalla','Pantalla','Letra grande')}
+    ${sop?fila(`data-mo="${perm==='granted'?'avisos-toggle':'avisos-on'}"`,perm==='granted'&&R.sonido?'aviso':'avisoOff','Avisos de pedidos',perm==='denied'?'Bloqueados en el navegador':perm==='granted'?(R.sonido?'Prendidos · tocá para silenciar':'Silenciados · tocá para prender'):'Apagados · tocá para prender'):''}
+  </div></div>`);
+}
+// Los clientes con pedido en curso en esta tienda, sin repetir número (para mandarles algo por WhatsApp)
+const clientesAhora=()=>filtrar(activos()).filter(o=>!o.prueba&&numWA(o.cliente?.tel)).sort((a,b)=>Date.parse(b.created||0)-Date.parse(a.created||0)).filter((o,i,L)=>L.findIndex(x=>numWA(x.cliente.tel)===numWA(o.cliente.tel))===i).slice(0,6);
+const waDe=(o,texto)=>mandarWA({tel:o.cliente.tel,nombre:o.cliente.nombre,id:o.id,texto});
 function linkTaller(){return new URL('canasta.html',location.href).href.split('#')[0].split('?')[0];}
 function pintarCompartir(){
   const url=linkTaller(),on=N.modo()==='nube';
   let qr='';
   if(window.qrcode){const q=window.qrcode(0,'M');q.addData(url);q.make();qr=q.createSvgTag({cellSize:4,margin:0,scalable:true});}
+  const CL=MODO_POS?clientesAhora():[];   // el teléfono de quien tiene pedido ahora, con el enlace a la mano
   abrirHoja(`<div class="mo-h">📣 Compartir La Feria</div><div class="mo-s">Pegá este QR en caja o mandá el link: tus clientes arman su pedido en La Feria y lo recogen listo o les llega a casa.</div>
+    ${CL.length?`<div class="mo-blk mo-tels" style="margin-top:12px"><h4>Clientes con pedido ahora</h4>${CL.map(o=>`<div class="mo-tel-f"><a class="mo-btn mo-tel" href="tel:+${numWA(o.cliente.tel)}" aria-label="Llamar a ${esc(o.cliente.nombre)}">📞 ${esc(verNum(o.cliente.tel))}</a><span>${esc(o.cliente.nombre)}</span><button type="button" class="mo-btn" data-mo="wa-share" data-id="${o.id}" aria-label="Mandarle el link a ${esc(o.cliente.nombre)}">💬</button></div>`).join('')}</div>`:''}
     ${qr?`<div class="mo-qr">${qr}</div>`:''}<code class="mo-code">${esc(url)}</code>
     <div class="mo-btns"><button type="button" class="mo-btn" data-mo="copiar" data-v="${esc(url)}">📋 Copiar link</button><button type="button" class="mo-btn p" data-mo="wa-share">💬 Mandar por WhatsApp</button></div>
     <a class="mo-btn w" style="margin-top:8px" href="${urlFeria()}">👀 Verlo como cliente</a>
@@ -1926,6 +2005,9 @@ const ACT={
     if(sec==='tienda'){cerrarHoja();ACT.local();return;}
     if(sec==='programa'){ACT.programa();return;}
     if(sec==='compartir'){ACT.compartir();return;}
+    // Lo que se quitó del «Más» de Pedidos (dueño, 22 dic 2026) se abre desde aquí
+    if(['vitrina','clientes','recetario','caja','prueba'].includes(sec)){if(sec==='prueba'){cerrarHoja();toast('🧪 Pedido de prueba creado: está en Pedidos');}ACT[sec](el);return;}
+    if(sec==='reiniciar-ped'){ACT.reiniciar();return;}
     if(sec==='actualizar'){AramoUI.confirmar({titulo:'¿Actualizar la app?',texto:'Baja otra vez lo último que se publicó. No borra pedidos, el Inventario ni los ajustes.',si:'Actualizar'}).then(ok=>{if(ok)reiniciarApp();});return;}
     pintarAjSec(sec);
   },
@@ -1934,13 +2016,14 @@ const ACT={
     if(typeof window.applyTheme==='function')window.applyTheme(v);else{try{localStorage.setItem('aramo_theme',v);}catch{}}
     repintar(()=>pintarAjSec('tema'));
   },
-  receptor(){M.vista='receptor';pintarReceptor();},
+  receptor(){if(SOLO_PEDIDOS&&CALMA)return;M.vista='receptor';pintarReceptor();},   // dentro del POS la tienda es la del POS: no se cambia desde aquí
   'r-suc'(el){R.suc=el.dataset.k;M.suc=R.suc;guardarR();repintar(pintarReceptor);pintarMostrador();pintarPuerta();toast('📡 Este equipo recibe: '+receptorNom());},
-  'avisos-on'(){N.avisos.pedir().then(r=>{toast(r==='granted'?'🔔 Avisos activados en este equipo':'El navegador no permitió los avisos');if(M.vista==='receptor')repintar(pintarReceptor);if(M.vista==='ajustes-app')repintar(pintarAjustesApp);if(M.vista==='aj-avisos')repintar(()=>pintarAjSec('avisos'));pintarMostrador();pintarPuerta();if(r==='granted')N.avisos.mostrar('🔔 Avisos de ARAMO activados','Aquí te va a llegar cada pedido nuevo de '+receptorNom()+'.',{tag:'aramo-prueba'});});},
-  'avisos-toggle'(){R.sonido=!R.sonido;guardarR();toast(R.sonido?'🔔 Avisos activados':'🔕 Avisos silenciados · podés activarlos de nuevo aquí');pintarMostrador();pintarPuerta();},
+  'avisos-on'(){N.avisos.pedir().then(r=>{toast(r==='granted'?'🔔 Avisos activados en este equipo':'El navegador no permitió los avisos');if(M.vista==='receptor')repintar(pintarReceptor);if(M.vista==='mas-hoja')repintar(pintarMasHoja);if(M.vista==='ajustes-app')repintar(pintarAjustesApp);if(M.vista==='aj-avisos')repintar(()=>pintarAjSec('avisos'));pintarMostrador();pintarPuerta();if(r==='granted')N.avisos.mostrar('🔔 Avisos de ARAMO activados','Aquí te va a llegar cada pedido nuevo de '+receptorNom()+'.',{tag:'aramo-prueba'});});},
+  'avisos-toggle'(){R.sonido=!R.sonido;guardarR();toast(R.sonido?'🔔 Avisos activados':'🔕 Avisos silenciados · podés activarlos de nuevo aquí');if(M.vista==='mas-hoja')repintar(pintarMasHoja);pintarMostrador();pintarPuerta();},
   'probar-aviso'(){campana(true);N.avisos.mostrar('🛎️ Así suena un pedido nuevo','A-PRUEBA · Ana · 6 productos · '+receptorNom(),{tag:'aramo-prueba'});},
   surtir(el){
     primeraVez=false;document.getElementById('scopePicker')?.classList.remove('open');document.body.classList.remove('scope-picker-open');
+    document.documentElement.classList.remove('solo-ped');
     cerrarHoja();$('mostrador').classList.remove('open');cerrarPuerta();
     try{switchView('proveedores');const i=$('pvSearch');if(i){i.value=el.dataset.n;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));}}catch{}
     toast('🚚 Buscando '+el.dataset.n+' en Inventario');
@@ -2049,10 +2132,10 @@ const ACT={
   tiquete(){M.vista='tiquete';pintarEncargo();},
   'ver-tiq'(el){M.abierto=el.dataset.id;M.vista='tiquete';pintarEncargo();},
   'imprimir-tiq'(){const o=N.get(M.abierto);imprimir(`<pre>${esc(tiqueteTexto(o))}</pre>`,'Tiquete '+o.ref);},
-  'wa-tiq'(){const o=N.get(M.abierto);abrir(N.wa(o.cliente.tel,'🧾 Tu tiquete de ARAMO\n\n'+tiqueteTexto(o)));},
+  'wa-tiq'(){const o=N.get(M.abierto);waDe(o,'🧾 Tu tiquete de ARAMO\n\n'+tiqueteTexto(o));},
   imprimir(){const o=N.get(M.abierto);imprimir(listaAlistado(o),'Lista para alistar · '+o.ref);},
   'imprimir-cierre'(){const {L,t,total}=resumenCaja();imprimir(`<p>${esc(M.suc==='todas'?'Ambas tiendas':sucNom(M.suc))} · ${new Date().toLocaleDateString('es-CR')}</p><table><tbody>${L.map(o=>`<tr><td>${fh(o.cobro.fecha)}</td><td>${esc(o.ref)}</td><td>${esc(o.cliente.nombre)}</td><td>${esc(PM(o.cobro.metodo).n||'')}${o.cobro.sinpeA?' · '+esc(o.cobro.sinpeA):''}</td><td>${$c(o.cobro.total)}</td></tr>`).join('')}</tbody></table><p>Efectivo ${$c(t.efectivo)} · Tarjeta ${$c((t.tarjeta||0)+(t.link||0))} · SINPE ${$c(t.sinpe)} · <b>Total ${$c(total)}</b></p>`,'Cierre de pedidos del día');},
-  wa(){const o=N.get(M.abierto);if(o)abrir(N.wa(o.cliente.tel,msgCliente(o)));}, // el botón 💬: la cotización o el total, o un saludo
+  wa(){const o=N.get(M.abierto);if(o)waDe(o,msgCliente(o));}, // el botón 💬: la cotización o el total, o un saludo
   'costo-uber'(){const o=N.get(M.abierto);if(o)pedirUber(o);},
   // Ver el precio del viaje en la app de Uber SIN pedirlo (así se pacta el envío antes de que el cliente pague)
   'uber-precio'(){const o=N.get(M.abierto);if(!o?.retiro?.envio)return;abrir(uberLink(o));toast('👀 Mirá cuánto cobra Uber y anotalo abajo; todavía no se pide');},
@@ -2098,7 +2181,7 @@ const ACT={
   },
   clientes(){M.vista='clientes';M.prog=null;pintarClientes();},
   cliente(el){M.vista='cliente';M.ctel=el.dataset.tel;pintarCliente();},
-  'cl-wa'(){const c=clientesDe(todos()).find(x=>x.tel===M.ctel);if(!c)return;const k=c.cuenta;abrir(N.wa(c.tel,`¡Hola ${c.nombre.split(' ')[0]}! 👋 Te escribimos de ${T().nombre||'ARAMO'}.${N.lealtad().activa?` Tenés ${k.saldo} hojas 🍃 para canjear en tu próximo pedido.`:''}`));},
+  'cl-wa'(){const c=clientesDe(todos()).find(x=>x.tel===M.ctel);if(!c)return;const k=c.cuenta;mandarWA({tel:c.tel,nombre:c.nombre,texto:`¡Hola ${c.nombre.split(' ')[0]}! 👋 Te escribimos de ${T().nombre||'ARAMO'}.${N.lealtad().activa?` Tenés ${k.saldo} hojas 🍃 para canjear en tu próximo pedido.`:''}`});},
   programa(){M.vista='programa';M.prog=null;pintarPrograma();},
   'premio-add'(){M.prog.premios.push({k:'p'+Date.now().toString(36),n:'₡1.000 de descuento',hojas:20,valor:1000});repintar(pintarPrograma);},
   'premio-del'(el){M.prog.premios.splice(+el.dataset.i,1);repintar(pintarPrograma);},
@@ -2170,7 +2253,16 @@ const ACT={
     });
   },
   copiar(el){navigator.clipboard?.writeText(el.dataset.v).then(()=>toast('📋 Copiado'),()=>toast(el.dataset.v));},
-  'wa-share'(){abrir(N.wa('',`🧺 ¡Ya podés pedir en ${T().nombre||'ARAMO'} desde el celular! Entrá a La Feria, armá tu canasta de frutas y verduras y la recogés lista o te llega a casa 👉 ${linkTaller()}`));},
+  'wa-share'(el){   // con el número del cliente que se tocó, o el que se escriba; abajo, los que tienen pedido ahora
+    const o=el?.dataset.id?N.get(el.dataset.id):null;
+    mandarWA({tel:o?.cliente?.tel,nombre:o?.cliente?.nombre,sugeridos:o?[]:clientesAhora().map(x=>({nombre:x.cliente.nombre,tel:x.cliente.tel})),
+      texto:`🧺 ¡Ya podés pedir en ${T().nombre||'ARAMO'} desde el celular! Entrá a La Feria, armá tu canasta de frutas y verduras y la recogés lista o te llega a casa 👉 ${linkTaller()}`});
+  },
+  // ── La barra de abajo de Pedidos ──
+  atras(){if(M.tab){M.tab=null;pintarMostrador();return;}if(enMarco())alPOS('aramo-pedidos-atras');else cerrarSolo();},   // desde Nuevos, Alistando o Listos se vuelve a Pedidos, no al POS
+  'ir-pos'(){cerrarSolo();},
+  'ir-inicio'(){if(enMarco())alPOS('aramo-pedidos-inicio');else location.href='APP.html';},
+  'mas-hoja'(){M.vista='mas-hoja';pintarMasHoja();},
 };
 function codigoOk(o,como){
   pararCamara();
@@ -2344,19 +2436,25 @@ function porHash(){
   primeraVez=false;document.getElementById('scopePicker')?.classList.remove('open');document.body.classList.remove('scope-picker-open');
   if(enc){const o=N.unpack(enc[1]);if(o?.id){N.importar(o);sinAbrir.delete(o.id);guardarSinAbrir();mostrarEnLista(o.id);toast('🛎️ Pedido '+o.ref+' recibido por WhatsApp · tocalo para abrirlo');return true;}}
   if(ver){mostrarEnLista(ver[1]);return true;}
-  cerrarPuerta();abrirMostrador();return true;
+  if(MODO_POS)cerrarPuerta();abrirMostrador();return true;
+}
+// A dónde se entra. Un aviso o enlace de pedido se va al POS: mientras abre se ve el Inicio, nunca Inventario.
+function arrancar(){
+  const ido=porHash();
+  if(!(ido&&MODO_POS)){if(MODO_POS)abrirMostrador();else if(LOCAL==='todas')abrirSurtidoAmbos();else abrirPuerta();}
+  if(!SOLO_PEDIDOS)document.documentElement.classList.remove('solo-ped');
 }
 N.conectar();
 document.getElementById('scopePicker')?.classList.remove('open');document.body.classList.remove('scope-picker-open');
 primeraVez=false;
 if(LOCAL){ // ya se eligió (y se validó) en esta sesión, por ejemplo al volver del Taller
   usarLocal(LOCAL);
-  if(!porHash()){if(MODO_POS)abrirMostrador();else if(LOCAL==='todas')abrirSurtidoAmbos();else abrirPuerta();}
+  arrancar();
 }
 else{
   // Primero se elige el local; después sigue a donde iba (portada, pedido de WhatsApp o notificación).
   const h=location.hash;
-  pedirLocal(()=>{if(h&&location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h);if(!porHash()){if(MODO_POS)abrirMostrador();else if(LOCAL==='todas')abrirSurtidoAmbos();else abrirPuerta();}});
+  pedirLocal(()=>{if(h&&location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h);arrancar();});
 }
 window.addEventListener('hashchange',porHash);
 $('puFoto')?.remove(); // la foto del arranque ya no hace falta: la portada de verdad está lista

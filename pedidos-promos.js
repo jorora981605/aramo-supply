@@ -107,6 +107,7 @@ function escribir(id){
   const tel=ev?.tel||o?.cliente?.tel||'';if(!tel){A()?.toast?.('No tiene número');return;}
   const nom=String(ev?.nom||o?.cliente?.nombre||'').split(' ')[0];
   const txt=`Hola ${nom}, te escribimos de ARAMO por tu aviso del pedido ${ev?.ref||o?.ref||''}. Disculpá lo que llegó mal. `;
+  if(window.AramoWA){window.AramoWA.mandar({tel,nombre:nom,id:o?.id,texto:txt});return;}   // primero se ve el número
   const url=N.wa(tel,txt);const w=window.open(url,'_blank','noopener');if(!w)location.href=url;
 }
 

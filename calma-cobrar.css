@@ -482,7 +482,8 @@ html.calma .cb-body .pw-menu .pw-m-salir .ic{color:var(--ar-tinta-2)}
 html.calma .cb-body .pw-m-t .ic,html.calma .cb-body .pw-m-s .ic{flex:none;vertical-align:-4px;margin-right:6px}
 
 /* la capa de Pedidos (otra área): que no destelle claro en oscuro mientras carga */
-html.calma[data-theme="dark"] .pp-capa,html.calma[data-theme="dark"] .pp-marco{background:var(--ar-fondo)}
+html.calma .pp-capa{background:var(--ar-fondo)}
+html.calma .pp-espera{color:var(--ar-tinta-2);font-family:var(--ar-f-ui)}
 
 /* ── 13 · Con movimiento tranquilo ─────────────────────────── */
 html.calma .cb-adelante{animation-duration:.3s;animation-timing-function:var(--ca-ease)}
@@ -561,3 +562,19 @@ html.calma .cb-cab{flex-wrap:wrap;row-gap:8px}
   html.calma .cb-menu{grid-template-columns:minmax(0,1fr)}
   html.calma .cb-menu button{grid-column:1/-1}
 }
+
+
+/* =========================================================
+   POS CELULAR · orden del dueño, 22 dic 2026: que diga «POS celular», arriba solo «Pedidos» y «Añadir factura», comprimidos en un renglón
+   ========================================================= */
+html.calma .cb-estado b{display:grid;justify-items:center;gap:1px;line-height:1.15}
+html.calma .cb-estado b::before{display:none}
+html.calma .cb-cual{font:700 14px/1.15 var(--ar-f-ui);font-style:normal;color:var(--ar-tinta-2)}
+html.calma .cb-arriba{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+html.calma .cb-arriba > #cbPedidos:empty,html.calma .cb-arriba > #cbCuentas:empty{display:none}
+html.calma .cb-arriba .cb-pedidos-bar,html.calma .cb-arriba .cb-pedidos-bar:not(.hay){width:auto;min-height:48px;margin:0;padding:0 16px 0 8px;gap:8px;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);font:700 15px/1 var(--ar-f-ui)}
+html.calma .cb-arriba .cb-pedidos-bar .cb-pedidos-t{flex:none;color:var(--ar-tinta)}
+html.calma .cb-arriba .cb-pedidos-bar .cb-pedidos-ic{width:34px;height:34px;border-radius:50%}
+html.calma .cb-arriba .cb-pedidos-bar.hay b{min-width:26px;min-height:26px;justify-content:center;margin-right:-6px;padding:0 8px;background:var(--ca-co-azul);color:#fff;font:800 14px/1 var(--ar-f-ui)}
+html.calma[data-theme="dark"] .cb-arriba .cb-pedidos-bar.hay b{color:#0b1220}
+html.calma #cbCuentas:not(.cb-cuentas--dias){margin:0}

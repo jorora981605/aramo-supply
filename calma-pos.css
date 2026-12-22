@@ -645,7 +645,8 @@ html.calma .pw-feria-volver{min-height:44px;font:700 14px var(--ar-f-ui);color:v
 /* ---------------------------------------------------------
    12 · «PEDIDOS» sobre el POS (botón y capa) — .pp-*
    --------------------------------------------------------- */
-html.calma .pp-capa,html.calma .pp-marco{background:var(--ar-fondo)}
+html.calma .pp-capa{background:var(--ar-fondo)}
+html.calma .pp-espera{color:var(--ar-tinta-2);font-family:var(--ar-f-ui)}
 html.calma .pp-boton{left:12px;bottom:66px;min-height:48px;gap:10px;padding:0 18px 0 8px;border:0;background:var(--ar-sup);box-shadow:var(--ca-s-2);color:var(--ar-tinta);font:800 15px/1 var(--ar-f-ui)}
 html.calma .pp-boton > span:first-child{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:0;line-height:0;color:#fff;background:var(--ar-o600)}
 html.calma .pp-boton > span:first-child::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:var(--ca-i-canasta) center/contain no-repeat;mask:var(--ca-i-canasta) center/contain no-repeat}
@@ -1116,3 +1117,13 @@ html.calma .ca-po-fila[data-ca-d="pantalla"]{--pi:var(--ca-i-pantalla)}
 /* Abrir turno: la tienda se lee en el encabezado */
 html.calma[data-ca-suc="angeles"] .apertura-card > div:nth-child(1) > div:nth-child(2)::before{content:"Los Ángeles · ";font-weight:800}
 html.calma[data-ca-suc="moravia"] .apertura-card > div:nth-child(1) > div:nth-child(2)::before{content:"Moravia · ";font-weight:800}
+
+/* El número antes de abrir WhatsApp (calma-pos.js, AramoWA) */
+html.calma .ca-po-wa-t{margin:0 0 12px;font:var(--ca-t-cuerpo);color:var(--ar-tinta-2)}
+html.calma .ca-po-wa{display:flex;align-items:center;gap:10px}
+html.calma .ca-po-wa b{font:700 17px/1 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ca-po-wa b[hidden]{display:none}
+html.calma .ca-po-wa input{flex:1;min-width:0;min-height:56px;padding:0 16px;border:1.5px solid var(--ar-borde-campo,var(--ca-linea-2));border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:800 22px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .ca-po-wa-m{margin:8px 0 0;color:var(--ar-peligro-tinta);font:600 14px/1.35 var(--ar-f-ui)}
+html.calma .ca-po-wa-m:empty{display:none}
+html.calma .ca-po-wa-b{display:block;width:100%;min-height:56px;margin:16px 0 14px;border:0;border-radius:16px;background:var(--ar-v700);color:#fff;font:800 17px/1 var(--ar-f-ui);cursor:pointer}
