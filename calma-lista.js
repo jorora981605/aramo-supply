@@ -56,8 +56,17 @@
   }
 
   /* ── Del mensaje a los renglones ── */
-  var TIENDA = /^(moravia|aramo|los angeles|angeles|lasr|las dos|ambos|ambas)\b/;
+  // Una tienda nombrada en CUALQUIER parte del renglón cuenta («Pedido Moravia», «8 papa para moravia»): las tiendas nunca se mezclan.
+  var TIENDA = /\b(moravia|aramo|los angeles|angeles|lasr|las dos(?: tiendas| sucursales| locales)?|ambos|ambas)\b/;
   function tiendaDe(t) { var m = t.match(TIENDA); return !m ? null : /moravia|aramo/.test(m[1]) ? 'moravia' : /angeles|lasr/.test(m[1]) ? 'angeles' : 'both'; }
+  function sinTienda(t) { return t.replace(new RegExp(TIENDA.source, 'gi'), ' '); }
+  // Medidas como se escriben a la carrera: «4 kg. papa», «5 u. limón», «2 kilos y 1/2», «500 g culantro» (el pedido va en kilos).
+  function medidas(l) {
+    return l.replace(/(\d\s*(?:kgs?|kilos?|k|u|unid|und|unds|g|grs?|gramos?|lbs?|libras?|cajas?))\.(?=\s|$)/gi, '$1')
+      .replace(/(\d+)\s*(kgs?|kilos?|k|cajas?)\s+y\s+1\/2\b/gi, '$1.5 $2').replace(/(\d+)\s*(kgs?|kilos?|k|cajas?)\s+y\s+1\/4\b/gi, '$1.25 $2')
+      .replace(/(\d+)\s*(kgs?|kilos?|k)\s+y\s+(?:un\s+)?cuarto\b/gi, '$1.25 $2')
+      .replace(/(\d+(?:[.,]\d+)?)\s*(?:gramos?|grs?|g)\b/gi, function (m, n) { return +(parseFloat(n.replace(',', '.')) / 1000).toFixed(3) + ' kg'; });
+  }
   var SALUDO = /^(hola|buenas?|buenos?|gracias|muchas gracias|porfa(vor)?|por favor|pedido|lista|para (hoy|manana|el \w+)|ok|dale|listo|feliz|saludos)\b[^\d]*$/;
   function renglones(txt) {
     return String(txt || '').replace(/\r/g, '').split('\n').map(function (l) {
@@ -78,10 +87,18 @@
     renglones(txt).forEach(function (l) {
       var n = norm(l), limpio = n.replace(/[:.]+$/, '').replace(/^(para|a|de|proveedor|donde)\s+/, '').trim();
       if (provs[limpio] && !/\d/.test(limpio)) { pref = provs[limpio]; return; }                  // «Alex:» → lo que sigue es de Alex
-      var t = tiendaDe(n); if (t) { paso = t; if (n.replace(TIENDA, '').replace(/[:.\s-]+/g, '') === '') return; }   // «Moravia:» → lo que sigue es de Moravia
+      var t = tiendaDe(n), de = paso;
+      if (t) {
+        var solo = norm(sinTienda(n)).replace(/[^a-z0-9]+/g, ' ').trim();
+        var titulo = !/\d/.test(solo) && solo.split(' ').every(function (w) { return !w || /^(pedido|lista|para|de|del|la|el|a|en|tienda|local|sucursal|sede|hoy|manana|es|esto|va|lo|con|y|por|favor|porfa|hola|buenas|lunes|martes|miercoles|jueves|viernes|sabado|domingo)$/.test(w); });
+        if (titulo) { paso = t; return; }                                           // «Pedido Moravia:» → lo que sigue es de Moravia
+        if (n.search(TIENDA) === 0) paso = t;                                       // «Moravia 8 papa, 4 yuca» → desde aquí es de Moravia
+        de = t;                                                                    // «8 papa para moravia» → solo ese renglón
+        l = sinTienda(l.normalize('NFD').replace(/[\u0300-\u0302\u0304-\u036f]/g, '').normalize('NFC')).replace(/\s+(?:para|de|en)\s*$/i, '').trim();
+      }
       if (SALUDO.test(n)) return;
-      if (paso !== 'both' && paso !== s) { otra.push(l); return; }
-      var rs = X().parse(l, s).filter(function (r) { return r.raw || r.group; });
+      if (de !== 'both' && de !== s) { otra.push(l); return; }
+      var rs = X().parse(medidas(l), s).filter(function (r) { return r.raw || r.group; });
       if (!rs.length) rs = [{ raw: n.replace(/^[\d.,\/\s]+/, '') || n, qty: 1, unit: null, group: null, explicit: false, note: '' }];   // no se entendió: que se vea
       rs.forEach(function (r) {
         var f = fila(l, r, s, pref), ya = f.g && out.filter(function (x) { return x.g && x.prov === f.prov && x.pid === f.pid && x.unit === f.unit; })[0];
@@ -121,6 +138,8 @@
     costumbre().then(function () { if (!E) return; var r = leer(txt); E.filas = r.filas; E.otra = r.otra; if (!r.filas.length && !r.otra.length) { E.sig.disabled = false; E.sig.textContent = 'Ver el pedido'; AramoUI.aviso('No encontré productos en ese mensaje', { tipo: 'info' }); return; } pintarRevisar(); try { E.h.cuerpo.scrollTop = 0; } catch (e) {} });
   }
   function opc(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }
+  // El pedido guarda UNA cantidad por producto y proveedor: con «2 cajas tomate» y «3 kilos tomate» la segunda pisaría a la primera.
+  function repetido(f) { return !!f.g && E.filas.some(function (x) { return x !== f && x.g && x.qty > 0 && f.qty > 0 && x.prov === f.prov && x.pid === f.pid; }); }
   function hechas() { return E.filas.filter(function (f) { return (f.g || f.libre) && f.qty > 0; }); }
   function tarjeta(f, i) {
     if (!f.g && !f.libre) {
@@ -133,9 +152,10 @@
     if (!f.conCant) av.push('No decía cuánto: revisá la cantidad');
     if (f.suma > 1) av.push('Venía ' + f.suma + ' veces: lo sumé');
     if (hay > 0 && hay !== f.qty) av.push('En el pedido ya hay ' + hay + ' ' + normUnit(S.pedidos[f.prov].qtys[s][f.pid].unit) + ': queda en ' + f.qty);
+    if (repetido(f)) av.push('Este producto está dos veces con distinta unidad. Dejá una sola: el pedido lleva una por producto.');
     if (f.nota) av.push('Nota: ' + f.nota);
     var otros = f.g ? parecidos(f.dijo, f.g.key) : [];
-    return '<li class="cal-f' + (f.conCant ? '' : ' cal-f--ojo') + '" data-i="' + i + '"><div class="cal-cab"><span class="cal-foto pv-prod-e">' + (prod ? smartEmoji(prod) : '🧺') + '</span><span class="cal-n"><b class="pv-prod-n">' + esc(f.g ? f.g.name : f.libre) + '</b><small>Escribiste «' + esc(f.raw) + '»</small></span>' +
+    return '<li class="cal-f' + (f.conCant ? '' : ' cal-f--ojo') + (repetido(f) ? ' cal-f--dos' : '') + '" data-i="' + i + '"><div class="cal-cab"><span class="cal-foto pv-prod-e">' + (prod ? smartEmoji(prod) : '🧺') + '</span><span class="cal-n"><b class="pv-prod-n">' + esc(f.g ? f.g.name : f.libre) + '</b><small>Escribiste «' + esc(f.raw) + '»</small></span>' +
       '<button type="button" class="cal-x" data-cal="quitar" aria-label="Quitar ' + esc(f.g ? f.g.name : f.libre) + '">' + ic('cerrar', 20) + '</button></div>' +
       '<div class="cal-cant"><button type="button" data-cal="menos" aria-label="Menos">−</button><input type="text" inputmode="decimal" value="' + esc(String(f.qty)) + '" data-calf="qty" aria-label="Cantidad"><button type="button" data-cal="mas" aria-label="Más">+</button>' +
       '<select data-calf="unit" aria-label="Unidad">' + UNITS.map(function (u) { return opc(u, u, u === f.unit); }).join('') + '</select></div>' +
@@ -153,15 +173,24 @@
     pie.appendChild(boton('ui-btn--secundario', 'Cambiar', pintarPegar));
     E.si = boton('ui-btn--primario ui-crece', '', poner); pie.appendChild(E.si); contar();
   }
-  function contar() { if (E.paso !== 2) return; var n = hechas().length; E.si.textContent = n ? 'Agregar ' + n + (n === 1 ? ' producto' : ' productos') : 'Nada para agregar'; E.si.disabled = !n; }
-  function repintar(i) { var li = E.h.cuerpo.querySelector('.cal-f[data-i="' + i + '"]'); if (li) li.outerHTML = tarjeta(E.filas[i], i); contar(); }
+  function contar() {
+    if (E.paso !== 2) return; var L = hechas(), n = L.length, dos = L.some(repetido);
+    E.si.textContent = dos ? 'Hay un producto repetido' : n ? 'Agregar ' + n + (n === 1 ? ' producto' : ' productos') : 'Nada para agregar'; E.si.disabled = !n || dos;
+  }
+  // si dos renglones quedaron iguales (mismo producto, proveedor y unidad) se suman en uno; si la unidad es distinta, los dos lo avisan
+  function repintar(i) {
+    var f = E.filas[i] || {}, ya = f.g && E.filas.filter(function (x) { return x !== f && x.g && x.qty > 0 && f.qty > 0 && x.prov === f.prov && x.pid === f.pid && x.unit === f.unit; })[0];
+    if (ya) { f.qty = +(f.qty + ya.qty).toFixed(2); f.suma += ya.suma; ya.qty = 0; ya.g = null; ya.libre = ' '; var v = E.h.cuerpo.querySelector('.cal-f[data-i="' + E.filas.indexOf(ya) + '"]'); if (v) v.remove(); }
+    E.h.cuerpo.querySelectorAll('.cal-f').forEach(function (li) { var k = +li.getAttribute('data-i'), x = E.filas[k]; if (k === i || (x && x.g && li.classList.contains('cal-f--dos') !== repetido(x))) li.outerHTML = tarjeta(x, k); });
+    contar();
+  }
   function escoger(f, nombre) { var g = X().grupo(nombre); if (!g) return false; var o = ofertaDe(g, E.s, null); f.g = g; f.libre = null; f.prov = o.prov; f.pid = o.prod.id; if (!f.dijoU) f.unit = unidadDe(o, E.s); f.cambio = true; return true; }
   function clic(e) {
     var b = e.target.closest && e.target.closest('[data-cal]'); if (!b) return;
     var a = b.getAttribute('data-cal');
     if (a === 'pegar') { navigator.clipboard.readText().then(function (t) { var tx = E.h.cuerpo.querySelector('#calTx'); if (!tx) return; if (!t) { AramoUI.aviso('No hay nada copiado', { tipo: 'info' }); return; } tx.value = (tx.value.trim() ? tx.value.trim() + '\n' : '') + t; E.sig.disabled = false; }, function () { var tx = E.h.cuerpo.querySelector('#calTx'); if (tx) tx.focus(); AramoUI.aviso('Dejá el dedo sobre el cuadro y tocá Pegar', { tipo: 'info' }); }); return; }
     var li = b.closest('.cal-f'), i = +li.getAttribute('data-i'), f = E.filas[i];
-    if (a === 'quitar') { f.qty = 0; f.g = null; f.libre = ' '; li.remove(); contar(); return; }
+    if (a === 'quitar') { f.qty = 0; f.g = null; f.libre = ' '; li.remove(); repintar(-1); return; }
     if (a === 'mas' || a === 'menos') { f.qty = Math.max(0, +(f.qty + (a === 'mas' ? 1 : -1)).toFixed(2)); f.conCant = true; repintar(i); return; }
     if (a === 'es') { escoger(f, b.getAttribute('data-n')); repintar(i); return; }
     if (a === 'libre') { f.libre = f.dijo.charAt(0).toUpperCase() + f.dijo.slice(1); repintar(i); return; }
@@ -170,7 +199,7 @@
     var t = e.target;
     if (t.id === 'calTx') { E.sig.disabled = !t.value.trim(); return; }
     var li = t.closest('.cal-f'); if (!li) return; var f = E.filas[+li.getAttribute('data-i')];
-    if (t.getAttribute('data-calf') === 'qty') { f.qty = +String(t.value).replace(',', '.') || 0; f.conCant = true; contar(); }
+    if (t.getAttribute('data-calf') === 'qty') { f.qty = +String(t.value).replace(',', '.') || 0; f.conCant = true; contar(); }   // al salir del cuadro se repinta
     if (t.classList.contains('cal-busca')) {
       var P = parecidos(t.value), c = li.querySelector('.cal-par'); if (!c) { c = d.createElement('div'); c.className = 'cal-par'; li.insertBefore(c, li.querySelector('.cal-otro')); }
       c.innerHTML = P.slice(0, 5).map(function (g) { return '<button type="button" data-cal="es" data-n="' + esc(g.name) + '">' + esc(g.name) + '</button>'; }).join('');
@@ -180,12 +209,12 @@
     var t = e.target, li = t.closest('.cal-f'), k = t.getAttribute('data-calf'); if (!li || !k) return;
     var i = +li.getAttribute('data-i'), f = E.filas[i];
     if (k === 'qty') repintar(i);
-    if (k === 'unit') { f.unit = t.value; f.dijoU = true; }
+    if (k === 'unit') { f.unit = t.value; f.dijoU = true; repintar(i); }
     if (k === 'prov') { var o = f.g.offers.filter(function (x) { return x.prov === t.value; })[0]; if (o) { f.prov = o.prov; f.pid = o.prod.id; if (!f.dijoU) f.unit = unidadDe(o, E.s); f.cambio = true; repintar(i); } }
     if (k === 'prod') { if (t.value === '__otro') { f.g = null; f.libre = null; repintar(i); var b = E.h.cuerpo.querySelector('.cal-f[data-i="' + i + '"] .cal-busca'); if (b) b.focus(); } else { escoger(f, t.value); repintar(i); } }
   }
   function poner() {
-    var L = hechas(), s = E.s, antes = {}, ap = jl(K_AP, {}); if (!L.length) return;
+    var L = hechas(), s = E.s, antes = {}, ap = jl(K_AP, {}); if (!L.length || L.some(repetido)) return;
     if (lado() !== s) { E.h.cerrar(); return; }                                   // cambió la tienda por debajo: no se escribe nada
     var pend = E.filas.filter(function (f) { return !f.g && !f.libre; });
     var guardar = function (prov) { if (!antes[prov]) antes[prov] = JSON.parse(JSON.stringify(getPedido(prov))); };

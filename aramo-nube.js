@@ -494,7 +494,9 @@ async function costoRealUber(id,costo){
 // lo que no cambió guarda su peso; lo cambiado se vuelve a pesar; la cotización o confirmación anterior queda sin efecto;
 // si hay envío, la parte del cliente se recalcula con la regla de siempre (menos de ₡10.000 todo el cliente, desde ahí mitad).
 const puedeCambiar=o=>!!o&&!o.borrado&&['nuevo','alistando'].includes(o.estado)&&!o.comprobante&&!o.cobro&&!['reportado','verificado'].includes(o.pago?.estado);
-function qTxtCamb(it){const q=it.pide?+it.pide.q:+it.q,u=it.pide?it.pide.u:it.u,n=Number.isInteger(q)?String(q):String(+q.toFixed(2)).replace('.',',');return n+(u==='kg'?' kg':'');}
+function qTxtCamb(it){const q=it.pide?+it.pide.q:+it.q,u=it.pide?it.pide.u:it.u,n=Number.isInteger(q)?String(q):String(+q.toFixed(2)).replace('.',',');
+  // «tomate~ca» (2 cajas) convive con «tomate» (kilos): aquí siempre se dice la unidad para no confundirlos
+  return n+(u==='kg'?' kg':!String(it.k||'').includes('~')?'':u==='unid'?' unid.':' '+u.replace('ó',q===1?'ó':'o')+(q===1?'':/n$/.test(u)?'es':'s'));}
 const mismaQ=(a,b)=>Math.abs((+a.q||0)-(+b.q||0))<1e-9&&(a.u||'')===(b.u||'')&&JSON.stringify(a.pide||null)===JSON.stringify(b.pide||null);
 // Aplica el cambio a x (una copia del pedido). Devuelve {hay, txt, lineas}; si no hay diferencias no toca nada.
 function aplicarCambioCliente(x,nuevos){
