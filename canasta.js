@@ -85,7 +85,7 @@ const prod=k=>{k=claveBase(k);return cat().find(p=>p.k===k);};
 const RECETAS=()=>N.recetas();
 // "Para completar": lo que suele ir con lo que ya está en la canasta (según el recetario)
 function sugerencias(){
-  const en=new Set(Object.keys(C.cesta));if(!en.size)return [];
+  const en=new Set(Object.keys(C.cesta).map(claveBase));if(!en.size)return [];
   const puntos={};
   RECETAS().forEach(r=>{
     const ks=r.items.map(i=>i[0]),comun=ks.filter(k=>en.has(k)).length;
@@ -154,19 +154,18 @@ function setQ(k,q){
   guardar();
 }
 // suma en la unidad de cobro (recetas y listas) respetando la unidad que ya eligió el cliente
-function sumar(k,qb){const p=prod(k);if(!p)return;const c=C.cesta[k]||{};if(esLibre(p,c.u)){anotarAparte(k,qb,p.u);return;}const u=unidadDe(p,c.u);C.cesta[k]={...c,q:limpiaQ((+c.q||0)+deBase(p,qb,u),u)};}
+function sumar(k,qb){const p=prod(k);if(!p)return;k=p.k;const c=C.cesta[k]||{},u=unidadDe(p,c.u);C.cesta[k]={...c,q:limpiaQ((+c.q||0)+deBase(p,qb,u),u)};}
 
-// Lo que no se puede sumar porque va en otra unidad (2 cajas + ½ kg) queda escrito en la nota de esa línea: no se pierde
-function anotarAparte(k,q,u){const c=C.cesta[k],t='y también '+qtxt(q,u);if(c&&!String(c.nota||'').includes(t))c.nota=[c.nota,t].filter(Boolean).join(' · ').slice(0,120);}
-// Suma a la canasta en la unidad que sea (lista escrita): en la misma unidad se suma, en otra que se puede pasar se pasa, y si no, se anota
+// Dos unidades del mismo producto que no se pueden pasar una a otra (2 cajas y 1 kg de tomate) son DOS renglones, en la canasta y en
+// el pedido: «tomate» y «tomate~ca». Así nada queda escondido en una nota y la nube lo recibe como un producto más.
+const claveDe=(p,u)=>esLibre(p,u)?p.k+'~'+U_COD[u]:p.k;
+// Suma a la canasta en la unidad que sea: en la misma se suma, en otra que se puede pasar se pasa, y si no, va en su propio renglón
 function sumarEn(k,q,u){
   const p=prod(k);if(!p||!(q>0))return;
-  const c=C.cesta[k],hay=c&&+c.q>0;
-  if(!hay){C.cesta[k]={...(c||{}),q:limpiaQ(q,u),...(u!==p.u?{u}:{})};if(u===p.u)delete C.cesta[k].u;return;}
-  const cu=esLibre(p,c.u)?c.u:unidadDe(p,c.u);
-  if(cu===u)c.q=limpiaQ(+c.q+q,u);
-  else if(!esLibre(p,cu)&&!esLibre(p,u))sumar(k,aBase(p,q,u));
-  else anotarAparte(k,q,u);
+  const kk=claveDe(p,u),c=C.cesta[kk],hay=c&&+c.q>0;
+  if(!hay){C.cesta[kk]={...(c||{}),q:limpiaQ(q,u),...(u!==p.u?{u}:{})};if(u===p.u)delete C.cesta[kk].u;return;}
+  if(kk!==p.k||unidadDe(p,c.u)===u)c.q=limpiaQ(+c.q+q,u);
+  else sumar(kk,aBase(p,q,u));
 }
 
 // ══════════════ Pedidos del cliente ══════════════
@@ -538,7 +537,7 @@ const ordenCambio=()=>C.cambio?N.get(C.cambio.id):null;
 // El pedido abierto de ESA tienda (el más nuevo) al que se le puede sumar lo de la canasta: mismo pedido, mismo Uber.
 const cambiableActivo=suc=>misPedidos().filter(o=>N.puedeCambiar(o)&&(!suc||o.sucursal===suc)).sort((a,b)=>Date.parse(b.created||0)-Date.parse(a.created||0))[0]||null;
 function franjaCambio(){const o=ordenCambio();return o?`<div class="franja-cambio" id="tlFranjaCambio"><span><b>Agregando a tu pedido ${esc(o.ref)}</b><small>Es el mismo pedido y el mismo Uber</small></span><button type="button" class="fc-x" data-act="cambio-salir">Salir</button></div>`:'';}
-const claveItem=x=>x.p.libre?x.k+'~'+U_COD[x.u]:x.k;
+const claveItem=x=>x.p.libre?claveBase(x.k)+'~'+U_COD[x.u]:x.k;
 // Lo que sale en el pedido. Una unidad por confirmar (caja en vez de unidad) va también en el nombre, para que la caja no use otro precio
 const nombreItem=x=>x.p.libre&&x.u!=='kg'&&x.p.uCobro!=='kg'?`${x.p.n} (por ${x.u==='unid'?'unidad':fu(x.u,1)})`:x.p.n;
 function itemDe(x){return{k:claveItem(x),n:nombreItem(x),e:x.p.e,u:x.p.u,q:x.qb,p:x.p.p,cabys:String(x.p.cabys||''),...(x.u!==x.p.u?{pide:{q:x.q,u:x.u}}:{}),mad:x.mad||'',nota:x.nota||''};}
@@ -553,7 +552,7 @@ function itemsNuevos(){
 }
 function cestaDeItems(items){
   const cesta={},fijos=[];
-  items.forEach(i=>{const p=prod(i.k);if(!p){fijos.push(i);return;}const ul=unidadLibreDe(i.k);cesta[claveBase(i.k)]={q:i.pide?+i.pide.q:+i.q,...(ul?{u:ul}:i.pide&&i.pide.u!==p.u?{u:i.pide.u}:{}),mad:i.mad||'',nota:i.nota||''};});
+  items.forEach(i=>{const p=prod(i.k);if(!p){fijos.push(i);return;}const ul=unidadLibreDe(i.k);cesta[i.k]={q:i.pide?+i.pide.q:+i.q,...(ul?{u:ul}:i.pide&&i.pide.u!==p.u?{u:i.pide.u}:{}),mad:i.mad||'',nota:i.nota||''};});
   return{cesta,fijos};
 }
 function entrarCambio(o,suma){
@@ -561,7 +560,9 @@ function entrarCambio(o,suma){
   C.cambio={id:o.id,ref:o.ref,prev:{cesta:JSON.parse(JSON.stringify(C.cesta)),suc:C.retiro.suc,nota:C.nota},fijos:[]};
   C.retiro.suc=o.sucursal;_cat=null;C.q='';C.parse=null;
   const {cesta,fijos}=cestaDeItems(o.items);C.cesta=cesta;C.cambio.fijos=fijos;
-  if(suma)Object.entries(suma).forEach(([k,v])=>{const p=prod(k);if(!p)return;if(C.cesta[k])sumarEn(k,+v.q,esLibre(p,v.u)?v.u:unidadDe(p,v.u));else C.cesta[k]=v;});
+  if(suma)Object.entries(suma).forEach(([k,v])=>{const p=prod(k);if(!p)return;const u=esLibre(p,v.u)?v.u:unidadDe(p,v.u),kk=claveDe(p,u),c=C.cesta[kk];
+    if(!c){C.cesta[kk]=v;return;}
+    sumarEn(k,+v.q,u);if(v.nota&&!String(c.nota||'').includes(v.nota))C.cesta[kk].nota=[c.nota,v.nota].filter(Boolean).join(' · ').slice(0,120);});
   guardar();ir('cambio');
 }
 function salirCambio(volver){
@@ -654,13 +655,15 @@ function parseHtml(){
   const ok=P.filter(x=>x.p&&x.on);
   return `<div class="parse"><p class="parse-h">✨ Esto encontramos en tu lista</p><div class="pl-filas">${P.map(parseFila).join('')}</div><div class="parse-a"><button type="button" class="btn" data-act="parse-ok" ${ok.length?'':'disabled'}>Agregar ${ok.length} a la canasta</button><button type="button" class="btn ghost" data-act="parse-no">Cancelar</button></div></div>`;
 }
+// El renglón de un producto en la canasta: el de su unidad de siempre o, si solo lo pidió en otra (2 cajas), ese
+const claveEnCesta=k=>C.cesta[k]?k:Object.keys(C.cesta).find(x=>claveBase(x)===k)||k;
 // Tarjeta de producto: el emoji en su plato, nombre y precio. El + flota y se abre en − cantidad +.
 function tile(p,i){
-  const x=linea(p.k),q=x?.q||0;
-  return `<div class="pt c-${esc(p.c||'')}${FOTOS[p.k]?' con-foto f-'+(FOTOS[p.k].t||'foto'):''}${q?' in':''}${p.agotado?' off':''}${p.k===C.ultimo?' pop':''}${p.k===C.toque?' toque':''}" style="--i:${Math.min(i||0,18)}" role="button" tabindex="0" data-act="tile" data-k="${p.k}" aria-label="${esc(p.n)}">
+  const x=linea(claveEnCesta(p.k)),q=x?.q||0,kq=x?.k||p.k;
+  return `<div class="pt c-${esc(p.c||'')}${FOTOS[p.k]?' con-foto f-'+(FOTOS[p.k].t||'foto'):''}${q?' in':''}${p.agotado?' off':''}${kq===C.ultimo?' pop':''}${kq===C.toque?' toque':''}" style="--i:${Math.min(i||0,18)}" role="button" tabindex="0" data-act="tile" data-k="${p.k}" aria-label="${esc(p.n)}">
     <span class="pt-plato">${FOTOS[p.k]?foto(p.k,p.e,'pt-f'):`<span class="pt-e">${p.e}</span>`}${p.agotado?'<span class="pt-ago">Agotado</span>':''}</span>
     <span class="pt-n">${esc(p.n)}</span><span class="pt-p">${porU(p)}</span>
-    <span class="pt-c">${p.agotado?'':q?`<span class="step-q"><button type="button" data-act="menos" data-k="${p.k}" aria-label="Menos ${esc(p.n)}">−</button><em${x.p.libre?' class="larga"':''}>${esc(x.p.libre?qtxt(q,x.u):qcorto(q,x?.u||p.u))}</em><button type="button" data-act="mas" data-k="${p.k}" aria-label="Más ${esc(p.n)}">+</button></span>`:'<span class="pt-add" aria-hidden="true">+</span>'}</span>
+    <span class="pt-c">${p.agotado?'':q?`<span class="step-q"><button type="button" data-act="menos" data-k="${kq}" aria-label="Menos ${esc(p.n)}">−</button><em${x.p.libre?' class="larga"':''}>${esc(x.p.libre?qtxt(q,x.u):qcorto(q,x?.u||p.u))}</em><button type="button" data-act="mas" data-k="${kq}" aria-label="Más ${esc(p.n)}">+</button></span>`:'<span class="pt-add" aria-hidden="true">+</span>'}</span>
   </div>`;
 }
 function receta(r,i){
@@ -1229,6 +1232,7 @@ function hojaPerfil(){
 function abrirProd(k){
   track('product_view',{k,nombre:prod(k)?.n||k});
   const p=prod(k);if(!p)return;
+  k=claveEnCesta(k);
   const c=C.cesta[k];if(p.agotado&&!c){toast(p.n+' está agotado hoy');return;}
   const u=esLibre(p,c?.u)?c.u:unidadDe(p,c?.u),paso=pasoU(conUnidad(p,u),u);abrirHoja({tipo:'prod',k,u,q:c?limpiaQ(c.q,u)||paso:paso,mad:c?.mad||'',nota:c?.nota||''});
 }
@@ -1502,11 +1506,11 @@ const ACT={
   mas(el){const x=linea(el.dataset.k);if(!x)return;setQ(x.k,x.q+pasoU(x.p,x.u));C.toque=x.k;buzz(6);render();},
   // al llegar a cero se quita (con Deshacer); en "Tu canasta" la fila se va deslizando
   menos(el){
-    const p=conUnidad(prod(el.dataset.k),C.cesta[claveBase(el.dataset.k)]?.u);if(!p)return;
-    const x=linea(p.k),q=x?+(x.q-pasoU(p,x.u)).toFixed(2):0;
-    if(q>0){setQ(p.k,q);C.toque=p.k;buzz(6);render();return;}
-    const antes=C.cesta[p.k],pos=Object.keys(C.cesta).indexOf(p.k),fila=el.closest('.linea');
-    const quitar=()=>{setQ(p.k,0);render();toast(`${p.e} ${p.n} quitado`,{txt:'Deshacer',fn:()=>{const L=Object.entries(C.cesta);L.splice(Math.max(0,pos),0,[p.k,antes]);C.cesta=Object.fromEntries(L);guardar();C.toque=p.k;render();}});};
+    const k=el.dataset.k,p=conUnidad(prod(k),C.cesta[k]?.u);if(!p)return;
+    const x=linea(k),q=x?+(x.q-pasoU(p,x.u)).toFixed(2):0;
+    if(q>0){setQ(k,q);C.toque=k;buzz(6);render();return;}
+    const antes=C.cesta[k],pos=Object.keys(C.cesta).indexOf(k),fila=el.closest('.linea');
+    const quitar=()=>{setQ(k,0);render();toast(`${p.e} ${p.n} quitado`,{txt:'Deshacer',fn:()=>{const L=Object.entries(C.cesta);L.splice(Math.max(0,pos),0,[k,antes]);C.cesta=Object.fromEntries(L);guardar();C.toque=k;render();}});};
     buzz(10);
     if(fila&&!MINI){fila.classList.add('sale');setTimeout(quitar,230);}else quitar();
   },
@@ -1548,7 +1552,7 @@ const ACT={
   nuevo(){C.q='';C.parse=null;ir('armar');},
   repetir(el){
     const o=N.get(el.dataset.id);if(!o)return;let n=0;
-    o.items.forEach(i=>{const p=prod(i.k);if(p&&!p.agotado&&i.estado!=='nohay'){const ul=unidadLibreDe(i.k);C.cesta[claveBase(i.k)]={q:i.pide?i.pide.q:i.q,...(ul?{u:ul}:i.pide?{u:i.pide.u}:{}),mad:i.mad||'',nota:i.nota||''};n++;}});
+    o.items.forEach(i=>{const p=prod(i.k);if(p&&!p.agotado&&i.estado!=='nohay'){const ul=unidadLibreDe(i.k);C.cesta[i.k]={q:i.pide?i.pide.q:i.q,...(ul?{u:ul}:i.pide?{u:i.pide.u}:{}),mad:i.mad||'',nota:i.nota||''};n++;}});
     guardar();C.pulso=true;
     // Exprés: si ya sabemos entrega y pago, va directo a revisar y sellar
     ir('canasta');
@@ -1706,8 +1710,13 @@ const ACT={
     if(!H||H.tipo!=='prod')return;
     const p0=prod(H.k),p=conUnidad(p0,H.u),u=unidadDe(p,H.u),q=limpiaQ(H.q,u);
     if(!q){toast('Escribí cuánto querés');$('tlHQ')?.focus();return;}
-    const nuevo=!C.cesta[H.k],k=H.k;
-    C.cesta[k]={q,...(u!==p0.u?{u}:{}),mad:H.mad||'',nota:(H.nota||'').trim()};guardar();
+    // Si le cambió la unidad a una que va en su propio renglón, ese renglón toma el lugar del de antes (y si ya existía, se suman)
+    const nuevo=!C.cesta[H.k],k=claveDe(p0,u),v={q,...(u!==p0.u?{u}:{}),mad:H.mad||'',nota:(H.nota||'').trim()};
+    if(!nuevo&&k!==H.k){
+      if(C.cesta[k]){delete C.cesta[H.k];sumarEn(k,q,u);const c=C.cesta[k];if(v.nota&&!String(c.nota||'').includes(v.nota))c.nota=[c.nota,v.nota].filter(Boolean).join(' · ').slice(0,120);}
+      else C.cesta=Object.fromEntries(Object.entries(C.cesta).map(e=>e[0]===H.k?[k,v]:e));
+    }else C.cesta[k]=v;
+    guardar();
     if(nuevo){C.ultimo=k;C.pulso=true;buzz(8);if(el&&!MINI)volar(p,el);}
     cerrarHoja();render();
   },
