@@ -207,7 +207,7 @@ function pedirPin(o){
 }
 function pedirTexto(o){
   const p=abrirHoja(`<h2 class="cb-hoja-t">${esc(o.titulo)}</h2>${o.sub?`<p class="cb-hoja-s">${esc(o.sub)}</p>`:''}
-    <input class="cb-campo" id="cbTxt" type="${o.tipo||'text'}" ${o.tipo==='tel'?'inputmode="numeric"':''} maxlength="${o.max||40}" value="${esc(o.valor||'')}" placeholder="${esc(o.pista||'')}" autocomplete="off" enterkeyhint="done">
+    <input class="cb-campo" id="cbTxt" type="${o.tipo||'text'}" ${o.tipo==='tel'?'inputmode="tel"':''} maxlength="${o.max||40}" value="${esc(o.valor||'')}" placeholder="${esc(o.pista||'')}" autocomplete="off" enterkeyhint="done">
     <button type="button" class="cb-principal" data-h="ok"><span>${esc(o.ok||'Listo')}</span></button>`,{click(a){if(a==='ok')cerrarHoja(hojaEl.querySelector('#cbTxt').value.trim());}});
   const i=hojaEl.querySelector('#cbTxt');i.focus();i.select();i.addEventListener('keydown',e=>{if(e.key==='Enter')cerrarHoja(i.value.trim());});
   return p;

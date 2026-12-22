@@ -42,3 +42,5 @@ html.calma .cal-par button{min-height:44px;margin:0;padding:0 14px;border:1.5px 
 html.calma .cal-otro{display:flex;gap:8px;margin-top:10px}
 html.calma .cal-otro input{flex:1;min-width:0;height:46px;box-sizing:border-box;padding:0 14px;border:1.5px solid var(--ar-borde-campo);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:600 16px/1 var(--ar-f-ui)}
 html.calma .cal-otro button{flex:none;min-height:46px;padding:0 14px;border:0;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);cursor:pointer}
+html.calma .cal-f--dos{border-color:var(--ar-peligro)}
+html.calma .cal-f--dos .cal-av:first-of-type{color:var(--ar-peligro);font-weight:800}
