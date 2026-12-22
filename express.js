@@ -2264,7 +2264,7 @@ function ciPdfDibujar(doc,c,solo){
     return sal;
   };
   // La letra más grande que quepa (en ancho y en alto) con 1, 2 o 3 columnas.
-  let mejor=null;
+  let mejor=null,fin=y;
   for(let n=1;n<=3;n++){
     const w=(R-M-12*(n-1))/n,tope=Math.min(10.5,w/(S1?19:25.5));
     for(let f=tope;f>=2.5;f-=.1){const s=acomodar(f*RH,n);if(s){if(!mejor||f>mejor.f+.25)mejor={f,n,w,s};break;}}
@@ -2303,11 +2303,12 @@ function ciPdfDibujar(doc,c,solo){
         });
         yy+=rh;
       });
+      fin=Math.max(fin,yy);
     });
   }
-  // ── Gastos y cuadre ──
+  // ── Gastos y cuadre (debajo de las compras; con pocas compras no se van hasta el fondo de la hoja) ──
   if(altoP){
-    const gw=cuadre?(R-M)*.42:R-M,yp=PIE-altoP;
+    const gw=cuadre?(R-M)*.42:R-M,yp=Math.min(PIE-altoP,fin+16);
     if(gastos.length){
       caja(M,yp,gw,altoP,C.fondo,7);fu(8.5,'bold',C.marca);tx(S1?'SU PARTE DE LOS GASTOS DEL VIAJE':'GASTOS DEL VIAJE',M+9,yp+10);
       const gh=Math.min(11.5,76/gastos.length),gz=Math.min(8.5,gh*.78);
