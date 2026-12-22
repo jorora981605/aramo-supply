@@ -85,7 +85,7 @@ function mandarWA(o){
   o=o||{};const otros=LS.get('aramo_wa_otro',{}),nom=String(o.nombre||'').trim().split(/\s+/)[0]||'',suyo=verNum(o.tel),ult=o.id&&otros[o.id]?verNum(otros[o.id]):'';
   const url=()=>{const n=numWA(inp.value);return n?'https://wa.me/'+n+'?text='+encodeURIComponent(o.armar?o.armar():o.texto||''):'';};
   const h=AramoUI.hoja({titulo:nom?'Mandarle a '+nom+' por WhatsApp':'Mandar por WhatsApp',clase:'ui-hoja--dialogo wa-hoja',foco:'titulo'});
-  h.cuerpo.innerHTML=`<p class="ui-hoja-texto">${suyo?'Este es el número que puso '+esc(nom||'el cliente')+'. Podés cambiarlo o poner otro.':'Poné el número. No hace falta el 506.'}</p>
+  h.cuerpo.innerHTML=`<p class="ui-hoja-texto">${ult&&ult!==suyo?'Es el otro número que pusiste para este pedido. El que puso '+esc(nom||'el cliente')+' está abajo.':suyo?'Este es el número que puso '+esc(nom||'el cliente')+'. Podés cambiarlo o poner otro.':'Poné el número. No hace falta el 506.'}</p>
     <label class="ui-campo"><span class="ui-campo-et">Número de WhatsApp</span><span class="wa-num"><b aria-hidden="true">+506</b><input class="ui-campo-in" id="waNum" type="tel" inputmode="tel" autocomplete="off" maxlength="22" placeholder="8888-8888" value="${esc(ult||suyo)}"></span><span class="ui-campo-error" role="alert"></span></label>
     <div class="wa-sug"></div>`;
   const inp=h.cuerpo.querySelector('#waNum'),campo=h.cuerpo.querySelector('.ui-campo'),err=h.cuerpo.querySelector('.ui-campo-error'),pre=h.cuerpo.querySelector('.wa-num b');
