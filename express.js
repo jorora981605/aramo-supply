@@ -182,7 +182,8 @@ function xpParse(text,defBranch){
     .replace(/\b(?:las|los)\s+dos(?:\s+(?:sucursales|tiendas|locales))?\b/g,' ambos ')
     .replace(/(\d),(\d)/g,'$1.$2')
     .replace(/\s*½/g,' 1/2').replace(/\b(\d+)\s+1\/2\b/g,'$1.5')
-    .replace(new RegExp('\\b(\\d+(?:\\.\\d+)?|'+NUM_ALT+')\\s*(kilos?|kgs?|k|cajas?|unidad(?:es)?)\\s+y\\s+medi[oa]\\b','g'),(m,a,u)=>' '+((NUM[a]??+a)+.5)+' '+u+' ')   // «2 kilos y medio» = 2.5 (antes salía ½)
+    // «2 kilos y medio de camote» = 2.5 (antes salía ½). Pero «tomate 2 kilos y media caja de culantro» y «papa 2 kilos y medio repollo» son DOS productos.
+    .replace(new RegExp('\\b(\\d+(?:\\.\\d+)?|'+NUM_ALT+')\\s*(kilos?|kgs?|k|cajas?|unidad(?:es)?)\\s+y\\s+medi[oa]\\b(?!\\s+(?:kilos?|kgs?|cajas?|unidad|docena|rollo|bolsa|mazo))','g'),(m,a,u,pos,todo)=>/(^|[,;\n])\s*$/.test(todo.slice(0,pos))||/^\s*(del?\b|[,;.\n]|$)/.test(todo.slice(pos+m.length))?' '+((NUM[a]??+a)+.5)+' '+u+' ':m)
     .replace(/(\d)\s*(?:kgs?|k)\b/g,'$1 kg ')
     .replace(/(\d)\s*u\b/g,'$1 unidad ')
     .replace(new RegExp('\\b(veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)\\s+y\\s+(uno|una|un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\\b','g'),(m,a,b)=>' '+(NUM[a]+NUM[b])+' ')
@@ -1351,7 +1352,9 @@ function ciLeer(){return ciFechar(ciBien(LS.get('aramo_cierre',null)));}
 // Los cierres a medio llenar de OTRAS fechas esperan aparte (uno por fecha).
 const ciOtros=()=>LS.get('aramo_cierre_otros',{})||{};
 const ciConCambios=st=>!!st&&(st.edita?!!st.editado:ciTieneDatos(st));
-function ciAparcar(st){if(!ciConCambios(st))return;const o=ciOtros();o[ciFechaDe(st)]=st;LS.set('aramo_cierre_otros',o);}
+// LS.set no avisa si la memoria del teléfono está llena; con la plata de un cierre hay que saberlo: true = quedó escrito.
+function ciEscribir(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){console.warn('Cierre: no se pudo guardar',k,e?.message||e);return false;}}
+function ciAparcar(st){if(!ciConCambios(st))return true;const o=ciOtros();o[ciFechaDe(st)]=st;return ciEscribir('aramo_cierre_otros',o);}
 const ciVigente=st=>!!st&&Date.now()-(st.toque||st.inicio)<=CI_VENCE;
 // El cierre que ya se terminó de esa fecha (el más nuevo), si hay.
 const ciGuardadoDe=f=>(LS.get('aramo_cierres',[])||[]).find(x=>x&&x.id&&ciFechaDe(x)===f)||null;
@@ -1374,9 +1377,9 @@ function ciEstadoDe(x){
 // Lo que nadie tocó en 18 horas se guarda solo como cierre de SU fecha (como siempre). Se puede seguir corrigiendo.
 function ciVencidos(){
   const st=CI.st||ciLeer();
-  if(st&&!ciVigente(st)){if(ciConCambios(st))ciArchivar(st);CI.st=null;LS.set('aramo_cierre',null);}
+  if(st&&!ciVigente(st)&&(!ciConCambios(st)||ciArchivar(st))){CI.st=null;LS.set('aramo_cierre',null);}   // si no se pudo guardar, sigue donde estaba
   const o=ciOtros();let cambio=false;
-  Object.entries(o).forEach(([f,s])=>{if(ciBien(s)&&ciVigente(s))return;if(ciBien(s)&&ciConCambios(s))ciArchivar(s);delete o[f];cambio=true;});
+  Object.entries(o).forEach(([f,s])=>{if(ciBien(s)&&ciVigente(s))return;if(ciBien(s)&&ciConCambios(s)&&!ciArchivar(s))return;delete o[f];cambio=true;});
   if(cambio)LS.set('aramo_cierre_otros',o);
 }
 // Las fechas que se pueden escoger: pedidos sin cerrar de los últimos días, hoy, y el que se recoge mañana (ese solo se ve).
@@ -1400,7 +1403,7 @@ function ciCargar(ops){
   ciVencidos();
   const f=CI.fecha||ciFechaDefecto(ops);
   let st=CI.st||ciLeer();
-  if(st&&ciFechaDe(st)!==f){ciAparcar(st);st=null;LS.set('aramo_cierre',null);}   // se escogió otra fecha: lo empezado espera
+  if(st&&ciFechaDe(st)!==f){if(!ciAparcar(st)){toast('La memoria del teléfono está llena: terminá primero el cierre del '+ciFechaDe(st).split('-').reverse().slice(0,2).join('/'),'err');CI.fecha=ciFechaDe(st);CI.st=st;ciInvalidar();return st;}st=null;LS.set('aramo_cierre',null);}   // se escogió otra fecha: lo empezado espera
   if(!st){const o=ciOtros();if(ciBien(o[f])){st=o[f];delete o[f];LS.set('aramo_cierre',st);LS.set('aramo_cierre_otros',o);}}
   // Ya se terminó el cierre de esa fecha y no hay otro a medio llenar: se abre ESE para corregirlo.
   if(!(st&&(st.edita||ciTieneDatos(st)))){const x=ciGuardadoDe(f);if(x)st=ciEstadoDe(x);}
@@ -1606,7 +1609,9 @@ function ciArchivar(st){
   if(antes){ent.creado=antes.creado||antes.guardado;ent.veces=(antes.veces||1)+1;h[i]=ent;ciPdfOlvidar(ent.id);}
   else h.unshift(ent);
   const lim=aramoDiaMas(ciHoy(),-CI_DIAS_ATRAS);h.forEach(x=>{if(x&&x!==ent&&x.st&&ciFechaDe(x)<lim)delete x.st;});   // la copia para corregir solo hace falta unos días
-  LS.set('aramo_cierres',h.slice(0,30));
+  // Con la memoria llena se suelta lo que menos importa (las copias para corregir de los demás y los cierres más viejos) y se vuelve a probar.
+  // Si ni así, devuelve null: quien llama NO borra lo que se estaba llenando ni dice «guardado».
+  if(!ciEscribir('aramo_cierres',h.slice(0,30))){h.forEach(x=>{if(x&&x!==ent)delete x.st;});if(!ciEscribir('aramo_cierres',h.slice(0,30))&&!(h.indexOf(ent)<10&&ciEscribir('aramo_cierres',h.slice(0,10))))return null;}
   ciSubirNube();
   return ent;
 }
@@ -2181,7 +2186,9 @@ function ciTerminar(btn){
   // Se toca dos veces para no cerrarlo sin querer.
   if(Date.now()-CI.seguro>4000){CI.seguro=Date.now();btn.classList.add('seguro');btn.innerHTML=`<span><b>${CI.st?.edita?'¿Actualizar?':'¿Terminar?'} Tocá otra vez</b></span>`;buzz(12);return;}
   ciGuardarAhora();
-  const e=ciArchivar(CI.st),otraVez=e.veces>1;
+  const e=ciArchivar(CI.st);
+  if(!e){CI.seguro=0;ciPintar();toast('No se guardó: la memoria del teléfono está llena. Lo que llenaste sigue aquí; borrá fotos o archivos y tocá Terminar otra vez','err');return;}
+  const otraVez=e.veces>1;
   CI.st=null;LS.set('aramo_cierre',null);ciInvalidar();
   CI.hecho=e;ciPintar();
   ['','moravia','angeles'].forEach(s=>ciPdfObtener(e,s).catch(()=>{}));   // los tres PDF se arman ya, así cada botón manda el archivo en el mismo toque

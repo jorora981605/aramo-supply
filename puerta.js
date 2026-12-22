@@ -164,6 +164,7 @@ let _verCarga=null;   // versión con la que arrancó ESTA página
 // qué versión ES, sin fiarse de lo que diga el service worker: el 21 dic 2026 la 148 solo cambió una línea DENTRO de la página, los
 // archivos eran los mismos, y los aparatos con la app abierta dijeron «Versión 148» sin recargarse (se quedaron con el diseño viejo).
 const VER_PAGINA=(()=>{try{const n=+document.querySelector('meta[name="aramo-ver"]')?.content;return n>0?n:null;}catch{return null;}})();
+{const v=document.getElementById('appVerPie');if(v)v.textContent=VER_PAGINA||'';}   // el pie de Configuración dice la misma versión que la pantalla 1
 const _numVer=n=>{const m=/^aramo-shell-v(\d+)/.exec(n||'');return m?+m[1]:null;};
 const _cambioDe=n=>{const m=/^aramo-shell-v\d+-(.+)$/.exec(n||'');return m?m[1].replace(/-+/g,' ').trim():'';};
 // Pregunta a un service worker (el que controla la página, o el que se pasa) → {cache,cambio} o null

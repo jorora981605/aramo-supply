@@ -1044,7 +1044,7 @@ html.solo-ped.calma #pedEspera{color:var(--ar-tinta-2);background:var(--ar-fondo
         </div>
       </div>
 
-      <div class="app-version">ARAMO · versión <b>2026-11-30 · v124 · Ventas del POS en vivo en el Control</b> · se actualiza sola</div>
+      <div class="app-version">ARAMO · versión <b id="appVerPie"></b> · se actualiza sola</div>
     </div>
   </div>
 </div>
@@ -2294,8 +2294,9 @@ function pedidoMarcarDia(p,side,ms){
   if(antes===hoy||!temprano)dia=antes&&antes>hoy?antes:hoy;
   else if((LS.get('aramo_cierres',[])||[]).some(x=>x&&(x.fecha||(x.inicio?aramoLocalDate(new Date(x.inicio)):''))===hoy))dia=hoy;   // el de hoy ya se cerró
   else if(antes)dia=_pedidoDiaCon(antes,ms);
-  // Algo nuevo en la mañana mientras se recoge lo de ayer: es del mismo viaje.
-  else dia=Object.values(S.pedidos||{}).some(x=>['moravia','angeles'].some(s=>pedidoTieneLado(x,s)&&(x!==p||s!==side)&&pedidoDia(x,s)===ayer))?ayer:hoy;
+  // Algo nuevo en la mañana mientras ESA tienda recoge lo de ayer: es del mismo viaje. Cada tienda aparte: si ya se reinició
+  // Moravia, lo que se anote en Moravia es el pedido nuevo, aunque Los Ángeles siga con lo de ayer.
+  else dia=Object.values(S.pedidos||{}).some(x=>x!==p&&pedidoTieneLado(x,side)&&pedidoDia(x,side)===ayer)?ayer:hoy;
   p.notes['__dia_'+side]=dia;
 }
 function pedidoTieneLado(p,side){return Object.values(p?.qtys?.[side]||{}).some(v=>+v?.qty>0)||(p?.extras?.[side]||[]).some(x=>+x?.qty>0);}
