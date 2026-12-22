@@ -1143,7 +1143,7 @@
   }
   function filaNube() {
     var s = window.CalmaCuenta && window.CalmaCuenta.estado ? window.CalmaCuenta.estado() : { tipo: 'fuera', email: '' };
-    var t = s.tipo === 'personal' ? 'Conectado · ' + s.email : s.tipo === 'sinpermiso' ? 'Entró, pero falta el permiso' : 'Todavía no está conectado. Se hace una sola vez por aparato.';
+    var t = s.tipo === 'personal' ? 'Conectado · ' + s.email : s.tipo === 'sinpermiso' ? 'Entró, pero falta el permiso' : 'Sin esto, a este teléfono no le llegan los pedidos de La Feria. Se hace una sola vez.';
     return '<button type="button" class="cae-nube" data-cae="cuenta"><span class="cai-fico ca-ico ca-ico--suave ca-t-' + (s.tipo === 'personal' ? 'verde' : 'ambar') + '">' + ic('persona', 22) + '</span>' +
       '<span><b>Cuenta de personal</b><small class="cae-nube-' + s.tipo + '">' + esc(t) + '</small></span>' + ic('siguiente', 20) + '</button>';
   }
