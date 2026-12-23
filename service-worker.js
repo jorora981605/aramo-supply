@@ -62,11 +62,17 @@ self.addEventListener('activate', event => {
 // detrás para que al entrar ya estén. Solo baja lo que falta.
 // Una sola ronda a la vez (si la app se abre varias veces seguidas no se repite el trabajo).
 let calentando = null;
-function calentar() { return calentando || (calentando = calentarYa().finally(() => { calentando = null; })); }
-async function calentarYa() {
+// Si llega una versión nueva se deja de bajar en el acto: mientras esto trabaja, el navegador NO deja entrar a la nueva y el aparato se
+// quedaba con la vieja todo lo que durara la bajada (con mala señal, minutos). Lo que falte lo baja la versión nueva.
+function calentar() {
+  if (calentando) return calentando;
+  const corte = new AbortController(), ojo = setInterval(() => { if (self.registration.installing || self.registration.waiting) corte.abort(); }, 700);
+  return (calentando = calentarYa(corte.signal).catch(() => {}).finally(() => { clearInterval(ojo); calentando = null; }));
+}
+async function calentarYa(corte) {
   const cache = await caches.open(CACHE_NAME);
   const quiero = new Set();
-  const texto = async u => { try { const r = await (await cache.match(u) || fetch(u)); return r.ok ? await r.clone().text() : ''; } catch { return ''; } };
+  const texto = async u => { try { const r = await (await cache.match(u) || fetch(u, { signal: corte })); return r.ok ? await r.clone().text() : ''; } catch { return ''; } };
   const fotos = await texto(new URL('./canasta-fotos.js', self.location).href);
   for (const m of fotos.matchAll(/fotos\/[\w-]+\.webp/g)) quiero.add(new URL('./' + m[0], self.location).href);
   const pos = new URL('./pos/index.html', self.location).href;
@@ -78,7 +84,7 @@ async function calentarYa() {
   const faltan = [];
   for (const u of quiero) if (!(await cache.match(u))) faltan.push(u);
   // De a 4 en paralelo: termina rápido sin acaparar la conexión.
-  const bajar = async () => { for (let u; (u = faltan.shift());) { try { const r = await fetch(u); if (r.ok) await cache.put(u, r); } catch {} } };
+  const bajar = async () => { for (let u; !corte.aborted && (u = faltan.shift());) { try { const r = await fetch(u, { signal: corte }); if (r.ok) await cache.put(u, r); } catch {} } };
   await Promise.all([bajar(), bajar(), bajar(), bajar()]);
 }
 self.addEventListener('message', event => {
