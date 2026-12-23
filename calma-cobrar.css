@@ -579,3 +579,32 @@ html.calma .cb-arriba .cb-pedidos-bar .cb-pedidos-ic{width:34px;height:34px;bord
 html.calma .cb-arriba .cb-pedidos-bar.hay b{min-width:26px;min-height:26px;justify-content:center;margin-right:-6px;padding:0 8px;background:var(--ca-co-azul);color:#fff;font:800 14px/1 var(--ar-f-ui)}
 html.calma[data-theme="dark"] .cb-arriba .cb-pedidos-bar.hay b{color:#0b1220}
 html.calma #cbCuentas:not(.cb-cuentas--dias){margin:0}
+
+/* =========================================================
+   BARRA DE ABAJO · orden del dueño, 22 dic 2026: «Atrás · Inicio · Pedidos · Más», con la misma cara que la de Pedidos
+   (calma-pedidos.css, .mo-barra). Va de última en la columna de la venta: el total y la lista quedan encima, nada se tapa.
+   ========================================================= */
+html.calma .cb-vista[data-v="venta"] .cb-barra{grid-template-columns:1fr auto 1fr}   /* sin los 3 puntos arriba, la tienda sigue al centro */
+html.calma .cb-nav{flex:none;display:flex;align-items:stretch;gap:0;width:100%;min-height:76px;margin:0 auto;padding:0 6px env(safe-area-inset-bottom,0px);
+  background:var(--ar-sup);box-shadow:var(--ca-s-pie)}
+html.calma .cb-bb{position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-width:0;min-height:64px;margin:6px 2px;padding:5px 2px 4px;
+  border:0;border-radius:18px;background:transparent;color:var(--ar-tinta-2);font:700 13px/1.15 var(--ar-f-ui);text-align:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color var(--ar-m2)}
+html.calma .cb-bb > i{display:grid;place-items:center;flex:none;width:56px;height:32px;border-radius:999px}
+html.calma .cb-bb > i::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+html.calma .cb-bb.i-atras{--i:var(--ca-i-atras)}html.calma .cb-bb.i-salir{--i:var(--ca-i-inicio)}html.calma .cb-bb.i-pedidos{--i:var(--ca-i-canasta)}html.calma .cb-bb.i-mas{--i:var(--ca-i-menu)}
+html.calma .cb-bb:active{transform:scale(.95)}
+html.calma .cb-bb > b{position:absolute;top:1px;left:calc(50% + 8px);display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;
+  background:var(--ca-co-azul);color:#fff;box-shadow:0 0 0 2px var(--ar-sup);font:800 13px/1 var(--ar-f-ui)}
+html.calma[data-theme="dark"] .cb-bb > b{color:#0b1220}
+/* con la barra debajo, el pie del total ya no carga la zona segura del teléfono (la lleva la barra) */
+html.calma .cb:not(.cb-escribiendo) .cb-vista[data-v="venta"] .cb-dock{padding-bottom:10px}
+html.calma .cb:not(.cb-escribiendo) .cb-vista[data-v="venta"] .cb-dock:empty{padding:0}
+html.calma .cb.cb-escribiendo .cb-nav{display:none}
+@media (min-width:800px){
+  html.calma .cb-nav{align-self:center;width:min(640px,100vw);padding:0 10px env(safe-area-inset-bottom,0px);border-radius:26px 26px 0 0}
+  html.calma .cb-bb{flex-direction:row;justify-content:center;gap:10px;min-height:56px;padding:0 10px;font-size:14px}
+  html.calma .cb-bb > i{width:30px;height:30px}
+  html.calma .cb-bb > b{position:static}
+}
+/* angosto, la barra ya usa alto: el basurero de la cuenta no baja de renglón (cuántos productos son ya lo dice «Cobrar») */
+@media (max-width:370px){html.calma .cb-vista[data-v="venta"] .cb-cab:has(~ .cb-lista) .cb-cab-c{display:none}}

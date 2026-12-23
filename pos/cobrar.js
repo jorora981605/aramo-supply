@@ -277,9 +277,28 @@ const bVolver=t=>`<button type="button" class="cb-pastilla" data-a="volver">${ic
 const VOZ=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
 const V={},DESPUES={};
 
+// (dueño, 22 dic 2026) con el diseño Calma, abajo la misma barra de Pedidos: «Atrás · Inicio · Pedidos · Más» (allá el tercero es «POS»:
+// cada uno en el mismo lugar y el tercero lleva a la otra mitad). Los 3 puntos de arriba pasan a ser «Más». Sin Calma queda como antes.
+const CALMA=D.documentElement.classList.contains('calma');
+function barraAbajo(){
+  if(!CALMA)return '';
+  const b=(a,n,al)=>`<button type="button" class="cb-bb i-${a}" data-a="${a}" aria-label="${al||n}"><i aria-hidden="true"></i><span>${n}</span></button>`;
+  return `<nav class="cb-nav" id="cbNav" data-ui-abajo aria-label="POS celular">${b('atras','Atrás')}${b('salir','Inicio')}${b('pedidos','Pedidos')}${b('mas','Más','Más opciones')}</nav>`;
+}
+// el numerito de «Pedidos» en la barra: los mismos nuevos que cuenta la tarjeta de arriba
+function pintarGlobo(){
+  const b=D.querySelector('#cbNav [data-a="pedidos"]');if(!b)return;
+  const nv=pedidos().filter(o=>o.estado==='nuevo').length,t=nv>99?'99+':String(nv);let g=b.querySelector('b');
+  if(!nv){if(g)g.remove();}else{if(!g){g=D.createElement('b');b.appendChild(g);}if(g.textContent!==t)g.textContent=t;}
+  b.setAttribute('aria-label','Pedidos'+(nv?' · '+(nv===1?'1 nuevo':nv+' nuevos'):''));
+}
+// mientras se escribe en el buscador la barra se esconde, para que quepan los resultados
+let tEscribe=0;
+function escribiendo(si){clearTimeout(tEscribe);raiz.classList.toggle('cb-escribiendo',!!si);}
+
 // 1 · La pantalla de cobrar: el buscador grande, la cuenta y el total. Nada más.
 V.venta=()=>barra({izq:`<button type="button" class="cb-pastilla" data-a="salir" aria-label="Volver al inicio de ARAMO">${ic('inicio',20)}<span>Inicio</span></button>`,
-    der:`<button type="button" class="cb-redondo" data-a="mas" aria-label="Más opciones">${ic('menu',22)}</button>`})+
+    der:CALMA?'':`<button type="button" class="cb-redondo" data-a="mas" aria-label="Más opciones">${ic('menu',22)}</button>`})+
   `<div class="cb-cuerpo" id="cbCuerpo">
     <div id="cbAlerta"></div>
     <div class="cb-arriba"><div id="cbPedidos"></div>
@@ -290,7 +309,7 @@ V.venta=()=>barra({izq:`<button type="button" class="cb-pastilla" data-a="salir"
       ${VOZ?`<button type="button" class="cb-busca-mic" data-a="voz" aria-label="Decir el producto">${ic('microfono',24)}</button>`:''}</div>
     <div id="cbRes"></div>
   </div>
-  <footer class="cb-dock" id="cbDock"></footer>`;
+  <footer class="cb-dock" id="cbDock"></footer>`+barraAbajo();
 DESPUES.venta=()=>{pintarPedidos();pintarCuentas();pintarRes();pintarDock();};
 function pintarCuentas(){
   const el=D.getElementById('cbCuentas');if(!el)return;
@@ -365,6 +384,7 @@ function pintarPedidos(){
   const nuevos=l.filter(o=>o.estado==='nuevo').length;
   if(nuevos>S.nPedidos)vib([30,60,30,60,60]);
   S.nPedidos=nuevos;
+  pintarGlobo();
 }
 // Una línea de la cuenta para un producto del pedido. El precio es el que vio el cliente en La Feria (si se cambia, el cliente
 // confirma el total nuevo antes de cobrar); el del POS solo si el pedido no trae precio. El producto del POS igual queda unido.
@@ -1309,6 +1329,7 @@ async function verPagoFiado(id){
 // ══════════════ Moverse ══════════════
 function pintar(dir){
   const v=vista();raiz.dataset.vista=v;
+  escribiendo(false);
   raiz.innerHTML=`<section class="cb-vista${dir?' cb-'+dir:''}" data-v="${v}">${V[v]()}</section>`;
   pintarEstado();DESPUES[v]&&DESPUES[v]();
 }
@@ -1378,6 +1399,8 @@ const ACC={
     repintarVenta();
     if(cotEstado(t)==='cobrar')abrirCobroYa();
   },
+  // «Atrás» de la barra: con algo escrito solo limpia el buscador; si no, sale igual que «Inicio»
+  atras(){if(!S.q){salir();return;}S.q='';S.porVoz=false;const i=D.getElementById('cbQ');if(i){i.value='';i.blur();}pintarRes();},
   limpiar(){S.q='';const i=D.getElementById('cbQ');if(i){i.value='';i.focus();}pintarRes();},
   voz:escuchar,
   prod(b){const p=S.porId.get(+b.dataset.id);if(p)elegir(p);},
@@ -1468,8 +1491,10 @@ function programarAnclaBusqueda(){
     if(i&&D.activeElement===i)anclarBusqueda();
   },ms));
 }
-D.addEventListener('focusin',e=>{if(e.target.id==='cbQ'){anclarBusqueda();programarAnclaBusqueda();}});
-D.addEventListener('input',e=>{if(e.target.id!=='cbQ')return;S.q=e.target.value;S.porVoz=false;S.toque=Date.now();pintarRes();anclarBusqueda();programarAnclaBusqueda();});
+D.addEventListener('focusin',e=>{if(e.target.id==='cbQ'){escribiendo(S.q.trim()||conTeclado);anclarBusqueda();programarAnclaBusqueda();}});
+// al salir del buscador la barra vuelve un momento después: así no corre «Cobrar» de lugar a medio toque
+D.addEventListener('focusout',e=>{if(e.target.id!=='cbQ')return;clearTimeout(tEscribe);tEscribe=setTimeout(()=>{if(!D.activeElement||D.activeElement.id!=='cbQ')escribiendo(false);},250);});
+D.addEventListener('input',e=>{if(e.target.id!=='cbQ')return;S.q=e.target.value;S.porVoz=false;S.toque=Date.now();escribiendo(S.q.trim()||conTeclado);pintarRes();anclarBusqueda();programarAnclaBusqueda();});
 
 // ── Buscar hablando ──
 let rec=null;
@@ -1551,7 +1576,13 @@ setInterval(()=>quizasRecargar(false),4000);
 setInterval(()=>{if(S.est.k==='lee'&&D.visibilityState==='visible')try{window.POSWEB.latido();}catch{}},10000); // mirando: pregunta más seguido si hay algo nuevo
 
 // el alto de verdad (con el teclado del teléfono abierto, lo de abajo queda encima del teclado)
-function alto(){const v=window.visualViewport;D.documentElement.style.setProperty('--cb-alto',(v?v.height:window.innerHeight)+'px');if(v&&v.offsetTop)window.scrollTo(0,0);if(D.activeElement&&D.activeElement.id==='cbQ')programarAnclaBusqueda();}
+// teclado abierto = la pantalla quedó bastante más baja que lo más alto que se le ha visto con ese ancho
+let conTeclado=false,altoMax=0,anchoVisto=0;
+function alto(){const v=window.visualViewport,h=v?v.height:window.innerHeight;D.documentElement.style.setProperty('--cb-alto',h+'px');if(v&&v.offsetTop)window.scrollTo(0,0);
+  if(window.innerWidth!==anchoVisto){anchoVisto=window.innerWidth;altoMax=0;}altoMax=Math.max(altoMax,h);
+  const era=conTeclado,enBusca=!!(D.activeElement&&D.activeElement.id==='cbQ');conTeclado=altoMax-h>150;
+  if(era&&!conTeclado)escribiendo(false);else if(conTeclado&&enBusca)escribiendo(true);
+  if(enBusca)programarAnclaBusqueda();}
 if(window.visualViewport){window.visualViewport.addEventListener('resize',alto);window.visualViewport.addEventListener('scroll',alto);}
 window.addEventListener('resize',alto);alto();
 
@@ -1573,8 +1604,8 @@ function callarAvisoViejo(){try{const pt=D.getElementById('pwToast');if(!pt)retu
     pintar();despierto();
     if(BA&&BA.recordada())BA.reconectarSola().catch(()=>{});
     if(N){ // los pedidos de La Feria, en vivo (los mismos que ve el Mostrador)
-      try{if(window.PosPedidos){window.PosPedidos.iniciar({});window.PosPedidos.on(()=>{if(vista()==='venta'&&hojaEl.hidden)pintarPedidos();});}}catch(e){}
-      try{N.on(()=>{sincCambiosCliente();avisoConfirmados();if(vista()==='venta'&&hojaEl.hidden){if(S.q)pintarPedidos();else repintarVenta();}});N.conectar().then(()=>{if(vista()==='venta')pintarPedidos();}).catch(()=>{});}catch{}
+      try{if(window.PosPedidos){window.PosPedidos.iniciar({});window.PosPedidos.on(()=>{if(vista()==='venta'){if(hojaEl.hidden)pintarPedidos();else pintarGlobo();}});}}catch(e){}
+      try{N.on(()=>{sincCambiosCliente();avisoConfirmados();if(vista()==='venta'&&hojaEl.hidden){if(S.q)pintarPedidos();else repintarVenta();}else if(vista()==='venta')pintarGlobo();});N.conectar().then(()=>{if(vista()==='venta')pintarPedidos();}).catch(()=>{});}catch{}
       const pid=new URLSearchParams(location.search).get('pedido');
       if(pid&&!S.tk.some(t=>t.pedido&&t.pedido.id===pid)){S.pedidoUrl=pid;if(S.caja)setTimeout(abrirPedidoUrl,400);}
       try{if(pid)history.replaceState(history.state,'',location.pathname+'?suc='+encodeURIComponent(S.suc));}catch{}
