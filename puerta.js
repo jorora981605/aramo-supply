@@ -1021,7 +1021,7 @@ function abrirEncargo(id){
   M.abierto=id;M.vista='encargo';M.pin='';M.masD=false;
   if(sinAbrir.delete(id))guardarSinAbrir();
   if(camSin.delete(id))guardarCamSin();
-  pintarEncargo();pintarMostrador();pintarPuerta();
+  $('moSheet').scrollTop=0;pintarEncargo();$('moSheet').scrollTop=0;pintarMostrador();pintarPuerta();   // cada pedido se abre desde arriba
 }
 // WhatsApp es SOLO para mandar la cotización (si hace falta) o el total del sistema. Todo lo demás (aceptado, alistando, listo,
 // recibido, cancelado…) el cliente lo ve solo dentro de La Feria, sin mensajes.
@@ -1399,7 +1399,7 @@ function envioCalma(o,pie){
   const mapa=!gps?'':fijo?`<a class="pd-mapa" href="${mapaUrl(e)}" target="_blank" rel="noopener" aria-label="Ver en el mapa">${mapaMini(+e.lat,+e.lng)}</a>`
     :`<button type="button" class="pd-mapa" data-mo="uber-precio" aria-label="Abrir Uber con el viaje hasta donde el cliente">${mapaMini(+e.lat,+e.lng)}</button>`;
   const ver=fijo?'':`<button type="button" class="mo-btn w pd-uber" data-mo="uber-precio">🚗 <span><b>Ver cuánto cuesta en Uber</b><small>Con el viaje puesto, sin pedirlo</small></span></button>`;
-  const pedir=(fijo||o.estado==='listo')&&pie!=='uber'?`<button type="button" class="mo-btn w pd-uber" data-mo="uber">🚗 <span><b>${e.uber?'Abrir Uber de nuevo':'Pedir el Uber'}</b><small>${e.uber?'Pedido a las '+esc(fh(e.uber)):'Con el viaje puesto hasta donde el cliente'}</small></span></button>`:'';
+  const pedir=(fijo||o.estado==='listo')&&pie!=='uber'?`<button type="button" class="mo-btn w pd-uber" data-mo="uber">🚗 <span><b>${e.uber?'Abrir Uber de nuevo':'Pedir el Uber'}</b><small>${e.uber?'Pedido a las '+esc(fh(e.uber)):'Con el viaje ya puesto'}</small></span></button>`:'';
   const tres=totU||cli?`<div class="pd-3"><div><small>${real?'Uber cotizado':'Uber estimado'}</small><b id="pdU">${$c(totU||cli)}</b></div><div><small>Paga el cliente</small><b id="pdC">${$c(cli)}</b></div><div><small>Pone ARAMO</small><b id="pdT">${$c(tie||0)}</b></div></div>`:'';
   const regla=e.gratis?'Envío gratis por la promo: lo pone todo ARAMO.':rp.pct>=100?`Los productos no llegan a ${$c(min)}: el envío lo paga todo el cliente.`:`Los productos pasan de ${$c(min)}: ${rp.pct===50?'mitad el cliente y mitad ARAMO':rp.pct+' % el cliente y el resto ARAMO'}.`;
   const caja=(ph,v,b)=>`<div class="pd-costo-f"><span aria-hidden="true">₡</span><input type="number" inputmode="numeric" min="0" step="50" placeholder="${ph}" value="${v}" id="moUberReal" aria-label="Costo del Uber en colones"><button type="button" class="mo-btn p" data-mo="uber-costo">${b}</button></div>`;

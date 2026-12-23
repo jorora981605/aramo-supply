@@ -1,8 +1,8 @@
 // REGLA PARA QUIEN PUBLIQUE: en cada publicación, subir el número de CACHE_NAME Y cambiar la frase de CAMBIO.
 // El dueño lleva el control de cada cambio con este número y esta frase en la pantalla 1.
-const CACHE_NAME = 'aramo-shell-v152-inventario-feria-y-pedidos';
+const CACHE_NAME = 'aramo-shell-v153-pedido-ordenado-y-barra-del-pos';
 // Qué trae esta versión, en una frase corta en español (sale debajo del número en la pantalla 1).
-const CAMBIO = 'Lista de WhatsApp en Inventario, cierre por fecha, La Feria y Pedidos más sencillos';
+const CAMBIO = 'La ventana del pedido más ordenada, Uber de un toque y la barra de abajo en el POS celular';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.
