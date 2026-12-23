@@ -1143,3 +1143,80 @@ html.calma .pe-cual .ui-opcion > span{flex:none}
 .wa-sug:empty{display:none}
 .wa-sug button{display:grid;gap:3px;min-height:52px;padding:8px 14px;border:0;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta);text-align:left;cursor:pointer;font:600 14px/1.2 var(--ar-f-ui,system-ui)}
 .wa-sug span{color:var(--ar-tinta-2);font-variant-numeric:tabular-nums}
+
+/* =========================================================
+   LA HOJA DEL PEDIDO, ORDENADA · orden del dueño, 22 dic 2026 (puntos 31 a 36)
+   Cliente · Productos · Envío · Pago: cada tarjeta con su título a la izquierda y su dato a la derecha; nada sale dos veces.
+   El HTML lo arma puerta.js (envioCalma, pagoCalma).
+   ========================================================= */
+html.calma .mo-sheet.banda .pd-enviado{display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:var(--ar-tinta-2);font:500 15px/1.4 var(--ar-f-ui)}
+html.calma .pd-enviado b{color:var(--ar-tinta);font-weight:800}
+html.calma .pd-enviado > .pe-ico{flex:none;margin-top:1px}
+html.calma .mo-sheet.banda :is(.pd-cli,.pd-prod,.pd-envio,.pd-retiro,.pd-pago) h4{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:0 0 12px;color:var(--ar-tinta);font:800 18px/1.25 var(--ar-f-ui)}
+html.calma :is(.pd-cli,.pd-prod,.pd-envio,.pd-retiro,.pd-pago) h4 > span{margin-left:auto;text-align:right}
+html.calma .pd-cuando,html.calma .pd-correo{color:var(--ar-tinta-2);font:700 14px/1.25 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .pd-cuando.tarde{color:var(--ar-peligro-tinta)}
+html.calma .pd-correo{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+html.calma .pd-nota{margin:0;color:var(--ar-tinta-2);font:500 14px/1.45 var(--ar-f-ui)}
+html.calma .pd-prod > .pd-nota{margin:-6px 0 6px}
+html.calma .mo-sheet.banda .mo-aviso.pd-aviso{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:10px}
+html.calma .pd-aviso > .pe-ico{flex:none;margin-top:1px}
+/* Cliente */
+html.calma .pd-cli .mo-row > .mo-btn{flex:1 1 0;width:auto;min-width:0;padding:0 10px;white-space:nowrap}
+/* renglón «qué … cuánto» */
+html.calma .pd-fila{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:40px;padding:8px 0}
+html.calma .pd-fila + .pd-fila{box-shadow:inset 0 1px 0 var(--ca-linea)}
+html.calma .pd-fila > span{min-width:0;color:var(--ar-tinta-2);font:600 15px/1.3 var(--ar-f-ui)}
+html.calma .pd-fila > b{display:inline-flex;align-items:center;gap:6px;text-align:right;color:var(--ar-tinta);font:800 16px/1.3 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .pd-pago h4 + .pd-fila,html.calma .pd-retiro h4 + .pd-fila{margin-top:-4px}
+html.calma .pd-pago .pd-fila:last-child,html.calma .pd-retiro .pd-fila:last-child{padding-bottom:0;min-height:32px}
+/* Envío: dirección, mapa que abre Uber y el botón grande pegado abajo */
+html.calma .pd-dir{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+html.calma .pd-dir > span{flex:1;min-width:0;color:var(--ar-tinta);font:700 16px/1.35 var(--ar-f-ui);overflow-wrap:anywhere}
+html.calma .pd-dir small{display:block;margin-top:2px;color:var(--ar-tinta-2);font:500 14px/1.3 var(--ar-f-ui)}
+html.calma .pd-dir > .mo-btn{flex:none;width:48px;min-width:48px;min-height:48px;padding:0}
+html.calma .pd-mapa{position:relative;display:block;width:100%;height:132px;margin:0;padding:0;border:0;border-radius:var(--ca-r-dentro);overflow:hidden;background:var(--ar-sup-2);cursor:pointer;touch-action:manipulation}
+html.calma .pd-mapa:has(+ .pd-uber){border-radius:var(--ca-r-dentro) var(--ca-r-dentro) 0 0}
+html.calma .pd-mapa-c{position:absolute;left:50%;top:50%}
+html.calma .pd-mapa-c img{position:absolute;width:256px;height:256px;max-width:none;user-select:none}
+html.calma[data-theme="dark"] .pd-mapa-c{filter:invert(.92) hue-rotate(180deg) brightness(.9)}
+html.calma .pd-pin{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-34px 0 0 -19px;background:var(--ar-peligro,#c0392b);-webkit-mask:var(--pd-pin) center/contain no-repeat;mask:var(--pd-pin) center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));
+  --pd-pin:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1.5a8 8 0 0 0-8 8c0 5.7 8 13 8 13s8-7.3 8-13a8 8 0 0 0-8-8Zm0 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z'/%3E%3C/svg%3E")}
+html.calma .pd-mapa > small{position:absolute;right:0;bottom:0;padding:2px 6px;border-radius:8px 0 0 0;background:rgba(255,255,255,.82);color:#333;font:500 10px/1.3 var(--ar-f-ui)}
+html.calma .mo-blk .pd-uber{justify-content:flex-start;gap:14px;min-height:68px;margin:0;padding:10px 18px;border-radius:var(--ca-r-dentro);background:#16191b;color:#fff;text-align:left}
+html.calma[data-theme="dark"] .mo-blk .pd-uber{background:#f3f4f2;color:#16191b}
+html.calma .pd-mapa + .pd-uber{border-radius:0 0 var(--ca-r-dentro) var(--ca-r-dentro)!important}
+html.calma .mo-blk > .mo-btn.w.pd-uber{margin-top:0}
+html.calma .mo-blk > .mo-btn.w.pd-uber + .pd-uber{margin-top:10px}
+html.calma .pd-uber > .pe-ico{flex:none;width:28px;height:28px}
+html.calma .pd-uber b{display:block;font:800 18px/1.2 var(--ar-f-ui);color:inherit}
+html.calma .pd-uber small{display:block;margin-top:2px;font:500 14px/1.3 var(--ar-f-ui);color:inherit;opacity:.8}
+/* los tres montos en una sola franja */
+html.calma .pd-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 8px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
+html.calma .pd-3 > div{padding:10px 6px;text-align:center}
+html.calma .pd-3 > div + div{box-shadow:inset 1px 0 0 var(--ca-linea)}
+html.calma .pd-3 small{display:block;color:var(--ar-tinta-2);font:600 13px/1.25 var(--ar-f-ui)}
+html.calma .pd-3 b{display:block;margin-top:3px;color:var(--ar-tinta);font:800 18px/1.2 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+/* el costo: campo y botón en el mismo renglón */
+html.calma .pd-costo{gap:8px;margin-top:12px;padding:14px}
+html.calma .pd-costo > b{font:800 16px/1.3 var(--ar-f-ui)}
+html.calma .pd-costo > small{font:500 14px/1.4 var(--ar-f-ui)}
+html.calma .pd-costo-f{display:flex;align-items:center;gap:8px}
+html.calma .pd-costo-f > span{flex:none;color:var(--ar-tinta-2);font:800 20px/1 var(--ar-f-ui)}
+html.calma .mo-sheet .pd-costo-f > input{flex:1 1 0;width:auto;min-width:0;min-height:52px;margin:0;padding:0 14px;border:1px solid var(--ca-linea-2);border-radius:14px;background:var(--ar-sup);color:var(--ar-tinta);font:800 20px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .mo-sheet .pd-costo-f > input::placeholder{color:var(--ar-tinta-3);font-weight:600;font-size:16px}
+html.calma .mo-blk .pd-costo-f > .mo-btn{flex:none;width:auto;min-height:52px;margin:0;padding:0 18px}
+html.calma .pd-costo.ya{box-shadow:0 0 0 2px var(--ar-v700)}
+html.calma details.pd-costo,html.calma .pd-hist{display:block;padding:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
+html.calma .pd-hist{margin-top:8px}
+html.calma :is(details.pd-costo,.pd-hist) > summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;color:var(--ar-tinta);font:700 15px/1.3 var(--ar-f-ui);cursor:pointer;list-style:none}
+html.calma :is(details.pd-costo,.pd-hist) > summary::-webkit-details-marker{display:none}
+html.calma :is(details.pd-costo,.pd-hist) > summary::after{content:"";flex:none;width:18px;height:18px;margin-left:auto;background:var(--ar-tinta-3);-webkit-mask:var(--ca-i-bajar) center/contain no-repeat;mask:var(--ca-i-bajar) center/contain no-repeat;transition:transform 200ms var(--ca-ease)}
+html.calma :is(details.pd-costo,.pd-hist)[open] > summary::after{transform:rotate(180deg)}
+html.calma .pd-hist > summary small{color:var(--ar-tinta-2);font:500 14px/1.3 var(--ar-f-ui)}
+html.calma details.pd-costo > .pd-costo-f{padding:0 14px 14px}
+html.calma .pd-hist > .pd-fila{margin:0 14px;min-height:36px;padding:6px 0}
+html.calma .pd-hist > .pd-fila:last-child{padding-bottom:12px}
+html.calma .pd-costo + .pd-nota{margin-top:8px}
+html.calma .mo-blk > .mo-btn.pd-chico{justify-content:flex-start;gap:12px;min-height:56px;margin-top:8px;padding:8px 14px;text-align:left;font:700 15px/1.25 var(--ar-f-ui)}
+html.calma .pd-chico small{display:block;margin-top:2px;color:var(--ar-tinta-2);font:500 13px/1.3 var(--ar-f-ui)}

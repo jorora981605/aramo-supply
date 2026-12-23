@@ -1144,7 +1144,7 @@ function masCercana(o){
   if(L.length<2||L.some(x=>x.d==null))return{falta:true,L};
   L.sort((a,b)=>a.d-b.d);return{k:L[0].s.k,L};
 }
-function trasladoAviso(o){const c=masCercana(o);return c&&!c.falta&&c.k!==o.sucursal?`<div class="mo-aviso">📍 Al cliente le queda más cerca ${esc(sucNom(c.k))}. Tocá «Más» para enviárselo.</div>`:'';}
+function trasladoAviso(o){const c=masCercana(o);return c&&!c.falta&&c.k!==o.sucursal?`<div class="mo-aviso pd-aviso">📍 Al cliente le queda más cerca ${esc(sucNom(c.k))}. Tocá «Más» para enviárselo.</div>`:'';}
 function trasladoHtml(o){
   const otras=(T().sucursales||[]).filter(s=>s.k!==o.sucursal&&s.activa!==false);if(!otras.length)return '';
   const c=masCercana(o),km=k=>{const x=c?.L?.find(y=>y.s.k===k);return x&&x.d!=null?` · a ${x.d.toFixed(1).replace('.',',')} km del cliente`:'';};
@@ -1201,12 +1201,12 @@ function pintarEncargo(){
     mas=trasladoHtml(o);
   }
   if(o.estado==='alistando'&&fase==='recibido'){
-    notas=`<div class="mo-s mo-acc-nota">La cotización le llega al cliente al instante. El pedido sigue en Alistando hasta que el cliente la confirme.</div>`;
+    notas=CALMA?'':`<div class="mo-s mo-acc-nota">La cotización le llega al cliente al instante. El pedido sigue en Alistando hasta que el cliente la confirme.</div>`;
     pie=gran(sg.acc,esc(sg.txt));qs=r<n?quiet('todo-y-listo','✓ Todo como lo pidió · enviar cotización'):'';
   }
   if(o.estado==='alistando'&&fase==='alistando'){
     notas=N.porConfirmar?.(o)?`<div class="mo-acc-nota"><b>⚠️ Cambió el total después de que ${esc(nom1)} confirmó</b><br>Confirmó ${$c(+o.confirmacion?.total||0)} y ahora es ${$c(tot)}. Mandale el total nuevo: se cobra cuando lo confirme.</div>`
-      :`<div class="mo-acc-nota ok"><b>✅ El cliente confirmó la cotización</b><br>Total definitivo ${$c(tot)}${o.confirmacion?.at?' · '+esc(fh(o.confirmacion.at)):''}. Terminá de alistar y avisale.</div>${sinpeBox}`;
+      :`<div class="mo-acc-nota ok"><b>✅ El cliente confirmó la cotización</b><br>Total definitivo ${$c(tot)}${o.confirmacion?.at?' · '+esc(fh(o.confirmacion.at)):''}. Terminá de alistar y avisale.</div>${CALMA?'':sinpeBox}`;
     pie=gran(sg.acc,esc(sg.txt));
     mas=`<button type="button" class="mo-btn w" data-mo="corregir-cot">↩︎ Corregir y reenviar</button>`;
   }
@@ -1216,7 +1216,7 @@ function pintarEncargo(){
     mas=`${waBtn('Mandar la cotización por WhatsApp (si hace falta)')}<button type="button" class="mo-btn w" data-mo="corregir-cot">↩︎ Corregir y volver a pesar</button>`;
   }
   if(listoE){
-    notas=`${recBox}${tiendaBox}${sinpeBox}`;
+    notas=`${recBox}${tiendaBox}${CALMA?'':sinpeBox}`;
     pie=o.recibidoTienda&&!o.recibidoCliente&&env?.uber?`<div class="mo-espera"><b>Esperando al cliente</b><small>${esc(nom1)} tiene que confirmar en La Feria que lo recibió</small></div>`:gran(sg.acc,(sg.acc==='uber'?'🚗 ':['entregado-uber','confirmar-entrega','recibido-tienda'].includes(sg.acc)?'🛍️ ':'')+esc(sg.txt)+(sg.acc==='entregar'&&!cobrado(o)?' y cobrar':''));
     qs=!env?'':o.recibidoCliente?.ok?quiet('revisar-entrega','No, revisar'):o.recibidoCliente?quiet('revisar-entrega','🔎 Revisar la entrega'):(o.recibidoTienda&&!o.recibidoCliente)?quiet('revisar-entrega','Quitar el aviso'):env.uber?quiet('entregado-uber','🛍️ Entregar sin esperar al cliente'):quiet('entregado-uber','🛍️ El cliente ya la recibió');
     mas=`${o.pago?.metodo==='sinpe'&&!pagado(o)?waBtn('Mandar el total por WhatsApp'):''}${cobrado(o)?'<button type="button" class="mo-btn w" data-mo="tiquete">🧾 Tiquete</button>':`<button type="button" class="mo-btn w" data-mo="cobrar" data-id="${o.id}">🧾 Cobrar sin entregar</button>`}<button type="button" class="mo-btn w" data-mo="volver-alistar">↩︎ Volver a alistar</button>`;
@@ -1243,20 +1243,42 @@ function pintarEncargo(){
     <div class="mo-s" style="margin-top:10px">Pedido ${esc(o.ref)} · sellado ${fdia(o.created)} ${fh(o.created)} · ${esc(sucNom(o.sucursal))}</div>
   </div></details>`;
   const etq=o.estado==='nuevo'?'Nuevo':fase==='confirmacion'&&['alistando','listo'].includes(o.estado)?'Esperando al cliente':o.estado==='alistando'?(fase==='recibido'?'Pesando ':'Alistando ')+r+'/'+n:verd[0];
+  // Las tarjetas de la hoja. En el diseño nuevo: Cliente primero y nada repetido (envioCalma, pagoCalma)
+  const totales=`${Math.abs(dif)>=5&&o.estado!=='nuevo'?`<div class="mo-tot m"><span>Ajuste por peso real (vs. ${$c(est)} aprox.)</span><span>${dif>0?'+':'−'}${$c(Math.abs(dif))}</span></div>`:''}
+      ${o.retiro.envio&&+o.retiro.envio.costo?`<div class="mo-tot m"><span>🛵 Envío Uber · parte del cliente</span><span>${$c(o.retiro.envio.costo)}</span></div>`:''}
+      ${o.premio?`<div class="mo-tot m o"><span>🎁 Premio con hojas (${+o.premio.hojas} 🍃)</span><span>−${$c(o.premio.valor)}</span></div>`:''}
+      <div class="mo-tot"><span>${N.esAprox(o)?'Total aproximado':'Total exacto'}</span><b>${$c(tot)}</b></div>${o.nota?`<div class="mo-s" style="margin-top:8px">📝 ${esc(o.nota)}</div>`:''}`;
+  const telA=`<a class="mo-btn mo-tel" href="tel:${numWA(o.cliente.tel)?'+'+numWA(o.cliente.tel):esc(telDig(o.cliente.tel))}" aria-label="Llamar a ${esc(nom1)}">📞 ${esc(verNum(o.cliente.tel))}</a>`;
+  if(CALMA){
+    const prod=`<div class="mo-blk pd-prod"><h4>Productos<span class="mo-pill${r>=n?' g':''}">${r}/${n} revisado${n===1?'':'s'}</span></h4><p class="pd-nota">Si algo no hay: ${SUST[o.sust]||''}</p>${o.items.map((it,i)=>pesoHtml(it,i,edit)).join('')}${totales}</div>`;
+    const cli=`<div class="mo-blk pd-cli"><h4>Cliente${o.cliente.correo?`<span class="pd-correo">${esc(o.cliente.correo)}</span>`:''}</h4><div class="mo-row">${telA}<button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬 WhatsApp</button></div>${lealtadHtml(o)}</div>`;
+    const entrega=o.retiro.envio?envioCalma(o,sg.acc):`<div class="mo-blk pd-retiro"><h4>Retiro${paraCuando(o)}</h4><div class="pd-fila"><span>${esc(sucNom(o.sucursal))}</span><b>${o.retiro.carro?'🚗 Al carro'+(o.retiro.placa?': '+esc(o.retiro.placa):''):'🚶 Adentro'}</b></div></div>`;
+    const pago=pagoCalma(o,P,tot,sinpeBox);
+    abrirHoja(`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)} · ${esc(o.ref)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>${nProd(n)} · ${entregaTxt(o)} · ${esc(s?.zona||'')}</p>${enviadoHtml(o)}</div><div class="mo-cuerpo">
+      ${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
+      ${cambioBox}${enCel?'':draftBox}${o.estado==='nuevo'?'':notas}${window.PedidosPromos?.aviso?.(o)||''}
+      ${cli}${o.estado==='nuevo'?notas:''}${sinpeBox?pago:''}${prod}${entrega}${sinpeBox?'':pago}${masD}
+    </div><div class="mo-pie" style="--c:${COLBOTON[o.estado]||COLBOTON.cancelado}">${pie}<div class="mo-pie-q">${qs}</div></div>`);
+    const ci=$('moUberReal'),env0=o.retiro.envio;
+    if(ci){
+      ci.addEventListener('input',()=>{M.uberTxt={id:o.id,v:ci.value};if(envioFijo(o)||!$('pdU'))return;   // mientras se escribe ya se ve cuánto paga cada uno
+        const v=Math.round(+ci.value||0)||+env0.costoUber||+env0.uberEst||0,q=N.repartoEnvio(N.productosDe(o),v);
+        $('pdU').textContent=$c(v);$('pdC').textContent=$c(env0.gratis?0:q.cliente);$('pdT').textContent=$c(env0.gratis?v:q.tienda);});
+      ci.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ci.closest('.pd-costo').querySelector('[data-mo="uber-costo"]').click();}});
+    }
+  }else{
   const banda=`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)} · ${esc(o.ref)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>${nProd(n)} · ${entregaTxt(o)} · ${esc(s?.zona||'')}</p><div class="mo-banda-t"><span>${esc(cuandoDe(o))}</span><b>${N.esAprox(o)?'~':''}${$c(tot)}</b></div>${numWA(o.cliente.tel)?`<a class="mo-banda-tel" href="tel:+${numWA(o.cliente.tel)}" aria-label="Llamar a ${esc(nom1)}">📞 <b>${esc(verNum(o.cliente.tel))}</b></a>`:''}</div>`;
   abrirHoja(`${banda}<div class="mo-cuerpo">
     ${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
     ${cambioBox}${enCel?'':draftBox}${notas}${window.PedidosPromos?.aviso?.(o)||''}${activo&&!enCel?posBox:''}
     <div class="mo-blk"><h4>Productos · ${r}/${n} revisados · si algo no hay: ${SUST[o.sust]||''}</h4>${o.items.map((it,i)=>pesoHtml(it,i,edit)).join('')}
-      ${Math.abs(dif)>=5&&o.estado!=='nuevo'?`<div class="mo-tot m"><span>Ajuste por peso real (vs. ${$c(est)} aprox.)</span><span>${dif>0?'+':'−'}${$c(Math.abs(dif))}</span></div>`:''}
-      ${o.retiro.envio&&+o.retiro.envio.costo?`<div class="mo-tot m"><span>🛵 Envío Uber · parte del cliente</span><span>${$c(o.retiro.envio.costo)}</span></div>`:''}
-      ${o.premio?`<div class="mo-tot m o"><span>🎁 Premio con hojas (${+o.premio.hojas} 🍃)</span><span>−${$c(o.premio.valor)}</span></div>`:''}
-      <div class="mo-tot"><span>${N.esAprox(o)?'Total aproximado':'Total exacto'}</span><b>${$c(tot)}</b></div>${o.nota?`<div class="mo-s" style="margin-top:8px">📝 ${esc(o.nota)}</div>`:''}</div>
+${totales}</div>
     <div class="mo-blk"><h4>Cliente</h4><div class="mo-row"><span style="flex:1"><strong style="font-size:18px">${esc(o.cliente.nombre)}</strong>${o.cliente.correo?`<br><small style="color:var(--m)">${esc(o.cliente.correo)}</small>`:''}</span><a class="mo-btn mo-tel" href="tel:${numWA(o.cliente.tel)?'+'+numWA(o.cliente.tel):esc(telDig(o.cliente.tel))}" aria-label="Llamar a ${esc(nom1)}">📞 ${esc(verNum(o.cliente.tel))}</a><button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬</button></div>${lealtadHtml(o)}</div>
     ${o.retiro.envio?envioHtml(o):`<div class="mo-blk"><h4>Retiro</h4><div style="font-weight:900">${esc(sucNom(o.sucursal))}</div><div class="mo-s">${fdia(o.retiro.at)} a las ${fh(o.retiro.at)} (${falta(o.retiro.at)}) · ${o.retiro.carro?'🚗 al carro'+(o.retiro.placa?': '+esc(o.retiro.placa):''):'🚶 adentro'}</div></div>`}
     <div class="mo-blk"><h4>Pago</h4><div style="font-weight:900">${P.e||''} ${esc(P.n||'')} ${o.cobro?`<span class="mo-pill g">🧾 cobrado ${$c(o.cobro.total)}${o.cobro.venta?' · '+esc(o.cobro.venta):''}</span>`:o.pago.estado==='verificado'?'<span class="mo-pill g">✓ pagado</span>':o.pago.estado==='reportado'?'<span class="mo-pill o">el cliente dice que pagó</span>':'<span class="mo-pill">pendiente</span>'}</div>${o.pago.conCuanto?`<div class="mo-s">Paga con ${$c(o.pago.conCuanto)} → vuelto ${$c(Math.max(0,o.pago.conCuanto-tot))}</div>`:''}${o.comprobante&&!sinpeBox?comprobanteHtml(o):''}${o.cobro?.sinpeA?`<div class="mo-s">📲 SINPE a ${esc(o.cobro.sinpeA)}</div>`:''}${enPOSHtml(o)}</div>
     ${masD}
   </div><div class="mo-pie" style="--c:${COLBOTON[o.estado]||COLBOTON.cancelado}">${pie}<div class="mo-pie-q">${qs}</div></div>`);
+  }
   $('moSheet').classList.add('banda','b-'+o.estado);
   $('moSheet').querySelector('details.mo-mas-d')?.addEventListener('toggle',e=>{M.masD=e.target.open;});
   cargarComprobante(o);
@@ -1357,6 +1379,60 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Enter'){e.preventDefault();confirmarPeso();}
   else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const o=N.get(M.abierto);M.pk={i:Math.max(0,Math.min(o.items.length-1,M.pk.i+(e.key==='ArrowDown'?1:-1))),buf:''};repintar(pintarEncargo);}
 });
+// ══════════════ La hoja del pedido en el diseño nuevo (dueño, 22 dic 2026) ══════════════
+// Orden: quién es y a qué hora lo envió · Cliente · Productos · Envío · Pago. Nada sale dos veces: la hora de entrega va en
+// «Envío» (o «Retiro»), el total en «Productos» y el teléfono en «Cliente».
+const envioFijo=o=>!!(o.confirmacion?.at||o.comprobante||o.cobro||['reportado','verificado'].includes(o.pago?.estado)||N.faseDe?.(o)==='confirmacion');
+const anotadoAqui=o=>!!(o.anotado||o.marketing?.source==='tienda');
+const enviadoHtml=o=>`<p class="pd-enviado">🕒 <span>${anotadoAqui(o)?'Anotado en la tienda':'Lo envió'} <b>${esc(fdia(o.created))} a las ${esc(fh(o.created))}</b> · ${esc(falta(o.created))}</span></p>`;
+const paraCuando=o=>`<span class="pd-cuando${atrasado(o)?' tarde':''}">${o.estado==='entregado'?'Entregado '+esc(fh(o.updated)):o.estado==='cancelado'?'':`${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at))} · ${esc(falta(o.retiro.at))}`}</span>`;
+// El mapita: unas pocas imágenes que el teléfono guarda (el mapa de antes se volvía a bajar entero con cada cambio de la hoja)
+function mapaMini(la,ln){
+  const z=15,n=2**z,r=la*Math.PI/180,x=(ln+180)/360*n,y=(1-Math.asinh(Math.tan(r))/Math.PI)/2*n,an=Math.min(innerWidth,680)/512,al=.34;let h='';
+  for(let a=Math.floor(x-an);a<=Math.floor(x+an);a++)for(let b=Math.floor(y-al);b<=Math.floor(y+al);b++)h+=`<img alt="" decoding="async" draggable="false" src="https://tile.openstreetmap.org/${z}/${a}/${b}.png" style="left:${Math.round((a-x)*256)}px;top:${Math.round((b-y)*256)}px" onerror="this.remove()">`;
+  return `<span class="pd-mapa-c" aria-hidden="true">${h}</span><i class="pd-pin" aria-hidden="true"></i><small>© OpenStreetMap</small>`;
+}
+function envioCalma(o,pie){
+  const e=o.retiro.envio,ub=N.ubiSuc(suc(o.sucursal)),real=+e.costoUber>0,estU=+e.uberEst>0?+e.uberEst:0,cli=+e.costo||0,fijo=envioFijo(o);
+  const totU=real?+e.costoUber:estU,tie=e.tienda!=null?+e.tienda:(totU?Math.max(0,totU-cli):null),min=N.envioCfg().repartoMin;
+  const gps=e.lat!=null&&e.lng!=null&&Number.isFinite(+e.lat)&&Number.isFinite(+e.lng),rp=N.repartoEnvio(N.productosDe(o),totU);
+  const mapa=!gps?'':fijo?`<a class="pd-mapa" href="${mapaUrl(e)}" target="_blank" rel="noopener" aria-label="Ver en el mapa">${mapaMini(+e.lat,+e.lng)}</a>`
+    :`<button type="button" class="pd-mapa" data-mo="uber-precio" aria-label="Abrir Uber con el viaje hasta donde el cliente">${mapaMini(+e.lat,+e.lng)}</button>`;
+  const ver=fijo?'':`<button type="button" class="mo-btn w pd-uber" data-mo="uber-precio">🚗 <span><b>Ver cuánto cuesta en Uber</b><small>Con el viaje puesto, sin pedirlo</small></span></button>`;
+  const pedir=(fijo||o.estado==='listo')&&pie!=='uber'?`<button type="button" class="mo-btn w pd-uber" data-mo="uber">🚗 <span><b>${e.uber?'Abrir Uber de nuevo':'Pedir el Uber'}</b><small>${e.uber?'Pedido a las '+esc(fh(e.uber)):'Con el viaje puesto hasta donde el cliente'}</small></span></button>`:'';
+  const tres=totU||cli?`<div class="pd-3"><div><small>${real?'Uber cotizado':'Uber estimado'}</small><b id="pdU">${$c(totU||cli)}</b></div><div><small>Paga el cliente</small><b id="pdC">${$c(cli)}</b></div><div><small>Pone ARAMO</small><b id="pdT">${$c(tie||0)}</b></div></div>`:'';
+  const regla=e.gratis?'Envío gratis por la promo: lo pone todo ARAMO.':rp.pct>=100?`Los productos no llegan a ${$c(min)}: el envío lo paga todo el cliente.`:`Los productos pasan de ${$c(min)}: ${rp.pct===50?'mitad el cliente y mitad ARAMO':rp.pct+' % el cliente y el resto ARAMO'}.`;
+  const caja=(ph,v,b)=>`<div class="pd-costo-f"><span aria-hidden="true">₡</span><input type="number" inputmode="numeric" min="0" step="50" placeholder="${ph}" value="${v}" id="moUberReal" aria-label="Costo del Uber en colones"><button type="button" class="mo-btn p" data-mo="uber-costo">${b}</button></div>`;
+  const escrito=M.uberTxt?.id===o.id?esc(M.uberTxt.v):'';
+  const dif=e.difTienda!=null&&e.uberPedido?`<div class="pd-fila"><span>${+e.difTienda>=0?'Diferencia que pone la tienda':'Salió más barato que lo pactado'}</span><b>${$c(Math.abs(+e.difTienda))}</b></div>`:'';
+  const costo=fijo?`<div class="mo-uber-paso pd-costo"><b>🔒 Envío pactado: ya no cambia</b><small>¿Cuánto cobró el Uber al pedirlo? Si sale distinto, la diferencia la pone la tienda.</small>${caja('Pactado '+totU,escrito||(e.uberPedido?+e.uberPedido:''),'Anotar')}${dif}</div>`
+    :real?`<details class="mo-uber-paso pd-costo"${escrito?' open':''}><summary>Cambiar el costo del Uber</summary>${caja('Ej.: 3500',escrito||+e.costoUber,'Guardar')}</details>`
+    :`<div class="mo-uber-paso pd-costo"><b>Poné el costo ANTES de mandar la cotización</b>${caja(estU?'Estimado '+estU:'Ej.: 3500',escrito,'Guardar')}</div>`;
+  const H=(N.envioCfg().historial||[]).filter(h=>(!h.s||h.s===o.sucursal)&&+h.costo>0).slice(-6).reverse(),km=v=>String(+(+v).toFixed(1)).replace('.',',')+' km';
+  const hist=H.length?`<details class="pd-hist"><summary>Historial de Uber<small>${H.length===1?'1 viaje':'últimos '+H.length}</small></summary>${H.map(h=>`<div class="pd-fila"><span>${esc(fdia(h.t))} · ${km(h.km)}</span><b>${$c(h.costo)}</b></div>`).join('')}</details>`:'<p class="pd-nota">Queda en el historial y mejora el estimado.</p>';
+  return `<div class="mo-blk pd-envio"><h4>🛵 Envío con Uber${paraCuando(o)}</h4>
+    <div class="pd-dir"><span>${e.senas?esc(e.senas):'Ubicación que mandó el cliente'}${+e.km>0?`<small>A ${km(e.km)} de la tienda</small>`:''}</span>${gps?`<a class="mo-btn" href="${mapaUrl(e)}" target="_blank" rel="noopener" aria-label="Ver en el mapa" title="Ver en el mapa">🗺️</a>`:''}<button type="button" class="mo-btn" data-mo="copiar" data-v="${esc((gps?mapaUrl(e):'')+(e.senas?' · '+e.senas:''))}" aria-label="Copiar la dirección" title="Copiar la dirección">📋</button></div>
+    ${mapa}${ver}${pedir}${tres}<p class="pd-nota">${regla}${e.rango&&!fijo&&!real?` El cliente vio de ${$c(e.rango.min)} a ${$c(e.rango.max)}.`:''}</p>
+    ${costo}${hist}
+    ${ub.exacta?'':'<button type="button" class="mo-btn w pd-chico" data-mo="tienda-gps" data-k="'+esc(o.sucursal)+'">📍 <span>Guardar dónde está la tienda<small>Tocalo estando en la tienda, una sola vez</small></span></button>'}</div>`;
+}
+function pagoCalma(o,P,tot,sinpeBox){
+  const f=(a,b)=>`<div class="pd-fila"><span>${a}</span><b>${b}</b></div>`,c=o.cobro;
+  const est=c?['🧾 cobrado','g']:o.pago.estado==='verificado'?['✓ pagado','g']:o.pago.estado==='reportado'?['el cliente dice que pagó','o']:['pendiente',''];
+  return `<div class="mo-blk pd-pago"><h4>Pago<span class="mo-pill ${est[1]}">${est[0]}</span></h4>
+    ${f('Forma de pago',`${P.e||''} ${esc(P.n||'')}`)}${c?f('Se cobró',$c(c.total)+(c.venta?' · '+esc(c.venta):'')):''}
+    ${o.pago.conCuanto?f('Paga con',$c(o.pago.conCuanto))+f('Vuelto',$c(Math.max(0,o.pago.conCuanto-tot))):''}${c?.sinpeA?f('SINPE a',esc(c.sinpeA)):''}
+    ${sinpeBox||(o.comprobante?comprobanteHtml(o):'')}${enPOSHtml(o)}</div>`;
+}
+// Al volver de Uber, el campo del costo queda listo para escribir lo que se vio
+function volvioDeUber(){
+  if(document.visibilityState==='hidden'||!M.uberVer||M.uberVer!==M.abierto||M.vista!=='encargo')return;
+  M.uberVer=null;const i=$('moUberReal');if(!i)return;
+  const d=i.closest('details');if(d)d.open=true;
+  i.closest('.pd-costo')?.classList.add('ya');i.scrollIntoView({block:'center',behavior:'smooth'});try{i.focus({preventScroll:true});}catch{}
+}
+document.addEventListener('visibilitychange',()=>setTimeout(volvioDeUber,250));
+window.addEventListener('focus',()=>setTimeout(volvioDeUber,250));
 function envioHtml(o){
   const e=o.retiro.envio,s=suc(o.sucursal),d=.003,ub=N.ubiSuc(s),real=+e.costoUber>0,estU=+e.uberEst>0?+e.uberEst:0,cli=+e.costo||0;
   const totU=real?+e.costoUber:estU,tie=e.tienda!=null?+e.tienda:(totU?Math.max(0,totU-cli):null);
@@ -2170,7 +2246,7 @@ const ACT={
   wa(){const o=N.get(M.abierto);if(o)waDe(o,msgCliente(o));}, // el botón 💬: la cotización o el total, o un saludo
   'costo-uber'(){const o=N.get(M.abierto);if(o)pedirUber(o);},
   // Ver el precio del viaje en la app de Uber SIN pedirlo (así se pacta el envío antes de que el cliente pague)
-  'uber-precio'(){const o=N.get(M.abierto);if(!o?.retiro?.envio)return;abrir(uberLink(o));toast('👀 Mirá cuánto cobra Uber y anotalo abajo; todavía no se pide');},
+  'uber-precio'(){const o=N.get(M.abierto);if(!o?.retiro?.envio)return;M.uberVer=o.id;abrir(uberLink(o));toast('👀 Mirá cuánto cobra Uber y anotalo abajo; todavía no se pide');},
   uber(){
     const o=N.get(M.abierto);if(!o?.retiro?.envio)return;
     abrir(uberLink(o));
@@ -2182,7 +2258,7 @@ const ACT={
     const o=N.get(M.abierto);if(!o?.retiro?.envio)return;
     const v=Math.round(+String($('moUberReal')?.value||'').replace(',','.'));
     if(!(v>0)){toast('Escribí cuánto costó el Uber');$('moUberReal')?.focus();return;}
-    N.costoRealUber(o.id,v).then(r=>{if(!r){toast('No se pudo guardar el costo');return;}repintar(pintarEncargo);pintarMostrador();const e=r.retiro.envio;toast(e.uberPedido===v&&e.difTienda!=null?`🛵 Uber ${$c(v)} · diferencia con lo pactado: ${$c(e.difTienda)} (la pone la tienda, el cliente no paga más)`:`🛵 Uber ${$c(v)} · el cliente paga ${$c(e.costo)} · ARAMO pone ${$c(e.tienda||0)}`);});
+    N.costoRealUber(o.id,v).then(r=>{if(!r){toast('No se pudo guardar el costo');return;}M.uberTxt=null;repintar(pintarEncargo);pintarMostrador();const e=r.retiro.envio;toast(e.uberPedido===v&&e.difTienda!=null?`🛵 Uber ${$c(v)} · diferencia con lo pactado: ${$c(e.difTienda)} (la pone la tienda, el cliente no paga más)`:`🛵 Uber ${$c(v)} · el cliente paga ${$c(e.costo)} · ARAMO pone ${$c(e.tienda||0)}`);});
   },
   // El cliente dijo que ya lo recibió: la tienda confirma la entrega o pide revisar
   'confirmar-entrega'(){
