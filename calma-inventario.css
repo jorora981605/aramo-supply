@@ -1646,6 +1646,8 @@ html.calma .ca-urge.chica span{flex:1;min-width:0}
 html.calma .ca-urge.chica b{display:block;font:800 17px/1.2 var(--ar-f-ui);color:var(--ar-peligro-tinta)}
 html.calma .ca-urge.chica small{display:block;margin-top:2px;font:600 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
 html.calma .ca-urge.chica>i{flex:none;font:700 24px/1 var(--ar-f-ui);color:var(--ar-peligro-tinta)}
+/* en Proveedores va ARRIBA del buscador: «Agregar lista» sigue justo debajo del buscador (regla del dueño); vacía no ocupa nada */
+html.calma #caUrgeProv{order:-9;grid-column:1/-1;min-width:0}html.calma #caUrgeProv:empty,html.calma .pv-wrap.sx-buscando #caUrgeProv{display:none}html.calma #caUrgeProv .ca-urge{margin:0}
 html.calma .cit-hoy .cit-urge{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:44px;margin:0 0 12px;padding:8px 14px;border-radius:var(--ca-r-fila);background:var(--ar-peligro);font:800 17px/1.2 var(--ar-f-ui);color:var(--ar-sobre-peligro)}
 html.calma .cit-hoy .cit-urge .pdx-i{color:inherit}
 html.calma .pdx-hero.guardado .pdx-cuerpo:not(:has(.pdx-ley)){display:none}
