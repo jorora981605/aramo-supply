@@ -883,12 +883,19 @@ function billetes(t){
 // ── Tu pedido (seguimiento en vivo) ──
 const _okAntes={},_pAntes={},_eAntes={};
 // Qué cambió en la cotización: "pediste 6 → ahora 5" y cuánto suma o resta
+const CALMA=()=>document.documentElement.classList.contains('calma');
+// Lo que la tienda puso de más: en lugar de algo que no había (enVezDeN) o agregado. '' si es un cambio normal
+function puesto(o,c){
+  if(!(c.nuevo||!(+c.antes>0))||c.nohay)return '';
+  const de=c.enVezDeN||(o.items||[]).find(i=>i.k===c.k&&i.enVezDeN)?.enVezDeN;
+  return (de?'en lugar de '+de:'se agregó')+' · '+qtxt(c.ahora,c.u);
+}
 function cambiosHtml(o){
   return (N.cambiosDe?.(o)||[]).map(c=>{
     const pide=c.pide&&Math.abs(c.ahora-c.antes)>1e-9?qtxt(c.pide.q,c.pide.u):qtxt(c.antes,c.u);
     const precio=Math.abs(c.pAntes-c.pAhora)>.5?` · precio ${$c(c.pAntes)} → ${$c(c.pAhora)}`:'';
     const dif=(c.nohay?0:c.ahora*c.pAhora)-c.antes*c.pAntes;
-    const det=c.nohay?`no hubo (pediste ${pide})`:`${pide} → ${qtxt(c.ahora,c.u)}${precio}`;
+    const det=puesto(o,c)||(c.nohay?`no hubo (pediste ${pide})`:`${pide} → ${qtxt(c.ahora,c.u)}${precio}`);
     return `<div class="cot-cambio"><span class="e">${foto(c.k,c.e)}</span><span class="t"><b>${esc(c.n)}</b><small>${esc(det)}</small></span><span class="dif ${dif>0?'mas':'menos'}">${Math.abs(dif)>=1?(dif>0?'+':'−')+$c(Math.abs(dif)):''}</span></div>`;
   }).join('');
 }
@@ -897,7 +904,14 @@ function cotizacionInner(o){
   return `<div class="monto">${$c(tot)}</div>${Math.abs(tot-antes)>=5?`<p class="cot-antes">Antes: ${$c(antes)} · ${tot>antes?'subió':'bajó'} ${$c(Math.abs(tot-antes))}</p>`:''}
   ${L?`<p class="grupo-h">Qué cambió</p><div class="cot-cambios">${L}</div>`:'<p class="cot-igual">Todo quedó como lo pediste.</p>'}`;
 }
-const cotBotones=o=>`<div class="cot-bot"><button type="button" class="cot-b ok" data-act="confirmar-cotizacion" data-id="${o.id}">✅ Confirmar</button><button type="button" class="cot-b no" data-act="cot-rechazar" data-id="${o.id}">✖ Rechazar</button></div>`;
+// Los cambios en renglones de texto, para la tarjeta de «Tu pedido» (los primeros 3; el resto está en «Ver detalle»)
+function cambiosCortos(o){
+  // lo que no hubo y lo que va en su lugar sale de primero; después los pesos. Hasta 4 caben enteros
+  const L=[...(N.cambiosDe?.(o)||[])].sort((a,b)=>(a.nohay||puesto(o,a)?0:1)-(b.nohay||puesto(o,b)?0:1)),max=L.length<=4?4:3;if(!L.length)return '';
+  const q=(n,u)=>u==='kg'?fq(n)+' kg':fq(n),t=c=>puesto(o,c)||(c.nohay?'no hubo':Math.abs(c.ahora-c.antes)<1e-9?`${$c(c.pAntes)} → ${$c(c.pAhora)}`:c.u==='kg'?`${fq(c.antes)} → ${q(c.ahora,c.u)}`:`${q(c.antes,c.u)} → ${q(c.ahora,c.u)}`);
+  return `<ul class="preg-camb">${L.slice(0,max).map(c=>`<li><span>${esc(c.n)}</span><b>${esc(t(c))}</b></li>`).join('')}${L.length>max?`<li class="mas"><span>y ${L.length-max} cambios más, en «Ver detalle»</span></li>`:''}</ul>`;
+}
+const cotBotones=o=>`<div class="cot-bot"><button type="button" class="cot-b ok" data-act="confirmar-cotizacion" data-id="${o.id}">Sí, está bien</button><button type="button" class="cot-b no" data-act="cot-rechazar" data-id="${o.id}">No</button></div>`;
 // Total del pedido: lo que se ve en la tarjeta y en el detalle
 const totalTxt=(o,def,conf)=>`${def?'Total definitivo':conf?'Total de la cotización':'Total estimado'} <b>${$c(N.totalDe(o))}</b>`;
 // La ÚNICA cosa que el cliente tiene que hacer ahora (o una línea tranquila si no hay nada):
@@ -906,12 +920,14 @@ function preguntaPedido(o,x){
   const {E,conf,def,fin,lista,paso,pendiente,s,env,rc}=x,m=o.pago||{},total=N.totalDe(o);
   if(conf){
     const antes=N.totalAntesDe?N.totalAntesDe(o):total;
+    if(CALMA())return `<section class="preg" id="tlCotCard"><p class="preg-q">Ya pesamos tu pedido.<br>¿Te parece el total?</p><p class="preg-m preg-tot">${$c(total)}</p>${Math.abs(total-antes)>=5?`<p class="preg-n">Antes: ${$c(antes)}</p>`:''}${cambiosCortos(o)}<div class="preg-b"><button type="button" class="q-b si" data-act="confirmar-cotizacion" data-id="${o.id}">Sí</button><button type="button" class="q-b no" data-act="cot-rechazar" data-id="${o.id}">No</button></div></section>`;
     return `<section class="preg" id="tlCotCard"><p class="preg-q">${Math.abs(total-antes)>=5?'Pesó un poco distinto.':'Ya pesamos tu pedido.'}<br>¿Te parece <b class="preg-m">${$c(total)}</b>?</p><p class="preg-n">Todavía no es el total definitivo: lo es cuando decís que sí.</p><div class="preg-b"><button type="button" class="q-b si" data-act="confirmar-cotizacion" data-id="${o.id}">Sí</button><button type="button" class="q-b no" data-act="cot-rechazar" data-id="${o.id}">No</button></div></section>`;
   }
   const sp=(o.items||[]).map((it,i)=>({it,i})).find(y=>y.it.subPropuesta&&!y.it.subAceptada);
   if(sp){const q=sp.it.subPropuesta;return `<section class="preg" id="tlPreg"><p class="preg-q">${esc(sp.it.n)} no está.<br>¿Te sirve <b>${esc(q.n||q.nombre||'otra opción')}</b>${q.p?` · ${$c(q.p)}`:''}?</p><div class="preg-b"><button type="button" class="q-b si" data-act="sub-accept" data-i="${sp.i}">Sí</button><button type="button" class="q-b no" data-act="sub-reject" data-i="${sp.i}">No</button></div></section>`;}
   if(m.metodo==='sinpe'&&m.estado==='pendiente'&&!o.comprobante&&(E==='listo'||(E==='alistando'&&def))){
     const sn=N.sinpeDe(o.sucursal),num=telDig(sn.numero);
+    if(CALMA())return `<section class="preg" id="tlPreg"><p class="preg-q">Pagá <b class="preg-m">${$c(total)}</b> por SINPE</p>${num?`<div class="copia"><div><small>Al número${sn.nombre?' de '+esc(sn.nombre):''}</small>${esc(fmtTel(num))}</div><button type="button" data-act="copiar" data-v="${num}">Copiar</button></div>`:'<p class="preg-n">El número aparece cuando la tienda lo configure.</p>'}<p class="preg-n">En la descripción poné <b>${esc(o.ref)}</b>.</p><div class="sinpe-acc"><label class="q-b si sinpe-subir" for="tlSinpeFile">Subir comprobante</label></div><input id="tlSinpeFile" type="file" accept="image/*,application/pdf" hidden><button type="button" class="link preg-link" data-act="ya-pague">Ya pagué, no tengo el comprobante</button></section>`;
     return `<section class="preg" id="tlPreg"><p class="preg-q">Pagá <b class="preg-m">${$c(total)}</b> por SINPE${num?` al <b class="nw">${esc(fmtTel(num))}</b>`:' Móvil'}</p><p class="preg-n">${def?'Total definitivo.':'Total estimado.'}${num?'':' El número aparece cuando la tienda lo configure.'} Escribí ${esc(o.ref)} en la descripción.</p><div class="sinpe-acc"><label class="q-b si sinpe-subir" for="tlSinpeFile">Subir comprobante</label></div><input id="tlSinpeFile" type="file" accept="image/*,application/pdf" hidden><button type="button" class="link preg-link" data-act="ya-pague">Ya pagué, no tengo el comprobante</button></section>`;
   }
   if(lista&&o.recibidoTienda&&!rc){
@@ -925,10 +941,11 @@ function preguntaPedido(o,x){
   if(E==='cancelado'){const rech=o.rechazo||{};linea=rech.por==='cliente'?`Rechazaste la cotización${rech.motivo?': '+esc(rech.motivo):''}. Gracias por avisarnos: esperamos servirte pronto.`:esc(o.motivo||'El pedido no siguió.');}
   else if(E==='entregado')linea='Gracias por comprar en ARAMO. ¡Que lo disfrutés!';
   else if(lista)linea='✓ Anotamos que lo recibiste. La tienda ya lo ve.';
-  else if(o.ultimoCambio&&!(o.cotizacion?.at>o.ultimoCambio.at)&&['enviado','recibido','alistando'].includes(paso))linea='Enviamos tus cambios a la tienda. Vuelve a pesar lo que cambió y te manda el total nuevo para que lo confirmes.'+trasl;
-  else if(paso==='alistando')linea='Estamos alistando tu pedido. Te avisamos cuando esté listo.';
-  else if(paso==='recibido')linea='La tienda recibió tu pedido. Te avisamos cuando esté listo.'+trasl;
-  else linea=(pendiente?'Guardado en este teléfono; la nube aún no confirmó la recepción.':'Ya se lo mandamos a la tienda. Te avisamos cuando lo reciba.')+trasl;
+  else if(o.ultimoCambio&&!(o.cotizacion?.at>o.ultimoCambio.at)&&['enviado','recibido','alistando'].includes(paso))linea='La tienda ya tiene tus cambios. Te manda el total nuevo.'+trasl;
+  else if(paso==='alistando')linea='Lo estamos alistando. Te avisamos cuando esté listo.';
+  else if(paso==='recibido')linea='La tienda ya lo tiene y lo está pesando. Te manda el total exacto.'+trasl;
+  else linea=(pendiente?'Quedó guardado. Se manda solo apenas haya señal.':'Ya se lo mandamos a la tienda. Te avisamos cuando lo reciba.')+trasl;
+  if(CALMA())return `<section class="preg calma" id="tlPreg"><p class="preg-l">${linea}</p>${E==='cancelado'?'':`<div class="mp-datos">${fin?'':`<div><small>${o.retiro.modo==='asap'?esc(fdia(o.retiro.at)).replace(/^./,x=>x.toUpperCase())+', más o menos':'Para '+esc(fdia(o.retiro.at))}</small><b>${esc(fh(o.retiro.at))}</b></div>`}<div><small>${def?'Total definitivo':'Total estimado'}</small><b>${$c(total)}</b></div></div>`}</section>`;
   return `<section class="preg calma" id="tlPreg"><p class="preg-l">${linea}</p>${E==='cancelado'?'':`<p class="preg-n">${fin?'':`Para ${esc(cuandoDe(o))} · `}${totalTxt(o,def,false)}</p>`}</section>`;
 }
 function mesaPedido(o){
@@ -948,7 +965,7 @@ function mesaPedido(o){
     if(st==='ok')ahoraOk.add(j);
     if(i.estado!=='nohay')dif+=(q-i.q)*pr;else dif-=i.q*pr;
     const pesoDistinto=real&&i.u==='kg'&&Math.abs(q-i.q)>1e-9,pide=i.pide?qtxt(i.pide.q,i.pide.u):qtxt(i.q,i.u);
-    const det=i.estado==='nohay'?'no hubo':real&&(pesoDistinto||i.pide)?`pediste ${pide} → ${i.u==='kg'?'pesó '+kg(q)+' kg':'son '+qtxt(q,i.u)}`:i.pide?`${pide} · ≈ ${qtxt(i.q,i.u)}`:qtxt(q,i.u);
+    const det=i.estado==='nohay'?'no hubo':+i.q0===0&&i.nuevo?(i.enVezDeN?`en lugar de ${i.enVezDeN} · `:'se agregó · ')+(real&&i.u==='kg'?kg(q)+' kg':qtxt(q,i.u)):real&&(pesoDistinto||i.pide)?`pediste ${pide} → ${i.u==='kg'?'pesó '+kg(q)+' kg':'son '+qtxt(q,i.u)}`:i.pide?`${pide} · ≈ ${qtxt(i.q,i.u)}`:qtxt(q,i.u);
     return `<div class="it ${st}${st==='ok'&&antes&&!antes.has(j)?' recien':''}"><span class="e">${foto(i.k,i.e)}</span><span class="t"><b>${esc(i.n)}</b><small>${esc(det)}</small></span><span class="pz">${i.estado==='nohay'?'₡0':$c(q*pr)}</span><span class="ck" aria-hidden="true">${st==='ok'?'✓':st==='no'?'✕':''}</span></div>`;
   }).join('');
   _okAntes[o.id]=ahoraOk;
@@ -983,9 +1000,40 @@ function mesaPedido(o){
   // Cambiar mi pedido: solo mientras no esté Listo ni Entregado y antes de pagar. El último cambio queda a la vista.
   const uc=o.ultimoCambio,pagado=!!(o.comprobante||o.cobro||['reportado','verificado'].includes(o.pago?.estado));
   const cambioBtn=(uc&&!fin?`<p class="mp-cambio" id="tlUltimoCambio">✏️ ${esc(uc.txt)}</p>`:'')+(N.puedeCambiar(o)?`<section class="cambio-ofrece"><button type="button" class="btn big w ghost" id="tlCambiarPedido" data-act="cambiar-pedido">✏️ Cambiar mi pedido</button><small>Quitá, cambiá cantidades o agregá. Es el mismo pedido y el mismo Uber.</small></section>`:(['nuevo','alistando'].includes(E)&&pagado?'<p class="cambio-nota">Ya pagaste: si querés cambiar algo, escribile a la tienda.</p>':''));
+  if(CALMA())return pedidoCalma(o,{E,env,conf,def,fin,lista,paso,pendiente,s,rc,r,n,total,est,cambio,pasos,items,costoEnvio,dif,pesado,acc,notif,bit,P,pagado,uc,fac,aprox});
   // Arriba, del color del estado: ícono, estado en mayúsculas, el código del pedido y las 4 pastillas de avance
   return `<section class="mp-estado f-${est.k}${cambio?' cambio':''}"><div class="mp-ico">${svgI(ICO_ESTADO[est.k]||'cesta')}</div><h2 class="mp-t${est.big.length>13?' largo':''}">${esc(est.big)}</h2><p class="mp-ref">Tu pedido ${esc(o.ref)}</p>${pasos}${lista&&!env?`<p class="mp-cod">Código de retiro <b>${esc(o.pin)}</b></p>`:''}</section>
   <div class="mp-cuerpo">${preguntaPedido(o,{E,conf,def,fin,lista,paso,pendiente,s,env,rc})}${window.FeriaPromos?.pedido?.(o)||''}${cambioBtn}${notif}${detalle}<button type="button" class="btn w big seguir ${fin?'':'ghost'}" data-act="nuevo">Seguir comprando</button></div>`;
+}
+// La página «Tu pedido» del diseño nuevo (dueño, 24 dic 2026: «simplifica muchísimo más esto»): UNA tarjeta con el estado, qué pasa ahora,
+// para cuándo y el total. Si el cliente tiene algo que hacer, esa pregunta va de primera. Debajo, renglones: cambiar, ver detalle y seguir comprando.
+function pedidoCalma(o,x){
+  const {E,env,conf,def,fin,lista,s,total,est,cambio,pasos,items,costoEnvio,dif,pesado,acc,notif,bit,P,pagado,uc,fac,aprox}=x,m=o.pago||{};
+  const preg=preguntaPedido(o,x),tranquila=/^<section class="preg calma"/.test(preg);
+  const para=!tranquila&&!fin&&!lista?`<p class="mp-para">Para ${esc(fdia(o.retiro.at))} ${o.retiro.modo==='asap'?'más o menos ':''}a las ${esc(fh(o.retiro.at))}</p>`:'';
+  const go=`<i class="mp-go" aria-hidden="true"></i>`;
+  const filaP=(id,act,ico,t,at='')=>`<button type="button" class="mp-fila"${id?` id="${id}"`:''} data-act="${act}"${at}><span class="mp-fila-i" aria-hidden="true">${ico}</span><b>${t}</b>${go}</button>`;
+  const dl=(a,b)=>b?`<div class="mp-dl"><span>${a}</span><b>${b}</b></div>`:'';
+  // El pago en un renglón; los datos para copiar o el botón del comprobante solo salen cuando toca pagar
+  const vuelto=m.metodo==='efectivo'&&+m.conCuanto>total?` · con ${$c(m.conCuanto)}, vuelto ${$c(+m.conCuanto-total)}`:'';
+  const ePago=m.estado==='verificado'||o.cobro?'pagado':m.estado==='reportado'?'la tienda lo está revisando':m.metodo==='sinpe'?(def||lista?'por pagar':'se paga cuando confirmés el total'):'al recibirlo';
+  const toca=(m.metodo==='sinpe'&&((m.estado==='reportado'&&!o.comprobante)||(m.estado==='pendiente'&&!conf&&(lista||(E==='alistando'&&def)))))||(m.metodo==='link'&&lista&&m.estado!=='verificado');
+  const cuando=[bit.map(([a,b])=>`${a==='Recibido por la tienda'?'Recibido':a} ${b}`).join(' · ')].filter(Boolean)[0]||'';
+  const detalle=`<details class="mp-detalle" id="tlDetalle"${C.detOpen?' open':''}><summary class="mp-fila"><span class="mp-fila-i" aria-hidden="true">🧾</span><b>Ver detalle</b></summary><div class="mp-det">
+    ${uc?`<p class="mp-cambio" id="tlUltimoCambio">✏️ ${esc(uc.txt)}</p>`:''}
+    ${E!=='cancelado'?`<p class="grupo-h">Qué pediste</p>
+    <div class="grupo items">${items}${window.FeriaPromos?.lineas?.(o)||''}${costoEnvio?`<div class="it"><span class="e">🛵</span><span class="t"><b>Envío Uber</b></span><span class="pz">${$c(costoEnvio)}</span><span class="ck"></span></div>`:''}${pesado&&Math.abs(dif)>=1?`<div class="it ajuste"><span class="e">⚖️</span><span class="t"><b>Ajuste por peso</b></span><span class="pz">${dif>0?'+':'−'}${$c(Math.abs(dif))}</span><span class="ck"></span></div>`:''}${o.premio?`<div class="it premio"><span class="e">🎁</span><span class="t"><b>Premio con hojas</b><small>${+o.premio.hojas} 🍃</small></span><span class="pz">−${$c(o.premio.valor)}</span><span class="ck"></span></div>`:''}<div class="it total"><span class="e"></span><span class="t"><b>${def?'Total definitivo':conf?'Total por confirmar':'Total estimado'}</b></span><span class="pz">${$c(total)}</span><span class="ck"></span></div></div>`:''}
+    <p class="grupo-h">Entrega y pago</p>
+    <div class="grupo mp-dls">${dl(env?'Envío a tu casa desde':'Lo recogés en',esc(nombreSuc(s)||'ARAMO')+(o.retiro.carro?' · te lo llevamos al carro':''))}${dl('Cuándo',esc(cuandoDe(o)))}${env?dl('Dirección',`${env.senas?esc(env.senas)+' · ':''}<a href="${mapaUrl(env)}" target="_blank" rel="noopener">Ver en el mapa</a>`):''}${env?dl('Uber',env.uber?'Pedido a las '+esc(fh(env.uber)):env.rango&&!def&&!(+env.costoUber>0)?`Entre ${$c(env.rango.min)} y ${$c(env.rango.max)}: te lo confirmamos con el total`:'Lo pedimos cuando esté listo'):''}${dl('A nombre de',esc([o.cliente?.nombre,fmtTel(o.cliente?.tel||'')].filter(Boolean).join(' · ')))}${E==='cancelado'?'':dl('Pago',`${esc(P.n||'')} · ${ePago}${vuelto}`)}${fac?dl('Factura',esc([fac.nombre,fac.cedula].filter(Boolean).join(' · '))):''}${cuando&&E!=='cancelado'?dl('Cómo va',esc(cuando)):''}</div>
+    ${toca?pagoHtml(o,total,aprox):''}
+    ${!fin?`<div class="sello" id="tlStep6"><div class="qr" id="tlQR" aria-label="Código QR de retiro"></div><div><small>Código de retiro</small><div class="pin">${esc(o.pin)}</div><small>${env?'Dáselo al repartidor si te lo pide':'Mostralo al recoger'}</small></div></div>`:''}
+    ${E==='entregado'&&N.hojasDe(o)?`<div class="ganaste"><span>🍃</span><div><b>+${N.hojasDe(o)} hojas</b><small>Ganaste con este pedido · <button type="button" class="link" data-act="perfil">ver mi perfil</button></small></div></div>`:''}
+    ${E==='entregado'?`<div class="card2 centro"><h3>¿Qué tal estuvo todo?</h3><div class="caritas">${['😍','🙂','😐'].map((c,i)=>`<button type="button" class="${o.rating===3-i?'on':''}" data-act="rating" data-v="${3-i}" aria-label="Calificar ${3-i}">${c}</button>`).join('')}</div><button type="button" class="btn ghost w" style="margin-top:12px" data-act="suscribir">🔁 Repetir este pedido cada semana</button></div>`:''}
+    ${['nuevo','alistando'].includes(E)&&pagado?'<p class="mp-det-n">Ya pagaste: si querés cambiar algo, escribile a la tienda.</p>':''}
+    <div class="grupo acciones-l">${acc}</div>
+  </div></details>`;
+  return `<section class="mp-estado f-${est.k}${cambio?' cambio':''}${tranquila?'':' corto'}"><div class="mp-ico">${svgI(ICO_ESTADO[est.k]||'cesta')}</div><h2 class="mp-t${est.big.length>13?' largo':''}">${esc(est.big)}</h2><p class="mp-ref">Pedido ${esc(o.ref)}</p>${pasos}${tranquila?preg:para}${lista&&!env?`<p class="mp-cod">Código de retiro <b>${esc(o.pin)}</b></p>`:''}</section>
+  <div class="mp-cuerpo">${tranquila?'':preg}${window.FeriaPromos?.pedido?.(o)||''}${notif}<div class="mp-filas">${N.puedeCambiar(o)?filaP('tlCambiarPedido','cambiar-pedido','✏️','Cambiar mi pedido'):''}${E==='entregado'?filaP('','repetir','🔁','Pedir lo mismo otra vez',` data-id="${o.id}"`):''}${detalle}</div><button type="button" class="link seguir" data-act="nuevo">Seguir comprando</button></div>`;
 }
 // Los dos botones de arriba del SINPE: subir la foto del comprobante o avisar que ya pagó
 const sinpeAcciones=(o,solo)=>`<div class="dos-b sinpe-acc">${solo?'':'<button type="button" class="btn big ghost" data-act="ya-pague">Ya pagué</button>'}<label class="btn big sinpe-subir" for="tlSinpeFile"${solo?' style="grid-column:1/-1"':''}>📷 Subir comprobante</label></div><input id="tlSinpeFile" type="file" accept="image/*,application/pdf" hidden>`;
@@ -1094,6 +1142,7 @@ function contar(el,de,a,fmt=$c){
 }
 function pintarQR(o){
   const el=$('tlQR');if(!el)return;
+  if(CALMA())el.hidden=!window.qrcode; // sin la librería (sin señal) queda solo el código en números, no un cuadro con una canasta
   if(!window.qrcode){el.innerHTML='<div style="display:grid;place-items:center;height:100%;font-size:40px">🧺</div>';return;}
   const q=window.qrcode(0,'M');q.addData('ARAMO:'+o.ref+':'+o.pin);q.make();
   el.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});
@@ -1331,11 +1380,26 @@ function abrir(url){const w=window.open(url,'_blank');if(w){try{w.opener=null;}c
 // En un equipo de la tienda el Taller no suena ni manda notificaciones: ahí solo avisa el
 // Mostrador cuando llega un pedido nuevo. Al cliente sí le suena cuando su canasta está lista.
 const silencio=()=>!MINI&&!!LS.get('aramo_local',null);
+// La tienda volvió a avisar que falta la respuesta (o.reaviso={at,n}): suena otra vez y se vuelve a abrir la hoja de la cotización.
+// Cada aviso sale UNA vez (se recuerda en el teléfono) y uno viejo, de hace más de 3 minutos, no salta al abrir la página.
+const reavVistos=new Set(LS.get('cn_reav_vistos',[])),reavPrimera={};
+function reavisar(o,callado,aviso,url){
+  const at=o.reaviso?.at||'',primera=!reavPrimera[o.id];reavPrimera[o.id]=1;
+  if(!at)return;
+  const k=o.id+'|'+at;if(reavVistos.has(k))return;
+  reavVistos.add(k);LS.set('cn_reav_vistos',[...reavVistos].slice(-40));
+  if(primera&&Date.now()-Date.parse(at)>3*6e4)return;
+  if(o.estado==='cancelado'||N.faseDe?.(o)!=='confirmacion')return;
+  toast('🧾 La tienda espera tu respuesta del pedido '+o.ref);if(!callado){buzz([90,60,90]);campana();}
+  aviso.mostrar('🧾 Falta tu respuesta · pedido '+o.ref,'La tienda ya pesó tu pedido. Decile si te parece el total: '+$c(N.totalDe(o))+'.',{tag:'pedido-'+o.id,url,fijo:true});
+  cotVistas.delete(cotKey(o));LS.set('cn_cot_vistas',[...cotVistas].slice(-40));
+}
 function vigilar(){
   const callado=silencio(),aviso=callado?{mostrar(){}}:N.avisos,url=location.href.split('#')[0];
   misPedidos().forEach(o=>{
     const f=N.faseDe?.(o)||'',actual=o.estado+'|'+f+'|'+o.sucursal,antes=estados[o.id];estados[o.id]=actual;
-    if(!antes||antes===actual)return;
+    if(!antes||antes===actual){reavisar(o,callado,aviso,url);return;}
+    if(o.reaviso?.at){reavPrimera[o.id]=1;reavVistos.add(o.id+'|'+o.reaviso.at);LS.set('cn_reav_vistos',[...reavVistos].slice(-40));}   // cambió de estado: el aviso normal ya sale abajo
     const [eA,fA,sA]=antes.split('|'),nom=nombreSuc(suc(o.sucursal));
     if(o.estado==='cancelado'&&eA!=='cancelado'){
       if(o.rechazo?.por==='cliente')return; // lo hizo este mismo cliente: ya tiene su pantalla de gracias
@@ -1348,8 +1412,8 @@ function vigilar(){
       toast('🔀 Tu pedido '+o.ref+' pasó a '+nom);
       aviso.mostrar('🔀 Tu pedido pasó a '+nom,'Pedido '+o.ref+' · ahí te lo van a preparar.',{tag:'pedido-'+o.id,url});
     }
-    else if(f==='confirmacion'&&fA!=='confirmacion'){toast('🧾 Revisá y confirmá la cotización de '+o.ref);if(!callado){buzz([90,60,90]);campana();}aviso.mostrar('🧾 Confirmá tu pedido '+o.ref,'La tienda ya pesó los productos. Revisá la cotización dentro de La Feria.',{tag:'pedido-'+o.id,url,fijo:true});}
-    else if(o.estado==='listo'&&eA!=='listo'){toast('✅ ¡Tu canasta '+o.ref+' está lista!');if(!callado){buzz([90,60,90,60,160]);campana();}aviso.mostrar('✅ Tu canasta '+o.ref+' está lista',o.retiro.envio?'Va en camino con Uber a tu ubicación.':'Te espera en '+(suc(o.sucursal)?.n||'ARAMO')+'. Total '+$c(N.totalDe(o))+'.',{tag:'pedido-'+o.id,url});}
+    else if(f==='confirmacion'&&fA!=='confirmacion'){toast('🧾 Revisá el total de tu pedido '+o.ref);if(!callado){buzz([90,60,90]);campana();}aviso.mostrar('🧾 Confirmá tu pedido '+o.ref,'La tienda ya lo pesó. Decile si te parece el total: '+$c(N.totalDe(o))+'.',{tag:'pedido-'+o.id,url,fijo:true});}
+    else if(o.estado==='listo'&&eA!=='listo'){toast('✅ ¡Tu pedido '+o.ref+' está listo!');if(!callado){buzz([90,60,90,60,160]);campana();}aviso.mostrar('✅ Tu pedido '+o.ref+' está listo',o.retiro.envio?'Va en camino con Uber a tu ubicación.':'Te espera en '+(suc(o.sucursal)?.n||'ARAMO')+'. Total '+$c(N.totalDe(o))+'.',{tag:'pedido-'+o.id,url});}
     else if(eA==='nuevo'&&o.estado==='alistando'){toast('✅ La tienda recibió tu pedido '+o.ref);if(!callado)buzz([60,40,60]);aviso.mostrar('✅ La tienda recibió tu pedido '+o.ref,'Ya lo están revisando y pesando.',{tag:'pedido-'+o.id,url});}
     else if(o.estado==='entregado'){const h=N.hojasDe(o);toast(h?`🛍️ ¡Entregada! Ganaste ${h} 🍃`:'🛍️ ¡Entregada! Gracias');if(h)fiesta(['🍃','🍃','🌿']);}
   });
@@ -1402,7 +1466,7 @@ function pintarCot(o){
       <div class="cot-motivos">${MOTIVOS_COT.map(m=>`<button type="button" class="cot-chip${COT.motivo===m?' on':''}" data-act="cot-motivo" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>
       <div class="cot-bot"><button type="button" class="cot-b no" data-act="cot-rechazar-ok" data-id="${o.id}">✖ Sí, rechazar el pedido</button><button type="button" class="cot-b ghost" data-act="cot-volver">‹ Volver a la cotización</button></div></div>`;
   }else if(o){
-    h=`<div class="cot-in"><p class="cot-kick">Pedido ${esc(o.ref)} · ${esc(nombreSuc(suc(o.sucursal)))}</p><h2>🧾 Revisá tu cotización</h2><p class="cot-sub">La tienda ya pesó tu pedido. Este es el total nuevo:</p>
+    h=`<div class="cot-in"><p class="cot-kick">Pedido ${esc(o.ref)} · ${esc(nombreSuc(suc(o.sucursal)))}</p><h2>Revisá tu cotización</h2><p class="cot-sub">Ya pesamos tu pedido. ¿Te parece el total?</p>
       ${cotizacionInner(o)}${cotBotones(o)}<button type="button" class="link cot-luego" data-act="cot-luego" data-id="${o.id}">Ver mi pedido primero</button></div>`;
   }
   const sc=el.scrollTop;el.innerHTML=h;el.scrollTop=sc;

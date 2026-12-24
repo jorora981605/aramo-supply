@@ -437,7 +437,7 @@ html.calma .preg .sinpe-acc .q-b{min-height:60px}
 html.calma .preg-link{min-height:48px;font:600 15px var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .rc-nota{font:600 15px/1.4 var(--ar-f-ui)}
 html.calma .copia{font:700 17px var(--ar-f-ui)}
-html.calma .copia small{font:600 13px var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .copia small{font:600 14px var(--ar-f-ui);color:var(--ar-tinta-3)}
 html.calma .copia button{min-height:48px;padding:0 16px;border-radius:999px;background:var(--ts);color:var(--ca-fe-verde);font:700 15px var(--ar-f-ui)}
 
 html.calma .pm-tu-regalo{order:4;margin:0 0 12px;padding:14px 16px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta)}
@@ -1066,3 +1066,78 @@ html.calma .qd-foto .qd-e{overflow:hidden;background:var(--ar-sup-2)}
 html.calma .qd-foto .qd-e .ft,html.calma .qd-foto .qd-e .cat-f{width:100%;height:100%;object-fit:cover;filter:none}
 html.calma .cat-switch-btn img[src*="fotos/cat_"]{width:100%;height:100%;border-radius:50%;object-fit:cover}
 html.calma .pl-t small.pl-duda{color:var(--ar-nota-tinta,#7a5600);font-weight:700}
+
+/* ───────────── «Tu pedido» sencillo (dueño, 24 dic 2026): una tarjeta, una pregunta si hace falta y tres renglones ───────────── */
+html.calma .mp-estado{grid-template-areas:"ico t" "ico ref" "ico quien" "pasos pasos" "que que" "para para" "cod cod";padding:18px 18px 16px;column-gap:14px}
+html.calma .mp-ico{width:52px;height:52px}
+html.calma .mp-ico .ic{width:26px;height:26px}
+html.calma .mp-ref{font-size:16px}
+html.calma .mp-estado .pasos4{margin-top:14px}
+html.calma .mp-estado .preg.calma{grid-area:que;order:0;margin:14px 0 0;padding:0;border-radius:0;background:none;box-shadow:none;color:var(--ca-heroe-tinta);text-align:left}
+html.calma .mp-estado .preg-l{margin:0;font:600 17px/1.4 var(--ar-f-ui);color:var(--ca-heroe-tinta);text-wrap:pretty}
+html.calma .mp-datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;margin-top:14px;border-radius:var(--ca-r-dentro);background:var(--ca-heroe-vidrio)}
+html.calma .mp-datos>div{min-width:0;padding:10px 14px}
+html.calma .mp-datos>div+div{box-shadow:inset 1px 0 0 var(--ca-heroe-linea)}
+html.calma .mp-datos small{display:block;font:600 14px/1.25 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
+html.calma .mp-datos b{display:block;margin-top:2px;font:800 20px/1.2 var(--ar-f-ui);font-variant-numeric:tabular-nums;color:#fff}
+html.calma .mp-para{grid-area:para;margin:12px 0 0;font:600 16px/1.35 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
+html.calma .mp-cod{margin-top:14px;padding:10px 14px}
+html.calma .mp-cod b{font-size:30px}
+/* cuando hay algo que hacer, la pregunta manda y el estado va chiquito debajo */
+html.calma .mp-estado.corto{padding:14px 16px}
+html.calma .mp-estado.corto .mp-ico{width:44px;height:44px}
+html.calma .mp-estado.corto .mp-ico .ic{width:22px;height:22px}
+html.calma .mp-estado.corto .mp-t{font-size:22px}
+html.calma .mp-estado.corto .mp-ref{margin-top:0;font-size:15px}
+html.calma .mp-estado.corto .pasos4{margin-top:12px}
+html.calma .preg-tot{margin:6px 0 0;font-size:40px}
+html.calma .preg-camb{display:grid;gap:6px;margin:12px 0 0;padding:12px 14px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);list-style:none;text-align:left}
+html.calma .preg-camb li{display:flex;justify-content:space-between;gap:12px;font:600 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .preg-camb li span{min-width:0;overflow-wrap:anywhere}
+html.calma .preg-camb li b{flex:0 1 auto;text-align:right;color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+html.calma .preg>.copia{margin:12px 0 0;text-align:left}
+/* los renglones de abajo */
+html.calma .mp-filas{order:7;overflow:hidden;margin:0 0 4px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .mp-filas>*+*{box-shadow:0 -1px 0 var(--ca-linea)}
+html.calma .mp-fila,html.calma .mp-filas .mp-detalle>summary{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin:0;padding:0 16px;border:0;background:none;color:var(--ar-tinta);font:700 17px/1.2 var(--ar-f-ui);text-align:left;cursor:pointer}
+html.calma .mp-fila b{flex:1 1 0;min-width:0;font:inherit}
+html.calma .mp-fila-i{display:grid;place-items:center;flex:none;width:24px;height:24px;color:var(--ca-fe-verde);font-size:0}
+html.calma .mp-fila-i .ic{width:22px;height:22px}
+html.calma .mp-fila-i .ca-fe-i{margin:0}
+html.calma .mp-go{flex:none;width:20px;height:20px;background:var(--ar-tinta-3);-webkit-mask:var(--ca-i-siguiente) center/contain no-repeat;mask:var(--ca-i-siguiente) center/contain no-repeat}
+html.calma .mp-filas .mp-detalle{margin:0;border-radius:0;background:none;box-shadow:0 -1px 0 var(--ca-linea)}
+html.calma .mp-filas>.mp-detalle:first-child{box-shadow:none}
+html.calma .mp-filas .mp-detalle>summary::after{flex:none;width:20px;height:20px;-webkit-mask-image:var(--ca-i-bajar);mask-image:var(--ca-i-bajar);transition:transform .2s}
+html.calma .mp-filas .mp-detalle[open]>summary::after{-webkit-mask-image:var(--ca-i-bajar);mask-image:var(--ca-i-bajar);transform:rotate(180deg)}
+html.calma .mp-cuerpo>.seguir{min-height:52px;margin:0;font:700 16px var(--ar-f-ui);color:var(--ar-tinta-2);box-shadow:none;background:none}
+/* «Ver detalle» por dentro */
+html.calma .mp-det{padding:0 14px 14px}
+html.calma .mp-det .grupo-h{margin:16px 2px 8px;font:800 15px var(--ar-f-ui);color:var(--ar-tinta-2);text-transform:none;letter-spacing:0}
+html.calma .mp-det .grupo{margin:0;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);box-shadow:none}
+html.calma .mp-det .mp-cambio{margin:4px 0 0;padding:12px 14px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);box-shadow:none;font:600 15px/1.45 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .mp-dl{display:flex;justify-content:space-between;gap:16px;padding:11px 14px;font:600 15px/1.4 var(--ar-f-ui)}
+html.calma .mp-dl+.mp-dl{box-shadow:0 -1px 0 var(--ca-linea)}
+html.calma .mp-dl span{flex:0 0 auto;max-width:44%;color:var(--ar-tinta-2)}
+html.calma .mp-dl b{min-width:0;font-weight:700;color:var(--ar-tinta);text-align:right;overflow-wrap:anywhere}
+html.calma .mp-dl a{color:var(--ca-fe-verde)}
+html.calma .mp-det .sello,html.calma .mp-det .card2,html.calma .mp-det .acciones-l{margin-top:12px}
+html.calma .mp-det-n{margin:12px 2px 0;font:600 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .mp-det .items:not(:has(.ck:not(:empty))) .it{grid-template-columns:44px minmax(0,1fr) auto}
+html.calma .mp-det .items:not(:has(.ck:not(:empty))) .ck{display:none}
+html.calma .mp-datos>div{display:flex;flex-direction:column;justify-content:space-between}
+html.calma .mp-det .ganaste{color:var(--ar-tinta);box-shadow:none;animation:none}
+html.calma .mp-det .ganaste>span{animation:none}
+html.calma .mp-det .ganaste .link{color:var(--ca-fe-verde)}
+/* «¿Te avisamos…?» en un renglón */
+html.calma .mp-cuerpo>.aviso-notif{padding:8px 8px 8px 16px}
+html.calma .mp-cuerpo>.aviso-notif>span{width:24px;height:24px;background:none}
+html.calma .ca-av--invitar,html.calma .ca-av--on{grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 8px 8px 16px}
+html.calma :is(.ca-av--invitar,.ca-av--on)>.ca-ico{width:24px;height:24px;background:none}
+html.calma :is(.ca-av--invitar,.ca-av--on) .ca-av-t{padding:0}
+html.calma :is(.ca-av--invitar,.ca-av--on) .ca-av-t b{font:700 16px/1.25 var(--ar-f-ui)}
+html.calma :is(.ca-av--invitar,.ca-av--on) .ca-av-t>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html.calma :is(.ca-av--invitar,.ca-av--on)>:is(.ca-av-boton,.ca-av-sec){grid-column:auto;width:auto;min-height:48px;margin:0;padding:0 16px;font-size:15px}
+/* la hoja de la cotización */
+html.calma .cot-in h2{margin:6px 0 4px}
+html.calma .cot-kick{font:600 15px var(--ar-f-ui);letter-spacing:0;text-transform:none;color:var(--ar-tinta-2)}
+@media (max-height:600px){html.calma .mp-estado{padding:14px 16px}html.calma .mp-estado .preg.calma{margin-top:12px}html.calma .mp-datos{margin-top:12px}html.calma .mp-fila,html.calma .mp-filas .mp-detalle>summary{min-height:60px}}

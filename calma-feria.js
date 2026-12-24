@@ -92,13 +92,13 @@ Calma.listo(function () {
     var box = d.createElement('section');
     var k = (fr.className.match(/\bf-(\w+)/) || [])[1] || 'enviado', conf = /cotizaci/i.test(fr.textContent || '');
     var q = k === 'alistando' ? quienAtiende(o) : '', env = !!(o.retiro && o.retiro.envio);
-    var tit = conf ? 'Revisá tu cotización' : k === 'enviado' ? 'Ya se lo mandamos a la tienda' : k === 'recibido' ? 'La tienda ya lo recibió' : k === 'alistando' ? (q ? q + ' lo está alistando' : 'Lo estamos alistando') : k === 'listo' ? (env ? 'Tu pedido va en camino' : 'Tu pedido está listo') : 'Tu pedido';
+    var tit = conf ? 'Revisá el total' : k === 'enviado' ? 'Ya se lo mandamos a la tienda' : k === 'recibido' ? 'La tienda ya lo recibió' : k === 'alistando' ? (q ? q + ' lo está alistando' : 'Lo estamos alistando') : k === 'listo' ? (env ? 'Tu pedido va en camino' : 'Tu pedido está listo') : 'Tu pedido';
     var def = false; try { def = !!N.definitivo(o); } catch (e) {}
     var tot = 0; try { tot = N.totalDe(o); } catch (e) {}
     box.className = 'ca-fe-heroe ca-fe-h-pedido' + (varios ? ' ca-fe-h-corto' : '');
-    box.innerHTML = '<p class="ca-fe-sobre"><i></i>Tu pedido ' + esc(o.ref) + '</p><h3 class="ca-fe-h-tit">' + esc(tit) + '</h3>' +
+    box.innerHTML = '<p class="ca-fe-sobre"><i></i>Pedido ' + esc(o.ref) + '</p><h3 class="ca-fe-h-tit">' + esc(tit) + '</h3>' +
       '<p class="ca-fe-h-txt">' + colones(tot) + ' · ' + (def ? 'total definitivo' : 'total estimado') + '</p>' + pasos4(o) +
-      '<button type="button" class="ca-fe-h-btn" data-act="ver" data-id="' + esc(o.id) + '">' + (conf ? 'Ver la cotización' : 'Ver cómo va') + ico('siguiente', 20) + '</button>';
+      '<button type="button" class="ca-fe-h-btn" data-act="ver" data-id="' + esc(o.id) + '">' + (conf ? 'Ver el total' : 'Ver cómo va') + ico('siguiente', 20) + '</button>';
     fr.classList.add('ca-fe-oculta');
     return box;
   }
@@ -587,7 +587,7 @@ Calma.listo(function () {
         }).join('') + '</ul><p class="ca-ce-pago">' + ico('recibo', 20) + '<span>Se pagan aparte al recibir, con la factura del local. Sin recargo.</span></p>';
       }
       asegura('ca-ce-pedido', 'section', firma, html, function (el) {
-        var det = cuerpo.querySelector('#tlDetalle,.mp-detalle'), seg = cuerpo.querySelector('.seguir');
+        var det = cuerpo.querySelector('.mp-filas,#tlDetalle,.mp-detalle'), seg = cuerpo.querySelector('.seguir');
         if (det) det.insertAdjacentElement('beforebegin', el); else if (seg) seg.insertAdjacentElement('beforebegin', el); else cuerpo.appendChild(el);
         return true;
       });
@@ -952,7 +952,7 @@ Calma.listo(function () {
       if (el && el.getAttribute('data-firma') === t.firma) return;
       var n = d.createElement('section'); n.className = 'ca-av ' + t.clase; n.setAttribute('data-firma', t.firma); n.setAttribute('aria-label', 'Avisos al teléfono'); n.innerHTML = t.html;
       if (el) { el.replaceWith(n); return; }
-      var ref = mesa.querySelector('#tlDetalle,.mp-detalle') || mesa.querySelector('.mp-cuerpo>.seguir');
+      var ref = mesa.querySelector('.mp-filas,#tlDetalle,.mp-detalle') || mesa.querySelector('.mp-cuerpo>.seguir');
       if (ref) ref.insertAdjacentElement('beforebegin', n); else (mesa.querySelector('.mp-cuerpo') || mesa).appendChild(n);
     } catch (e) { try { console.warn('[calma-feria avisos]', e); } catch (x) {} }
     finally { enOrden = false; }
