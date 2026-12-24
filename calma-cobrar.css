@@ -679,3 +679,4 @@ html.calma .ca-co-det>summary small{flex:0 1 auto;min-width:0;font:600 14px/1.25
 html.calma .ca-co-det>summary::after{content:"";flex:none;width:18px;height:18px;background:var(--ar-tinta-3);-webkit-mask:var(--ca-i-siguiente) center/contain no-repeat;mask:var(--ca-i-siguiente) center/contain no-repeat;transition:transform .2s var(--ca-ease)}
 html.calma .ca-co-det[open]>summary::after{transform:rotate(90deg)}
 html.calma .ca-co-det>.cb-detalle{padding:0 16px 8px}
+html.calma .ca-nw{white-space:nowrap}

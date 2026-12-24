@@ -800,7 +800,7 @@ V.cobrar=()=>{
   const t=tk(),T=totalDe(t);
   // Calma: primero «¿Cómo paga?» y con cuánto; cliente y descuento en renglones abajo; desecho y «dos partes» al final
   const ops=`<div class="cb-ops">
-      <button type="button" class="cb-op" data-a="cliente">${ic('clientes',22)}<span><small>Cliente</small><b>${t.n||t.tel?esc([t.n,telTxt(t.tel)].filter(Boolean).join(' · ')):CALMA?'Sin nombre':'Nombre y teléfono'}</b></span>${ic('siguiente',18)}</button>
+      <button type="button" class="cb-op" data-a="cliente">${ic('clientes',22)}<span><small>Cliente</small><b>${t.n||t.tel?(CALMA&&t.tel?(t.n?esc(t.n)+' · ':'')+'<span class="ca-nw">'+esc(telTxt(t.tel))+'</span>':esc([t.n,telTxt(t.tel)].filter(Boolean).join(' · '))):CALMA?'Sin nombre':'Nombre y teléfono'}</b></span>${ic('siguiente',18)}</button>
       <button type="button" class="cb-op${T.rebajo?' on':''}" data-a="descuento">${ic('precio',22)}<span><small>Descuento</small><b>${T.rebajo?descTxt(T):CALMA?'No hay':'Hacer un descuento'}</b></span>${ic('siguiente',18)}</button>
     </div>`,partes=`<button type="button" class="cb-enlace" data-a="partes">${ic('mas',16)} Paga en dos partes</button>`;
   return barra({izq:bVolver('Volver')})+
