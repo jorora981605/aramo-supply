@@ -1403,7 +1403,10 @@ function pzOpciones(o,it,busca){
   const L=parecidos(o,it,busca);
   return L.length?L.map(p=>`<button type="button" class="pz-op" data-mo="pk-pone" data-k="${esc(p.k)}"><span class="e">${p.e||''}</span><b>${esc(p.n)}</b><small>${$c(p.p)} ${esc(pzMedida(p.u))}</small></button>`).join(''):`<p class="pz-nada">${busca?'No hay ninguno con ese nombre.':'Escribí el nombre del producto.'}</p>`;
 }
+// Solo se pesa lo que está aceptado y sin mandar: si desde otro aparato ya se mandó el total, el cliente confirmó o se canceló, se sale a la hoja
+const sePesa=o=>o?.estado==='alistando'&&N.faseDe?.(o)!=='confirmacion'&&!enCelular(o);
 function pintarPesarCalma(o0){
+  if(!sePesa(o0)){M.vista='encargo';M.pk=null;return pintarEncargo();}
   const o=pzO(o0),P=pkSync(o)||(pzIr(primerPendiente(o0)),M.pk),it=o.items[P.i],{r,n}=avance(o),kgU=it.u==='kg',nom1=esc(o.cliente.nombre.split(' ')[0]);
   const foco=document.activeElement?.id==='pzBusca',falta=n-r;
   let cen='',pie='',tit=`${nom1} · Pedido ${esc(o.ref)}`,sub=`Producto ${P.i+1} de ${n}`;
@@ -1448,7 +1451,7 @@ function pzGuardar(v){
   const q=pzO(N.get(id)).items,f=x=>!pzHecho(x),sig=q.findIndex((x,j)=>j>i&&f(x)),otro=sig>=0?sig:q.findIndex(f);
   if(otro>=0)pzIr(otro);else pzIr(i,'lista');
   buzz(8);repintar(pintarEncargo);
-  N.cambiar(id,x=>{const t=x.items.find(y=>y.k===k);if(!t)return;t.qr=v;t.estado=h.estado;delete t.subPropuesta;if(v>0)x.items=x.items.filter(y=>y.enVezDe!==k);},'tienda').then(()=>{   // si al final sí había, el cambio que se puso sobra
+  N.cambiar(id,x=>{const t=x.items.find(y=>y.k===k);if(!t||!sePesa(x))return;t.qr=v;t.estado=h.estado;delete t.subPropuesta;if(v>0)x.items=x.items.filter(y=>y.enVezDe!==k);},'tienda').then(()=>{   // si al final sí había, el cambio que se puso sobra
     if(M.abierto===id&&M.pk?.hechos?.[k]===h)delete M.pk.hechos[k];
     if(M.abierto===id&&M.vista==='pesar'&&document.activeElement?.id!=='pzBusca')repintar(pintarEncargo);
     pintarMostrador();
@@ -1459,7 +1462,7 @@ function pzPaso(d){const o=pzO(N.get(M.abierto)),P=pkSync(o),it=o?.items[P?.i];i
 async function pzPoner(k){   // cambia lo que no hay por otro producto: queda en su lugar, a la par, y se pesa de una vez
   const o=N.get(M.abierto),P=pkSync(o),it=o?.items[P?.i],p=N.catalogo(o?.sucursal).find(x=>x.k===k);if(!it||!p||P.poniendo)return;
   P.poniendo=true;const id=o.id,k0=it.k;buzz(8);
-  const x=await N.cambiar(id,x=>{const t=x.items.find(y=>y.k===k0);if(!t)return;t.qr=0;t.estado='nohay';delete t.subPropuesta;
+  const x=await N.cambiar(id,x=>{const t=x.items.find(y=>y.k===k0);if(!t||!sePesa(x))return;t.qr=0;t.estado='nohay';delete t.subPropuesta;
     x.items=x.items.filter(y=>y.enVezDe!==k0&&y.k!==p.k);
     x.items.splice(x.items.indexOf(t)+1,0,{k:p.k,n:p.n,e:p.e||'',u:p.u,q:p.u===t.u?+t.q:1,p:+p.p,s:p.s,q0:0,p0:+p.p,mad:'',nota:'',estado:'',nuevo:1,enVezDe:k0,enVezDeN:t.n});},'tienda',`No hay ${it.n}: se cambia por ${p.n}`);
   if(!x||M.abierto!==id||M.vista!=='pesar')return;
