@@ -1261,7 +1261,7 @@ function pintarEncargo(){
     // (dueño, 23 dic 2026) «muchísimo más simple, no todo encima»: arriba qué está pasando; lo demás, un renglón por tema que se abre al tocarlo.
     const abierta=(k,def)=>M.sec?.id===o.id&&M.sec[k]!=null?M.sec[k]:!!def;
     const sec=(k,tit,res,html,def,cls='',pre='')=>`<details class="mo-blk pd-sec ${cls}" data-sec="${k}"${abierta(k,def)?' open':''}><summary><b>${tit}</b><span>${res}</span>${pre?`<small>${pre}</small>`:''}</summary><div class="pd-sec-in">${html}</div></details>`;
-    const espera=fase==='confirmacion'&&['alistando','listo'].includes(o.estado),tarde=espera&&sinRespuesta(o),confirmo=o.estado==='alistando'&&fase==='alistando';
+    const espera=!enCel&&fase==='confirmacion'&&['alistando','listo'].includes(o.estado),tarde=espera&&sinRespuesta(o),confirmo=!enCel&&o.estado==='alistando'&&fase==='alistando';   // enCel: lo tiene el POS celular, aquí no se toca
     let sigue='';
     if(espera){
       sigue=`<div class="mo-blk pd-sigue espera${tarde?' tarde':''}"><small>${tarde?'Todavía no contesta':'Esperando a '+esc(nom1)}</small><b>${$c(tot)}</b><p>Le mandaste el total ${esc(falta(o.cotizacion?.at||o.updated))}${o.reaviso?.at?`. Le volviste a avisar ${esc(falta(o.reaviso.at))}`:''}.${numWA(o.cliente.tel)?' En WhatsApp el mensaje ya va escrito.':''}</p></div>`;
@@ -1270,11 +1270,11 @@ function pintarEncargo(){
       mas='<button type="button" class="mo-btn w" data-mo="corregir-cot">↩︎ Corregir y volver a pesar</button>';notas='';
     }else if(confirmo&&!N.porConfirmar?.(o)){sigue=`<div class="mo-blk pd-sigue ok"><small>${esc(nom1)} dijo que sí</small><b>${$c(tot)}</b><p>Terminá de alistar y avisale que está listo.</p></div>`;notas='';}
     else if(o.estado==='alistando'&&fase==='recibido')sigue=`<div class="mo-blk pd-sigue"><small>Revisados</small><b>${r} de ${n}</b>${pzRaya(o)}</div>`;
-    if(o.estado==='alistando'&&fase==='recibido'){qs=quiet('cerrar','Cerrar');if(r<n)mas='<button type="button" class="mo-btn w" data-mo="todo-y-listo">Todo va como lo pidió: mandar el total</button>'+mas;}
+    if(!enCel&&o.estado==='alistando'&&fase==='recibido'){qs=quiet('cerrar','Cerrar');if(r<n)mas='<button type="button" class="mo-btn w" data-mo="todo-y-listo">Todo va como lo pidió: mandar el total</button>'+mas;}
     const llamar=`<div class="pd-llamar">${telA}<button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬 WhatsApp</button></div>`;
     const notaCli=o.nota?`<div class="mo-blk pd-nota-cli"><div class="mo-s">📝 ${esc(o.nota)}</div></div>`:'';
     const pre=o.estado==='nuevo'?o.items.map(i=>`${esc(pidio(i))} ${esc(i.n)}`).join(' · '):o.items.slice(0,3).map(i=>esc(i.n)).join(', ')+(n>3?` y ${n-3} más`:'');
-    const prod=sec('prod','Productos',`${n} · ${N.esAprox(o)?'~':''}${$c(tot)}`,`${o.items.map((it,i)=>filaProd(it,i,edit)).join('')}${totales}${r<n&&SUST[o.sust]?`<p class="pd-nota">Si algo no hay: ${SUST[o.sust].replace(/^\S+ /,'').toLowerCase()}</p>`:''}`,hayCambio,'pd-prod',pre);
+    const prod=sec('prod','Productos',`${n} · ${N.esAprox(o)?'~':''}${$c(tot)}`,`${o.items.map((it,i)=>filaProd(it,i,edit&&!enCel)).join('')}${totales}${r<n&&SUST[o.sust]?`<p class="pd-nota">Si algo no hay: ${SUST[o.sust].replace(/^\S+ /,'').toLowerCase()}</p>`:''}`,hayCambio,'pd-prod',pre);
     const cuando=activo?`<span class="pd-cuando${atrasado(o)?' tarde':''}">${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at).replace(/ /g,'\u00a0'))}</span>`:paraCuando(o),filaHora=activo?`<div class="pd-fila"><span>${o.retiro.envio?'Sale':'Lo recoge'}</span><b>${esc(falta(o.retiro.at))}</b></div>`:'';
     const env1=o.retiro.envio,uberV=env1?(+env1.costoUber||N.propuestaUber(o)||+env1.uberEst||0):0;
     const entrega=env1?sec('entrega','Envío',`${uberV?'Uber '+$c(uberV)+' · ':''}${cuando}`,filaHora+envioCalma(o,sg.acc),sinUber(o)&&!espera&&activo,'pd-envio')
