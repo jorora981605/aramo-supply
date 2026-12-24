@@ -148,8 +148,25 @@
     } catch (e) {}
   }
 
+  // ── EL DÍA DE TRABAJO (orden del dueño, 24 dic 2026: «toda la app debe funcionar al día») ──
+  // Cada pantalla muestra lo de HOY. Lo de un día anterior queda guardado y, si no se terminó, avisa con máxima urgencia.
+  // La tienda cierra a las 7 p. m.: un pedido hecho ayer DESPUÉS de esa hora cuenta como de hoy. (Las ventas de caja no usan
+  // este corte: siguen siendo del día en que se cobraron.)
+  var CORTE = 19;
+  function fechaDe(ms) { var x = ms == null ? new Date() : new Date(ms); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
+  function inicioDe(ms) { var x = ms == null ? new Date() : new Date(ms); x.setHours(0, 0, 0, 0); return x.getTime(); }
+  var dia = {
+    CORTE: CORTE,
+    fecha: fechaDe,                                                        // 'AAAA-MM-DD' de un momento (o de ahora)
+    inicio: inicioDe,                                                      // las 12 de la noche con que empezó ese día
+    corteDeAyer: function (ms) { var x = new Date(inicioDe(ms)); x.setDate(x.getDate() - 1); x.setHours(CORTE, 0, 0, 0); return x.getTime(); },   // ayer a las 7 p. m.
+    deHoy: function (t, ms) { return +t >= dia.corteDeAyer(ms); },         // ¿cuenta como de hoy? (de hoy, o de ayer después de las 7 p. m.)
+    deAntes: function (t, ms) { return +t > 0 && +t < inicioDe(ms); }      // ¿entró antes de las 12 de la noche de hoy? (incluye lo de anoche)
+  };
+
   window.Calma = {
     activa: true, icono: icono, iconos: iconos, esc: esc,
+    dia: dia,
     hoja: hoja, cerrar: cerrar, pantalla: pantalla,
     grande: grande, ponerGrande: ponerGrande, apagar: apagar, esTel: esTel,
     listo: listo, colorBarra: colorBarra
