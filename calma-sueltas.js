@@ -367,7 +367,11 @@
         '<label class="su-r-campo"><span>Cuánto tengo</span><span class="su-r-in"><input type="text" inputmode="decimal" autocomplete="off" data-c="m" maxlength="9" aria-label="Cuánto tengo de ' + esc(l.n) + '"' + (isNaN(l.q) ? '' : ' placeholder="Menos de ' + esc(cant(l.q)) + '"') + '>' + (uTxt ? '<i>' + uTxt + '</i>' : '') + '</span><em class="su-r-err" hidden></em></label>' +
         '<label class="su-r-campo"><span>Precio de hoy</span><span class="su-r-in"><b>₡</b><input type="text" inputmode="decimal" autocomplete="off" data-c="p" maxlength="9" aria-label="Precio de hoy de ' + esc(l.n) + '">' + (uTxt ? '<i>por ' + uTxt + '</i>' : '') + '</span></label>' +
         '<button type="button" class="su-r-listo">Listo</button>';
-      f.appendChild(no); f.appendChild(mas); f.appendChild(pn);
+      // un renglón por producto: «Cambiar» muestra las dos opciones (24 dic 2026: pantallas más simples)
+      var ab = txt('button', 'su-r-abrir', 'Cambiar'); ab.type = 'button'; ab.setAttribute('aria-expanded', 'false'); ab.setAttribute('aria-label', 'Cambiar algo de ' + l.n + ': no tengo, menos o precio');
+      ab.addEventListener('click', function () { l.abierta = !l.abierta; if (!l.abierta) pn.hidden = true; pintarFila(l); if (l.abierta) no.focus(); });
+      l.abrir = ab;
+      l.fila.classList.add('su-r-lin'); l.fila.appendChild(ab); est.nodos.push(ab); f.appendChild(no); f.appendChild(mas); f.appendChild(pn);
       l.fila.appendChild(f);
       l.no = no; l.mas = mas; l.panel = pn; l.err = pn.querySelector('.su-r-err');
       est.nodos.push(f);
@@ -428,6 +432,10 @@
     var mal = !m.no && !!m.m && !isNaN(c) && !isNaN(l.q) && c >= l.q;
     l.fila.classList.toggle('su-r-es-no', !!m.no);
     l.fila.classList.toggle('su-r-es-cambio', !m.no && (cOk || pOk));
+    // con algo marcado se quedan a la vista: así el proveedor ve de un vistazo qué cambió
+    var dice = !!(m.no || m.m || m.p), ab = !!(l.abierta || dice || !l.panel.hidden);
+    l.fila.classList.toggle('su-r-ab', ab); l.fila.classList.toggle('su-r-dice', dice);
+    l.abrir.setAttribute('aria-expanded', ab ? 'true' : 'false'); l.abrir.textContent = ab ? 'Cerrar' : 'Cambiar';
     l.no.setAttribute('aria-pressed', m.no ? 'true' : 'false');
     l.mas.setAttribute('aria-expanded', l.panel.hidden ? 'false' : 'true');
     var partes = [];
@@ -448,7 +456,7 @@
     var tono = 'ca-t-azul', ic = 'mensaje', tit, sub;
     if (enviada && !cambios) { tono = 'ca-t-verde'; ic = 'ok'; tit = 'Respuesta enviada' + (est.enviadoT ? ' · ' + hora(est.enviadoT) : ''); sub = 'ARAMO ya la ve. Si algo cambia, corregila y volvé a enviar.'; }
     else if (enviada) { tono = 'ca-t-ambar'; ic = 'nota'; tit = 'Tenés cambios sin enviar'; sub = 'Tocá «Enviar corrección» abajo para que ARAMO los vea.'; }
-    else { tit = '¿Tenés todo lo que pedimos?'; sub = 'Si falta algo o cambió el precio, marcalo en el producto. Si no, solo tocá «Enviar».'; }
+    else { tit = '¿Tenés todo lo que pedimos?'; sub = '¿Falta algo o cambió el precio? Tocá «Cambiar» en ese producto. Si no, solo enviá.'; }
     est.tarjeta.className = 'su-r-card ' + tono;
     est.tarjeta.querySelector('.su-r-ico').innerHTML = ico(ic, 24);
     var tt = est.tarjeta.querySelector('.su-r-t'); tt.textContent = tit; if (enviada && !cambios && est.enviadoT) { tt.textContent = 'Respuesta enviada '; var hh = D.createElement('span'); hh.className = 'su-r-h'; hh.textContent = '\u00b7 ' + hora(est.enviadoT); tt.appendChild(hh); }
@@ -514,7 +522,7 @@
   function quitar(e) {
     e.cerrado = true;
     e.nodos.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
-    e.lineas.forEach(function (l) { l.fila.classList.remove('su-r-es-no', 'su-r-es-cambio'); });
+    e.lineas.forEach(function (l) { ['su-r-es-no', 'su-r-es-cambio', 'su-r-lin', 'su-r-ab', 'su-r-dice'].forEach(function (c) { l.fila.classList.remove(c); }); });
     D.body.classList.remove('su-r-activo');
   }
   function consultar(e, intento) {
