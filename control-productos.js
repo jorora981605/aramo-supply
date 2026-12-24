@@ -654,8 +654,8 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
       ${u.chips('cpU','Unidad',UNIDADES,unidad)}
       ${u.campoMonto('cpC','Lo que costó (en total)',m?m.costo:'','<span id="cpAy">El costo sale solo del último costo conocido del producto. Podés corregirlo.</span>')}
       ${u.chips('cpM','¿Por qué se botó?',MOTIVOS.map(x=>({v:x.v,t:x.t})),m?m.motivo:'', 'Con el motivo se sabe cómo evitarlo.')}
-      <label class="cx-campo"><span class="cx-et">Nota (si querés)</span><input id="cpN" class="ui-campo-in" type="text" autocomplete="off" maxlength="120" value="${esc(m?m.nota||'':'')}"></label>
-      ${u.fotoHTML(m&&m.foto,'Foto de lo botado')}`;
+      ${window.Calma?`<details class="ca-cx-op"${m&&(m.nota||m.foto)?' open':''}><summary>Nota y foto (si querés)</summary>`:''}<label class="cx-campo"><span class="cx-et">Nota (si querés)</span><input id="cpN" class="ui-campo-in" type="text" autocomplete="off" maxlength="120" value="${esc(m?m.nota||'':'')}"></label>
+      ${u.fotoHTML(m&&m.foto,'Foto de lo botado')}${window.Calma?'</details>':''}`;
     let st=null;
     u.ventana({titulo:m?'Corregir el desecho':'Anotar un desecho',sub:u.diaLargo(f),html,si:'Guardar',
       borrar:m?()=>borrarDesecho(m):null,borrarTexto:'Borrar este desecho',

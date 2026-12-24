@@ -321,11 +321,13 @@ function contar(o){
       `<p class="cx-den-t">Billetes</p>${DEN.filter(d=>d.b).map(fila).join('')}<p class="cx-den-t">Monedas</p>${DEN.filter(d=>!d.b).map(fila).join('')}
       <div class="cx-den-total"><span>Total contado</span><b id="cxDT">₡0</b><small id="cxDE"></small></div>
       ${o.quitar?`<button type="button" class="cx-borrar" data-quitar>${ic('borrar',18)} ${esc(o.quitar)}</button>`:''}`;
+    const tot=h.cuerpo.querySelector('.cx-den-total'),eT=tot.querySelector('#cxDT'),eE=tot.querySelector('#cxDE');
+    if(window.Calma)h.cuerpo.after(tot);   // el total va en su franja, fuera de lo que se rueda: no tapa monedas
     const cuantos=f=>Number(f.querySelector('input').value.replace(/\D/g,''))||0;
     const total=()=>{
       let t=0;h.cuerpo.querySelectorAll('.cx-den').forEach(f=>{const n=cuantos(f),s=n*Number(f.dataset.den);f.querySelector('.cx-den-s').textContent=fmt(s);f.classList.toggle('con',n>0);t+=s;});
-      h.cuerpo.querySelector('#cxDT').textContent=fmt(t);
-      const e=h.cuerpo.querySelector('#cxDE');
+      eT.textContent=fmt(t);
+      const e=eE;
       if(o.debe!=null){const d=t-Math.round(o.debe);e.textContent=d===0?'Cuadra exacto':d<0?`Faltan ${fmt(-d)} para ${fmt(o.debe)}`:`Hay ${fmt(d)} de más`;e.className=d===0?'bien':d<0?'mal':'ojo';}
       return t;
     };

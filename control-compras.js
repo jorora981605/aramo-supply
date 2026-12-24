@@ -549,7 +549,7 @@ function recibirEntrega(o){
     ${conocidos.length?u.chips('provc','¿Quién entregó?',conocidos.map(n=>({v:n,t:n})),r?r.prov:null,''):''}
     <label class="cx-campo" data-campo-de="provt">${conocidos.length?'':'<span class="cx-et">¿Quién entregó?</span>'}<input id="cmProv" class="ui-campo-in" type="text" autocomplete="off" maxlength="60" placeholder="${conocidos.length?'O escribí un proveedor nuevo':'Nombre del proveedor'}" value="${esc(r?r.prov:'')}" ${conocidos.length?'aria-label="Proveedor nuevo"':''}><span class="cx-error" role="alert"></span></label>
     <div class="cx-campo cm-prods-c" data-campo-de="prods"><span class="cx-et">¿Qué trajo?</span>
-      <span class="cx-ayuda">Con el detalle de cada producto se sabe cuánto se gana con él. Si no lo tenés a mano, escribí solo el total más abajo.</span>
+      <span class="cx-ayuda">${window.Calma?'Si no tenés el detalle, poné solo el total abajo.':'Con el detalle de cada producto se sabe cuánto se gana con él. Si no lo tenés a mano, escribí solo el total más abajo.'}</span>
       <div id="cmProds">${(prevItems.length?prevItems:[null]).map(filaProd).join('')}</div>
       <button type="button" class="cx-segundo cm-otro" id="cmAdd">${ic('mas',18)} Agregar otro producto</button></div>
     ${u.campoMonto('cmT','Total de la entrega',r?r.total:'','')}
