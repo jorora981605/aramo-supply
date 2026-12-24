@@ -118,7 +118,7 @@ async function enviarPendientes(){
 // ── Qué se ve en los dos botones de cada proveedor ──
 // Un grupo = las tiendas que se enviaron juntas (mismo código). Si no hubo enlace, se agrupan por hora.
 function grupos(prov){
-  const p=S.pedidos?.[prov];if(!p)return[];
+  const p=typeof pedidoVer==='function'?pedidoVer(prov):S.pedidos?.[prov];if(!p)return[];   // lo que se ve hoy (o el guardado que se mira)
   const fl=typeof sentFlags==='function'?sentFlags(p):{};
   const mapa=new Map();
   LADOS.forEach(side=>{

@@ -43,7 +43,7 @@
   }
   function veces(o, s) { return (H.porLado && H.porLado[s + '|' + o.prov + '|' + o.prod.id]) || null; }
   function unidadDe(o, s) {
-    var ya = S.pedidos[o.prov], q = ya && ya.qtys && ya.qtys[s] && ya.qtys[s][o.prod.id]; if (q && +q.qty > 0 && q.unit) return normUnit(q.unit);
+    var ya = pedidoVer(o.prov), q = ya && ya.qtys && ya.qtys[s] && ya.qtys[s][o.prod.id]; if (q && +q.qty > 0 && q.unit) return normUnit(q.unit);
     var v = veces(o, s), m = null; if (v) Object.keys(v.u).forEach(function (u) { if (!m || v.u[u] > v.u[m]) m = u; });
     return m || normUnit(o.prod.unit);
   }
@@ -151,7 +151,7 @@
     var s = E.s, prod = f.g ? X().prod(f.prov, f.pid) || f.g.offers[0].prod : null, hay = f.g ? X().cantidad(f.prov, f.pid, s) : 0, av = [];
     if (!f.conCant) av.push('No decía cuánto: revisá la cantidad');
     if (f.suma > 1) av.push('Venía ' + f.suma + ' veces: lo sumé');
-    if (hay > 0 && hay !== f.qty) av.push('En el pedido ya hay ' + hay + ' ' + normUnit(S.pedidos[f.prov].qtys[s][f.pid].unit) + ': queda en ' + f.qty);
+    if (hay > 0 && hay !== f.qty) av.push('En el pedido ya hay ' + hay + ' ' + normUnit(pedidoVer(f.prov).qtys[s][f.pid].unit) + ': queda en ' + f.qty);
     if (repetido(f)) av.push('Este producto está dos veces con distinta unidad. Dejá una sola: el pedido lleva una por producto.');
     if (f.nota) av.push('Nota: ' + f.nota);
     var otros = f.g ? parecidos(f.dijo, f.g.key) : [];
@@ -224,7 +224,7 @@
         var prod = X().prod(f.prov, f.pid); if (f.nota && prod) syncProductNote(f.prov, prod, s, f.nota);
         if (f.cambio) ap[norm(f.dijo)] = { n: f.g.name, p: f.prov };
       } else {
-        guardar('Otros'); var p = getPedido('Otros'); p.extras[s] = (p.extras[s] || []).filter(function (x) { return x && (x.name || x.qty); }); p.extras[s].push({ name: f.libre.trim(), qty: String(f.qty), unit: f.unit, price: '' }); markUnsent('Otros', s); markProvDirty('Otros');
+        guardar('Otros'); pedidoEstrenar('Otros', s); var p = getPedido('Otros'); p.extras[s] = (p.extras[s] || []).filter(function (x) { return x && (x.name || x.qty); }); p.extras[s].push({ name: f.libre.trim(), qty: String(f.qty), unit: f.unit, price: '' }); markUnsent('Otros', s); markProvDirty('Otros');
       }
     });
     js(K_AP, ap); try { localStorage.removeItem(K_TX); } catch (e) {}

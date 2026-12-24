@@ -288,7 +288,7 @@
 
   // ── Lo que se pinta ──
   function respDe(prov, side) {
-    var p = hayS() ? S.pedidos[prov] : null, L = p && p.notes && p.notes['__link_' + side], at = p && p.notes ? +p.notes['__sentAt_' + side] || 0 : 0;
+    var p = hayS() ? pedidoVer(prov) : null, L = p && p.notes && p.notes['__link_' + side], at = p && p.notes ? +p.notes['__sentAt_' + side] || 0 : 0;
     if (!L || !L.c || !at || +L.at !== at) return null;
     var e = cache[L.c]; return e && e.r ? { c: String(L.c), t: e.t, r: e.r } : null;
   }
@@ -535,7 +535,7 @@
     var lista = (raiz || document).querySelectorAll ? (raiz || document).querySelectorAll('#pvResults .pv-offer.on') : [];
     [].forEach.call(lista, function (o) {
       if (o.querySelector('.ca-in-q')) return;
-      var prov = o.getAttribute('data-prov'), pid = o.getAttribute('data-pid'), p = (typeof S !== 'undefined' && S.pedidos) ? S.pedidos[prov] : null;
+      var prov = o.getAttribute('data-prov'), pid = o.getAttribute('data-pid'), p = (typeof S !== 'undefined' && S.pedidos) ? pedidoVer(prov) : null;
       if (!p || !p.qtys || typeof activeOrderSides !== 'function') return;
       var lados = activeOrderSides(), partes = [], unidad = '';
       lados.forEach(function (s) {
@@ -921,4 +921,43 @@
     var pend = false;
     new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; todo(); }); }).observe(document.body, { childList: true, subtree: true });
   });
+})();
+
+/* =========================================================
+   AL DÍA: la alerta grande del cierre que falta  (orden del dueño, 24 dic 2026)
+   «si no se hizo el cierre aparece una alerta, sí alerta, que indique que es urgente de hacerlo. Eso es diario.»
+   La tarjeta roja de Pedido, Proveedores y Cierre la pinta express.js (XPDia) y se queda hasta que se haga. Aquí va la ventana que sale
+   sola una vez al día por aparato al abrir Inventario: el del pedido de ayer desde el mediodía (en la mañana todavía se está comprando);
+   el de un día más viejo, a cualquier hora. Nunca en la pantalla 1 ni en el Inicio: solo con Inventario a la vista.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  var K = 'aramo_cierre_avisado';
+  function aLaVista() {
+    var b = document.body;
+    return document.visibilityState === 'visible' && !b.classList.contains('pu-lock') && !b.classList.contains('pd-viendo') &&
+      !document.querySelector('.pu.open,.mo.open,.loc.open,#loc.open,.ui-hoja,.overlay.open,.xp-ov.open,.ca-hoja,#sxCierre.open,#sxPdf.open') &&
+      !document.querySelector('#view-cierre.active,#view-config.active');
+  }
+  function mirar() {
+    var X = window.XPDia; if (!X || !window.AramoUI || !aLaVista()) return;
+    var hoy = Calma.dia.fecha(), antes = null;
+    try { antes = localStorage.getItem(K); } catch (e) {}
+    if (antes === hoy) return;
+    var L = X.pendientes().filter(function (d) { return d.fecha < hoy || new Date().getHours() >= 12; });
+    if (!L.length) return;
+    try { localStorage.setItem(K, hoy); } catch (e) {}
+    var h = AramoUI.hoja({ titulo: L.length === 1 ? 'Urgente: falta hacer un cierre' : 'Urgente: faltan ' + L.length + ' cierres', clase: 'ca-urge-h', foco: 'titulo' });
+    h.cuerpo.innerHTML = X.alerta();
+    h.cuerpo.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-pd]'); if (!b) return;
+      h.cerrar();
+      var d = b.getAttribute('data-dia'); if (b.getAttribute('data-pd') === 'cierre') X.irAlCierre(d); else X.ver(d);
+    });
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'ui-btn ui-btn--secundario ui-btn--l ui-crece'; no.textContent = 'Más tarde';
+    no.addEventListener('click', function () { h.cerrar(); }); h.pie.appendChild(no);
+  }
+  Calma.listo(function () { setInterval(mirar, 2500); });
+  window.CalmaCierreAviso = mirar;
 })();

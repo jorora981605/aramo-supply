@@ -1355,6 +1355,7 @@ function configFingerprint(){
 const _dirtyProvs=new Set();
 function markProvDirty(prov){
   if(prov)_dirtyProvs.add(prov);
+  pedidoCambio();
 }
 function doPersist(){
   saveLocalState();
@@ -1847,6 +1848,7 @@ function sameFlat(a,b){const ka=Object.keys(a);return ka.length===Object.keys(b)
 // Reemplaza el contenido sin cambiar el objeto (otras partes de la pantalla lo tienen referenciado).
 function applyPedidoInPlace(prov,next){
   const cur=S.pedidos[prov];
+  pedidoCambio();
   if(!cur){S.pedidos[prov]=next;return;}
   cur.qtys=next.qtys;cur.extras=next.extras;cur.notes=next.notes;cur.note=next.note;cur.sent=next.sent;cur.sentByBranch=next.sentByBranch;
 }
@@ -2177,7 +2179,7 @@ function pushHistoricoToSupabase(prov,side,tM,tA,fecha=aramoLocalDate()){
 }
 let _histDetalle=null;   // null = no se sabe aún · false = la nube no tiene la columna (se deja de mandar en esta sesión)
 function detalleDelPedido(prov){
-  const p=S.pedidos[prov]||{},q={},x={};
+  const p=pedidoVer(prov)||{},q={},x={};
   ['moravia','angeles'].forEach(s=>{
     const o={};Object.entries(p.qtys?.[s]||{}).forEach(([pid,v])=>{if(+v?.qty>0)o[pid]=[+v.qty,v.unit||''];});
     if(Object.keys(o).length)q[s]=o;
@@ -2192,8 +2194,8 @@ const fmtDate=iso=>new Date(iso).toLocaleDateString('es-CR',{month:'short',day:'
 
 function calcSide(side,prov){
   prov=prov||S.currentProv;
-  if(!prov||!S.pedidos[prov])return 0;
-  const p=S.pedidos[prov];let t=0;
+  const p=prov?pedidoVer(prov):null;let t=0;
+  if(!p)return 0;
   const provData=getAllProviders()[prov];
   (provData?.products||[]).forEach(pr=>{
     const q=p.qtys[side]?.[pr.id]?.qty;
@@ -2218,26 +2220,26 @@ function calcScopedAllProvs(){
 }
 
 function hasData(prov){
-  if(!S.pedidos[prov])return false;
-  const p=S.pedidos[prov];
+  const p=pedidoVer(prov);
+  if(!p)return false;
   return activeOrderSides().some(side=>Object.values(p.qtys?.[side]||{}).some(v=>+v.qty>0)||(p.extras?.[side]||[]).some(e=>+e.qty>0));
 }
 
 function sentFlags(p){return p?.sentByBranch||p?.notes?.__sentByBranch||{moravia:!!p?.sent,angeles:!!p?.sent};}
 function isSent(prov,side=scopeSide()){
-  const p=S.pedidos[prov];
+  const p=pedidoVer(prov);
   if(!p)return false;
   if(side==='both')return p.sent===true;
   return sentFlags(p)[side]===true;
 }
 function countItems(prov){
-  if(!S.pedidos[prov])return 0;
-  const p=S.pedidos[prov];
+  const p=pedidoVer(prov);
+  if(!p)return 0;
   return activeOrderSides().reduce((total,side)=>total+Object.values(p.qtys?.[side]||{}).filter(v=>+v.qty>0).length+(p.extras?.[side]||[]).filter(e=>+e.qty>0).length,0);
 }
 function selectedProductCount(prov){
   const ids=new Set();
-  const p=S.pedidos[prov];
+  const p=pedidoVer(prov);
   activeOrderSides().forEach(side=>Object.entries(p?.qtys?.[side]||{}).forEach(([id,value])=>{if(+value?.qty>0)ids.add(id);}));
   Object.entries(S.createSelection||{}).forEach(([id,value])=>{if(value?.prov===prov)ids.add(id);});
   return ids.size+activeOrderSides().reduce((total,side)=>total+(p?.extras?.[side]||[]).filter(e=>+e.qty>0).length,0);
@@ -2258,6 +2260,7 @@ function markUnsent(prov,side='both'){
   // nube dentro de notes (n|__upd_moravia), así todos los teléfonos la ven igual. Solo se llama
   // cuando el pedido cambia de verdad (abrir la app o un proveedor no la toca).
   const ahora=Date.now();(side==='both'?['moravia','angeles']:[side]).forEach(s=>{pedidoMarcarDia(p,s,ahora);p.notes['__upd_'+s]=ahora;});
+  pedidoCambio();
 }
 // ── DE QUÉ DÍA ES CADA PEDIDO (orden del dueño, 22 dic 2026) ──
 // El pedido de un día se recoge al día siguiente en la mañana, y el Cierre de compras se hace con ese día. Como el
@@ -2292,14 +2295,77 @@ function pedidoMarcarDia(p,side,ms){
   const temprano=pedidoEsManana(ms);
   let dia;
   if(antes===hoy||!temprano)dia=antes&&antes>hoy?antes:hoy;
-  else if((LS.get('aramo_cierres',[])||[]).some(x=>x&&(x.fecha||(x.inicio?aramoLocalDate(new Date(x.inicio)):''))===hoy))dia=hoy;   // el de hoy ya se cerró
+  else if((LS.get('aramo_cierres',[])||[]).some(x=>x&&(x.fecha||(x.inicio?aramoLocalDate(new Date(x.inicio)):''))===hoy)||pedidoCerrado(ayer))dia=hoy;   // el de hoy ya se cerró
   else if(antes)dia=_pedidoDiaCon(antes,ms);
   // Algo nuevo en la mañana mientras ESA tienda recoge lo de ayer: es del mismo viaje. Cada tienda aparte: si ya se reinició
   // Moravia, lo que se anote en Moravia es el pedido nuevo, aunque Los Ángeles siga con lo de ayer.
-  else dia=Object.values(S.pedidos||{}).some(x=>x!==p&&pedidoTieneLado(x,side)&&pedidoDia(x,side)===ayer)?ayer:hoy;
+  else dia=Object.values(S.pedidos||{}).some(x=>x!==p&&pedidoTieneLado(x,side)&&pedidoDia(x,side)===ayer&&!pedidoLadoViejo(x,side))?ayer:hoy;
   p.notes['__dia_'+side]=dia;
 }
 function pedidoTieneLado(p,side){return Object.values(p?.qtys?.[side]||{}).some(v=>+v?.qty>0)||(p?.extras?.[side]||[]).some(x=>+x?.qty>0);}
+// ── LA APP AL DÍA (orden del dueño, 24 dic 2026) ──
+// «En inventario si no hay pedido ese día esa parte de la app queda limpia, porque eso es un pedido guardado.» Las pantallas muestran
+// SOLO el pedido de hoy. Lo de un día anterior NO se borra (regla 6 de AGENTS.md): sigue en la misma lista de la nube, guardado, y se abre
+// desde «Pedidos guardados». Recién cuando una PERSONA anota algo nuevo a ese mismo proveedor y tienda, lo viejo pasa a la copia de
+// siempre (__archive_<tienda>) y empieza el pedido nuevo (pedidoEstrenar). Ningún reloj ni aparato escribe nada solo.
+//   · Cuenta como de hoy: lo de hoy, y el pedido de ayer que se tocó después de las 7 p. m., mientras no tenga su cierre de compras.
+//   · Un pedido sin fecha conocida se deja a la vista: ante la duda no se esconde.
+const PEDIDO_CORTE=19,PEDIDO_LADOS=['moravia','angeles'];
+let _pedVer=null,_pedCrudo=0;   // _pedVer: {dia,datos} = se está viendo un pedido guardado (solo mirar) · _pedCrudo: leer todo tal cual
+let _pedGen=0,_pedMemo=new WeakMap(),_pedNoche={},_pedCierres={t:0,l:[]};
+const pedidoAlDia=()=>document.documentElement.classList.contains('calma');
+function pedidoCambio(){_pedGen++;_pedCierres.t=0;}
+// ¿Ya se hizo el cierre del pedido de ese día? (en este aparato, o en otro: aramo_cierres_nube)
+function pedidoCerrado(dia){
+  if(Date.now()-_pedCierres.t>1500){
+    const de=x=>{const f=x&&(x.fecha||(x.inicio?aramoLocalDate(new Date(x.inicio)):''));return!f?[]:x.pedido?[x.pedido]:[aramoDiaMas(f,-1),f];};   // los de antes no decían de qué pedido eran
+    _pedCierres={t:Date.now(),l:[...(LS.get('aramo_cierres',[])||[]),...(LS.get('aramo_cierres_nube',[])||[])].flatMap(de)};
+  }
+  return _pedCierres.l.includes(dia);
+}
+function _pedidoDeNoche(side,dia){   // ¿el pedido de esa tienda se tocó ese día después de las 7 p. m.?
+  const m=_pedNoche[side];if(m&&m.dia===dia&&m.gen===_pedGen&&Date.now()-m.t<150)return m.v;
+  const corte=new Date(dia+'T12:00:00');corte.setHours(PEDIDO_CORTE,0,0,0);
+  const v=Object.values(S.pedidos||{}).some(x=>+x?.notes?.['__upd_'+side]>=+corte&&pedidoTieneLado(x,side)&&pedidoDia(x,side)===dia);
+  _pedNoche[side]={dia,gen:_pedGen,t:Date.now(),v};return v;
+}
+function _pedidoLadoViejo(p,side){
+  if(!pedidoAlDia()||!pedidoTieneLado(p,side))return false;
+  const dia=pedidoDia(p,side),hoy=pedidoDiaDeHora(Date.now());
+  if(!dia||dia>=hoy)return false;
+  return dia!==aramoDiaMas(hoy,-1)||pedidoCerrado(dia)||!_pedidoDeNoche(side,dia);
+}
+function _pedidoVista(p){
+  let m=_pedMemo.get(p);
+  if(!m||m.gen!==_pedGen||Date.now()-m.t>150){m={gen:_pedGen,t:Date.now(),viejos:PEDIDO_LADOS.filter(s=>_pedidoLadoViejo(p,s)),v:null};_pedMemo.set(p,m);}
+  return m;
+}
+const pedidoLadoViejo=(p,side)=>!!p&&_pedidoVista(p).viejos.includes(side);
+// El pedido de un proveedor COMO SE VE hoy (o el día guardado que se está mirando). Para escribir se usa getPedido, después de pedidoEstrenar.
+function pedidoVer(prov){
+  if(_pedVer&&!_pedCrudo)return _pedVer.datos[prov];
+  const p=S.pedidos[prov];if(!p||_pedCrudo)return p;
+  const m=_pedidoVista(p);if(!m.viejos.length)return p;
+  if(m.v)return m.v;
+  const v={...p,qtys:{...p.qtys},extras:{...p.extras},notes:{...p.notes}},f={...sentFlags(p)};
+  m.viejos.forEach(s=>{
+    v.qtys[s]={};v.extras[s]=[];
+    Object.keys(v.notes).forEach(k=>{if(!k.startsWith('__archive_')&&(k.endsWith('__'+s)||(k.startsWith('__')&&k.endsWith('_'+s))||(s==='moravia'&&!k.includes('__'))))delete v.notes[k];});
+    if(s==='moravia')v.note='';
+    const o=s==='moravia'?'angeles':'moravia';f[s]=!m.viejos.includes(o)&&pedidoTieneLado(p,o)&&!!f[o];   // el lado vacío no estorba al «enviado» del otro
+  });
+  v.sentByBranch=f;v.notes.__sentByBranch={...f};v.sent=!!f.moravia&&!!f.angeles;
+  return m.v=v;
+}
+function getPedidoVer(prov){getPedido(prov);return pedidoVer(prov)||{qtys:{moravia:{},angeles:{}},extras:{moravia:[],angeles:[]},notes:{},note:'',sent:false,sentByBranch:{moravia:false,angeles:false}};}
+// Antes de ESCRIBIR en una tienda de un proveedor: si lo que hay es de un día anterior, pasa a la copia y se empieza en blanco.
+// Devuelve false si no se puede escribir (se está mirando un pedido guardado).
+function pedidoEstrenar(prov,side){
+  if(_pedVer){toast('Es un pedido guardado. Para cambiarlo, tocá «Seguir con este pedido»','err');return false;}
+  const p=S.pedidos[prov];
+  if(p&&pedidoLadoViejo(p,side)&&window.xpGuardarViejo){window.xpGuardarViejo(prov,side);pedidoCambio();}
+  return true;
+}
 
 // ══════════════════════════════════════════
 // NAV
@@ -2332,7 +2398,7 @@ function summaryQty(value,unit){
   return shown+' '+normUnit(unit);
 }
 function summaryRowsForProvider(prov){
-  const p=S.pedidos[prov]||{qtys:{moravia:{},angeles:{}},extras:{moravia:[],angeles:[]},notes:{}},data=getAllProviders()[prov]||{},rows=[];
+  const p=pedidoVer(prov)||{qtys:{moravia:{},angeles:{}},extras:{moravia:[],angeles:[]},notes:{}},data=getAllProviders()[prov]||{},rows=[];
   (data.products||[]).forEach(prod=>{
     const qM=p.qtys?.moravia?.[prod.id]?.qty||'',qA=p.qtys?.angeles?.[prod.id]?.qty||'';
     if(+qM>0||+qA>0)rows.push({kind:'product',id:prod.id,name:prod.name,emoji:prod.emoji||'🌿',unitM:p.qtys?.moravia?.[prod.id]?.unit||prod.unit,unitA:p.qtys?.angeles?.[prod.id]?.unit||prod.unit,qM,qA,noteM:getProductNote(p,prod.id,'moravia'),noteA:getProductNote(p,prod.id,'angeles')});
@@ -2347,7 +2413,7 @@ function summaryRowsForProvider(prov){
 function combinedSurtidoData(){
   const groups=[];let rows=0;
   getProvNames().forEach(prov=>{
-    const p=S.pedidos[prov]||{notes:{}},items=summaryRowsForProvider(prov);
+    const p=pedidoVer(prov)||{notes:{}},items=summaryRowsForProvider(prov);
     if(!items.length)return;
     const notes={moravia:String(p.notes?.__note_moravia||p.note||'').trim(),angeles:String(p.notes?.__note_angeles||'').trim()};
     groups.push({prov,p,items,notes});rows+=items.length;
@@ -2602,7 +2668,7 @@ function openProv(name){
   document.getElementById('provTitle').textContent=name;
   const provSearch=document.getElementById('provSearch');if(provSearch)provSearch.value='';
   const waBtn=document.getElementById('btnWA');if(waBtn)waBtn.innerHTML='<span style="font-size:20px">💬</span> Enviar a '+name;
-  const provPedido=getPedido(name);
+  const provPedido=getPedidoVer(name);
   document.getElementById('noteAreaM').value=provPedido.notes?.__note_moravia||provPedido.note||'';
   document.getElementById('noteAreaA').value=provPedido.notes?.__note_angeles||'';
   renderProvStatus();
@@ -2641,6 +2707,7 @@ function renderProvStatus(){
 // los inputs del modal de detalle — desacoplada de cualquier nodo del DOM.
 function syncQty(prov,prod,side,val,unit){
   const p=getPedido(prov);
+  if(_pedVer||pedidoLadoViejo(p,side)){if(!(+val>0)||!pedidoEstrenar(prov,side))return;}   // lo de otro día no se toca: se guarda y se empieza en blanco
   if(!p.qtys[side])p.qtys[side]={};
   const antes=p.qtys[side][prod.id];
   if(!val||+val===0)delete p.qtys[side][prod.id];
@@ -2658,12 +2725,13 @@ function syncQty(prov,prod,side,val,unit){
 }
 
 function syncNote(prov,prod,val){
+  if(val.trim()?!pedidoEstrenar(prov,'moravia'):(_pedVer||pedidoLadoViejo(S.pedidos[prov],'moravia')))return;
   const p=getPedido(prov);
   if(!val.trim())delete p.notes[prod.id];else p.notes[prod.id]=val;
   updatePreview();persist();
 }
 function getProductNote(p,pid,side){return String(p?.notes?.[pid+'__'+side]||((side==='moravia'&&!p?.notes?.[pid+'__moravia'])?p?.notes?.[pid]||'':'')).trim();}
-function syncProductNote(prov,prod,side,val){const p=getPedido(prov),key=prod.id+'__'+side;if(val.trim())p.notes[key]=val;else delete p.notes[key];updatePreview();markUnsent(prov,side);renderHomeSummary();persist();}
+function syncProductNote(prov,prod,side,val){if(val.trim()?!pedidoEstrenar(prov,side):(_pedVer||pedidoLadoViejo(S.pedidos[prov],side)))return;const p=getPedido(prov),key=prod.id+'__'+side;if(val.trim())p.notes[key]=val;else delete p.notes[key];updatePreview();markUnsent(prov,side);renderHomeSummary();persist();}
 
 // Icono compacto del producto. Las cantidades se cargan en el modal, que se
 // abre al tocarlo; acá solo se muestra lo pedido para poder escanear la grilla.
@@ -2690,7 +2758,7 @@ function renderProdCard(prod,prov,p){
 function renderProdTable(){
   const prov=S.currentProv;
   if(!prov)return;
-  const p=getPedido(prov);
+  const p=getPedidoVer(prov);
   const provData=getAllProviders()[prov];
   let prods=(provData?.products||[]).slice();
   if(S.createSelectionActive)prods=prods.filter(pr=>S.createSelection[pr.id]?.prov===prov);
@@ -2740,7 +2808,7 @@ function openProdDetailModal(pid){
   const prod=(provData?.products||[]).find(x=>x.id===pid);
   if(!prod)return;
   _prodDetailId=pid;
-  const p=getPedido(prov);
+  const p=getPedidoVer(prov);
   const qM=p.qtys.moravia?.[prod.id]?.qty||'';
   const qA=p.qtys.angeles?.[prod.id]?.qty||'';
   const unit=normUnit(p.qtys.moravia?.[prod.id]?.unit||p.qtys.angeles?.[prod.id]?.unit||prod.unit);
@@ -2934,7 +3002,7 @@ document.getElementById('modalAddProduct').addEventListener('click',e=>{if(e.tar
 // ── EXTRAS ──
 function renderExtras(side){
   const prov=S.currentProv;if(!prov)return;
-  const p=getPedido(prov);
+  const p=getPedidoVer(prov);
   const id=side==='moravia'?'extrasM':'extrasA';
   const list=document.getElementById(id);
   list.innerHTML='';
@@ -2962,6 +3030,7 @@ document.querySelectorAll('.add-extra').forEach(btn=>{
   btn.addEventListener('click',()=>{
     if(!S.currentProv)return;
     const side=btn.dataset.side;
+    if(!pedidoEstrenar(S.currentProv,side))return;
     const p=getPedido(S.currentProv);
     p.extras[side].push({name:'',qty:'',unit:'kg',price:''});
     renderExtras(side);persist();
@@ -3020,19 +3089,19 @@ document.getElementById('modalMargen').addEventListener('click',e=>{if(e.target=
 
 // ── STATUS BAR BUTTONS ──
 document.getElementById('btnClearM').addEventListener('click',()=>{
-  if(!S.currentProv)return;
+  if(!S.currentProv||_pedVer||pedidoLadoViejo(S.pedidos[S.currentProv],'moravia'))return;   // lo de otro día no se borra desde aquí
   const p=getPedido(S.currentProv);p.qtys.moravia={};p.extras.moravia=[];
   markUnsent(S.currentProv,'moravia');renderProdTable();renderExtras('moravia');updateProvTotals();updatePreview();renderProvStatus();renderHomeSummary();persist();
   toast('Moravia limpiada');
 });
 document.getElementById('btnClearA').addEventListener('click',()=>{
-  if(!S.currentProv)return;
+  if(!S.currentProv||_pedVer||pedidoLadoViejo(S.pedidos[S.currentProv],'angeles'))return;   // lo de otro día no se borra desde aquí
   const p=getPedido(S.currentProv);p.qtys.angeles={};p.extras.angeles=[];
   markUnsent(S.currentProv,'angeles');renderProdTable();renderExtras('angeles');updateProvTotals();updatePreview();renderProvStatus();renderHomeSummary();persist();
   toast('Los Ángeles limpiado');
 });
 document.getElementById('btnDupMA').addEventListener('click',()=>{
-  if(!S.currentProv)return;
+  if(!S.currentProv||pedidoLadoViejo(S.pedidos[S.currentProv],'moravia')||!pedidoEstrenar(S.currentProv,'angeles'))return;
   const p=getPedido(S.currentProv);
   p.qtys.angeles=JSON.parse(JSON.stringify(p.qtys.moravia));
   p.extras.angeles=JSON.parse(JSON.stringify(p.extras.moravia));
@@ -3041,7 +3110,7 @@ document.getElementById('btnDupMA').addEventListener('click',()=>{
 });
 
 function syncBranchNote(side,val){
-  if(!S.currentProv)return;
+  if(!S.currentProv||(val.trim()?!pedidoEstrenar(S.currentProv,side):(_pedVer||pedidoLadoViejo(S.pedidos[S.currentProv],side))))return;
   const p=getPedido(S.currentProv);const key=side==='moravia'?'__note_moravia':'__note_angeles';
   if(!p.notes)p.notes={};if(val.trim())p.notes[key]=val;else delete p.notes[key];
   updatePreview();markUnsent(S.currentProv,side);renderHomeSummary();persist();
@@ -3100,8 +3169,8 @@ function getBranchNote(p,side){const key=side==='moravia'?'__note_moravia':'__no
 function buildMsg(prov,side='both',enlace=''){
   prov=prov||S.currentProv;
   if(side==='both'&&scopeSide()!=='both')side=scopeSide();
-  if(!prov||!S.pedidos[prov])return'';
-  const p=S.pedidos[prov];
+  const p=prov?pedidoVer(prov):null;
+  if(!p)return'';
   const provData=getAllProviders()[prov];
   const prods=provData?.products||[];
   const lines=sideKey=>{
@@ -3145,6 +3214,7 @@ function sendAllPendingWA(){
   if(scopeSide()!=='both'){toast('El envío está disponible en la vista Ambos','err');return;}
   const side='both';
   const pending=getProvNames().filter(prov=>hasData(prov)&&!isSent(prov));
+  if(pending.some(prov=>PEDIDO_LADOS.some(s=>!pedidoEstrenar(prov,s))))return;   // lo viejo del otro lado no viaja en el envío de hoy
   const msg=buildAllPendingOrdersMsg(pending);
   if(!msg){toast('No hay pedidos pendientes por enviar','err');return;}
   const sentAtAll=Date.now();
@@ -3175,6 +3245,7 @@ function sendWA(side='both'){
   const prov=S.currentProv;
   if(scopeSide()!=='both'){toast('El envío está disponible en la vista Ambos','err');return;}
   side=['moravia','angeles'].includes(side)?side:'both';
+  if(PEDIDO_LADOS.some(s=>!pedidoEstrenar(prov,s)))return;   // lo viejo de la otra tienda no viaja en el envío de hoy
   const lk=window.AramoLeido?.preparar(prov,side)||null;   // enlace de lectura (null = sin enlace, como siempre)
   const msg=buildMsg(prov,side,lk?.url||'');
   if(!msg){toast('El pedido está vacío','err');return;}
@@ -3240,7 +3311,7 @@ function buildListaMsg(){
   let msg=`📋 Lista de pedidos ARAMO\n${new Date().toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'})}\n`;
   msg+='━━━━━━━━━━━━━━━━━━━━━━\n\n';
   provsWithData.forEach(prov=>{
-    const p=getPedido(prov);
+    const p=getPedidoVer(prov);
     const provData=getAllProviders()[prov];
     const prods=provData?.products||[];
     msg+=`▸ *${prov}*\n`;
@@ -3296,7 +3367,7 @@ function renderResumen(){
   const items=provsActivos.reduce((total,prov)=>total+countItems(prov),0);
   const maxBranch=Math.max(all.moravia,all.angeles,1);
   const branchCount=side=>provsActivos.reduce((total,prov)=>{
-    const p=getPedido(prov),data=getAllProviders()[prov]?.products||[];
+    const p=getPedidoVer(prov),data=getAllProviders()[prov]?.products||[];
     return total+data.filter(pr=>+p.qtys[side]?.[pr.id]?.qty>0).length+(p.extras[side]||[]).filter(x=>+x.qty>0).length;
   },0);
   const itemsM=isBranchActive('moravia')?branchCount('moravia'):0,itemsA=isBranchActive('angeles')?branchCount('angeles'):0;
@@ -3317,7 +3388,7 @@ function renderResumen(){
   const renderBranch=(side,elementId)=>{
     const el=document.getElementById(elementId);if(!el)return;
     const rows=provsActivos.map(prov=>{
-      const p=getPedido(prov),data=getAllProviders()[prov]?.products||[];
+      const p=getPedidoVer(prov),data=getAllProviders()[prov]?.products||[];
       const count=data.filter(pr=>+p.qtys[side]?.[pr.id]?.qty>0).length+(p.extras[side]||[]).filter(x=>+x.qty>0).length;
       if(!count)return'';
       const total=calcSide(side,prov),done=isSent(prov);

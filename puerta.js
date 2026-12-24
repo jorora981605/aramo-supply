@@ -350,7 +350,8 @@ function surtidoResumen(){
   let prods=0;const provs=new Set(),sinEnviar=new Set(),porTienda={moravia:new Set(),angeles:new Set()};
   const enviado=(p,side)=>{const b=p?.sentByBranch||p?.notes?.__sentByBranch;return b&&typeof b==='object'&&side in b?!!b[side]:!!p?.sent;};
   try{
-    Object.entries(S.pedidos||{}).forEach(([prov,p])=>{
+    Object.keys(S.pedidos||{}).forEach(prov=>{
+      const p=typeof pedidoVer==='function'?pedidoVer(prov):S.pedidos[prov];   // solo el pedido de hoy (lo de otro día queda guardado)
       lados.forEach(side=>{
         let hay=false;
         Object.values(p?.qtys?.[side]||{}).forEach(v=>{if(+v?.qty>0){prods++;hay=true;}});

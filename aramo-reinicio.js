@@ -100,7 +100,7 @@ const MENSAJE='Quedó en cero para empezar a probar. Se guardó una copia.';
 const ENCARGOS=['aramo_encargos_v1','aramo_encargos_pend','aramo_encargos_changes'];
 const DEFS={
   inventario:{
-    claves:['aramo_hist','aramo_syncbase','aramo_cierre','aramo_cierres','aramo_cierre_otros','aramo_pedido_dias','aramo_surtido_hist_v1','aramo_pedido_ultimo_dia','aramo_leido_pend','aramo_leido_cache','aramo_leido_avisados'],
+    claves:['aramo_hist','aramo_syncbase','aramo_cierre','aramo_cierres','aramo_cierres_nube','aramo_cierre_otros','aramo_pedido_dias','aramo_surtido_hist_v1','aramo_pedido_ultimo_dia','aramo_leido_pend','aramo_leido_cache','aramo_leido_avisados'],
     prefijos:[],
     parciales:{aramo4:{pedidos:{}}}
   },

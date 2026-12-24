@@ -137,7 +137,7 @@ function xpUsage(){
   });
   return XP.usage={byOffer};
 }
-function xpQty(prov,pid,side){return +S.pedidos[prov]?.qtys?.[side]?.[pid]?.qty||0;}
+function xpQty(prov,pid,side){return +pedidoVer(prov)?.qtys?.[side]?.[pid]?.qty||0;}
 function xpHasQty(prov,pid){return activeOrderSides().some(s=>xpQty(prov,pid,s)>0);}
 function xpPrice(o){return +getPrice(o.prov,o.prod.id)||0;}
 // Proveedor recomendado: el que ya lo tiene en el pedido, el habitual o el más barato.
@@ -240,7 +240,7 @@ function xpParse(text,defBranch){
 function xpSet(prov,pid,side,val,unit){
   const prod=xpProd(prov,pid);
   if(!prod)return;
-  const p=getPedido(prov);
+  const p=getPedidoVer(prov);
   const u=normUnit(unit||p.qtys[side]?.[pid]?.unit||p.qtys[side==='moravia'?'angeles':'moravia']?.[pid]?.unit||prod.unit);
   const n=Math.max(0,+(+val||0).toFixed(2));
   syncQty(prov,prod,side,n?String(n):'',u);
@@ -371,7 +371,7 @@ function auPendientes(){
     const sug=modo==='semana'?auSugerir(prov,hist):auUltimo(prov,hist);if(!sug)return;
     const ids=new Set((getAllProviders()[prov]?.products||[]).map(x=>x.id)),porLado={};let n=0;
     sides.forEach(s=>{
-      if(pedidoTieneLado(S.pedidos[prov],s))return;   // lo que ya está escrito no se toca
+      if(pedidoTieneLado(pedidoVer(prov),s))return;   // lo que ya está escrito no se toca
       const pids=Object.keys(sug.qtys[s]||{}).filter(pid=>ids.has(pid));
       if(pids.length){porLado[s]=pids;n+=pids.length;}
     });
@@ -416,7 +416,9 @@ function auPoner(sel){
   sel.forEach(({prov,sug,porLado})=>{
     const p=getPedido(prov),prods=new Map((getAllProviders()[prov]?.products||[]).map(x=>[x.id,x]));
     Object.entries(porLado).forEach(([s,pids])=>{
-      if(pedidoTieneLado(p,s))return;
+      if(pedidoTieneLado(pedidoVer(prov),s))return;
+      if(!antes[prov]&&pids.length)antes[prov]=JSON.parse(JSON.stringify(p));
+      if(!pedidoEstrenar(prov,s))return;
       let cambio=false;
       pids.forEach(pid=>{
         const prod=prods.get(pid),v=sug.qtys[s]?.[pid];if(!prod||!(+v?.qty>0))return;
@@ -444,7 +446,7 @@ function auPoner(sel){
 // RESUMEN DEL PEDIDO
 // ══════════════════════════════════════════
 function xpProvLines(prov){
-  const p=S.pedidos[prov];
+  const p=pedidoVer(prov);
   if(!p)return{lines:[],extras:[]};
   const sides=activeOrderSides(),lines=[],extras=[];
   (getAllProviders()[prov]?.products||[]).forEach(prod=>{
@@ -490,6 +492,9 @@ function xpRenderProveedores(){
     </button><button type="button" class="pv-edit" data-edit="${esc(name)}" aria-label="Editar ${esc(name)}" title="Editar nombre, WhatsApp y productos">✎</button></div>`;
   }).join('');
   sxMarcarBusqueda(); // también cuando el buscador se limpia solo
+  const w=list.closest('.pv-wrap');let u=$('caUrgeProv');
+  if(w&&!u){u=document.createElement('div');u.id='caUrgeProv';w.prepend(u);u.addEventListener('click',xpPedidoClick);}
+  if(u){const h=xpAlertaCierre(true);if(u._h!==h){u.innerHTML=h;u._h=h;}}   // el cierre que falta también se avisa en la primera pestaña
 }
 window.renderProveedoresNav=xpRenderProveedores;
 // El buscador avisa con clases (en vez de :has(), que obliga a revisar estilos en cada cambio).
@@ -650,7 +655,7 @@ function xpRenderSheet(){
   const {prov,pid}=st;
   const prod=xpProd(prov,pid);
   if(!prod){xpClose('xpSheet');return;}
-  const p=getPedido(prov),sides=activeOrderSides(),group=xpGroupOf(prod.name);
+  const p=getPedidoVer(prov),sides=activeOrderSides(),group=xpGroupOf(prod.name);
   const unit=normUnit(sides.map(s=>p.qtys[s]?.[pid]?.unit).find(Boolean)||prod.unit);
   const offers=(group?.offers||[{prov,prod}]).slice().sort((a,b)=>((a.otros?1:0)-(b.otros?1:0))||((xpPrice(a)||Infinity)-(xpPrice(b)||Infinity)));
   const prices=offers.map(xpPrice).filter(Boolean);
@@ -747,7 +752,7 @@ function xpSheetChange(e){
 // Unidad del producto (kg, unidad o caja): un toque y queda.
 function xpSetUnit(u){
   const st=XP.sheet;if(!st)return;
-  const p=getPedido(st.prov);
+  const p=getPedidoVer(st.prov);
   if(st.prov!=='Otros'){
     ensureCustomProv(st.prov);
     const prod=(S.customProviders[st.prov].products||[]).find(x=>x.id===st.pid);
@@ -764,7 +769,7 @@ function xpMoveTo(newProv,newPid){
   if(!st||(st.prov===newProv&&st.pid===newPid))return;
   const fromProd=xpProd(st.prov,st.pid),toProd=xpProd(newProv,newPid);
   if(!fromProd||!toProd)return;
-  const from=getPedido(st.prov);
+  const from=getPedidoVer(st.prov);
   let moved=0;
   activeOrderSides().forEach(side=>{
     const v=from.qtys[side]?.[st.pid];
@@ -876,7 +881,7 @@ function pdHora(t,side,prov){
   return `<time class="sx-hora ${side}" datetime="${new Date(t).toISOString()}" title="Pedido de ${SIDE_NAME[side]} a ${esc(prov)} modificado: ${cuando}" aria-label="${SIDE_NAME[side]}: modificado ${cuando}">${ico('reloj')}${esc(cuando)}</time>`;
 }
 function pdLado(d,side,modo){
-  const p=S.pedidos[d.prov]||{};
+  const p=pedidoVer(d.prov)||{};
   const lines=d.lines.filter(l=>l.q[side]>0),extras=d.extras.filter(x=>x.side===side);
   const sent=!!sentFlags(p)[side],at=+p.notes?.['__sentAt_'+side]||0,tot=calcSide(side,d.prov),n=lines.length+extras.length;
   const hEnv=at?new Date(at).toLocaleTimeString('es-CR',{hour:'numeric',minute:'2-digit'}).replace(/\s/g,' '):'';
@@ -887,7 +892,7 @@ function pdLado(d,side,modo){
   }).join('')+extras.map(x=>`<div class="pd2-it"><div class="sx-order-line pd2-line"><span class="sx-chip extra ${side}"><span class="sx-e">➕</span><span class="sx-n">${esc(x.name||'Extra')}</span><span class="sx-q"><b class="${side}">${fmtQ(+x.qty)}</b><small>${esc(uniCorta(x.unit||'kg'))}</small></span></span></div></div>`).join('');
   return `<section class="pd2-lado ${side}${sent?' enviado':''}" data-lado="${side}" aria-label="${SIDE_NAME[side]}: ${plural(n,'producto','productos')}, ${sent?'enviado':'por enviar'}">
     <header class="pd2-lado-h"><span class="pd2-lado-i">${ico(side)}</span><b>${SIDE_NAME[side]}</b><span class="pd2-lado-n">${plural(n,'producto','productos')}</span>${tot?`<span class="pd2-lado-tot">₡${fmt(tot)}</span>`:''}</header>
-    <div class="pd2-lado-s"><span class="pd2-estado ${sent?'ok':'pend'}">${sent?ico('ok')+'Enviado'+(hEnv?' · '+esc(hEnv):''):'<i></i>Por enviar'}</span>${pdHora(sxHora(p,side),side,d.prov)}</div>
+    <div class="pd2-lado-s"><span class="pd2-estado ${sent?'ok':'pend'}">${sent?ico('ok')+'Enviado'+(hEnv?' · '+esc(hEnv):''):_pedVer?'<i></i>No se envió':'<i></i>Por enviar'}</span>${pdHora(sxHora(p,side),side,d.prov)}</div>
     <div class="pd2-items">${items}</div>
     ${nota?`<p class="sx-nota pd2-lado-nota"><b>Nota:</b> ${esc(nota)}</p>`:''}
     ${modo==='pedido'?xpLateHtml(d.prov,[side]):''}
@@ -897,7 +902,7 @@ function sxTarjeta(d,i,sides,modo,solo){
   const lados=(solo?sides.filter(s=>s===solo):sides).filter(s=>d.lados?d.lados[s].n>0:true);
   const otros=solo?sides.filter(s=>s!==solo&&d.lados[s].n>0):[];
   const pend=sides.filter(s=>d.lados[s].n>0&&!d.lados[s].sent);
-  const estado=d.sent?'Enviado':(pend.length&&pend.length<sides.filter(s=>d.lados[s].n>0).length&&sides.length>1?'Falta enviar: '+pend.map(s=>SIDE_NAME[s]).join(' y '):'Por enviar');
+  const estado=d.sent?'Enviado':_pedVer?'No se envió'+(pend.length&&pend.length<lados.length?' lo de '+pend.map(s=>SIDE_NAME[s]).join(' y '):''):(pend.length&&pend.length<sides.filter(s=>d.lados[s].n>0).length&&sides.length>1?'Falta enviar: '+pend.map(s=>SIDE_NAME[s]).join(' y '):'Por enviar');
   const tot=solo?calcSide(solo,d.prov):d.tot,n=solo?d.lados[solo].n:d.n,envio=modo==='pedido'&&scopeSide()==='both';
   return `<article class="sx-card${d.sent?' enviado':''}${!d.sent&&pend.length<sides.filter(s=>d.lados[s].n>0).length?' parcial':''}" data-sx-drop="${esc(d.prov)}" style="--i:${i};--c:${sxColor(d.prov)}">
     <header class="sx-card-h${envio?' con-dos':''}">
@@ -920,7 +925,7 @@ function sxDatos(){
 // Tocar un producto cambia su cantidad. El botón ⇄ de cada fila lo pasa a otro proveedor de la
 // misma tienda: tocarlo abre la lista de proveedores; arrastrarlo lo lleva hasta uno.
 function sxLado(d,side){
-  const p=S.pedidos[d.prov]||{},lines=d.lines.filter(l=>l.q[side]>0),extras=d.extras.filter(x=>x.side===side);
+  const p=pedidoVer(d.prov)||{},lines=d.lines.filter(l=>l.q[side]>0),extras=d.extras.filter(x=>x.side===side);
   const sent=!!sentFlags(p)[side];
   const nota=String(p.notes?.['__note_'+side]||(side==='moravia'?p.note:'')||'').trim();
   const filas=lines.map(l=>{
@@ -940,7 +945,7 @@ function sxHora(p,side){return pedidoTieneLado(p,side)?+p?.notes?.['__upd_'+side
 // Cabecera de cada tienda: el último movimiento en cualquiera de sus pedidos, desde "Ambos" o desde
 // la pestaña de la tienda. Cuenta aunque el pedido haya quedado vacío (quitar o pasar a otro
 // proveedor su único producto también es un movimiento).
-function sxUltimoCambio(side){return Object.values(S.pedidos||{}).reduce((m,p)=>Math.max(m,+p?.notes?.['__upd_'+side]||0),0);}
+function sxUltimoCambio(side){return Object.keys(S.pedidos||{}).map(pedidoVer).reduce((m,p)=>Math.max(m,+p?.notes?.['__upd_'+side]||0),0);}
 function sxCuando(t){
   const d=new Date(t),hoy=new Date(),ayer=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-1);
   const dia=d.toDateString()===hoy.toDateString()?'Hoy':d.toDateString()===ayer.toDateString()?'Ayer':capital(d.toLocaleDateString('es-CR',{weekday:'short'}));
@@ -966,11 +971,11 @@ function sxRenderTablero(){
   const tienda=side=>{
     const ds=datos.filter(d=>d.lines.some(l=>l.q[side]>0)||d.extras.some(x=>x.side===side));
     const n=ds.reduce((k,d)=>k+d.lines.filter(l=>l.q[side]>0).length+d.extras.filter(x=>x.side===side).length,0);
-    const tot=ds.reduce((t,d)=>t+calcSide(side,d.prov),0),pend=ds.filter(d=>!sentFlags(S.pedidos[d.prov]||{})[side]).length;
+    const tot=ds.reduce((t,d)=>t+calcSide(side,d.prov),0),pend=ds.filter(d=>!sentFlags(pedidoVer(d.prov)||{})[side]).length;
     return `<div class="${side}"><b>${SIDE_ICO[side]} ${SIDE_NAME[side]}</b>${sxActualizado(side)}<span>${plural(n,'producto','productos')}${tot?` · ₡${fmt(tot)}`:''}</span>${n?(pend?`<em>${pend} por enviar</em>`:`<em class="ok">✓ todo enviado</em>`):''}</div>`;
   };
   const estadoProveedor=d=>{
-    const p=S.pedidos[d.prov]||{};
+    const p=pedidoVer(d.prov)||{};
     const usados=sides.filter(s=>d.lines.some(l=>l.q[s]>0)||d.extras.some(x=>x.side===s));
     const enviados=usados.filter(s=>sentFlags(p)[s]);
     if(!enviados.length)return '';
@@ -1026,9 +1031,9 @@ const JSPDF_URL='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.mi
 const hojaClave=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 // La letra del PDF solo trae los caracteres de Latin-1: ₡ pasa a ¢ y se quitan los emojis.
 const hojaTxt=s=>String(s||'').replace(/₡/g,'¢').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/[^\x20-\x7e\xa0-\xff]/g,'').replace(/\s+/g,' ').trim();
-function hojaFecha(d=new Date()){return capital(d.toLocaleDateString('es-CR',{weekday:'long'}))+' '+d.toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit',year:'numeric'});}
+function hojaFecha(d=_pedVer?new Date(_pedVer.dia+'T12:00:00'):new Date()){return capital(d.toLocaleDateString('es-CR',{weekday:'long'}))+' '+d.toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit',year:'numeric'});}
 function hojaGrupos(prov){
-  const p=S.pedidos[prov]||{},{lines,extras}=xpProvLines(prov);
+  const p=pedidoVer(prov)||{},{lines,extras}=xpProvLines(prov);
   return activeOrderSides().map(s=>({
     n:HOJA_NUM[s],
     items:[...lines.filter(l=>l.q[s]>0).map(l=>({q:fmtQ(l.q[s]),u:uniCorta(l.unit),t:niceName(l.prod.name),nota:getProductNote(p,l.prod.id,s)})),
@@ -1324,7 +1329,7 @@ const CI={st:null,pintado:null,seguro:0,saveTimer:0,patchFrame:0,calc:null,calcS
 // «fecha» (el día que se recoge) y su «pedido» (el día que se hizo). El pedido hecho hoy no se cierra hasta mañana,
 // aunque ya esté en la lista: el cierre de hoy sigue saliendo con lo de ayer (de la lista viva si es de ayer, o de las
 // copias que quedan: la de este teléfono, la de «Reiniciar», la de lo enviado y la del historial de la nube).
-const CI_DIAS_ATRAS=3;            // cuántos días atrás se ofrece cerrar un pedido que quedó sin cierre
+const CI_DIAS_ATRAS=7;            // cuántos días atrás se ofrece cerrar un pedido que quedó sin cierre
 const CI_OTROS='Otros';           // después del último proveedor: lo que se compró por fuera
 const ciHoy=()=>aramoLocalDate();
 const ciFechaDe=x=>x?.fecha||(x?.inicio?auDiaTxt(new Date(x.inicio)):'');
@@ -1390,14 +1395,14 @@ function ciOpciones(){
     const medias=[st,otros[f]].some(x=>x&&ciFechaDe(x)===f&&ciConCambios(x));
     const provs=n<0&&guardado&&!medias?0:getProvNames().filter(p=>ciLineas(p,pedido,idx).length).length;
     if(n&&f!==CI.fecha&&!medias&&(n<0?guardado||!provs:!provs))continue;
-    out.push({f,pedido,provs,medias,guardado,hoy:!n,futuro:n>0});
+    out.push({f,pedido,provs,medias,guardado,nube:!guardado&&!medias&&n<=0&&pedidoCerrado(pedido),hoy:!n,futuro:n>0});
   }
   return out;
 }
 // Por defecto, el que toca hoy. Si hoy no hay nada que cerrar: el más nuevo que quedó pendiente, o el de mañana (que solo avisa).
 function ciFechaDefecto(ops=ciOpciones()){
-  const hoy=ops.find(o=>o.hoy);if(hoy&&(hoy.provs||hoy.medias||hoy.guardado))return hoy.f;
-  return(ops.filter(o=>!o.futuro&&!o.hoy&&(o.medias||!o.guardado)).pop()||ops.find(o=>o.futuro)||hoy).f;
+  const hoy=ops.find(o=>o.hoy);if(hoy&&(hoy.provs&&!hoy.nube||hoy.medias||hoy.guardado))return hoy.f;
+  return(ops.filter(o=>!o.futuro&&!o.hoy&&(o.medias||!o.guardado&&!o.nube)).pop()||ops.find(o=>o.futuro)||hoy).f;
 }
 function ciCargar(ops){
   ciVencidos();
@@ -1474,7 +1479,7 @@ function ciCopias(){
   const m=new Map(),pon=(dia,prov,s,det,peso)=>{if(!dia||!det)return;const k=dia+'|'+prov+'|'+s,v=m.get(k);if(!v||peso<v.peso)m.set(k,{det,peso});};
   Object.entries(LS.get('aramo_pedido_dias',{})||{}).forEach(([dia,ps])=>Object.entries(ps||{}).forEach(([prov,l])=>CI_TIENDAS.forEach(s=>pon(dia,prov,s,l?.[s],1))));
   Object.entries(S.pedidos||{}).forEach(([prov,p])=>CI_TIENDAS.forEach(s=>{
-    (p.notes?.['__archive_'+s]||[]).slice(0,6).forEach(r=>{   // la copia que deja «Reiniciar» (por nombre de producto)
+    (p.notes?.['__archive_'+s]||[]).slice(0,12).forEach(r=>{   // la copia que deja «Reiniciar» (por nombre de producto)
       const dia=r?.dia||(+r?.sentAt?pedidoDiaDeHora(+r.sentAt):'');
       if(dia&&r.items?.length&&(r.dia||r.fecha<=aramoDiaMas(dia,1)))pon(dia,prov,s,{n:r.items},2);
     });
@@ -1498,16 +1503,19 @@ function ciLado(prov,s,dia,idx){
   if(idx.dias.has(dia+'|'+s)&&!(v?.d>dia))return null;       // la lista de ese día sigue viva y este proveedor no está
   return idx.m.get(dia+'|'+prov+'|'+s)?.det||null;           // ya se pidió encima o se reinició: la copia
 }
+// La copia de «Reiniciar» viene por nombre de producto: aquí se le busca su producto.
+function ciPorId(prov,l){
+  if(!l?.n)return l;
+  const prods=getAllProviders()[prov]?.products||[],q={},x=[];
+  l.n.forEach(i=>{const pr=prods.find(z=>normalizeText(niceName(z.name))===normalizeText(i.name));if(pr&&!q[pr.id])q[pr.id]=[+i.qty,i.unit||''];else x.push([i.name,+i.qty,i.unit||'',0]);});
+  return{q,x};
+}
 // Lo que se le pidió ese día a un proveedor, con Moravia (#1) y Los Ángeles (#2) por producto y unidad.
 function ciLineas(prov,dia,idx=ciCopias()){
   const lados={};CI_TIENDAS.forEach(s=>{lados[s]=ciLado(prov,s,dia,idx);});
   if(!lados.moravia&&!lados.angeles)return[];
   const m=new Map(),prods=getAllProviders()[prov]?.products||[];
-  CI_TIENDAS.forEach(s=>{   // la copia de «Reiniciar» viene por nombre: se busca el producto
-    const l=lados[s];if(!l?.n)return;
-    const q={},x=[];l.n.forEach(i=>{const pr=prods.find(z=>normalizeText(niceName(z.name))===normalizeText(i.name));if(pr&&!q[pr.id])q[pr.id]=[+i.qty,i.unit||''];else x.push([i.name,+i.qty,i.unit||'',0]);});
-    lados[s]={q,x};
-  });
+  CI_TIENDAS.forEach(s=>{lados[s]=ciPorId(prov,lados[s]);});
   const sumar=(k,base,s,q)=>{const it=m.get(k)||{k,...base,pm:0,pa:0};it[s==='moravia'?'pm':'pa']+=q;m.set(k,it);};
   prods.forEach(prod=>CI_TIENDAS.forEach(s=>{
     const v=lados[s]?.q?.[prod.id],q=+v?.[0]||0;if(!(q>0))return;
@@ -1635,7 +1643,23 @@ function ciSubirNube(){
     if(error){if(/aramo_cierres_compras|PGRST205|42P01/.test((error.code||'')+' '+(error.message||'')))_ciSinNube=true;console.warn('Cierre: sin copia en la nube todavía',error.message);return;}
     const ids=new Set(faltan.map(x=>x.id)),h2=LS.get('aramo_cierres',[])||[];
     h2.forEach(x=>{if(x&&ids.has(x.id))x.nube=true;});LS.set('aramo_cierres',h2);
+    ciTraerNube(true);
   }).catch(e=>console.warn('Cierre: sin copia en la nube',e?.message||e));
+}
+// Qué días ya tienen cierre, hecho en CUALQUIER aparato (solo la fecha, nada de plata): para no decir «falta» de uno que ya se hizo en otro.
+let _ciNubeT=0,_ciNubeVista=false;
+function ciTraerNube(ya){
+  if(!pedidoAlDia()||typeof supa==='undefined'||(!ya&&Date.now()-_ciNubeT<120000))return;
+  _ciNubeT=Date.now();
+  const listo=()=>{if(!_ciNubeVista){_ciNubeVista=true;pedidoCambio();xpRefresh();}};
+  setTimeout(listo,5000);   // sin internet también se avisa, con lo que sabe este aparato
+  Promise.resolve().then(()=>supa.from('aramo_cierres_compras').select('id,fecha,pedido:datos->>pedido').gte('fecha',aramoDiaMas(ciHoy(),-CI_DIAS_ATRAS-2)).limit(100)).then(r=>{
+    if(r&&!r.error&&Array.isArray(r.data)){
+      const l=r.data.map(x=>({id:x.id,fecha:x.fecha,pedido:x.pedido||''}));
+      if(JSON.stringify(l)!==JSON.stringify(LS.get('aramo_cierres_nube',[])||[])){LS.set('aramo_cierres_nube',l);pedidoCambio();if(_ciNubeVista)xpRefresh();}
+    }
+    listo();
+  }).catch(listo);
 }
 // ── Costos: el precio que se escribe en el cierre queda como costo del producto con ese proveedor ──
 // Va por el camino de siempre (setPrice → precios), de donde el POS saca el precio de venta. Si el producto
@@ -1708,11 +1732,13 @@ function ciRenderTab(){
   const c=ciCalc(st),ed=!!st.edita,curso=!fut&&(ed||ciVigente(st)&&ciTieneDatos(st)),hay=ciPuede(op)||curso,hist=LS.get('aramo_cierres',[])||[];
   const conAlgo=c.provs.filter(p=>!p.vacio&&!(p.otros&&!p.items.length)),n=conAlgo.length,listos=conAlgo.filter(p=>p.visto&&!p.faltan).length,man=ops.find(o=>o.futuro);
   const deCual=op.hoy?'de hoy':'del '+ciDiaCorto(f);
-  const sub=fut?`Se recoge mañana: ese día se hace el cierre`:ed?'Ya está guardado · lo que cambiés se guarda en ese mismo':curso?`${listos} de ${n} proveedores listos`:n?'Ya viene con lo que pidieron las dos tiendas':man?'El pedido de hoy se cierra mañana':'Todavía no hay pedido para cerrar';
+  const sub=fut?`Se recoge mañana: ese día se hace el cierre`:op.nube&&!curso?'Ya se hizo en otro aparato: no hace falta repetirlo':ed?'Ya está guardado · lo que cambiés se guarda en ese mismo':curso?`${listos} de ${n} proveedores listos`:n?'Ya viene con lo que pidieron las dos tiendas':man?'El pedido de hoy se cierra mañana':'Todavía no hay pedido para cerrar';
   const nProd=c.provs.reduce((k,p)=>k+p.items.length+p.mas.length,0);
-  const chip=o=>`<button type="button" role="radio" aria-checked="${o.f===f}" class="${o.f===f?'on':''}${o.futuro?' fut':''}" data-ci-fecha="${o.f}"><b>${o.hoy?'Hoy · ':''}${esc(ciDiaCorto(o.f))}</b><small>${o.futuro?'Hasta mañana':o.guardado&&!o.medias?'✓ Guardado':o.medias?'A medias':o.provs?'Sin cerrar':'Sin pedido'}</small></button>`;
+  const falta=o=>pedidoAlDia()&&_ciNubeVista&&!o.futuro&&!o.guardado&&!o.nube&&!!(o.provs||o.medias),urge=falta(op);   // sin hacer: urgente
+  const chip=o=>`<button type="button" role="radio" aria-checked="${o.f===f}" class="${o.f===f?'on':''}${o.futuro?' fut':''}${falta(o)?' urge':''}" data-ci-fecha="${o.f}"><b>${o.hoy?'Hoy · ':''}${esc(ciDiaCorto(o.f))}</b><small>${o.futuro?'Hasta mañana':o.guardado&&!o.medias?'✓ Guardado':o.medias?'A medias':o.nube?'✓ Ya se hizo':o.provs?'Sin cerrar':'Sin pedido'}</small></button>`;
   box.innerHTML=`<div class="cit">
-    <section class="cit-hoy${hay?'':' vacio'}">
+    <section class="cit-hoy${hay?'':' vacio'}${urge?' urge':''}">
+      ${urge?`<p class="cit-urge" role="alert">${ico('alerta')}Urgente: falta este cierre</p>`:''}
       <p class="cit-kick">${ico('recibo')}Cierre de compras</p>
       <h2 class="cit-fecha">${esc(ciTitulo(st))}</h2>
       ${st.pedido?`<p class="cit-pedido">${esc(ciTxtPedido(st))}</p>`:''}
@@ -2189,7 +2215,7 @@ function ciTerminar(btn){
   const e=ciArchivar(CI.st);
   if(!e){CI.seguro=0;ciPintar();toast('No se guardó: la memoria del teléfono está llena. Lo que llenaste sigue aquí; borrá fotos o archivos y tocá Terminar otra vez','err');return;}
   const otraVez=e.veces>1;
-  CI.st=null;LS.set('aramo_cierre',null);ciInvalidar();
+  CI.st=null;LS.set('aramo_cierre',null);ciInvalidar();pedidoCambio();
   CI.hecho=e;ciPintar();
   ['','moravia','angeles'].forEach(s=>ciPdfObtener(e,s).catch(()=>{}));   // los tres PDF se arman ya, así cada botón manda el archivo en el mismo toque
   buzz(16);toast(otraVez?'✓ Cierre actualizado (el mismo, no uno nuevo)':'✓ Cierre guardado','ok');
@@ -2391,10 +2417,11 @@ function xpRenderPedido(){
   const body=$('pedidoBody');if(!body)return;
   const sides=activeOrderSides(),dos=sides.length>1;
   const t=xpTotals(),all=calcScopedAllProvs();
-  const fecha=capital(new Date().toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'}).replace(',',''));
+  const ver=_pedVer,fecha=capital((ver?ciDiaF(ver.dia):new Date()).toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'}).replace(',',''));
+  document.body.classList.toggle('pd-viendo',!!ver);
   // Cada proveedor con lo de cada tienda por separado: cuántos productos, si ya se envió y a qué hora.
   const datos=t.provs.map(prov=>{
-    const {lines,extras}=xpProvLines(prov),p=S.pedidos[prov]||{},lados={};
+    const {lines,extras}=xpProvLines(prov),p=pedidoVer(prov)||{},lados={};
     sides.forEach(s=>{lados[s]={n:lines.filter(l=>l.q[s]>0).length+extras.filter(x=>x.side===s).length,sent:!!sentFlags(p)[s]};});
     const usados=sides.filter(s=>lados[s].n>0);
     return{prov,lines,extras,lados,sent:usados.length?usados.every(s=>lados[s].sent):isSent(prov),tot:sideTotal(prov),n:lines.length+extras.length};
@@ -2404,7 +2431,8 @@ function xpRenderPedido(){
   // Por tienda: a cuántos proveedores le falta enviar a cada una.
   const pendS=Object.fromEntries(sides.map(s=>[s,datos.filter(d=>d.lados[s].n>0&&!d.lados[s].sent).length]));
   const provS=Object.fromEntries(sides.map(s=>[s,datos.filter(d=>d.lados[s].n>0).length]));
-  const lastSent=xpLatestSent(sides);
+  let lastSent=ver?xpEnvioDe(ver.datos,sides):xpLatestSent(sides);
+  if(!ver&&lastSent&&pedidoAlDia()&&!xpEnvioDeHoy(lastSent.at))lastSent=null;   // al día: el envío de otro día ya no es el de este pedido
   // Filtro por tienda (solo en Ambos) y por estado. Con una tienda escogida, "por enviar" es de esa tienda.
   if(!dos||(_pdTienda!=='todas'&&!provS[_pdTienda]))_pdTienda='todas';
   const solo=_pdTienda==='todas'?'':_pdTienda;
@@ -2412,9 +2440,9 @@ function xpRenderPedido(){
   const cEnv=baseT.filter(envD).length,cPend=baseT.length-cEnv;
   if((_pdFiltro==='pend'&&!cPend)||(_pdFiltro==='env'&&!cEnv))_pdFiltro='todos';
   const hSent=lastSent?new Date(lastSent.at).toLocaleTimeString('es-CR',{hour:'numeric',minute:'2-digit'}).replace(/\s/g,' '):'';
-  let html=`<section class="pdx-hero${t.items?'':' vacio'}">
-    <div class="pdx-top"><div class="pdx-tit"><p class="pdx-kick">${ico('canasta')}Pedido de mañana</p><h2 class="pdx-fecha">${esc(fecha)}</h2></div>${t.items?`<div class="pdx-total"><strong data-pdx-num="total" data-v="${all.total}">₡${fmt(all.total)}</strong><span>${dos?'las dos tiendas':'total'}</span></div>`:''}</div>
-    <p class="pd-sent-time">${lastSent?`Último envío <strong>${esc(hSent)}</strong> · ${esc(SIDE_NAME[lastSent.side])} · ${esc(new Date(lastSent.at).toLocaleDateString('es-CR',{day:'numeric',month:'short'}))}`:'Aún no se ha enviado nada'}</p>`;
+  let html=(ver?`<div class="pd-volver"><button type="button" data-pd="hoy">${ico('atras')}Volver al pedido de hoy</button></div>`:xpAlertaCierre())+`<section class="pdx-hero${t.items?'':' vacio'}${ver?' guardado':''}">
+    <div class="pdx-top"><div class="pdx-tit"><p class="pdx-kick">${ico('canasta')}${ver?'Pedido guardado':'Pedido de mañana'}</p><h2 class="pdx-fecha">${esc(fecha)}</h2></div>${t.items?`<div class="pdx-total"><strong data-pdx-num="total" data-v="${all.total}">₡${fmt(all.total)}</strong><span>${dos?'las dos tiendas':'total'}</span></div>`:''}</div>
+    <p class="pd-sent-time">${lastSent?`Último envío <strong>${esc(hSent)}</strong> · ${esc(SIDE_NAME[lastSent.side])} · ${esc(new Date(lastSent.at).toLocaleDateString('es-CR',{day:'numeric',month:'short'}))}`:ver?'No quedó enviado':'Aún no se ha enviado nada'}</p>`;
   if(!t.items){
     html+=`<div class="pdx-vacio"><b>Todavía no hay nada pedido</b><small>Entrá a un proveedor y tocá sus productos.</small><button type="button" class="pdx-cta" data-pd="go"><span class="pdx-cta-i">${ico('canasta')}</span><span class="pdx-cta-t"><b>Ir a proveedores</b></span><span class="pdx-cta-f">${ico('flecha')}</span></button></div></section>`;
   }else{
@@ -2449,6 +2477,7 @@ function xpRenderPedido(){
     const vis=baseT.filter(d=>_pdFiltro==='todos'||(_pdFiltro==='pend'?!envD(d):envD(d)));
     html+=`<div class="sx-grid">${vis.map((d,i)=>sxTarjeta(d,i,sides,'pedido',solo)).join('')||'<p class="pd2-nada">No hay proveedores con esos filtros.</p>'}</div>`;
   }
+  html+=ver?xpSeguirHtml(ver.dia):xpGuardadosHtml();
   html+='<div id="resSemana" class="au-sem-w"></div>';   // esta semana contra la pasada (renderSemana, APP.html)
   // La entrada animada solo al abrir la pestaña (si no, cada cambio en vivo la repetiría).
   if(_pdEntrar){body.classList.add('pdx-entra');clearTimeout(_pdT);_pdT=setTimeout(()=>body.classList.remove('pdx-entra'),1600);_pdEntrar=false;}
@@ -2608,10 +2637,11 @@ function sxMover(desde,pid,hacia,lados){
     prodB=sxProd(hacia,nuevo.id)||nuevo;
     const precio=getPrice(desde,pid);if(precio&&!getPrice(hacia,prodB.id))setPrice(hacia,prodB.id,precio);
   }
-  const pA=getPedido(desde),pB=getPedido(hacia),antes=[];
+  if(_pedVer)return null;
+  const pA=getPedidoVer(desde),antes=[];
   lados.forEach(side=>{
     const v=pA.qtys?.[side]?.[pid];if(!v||!(+v.qty>0))return;
-    const w=pB.qtys?.[side]?.[prodB.id];
+    const pB=getPedidoVer(hacia),w=pB.qtys?.[side]?.[prodB.id];
     antes.push([desde,prodA,side,v.qty,v.unit],[hacia,prodB,side,w?.qty||'',w?.unit||prodB.unit]);
     syncQty(hacia,prodB,side,String(+((+w?.qty||0)+(+v.qty)).toFixed(3)),v.unit||w?.unit||prodB.unit);
     const nota=getProductNote(pA,pid,side);if(nota&&!getProductNote(pB,prodB.id,side))syncProductNote(hacia,prodB,side,nota);
@@ -2659,8 +2689,8 @@ function sxEditar(prov,pid,lado){
   sxPintarEditor();
   requestAnimationFrame(()=>ed.classList.add('open'));
 }
-function sxQ(){const {prov,pid,lado}=SX.ed;return +getPedido(prov).qtys?.[lado]?.[pid]?.qty||0;}
-function sxUnidad(){const {prov,pid,lado}=SX.ed;return getPedido(prov).qtys?.[lado]?.[pid]?.unit||sxProd(prov,pid)?.unit||'kg';}
+function sxQ(){const {prov,pid,lado}=SX.ed;return +getPedidoVer(prov).qtys?.[lado]?.[pid]?.qty||0;}
+function sxUnidad(){const {prov,pid,lado}=SX.ed;return getPedidoVer(prov).qtys?.[lado]?.[pid]?.unit||sxProd(prov,pid)?.unit||'kg';}
 function sxPintarEditor(){
   const ed=$('sxEditor');if(!ed||!SX.ed)return;
   const {prov,pid,lado}=SX.ed,prod=sxProd(prov,pid),q=sxQ(),nom=esc(niceName(prod.name));
@@ -2668,7 +2698,7 @@ function sxPintarEditor(){
     <div class="sx-ed-cab"><span class="sx-ed-e">${smartEmoji(prod)}</span><div><h3>${nom}</h3><p>${esc(prov)} · <b class="${lado}">${SIDE_ICO[lado]} ${SIDE_NAME[lado]}</b></p></div><button type="button" class="sx-ed-x" data-sx-acc="cerrar" aria-label="Cerrar">✕</button></div>
     <div class="sx-ed-paso"><button type="button" data-sx-acc="menos" aria-label="Uno menos">−</button><label><input id="sxEdQ" type="text" inputmode="decimal" autocomplete="off" value="${q?fmtQ(q):''}" placeholder="0" aria-label="Cantidad"><small>${esc(sxUnidad())}</small></label><button type="button" data-sx-acc="mas" aria-label="Uno más">+</button></div>
     <div class="sx-ed-rapido" role="group" aria-label="Cantidades rápidas">${[1,2,3,5,10,20].map(n=>`<button type="button" data-sx-acc="poner" data-n="${n}" class="${q===n?'on':''}">${n}</button>`).join('')}</div>
-    <label class="sx-ed-nota"><span>📝 Nota para ${SIDE_NAME[lado]}</span><input id="sxEdNota" type="text" autocomplete="off" enterkeyhint="done" maxlength="120" value="${esc(getProductNote(getPedido(prov),pid,lado))}" placeholder="Ej.: bien verdes, maduros, grandes…"></label>
+    <label class="sx-ed-nota"><span>📝 Nota para ${SIDE_NAME[lado]}</span><input id="sxEdNota" type="text" autocomplete="off" enterkeyhint="done" maxlength="120" value="${esc(getProductNote(getPedidoVer(prov),pid,lado))}" placeholder="Ej.: bien verdes, maduros, grandes…"></label>
     <div class="sx-ed-acc"><button type="button" data-sx-acc="mover">${ico('mover')}Pasar a otro proveedor</button><button type="button" data-sx-acc="quitar" class="quitar">Quitar</button></div>
     <button type="button" class="sx-ed-ok" data-sx-acc="cerrar">Listo</button>
   </div>`;
@@ -2754,7 +2784,7 @@ function xpHistoryHtml(){
   }).join('')}</details>`;
 }
 function xpLateChanges(prov,side){
-  const p=S.pedidos[prov],snap=p?.notes?.['__sentSnapshot_'+side];if(!snap)return[];
+  const p=pedidoVer(prov),snap=p?.notes?.['__sentSnapshot_'+side];if(!snap)return[];
   const prodMap=new Map((getAllProviders()[prov]?.products||[]).map(x=>[String(x.id),x]));
   const before=snap.qtys||{},now=p.qtys?.[side]||{},ids=new Set([...Object.keys(before),...Object.keys(now)]),out=[];
   ids.forEach(id=>{const a=+before[id]?.qty||0,b=+now[id]?.qty||0;if(a===b&&String(before[id]?.unit||'')===String(now[id]?.unit||''))return;const name=niceName(prodMap.get(String(id))?.name||id),u=now[id]?.unit||before[id]?.unit||'';out.push(b>a?`${name}: agregar ${fmtQ(b-a)} ${u}`:b<a?`${name}: quitar ${fmtQ(a-b)} ${u}`:`${name}: cambiar a ${fmtQ(b)} ${u}`);});
@@ -2765,7 +2795,7 @@ function xpLateChanges(prov,side){
   return out;
 }
 function xpLateHtml(prov,sides){
-  const p=S.pedidos[prov]||{};
+  const p=pedidoVer(prov)||{};
   return sides.map(side=>{
     const at=+p.notes?.['__late_'+side]||0;if(!at)return'';
     const confirmed=+p.notes?.['__lateConfirmed_'+side]||0,delta=xpLateChanges(prov,side);
@@ -2789,6 +2819,11 @@ function xpOcultarProductoEnPOS(prod,side){
 function xpPedidoClick(e){
   const b=e.target.closest('[data-pd]');if(!b)return;
   const act=b.dataset.pd,prov=b.dataset.prov;
+  if(act==='hoy'){_pedVer=null;_pdEntrar=true;xpRenderPedido();window.scrollTo(0,0);return;}
+  if(act==='ver-dia')return xpVerDia(b.dataset.dia);
+  if(act==='cierre')return xpIrAlCierre(b.dataset.dia);
+  if(act==='seguir')return xpSeguirCon(_pedVer?.dia);
+  if(_pedVer&&act!=='leido')return;   // un pedido guardado solo se mira
   if(act==='go'){XP.verProv=true;try{return switchView('proveedores');}finally{XP.verProv=false;}}   // desde un Pedido vacío sí se puede ir a Proveedores
   if(act==='line')return xpOpenSheet(prov,b.dataset.pid);
   if(act==='open')return openProv(prov);
@@ -2814,20 +2849,127 @@ function xpPedidoClick(e){
   }
 }
 
-function xpArchiveSide(side,fecha=aramoLocalDate(),unique=false){
+// ══════════════════════════════════════════
+// 📅 AL DÍA — pedidos guardados y el cierre que falta (orden del dueño, 24 dic 2026)
+// ══════════════════════════════════════════
+// Nada de esto escribe en el pedido: solo mira. Lo único que cambia algo es «Seguir con este pedido», que lo toca una persona.
+const xpEnvioDeHoy=at=>pedidoDiaDeHora(at)===pedidoDiaDeHora(Date.now())||at>=(window.Calma?.dia?.corteDeAyer()||0);
+function xpEnvioDe(datos,sides){let best=null;Object.entries(datos).forEach(([prov,p])=>sides.forEach(side=>{const at=+p.notes['__sentAt_'+side]||0;if(at>0&&(!best||at>best.at))best={at,side,prov};}));return best;}
+// Los pedidos de los últimos días, del más nuevo al más viejo: {dia, fecha del cierre, provs, items, cerrado, medias, visible, vivo}
+let _xpDias={gen:-1,t:0,k:'',l:[]};
+function xpDias(){
+  const sides=activeOrderSides(),k=sides.join();
+  if(_xpDias.gen===_pedGen&&_xpDias.k===k&&Date.now()-_xpDias.t<4000)return _xpDias.l;
+  const hoy=pedidoDiaDeHora(Date.now()),idx=ciCopias(),otros=ciOtros(),st=CI.st||ciLeer(),l=[],dias=new Set();
+  for(let n=1;n<=CI_DIAS_ATRAS;n++)dias.add(aramoDiaMas(hoy,-n));
+  idx.dias.forEach(x=>{const[d,s]=x.split('|');if(d<hoy&&sides.includes(s))dias.add(d);});   // uno más viejo que todavía está en la lista: no se pierde
+  [...dias].sort().reverse().forEach(dia=>{
+    let provs=0,items=0;const fecha=aramoDiaMas(dia,1);
+    getProvNames().forEach(p=>{const n=ciLineas(p,dia,idx).filter(x=>(sides.includes('moravia')&&x.pm>0)||(sides.includes('angeles')&&x.pa>0)).length;if(n){provs++;items+=n;}});
+    const medias=[st,otros[fecha]].some(x=>x&&ciFechaDe(x)===fecha&&!x.edita&&ciConCambios(x));
+    if(!provs&&!medias)return;
+    let vivo=false,visible=false;
+    Object.values(S.pedidos||{}).forEach(p=>sides.forEach(s=>{if(pedidoTieneLado(p,s)&&pedidoDia(p,s)===dia){vivo=true;if(!pedidoLadoViejo(p,s))visible=true;}}));
+    l.push({dia,fecha,provs,items,cerrado:pedidoCerrado(dia),medias,vivo,visible});
+  });
+  _xpDias={gen:_pedGen,t:Date.now(),k,l};return l;
+}
+// Los cierres que faltan (el pedido se recoge al día siguiente: desde ese día es urgente). Los de más de una semana ya no se pueden hacer.
+function xpCierresPendientes(){
+  if(!pedidoAlDia()||!_ciNubeVista||!window._aramoPedidoListo)return[];
+  const hoy=ciHoy(),lim=aramoDiaMas(hoy,-CI_DIAS_ATRAS);
+  return xpDias().filter(d=>!d.cerrado&&d.fecha<=hoy&&d.fecha>=lim);
+}
+function xpAlertaCierre(chica){
+  const l=xpCierresPendientes();if(!l.length)return'';
+  const quien=d=>`${chica?'Pedido del':'Del'} ${ciDiaCorto(d.dia)}`;
+  if(chica){const d=l[l.length-1];return `<button type="button" class="ca-urge chica" role="alert" data-pd="cierre" data-dia="${d.fecha}">${ico('alerta')}<span><b>Urgente: ${l.length===1?'falta el cierre':`faltan ${l.length} cierres`}</b><small>${esc(l.length===1?quien(d):l.map(x=>ciDiaCorto(x.dia)).reverse().join(' · '))}</small></span><i aria-hidden="true">›</i></button>`;}
+  return `<section class="ca-urge" role="alert"><header>${ico('alerta')}<b>Urgente: ${l.length===1?'falta hacer un cierre':`faltan ${l.length} cierres`}</b></header>
+    ${l.slice().reverse().map(d=>`<div class="ca-urge-f"><button type="button" class="ca-urge-v" data-pd="ver-dia" data-dia="${d.dia}"><b>${esc(quien(d))}</b><small>${d.medias?'Quedó a medias':plural(d.provs,'proveedor','proveedores')+' · '+plural(d.items,'producto','productos')}</small></button><button type="button" class="ca-urge-b" data-pd="cierre" data-dia="${d.fecha}">${d.medias?'Terminar':'Hacer'} el cierre</button></div>`).join('')}</section>`;
+}
+function xpGuardadosHtml(){
+  if(!pedidoAlDia())return'';
+  const l=xpDias().filter(d=>!d.visible&&d.provs);if(!l.length)return'';
+  const falta=new Set(xpCierresPendientes().map(d=>d.dia));
+  return `<section class="pd-gd"><h3>Pedidos guardados</h3>${l.map(d=>`<button type="button" data-pd="ver-dia" data-dia="${d.dia}"><span><b>${esc(capital(ciDiaCorto(d.dia)))}</b><small>${plural(d.provs,'proveedor','proveedores')} · ${plural(d.items,'producto','productos')}</small></span>${d.cerrado?'<em class="ok">Con cierre</em>':falta.has(d.dia)?'<em class="mal">Sin cierre</em>':''}<i aria-hidden="true">›</i></button>`).join('')}</section>`;
+}
+// El pedido de un día, armado para mirarlo: de la lista si todavía está ahí, o de la copia si ya se pidió encima o se reinició.
+function xpDatosDe(dia){
+  const idx=ciCopias(),datos={};
+  new Set([...getProvNames(),...Object.keys(S.pedidos||{})]).forEach(prov=>{
+    const p=S.pedidos[prov],v={qtys:{moravia:{},angeles:{}},extras:{moravia:[],angeles:[]},notes:{},note:'',sentByBranch:{moravia:false,angeles:false}},hay={};
+    CI_TIENDAS.forEach(s=>{
+      const l=ciPorId(prov,ciLado(prov,s,dia,idx));if(!l)return;
+      hay[s]=true;
+      Object.entries(l.q||{}).forEach(([pid,[q,u]])=>{v.qtys[s][pid]={qty:String(q),unit:u};});
+      v.extras[s]=(l.x||[]).map(([name,qty,unit,price])=>({name,qty:String(qty),unit:unit||'kg',price:price||''}));
+      const vivo=idx.vivo.get(prov+'|'+s);
+      if(vivo?.l&&vivo.d===dia){
+        Object.entries(p.notes||{}).forEach(([k,x])=>{if(!k.startsWith('__archive_')&&(k.endsWith('__'+s)||(k.startsWith('__')&&k.endsWith('_'+s))||(s==='moravia'&&!k.includes('__'))))v.notes[k]=x;});
+        if(s==='moravia')v.note=p.note||'';
+        v.sentByBranch[s]=!!sentFlags(p)[s];
+      }else{
+        const r=(p?.notes?.['__archive_'+s]||[]).find(x=>x?.dia===dia&&+x.sentAt&&pedidoDiaDeHora(+x.sentAt)>=dia);
+        if(r){v.notes['__sentAt_'+s]=+r.sentAt;v.sentByBranch[s]=true;}
+      }
+    });
+    if(!hay.moravia&&!hay.angeles)return;
+    if(!hay.moravia)v.sentByBranch.moravia=v.sentByBranch.angeles;if(!hay.angeles)v.sentByBranch.angeles=v.sentByBranch.moravia;
+    v.sent=v.sentByBranch.moravia&&v.sentByBranch.angeles;datos[prov]=v;
+  });
+  return datos;
+}
+function xpVerDia(dia){
+  if(!dia)return;
+  if(!$('view-pedido')?.classList.contains('active'))switchView('pedido');
+  _pedVer={dia,datos:xpDatosDe(dia)};_pdFiltro='todos';_pdTienda='todas';_pdEntrar=true;xpRenderPedido();window.scrollTo(0,0);
+}
+function xpSeguirHtml(dia){
+  const sides=activeOrderSides(),vivo=Object.values(S.pedidos||{}).some(p=>sides.some(s=>pedidoTieneLado(p,s)&&pedidoDia(p,s)===dia));
+  return vivo?`<div class="pd-seguir"><button type="button" data-pd="seguir">Seguir con este pedido</button><small>Vuelve a la pantalla de hoy para cambiarlo o enviarlo.</small></div>`:'';
+}
+// La persona decide que ese pedido sigue: vuelve a la pantalla de hoy. En la mañana sigue siendo el que se está recogiendo; de tarde ya es el de mañana.
+function xpSeguirCon(dia){
+  if(!dia)return;
+  _pedVer=null;const sides=activeOrderSides(),ahora=Date.now(),antes=[];
+  Object.entries(S.pedidos||{}).filter(([,p])=>p).forEach(([prov,p])=>sides.forEach(s=>{
+    if(!pedidoTieneLado(p,s)||pedidoDia(p,s)!==dia)return;
+    antes.push([prov,s,p.notes['__dia_'+s],p.notes['__upd_'+s]]);
+  }));
+  antes.forEach(([prov,s])=>{const p=S.pedidos[prov];pedidoMarcarDia(p,s,ahora);});
+  antes.forEach(([prov,s])=>{S.pedidos[prov].notes['__upd_'+s]=ahora;markProvDirty(prov);});
+  persist();_pdEntrar=true;xpRefresh();window.scrollTo(0,0);
+  AramoUI.aviso('Listo: el pedido del '+ciDiaCorto(dia)+' sigue en la pantalla de hoy',{tipo:'ok',ms:9000,deshacer:()=>{
+    antes.forEach(([prov,s,d,u])=>{const n=getPedido(prov).notes;if(d)n['__dia_'+s]=d;else delete n['__dia_'+s];if(u)n['__upd_'+s]=u;else delete n['__upd_'+s];markProvDirty(prov);});persist();xpRefresh();}});
+}
+// Al cierre de ese día. El cierre es de las dos tiendas: desde una sola, primero pide la contraseña de «Las dos» (regla del dueño).
+let _irCierre='';
+function xpIrAlCierre(fecha){
+  if(scopeSide()==='both'){ciEscogerFecha(fecha);switchView('cierre',fecha);return;}
+  _irCierre=fecha;setTimeout(()=>{_irCierre='';},120000);
+  openScopePicker();document.querySelector('#scopePicker [data-order-scope="both"]')?.click();
+}
+window.XPDia={pendientes:xpCierresPendientes,alerta:xpAlertaCierre,ver:xpVerDia,irAlCierre:xpIrAlCierre,corto:f=>ciDiaCorto(f),dias:xpDias,cambio:xpCambioDeDia,cierres:ciOpciones};
+function xpArchiveSide(side,fecha=aramoLocalDate(),unique=false,solo=''){
+  _pedCrudo++;try{return _xpArchiveSide(side,fecha,unique,solo);}finally{_pedCrudo--;}
+}
+function _xpArchiveSide(side,fecha,unique,solo){
   const old=LS.get('aramo_surtido_hist_v1',[])||[],added=[];
   Object.entries(S.pedidos||{}).forEach(([prov,p])=>{
+    if(solo&&prov!==solo)return;
+    const viejo=pedidoLadoViejo(p,side),diaP=pedidoDia(p,side);
     const items=(getAllProviders()[prov]?.products||[]).flatMap(prod=>{const v=p.qtys?.[side]?.[prod.id];return +v?.qty>0?[{name:niceName(prod.name),qty:+v.qty,unit:v.unit||prod.unit||''}]:[];});
     (p.extras?.[side]||[]).forEach(x=>{if(+x.qty>0)items.push({name:String(x.name||'Extra'),qty:+x.qty,unit:x.unit||''});});
     const sentAt=+p.notes?.['__sentAt_'+side]||0;
     if(!items.length&&!sentAt)return;
-    const id=unique?`${fecha}_${side}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`:`${fecha}_${side}_${prov}`;
-    const row={id,fecha,proveedor:prov,side,dia:pedidoDia(p,side)||undefined,total:calcSide(side,prov),items,sentAt};
+    const fechaR=viejo&&diaP?diaP:fecha;   // lo de otro día se guarda con SU día
+    const id=unique?`${fechaR}_${side}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`:`${fechaR}_${side}_${prov}`;
+    const row={id,fecha:fechaR,proveedor:prov,side,dia:pedidoDia(p,side)||undefined,total:calcSide(side,prov),items,sentAt};
     const key='__archive_'+side,archives=p.notes[key]||[];
     p.notes[key]=unique?[row,...archives].slice(0,60):[row,...archives.filter(x=>x.id!==id)].slice(0,60);
     markProvDirty(prov);
     added.push(row);
-    pushHistoricoToSupabase(prov,'archive',calcSide('moravia',prov),calcSide('angeles',prov),fecha);
+    if(!viejo)pushHistoricoToSupabase(prov,'archive',calcSide('moravia',prov),calcSide('angeles',prov),fecha);
   });
   if(added.length){
     const ids=new Set(added.map(x=>x.id));
@@ -2836,8 +2978,9 @@ function xpArchiveSide(side,fecha=aramoLocalDate(),unique=false){
   }
   return added.length;
 }
-function xpClearSide(side){
+function xpClearSide(side,solo=''){
   Object.keys(S.pedidos||{}).forEach(prov=>{
+    if(solo&&prov!==solo)return;
     const p=getPedido(prov);
     p.qtys[side]={};p.extras[side]=[];
     Object.keys(p.notes||{}).forEach(k=>{
@@ -2851,6 +2994,8 @@ function xpClearSide(side){
     markProvDirty(prov);
   });
 }
+// Una persona anotó algo nuevo donde había un pedido de otro día: lo viejo queda en la copia (con su día) y ese lado empieza en blanco.
+window.xpGuardarViejo=(prov,side)=>{ciCopiaPedidoYa();xpArchiveSide(side,aramoLocalDate(),true,prov);xpClearSide(side,prov);};
 async function xpResetPedido(side=scopeSide()){
   if(side==='both'){toast('Reiniciá una tienda a la vez','err');return;}
   if(!['moravia','angeles'].includes(side)||!activeOrderSides().includes(side)){toast('Elegí una tienda activa para reiniciar','err');return;}
@@ -2873,13 +3018,16 @@ function xpDailyRollover(){
   if(!window._aramoPedidoListo||last===today)return false;
   LS.set('aramo_pedido_ultimo_dia',today);
   const hayPedido=Object.values(S.pedidos||{}).some(p=>['moravia','angeles'].some(s=>Object.values(p?.qtys?.[s]||{}).some(v=>+v?.qty>0)||(p?.extras?.[s]||[]).some(x=>+x?.qty>0)));
-  if(last&&hayPedido)toast('El pedido anterior sigue guardado. Para empezar uno nuevo, reinicialo en Inventario.','ok');
+  if(last&&hayPedido&&!pedidoAlDia())toast('El pedido anterior sigue guardado. Para empezar uno nuevo, reinicialo en Inventario.','ok');
   return false;
 }
 window.xpDailyRollover=xpDailyRollover;
-window.xpDailyReady=()=>{window._aramoPedidoListo=true;xpDailyRollover();};
-setInterval(()=>xpDailyRollover(),30000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')xpDailyRollover();});
+// Con la app abierta de un día para otro: las pantallas pasan solas al día nuevo (solo se vuelve a dibujar; no se escribe nada).
+let _diaVisto=pedidoDiaDeHora(Date.now())+aramoLocalDate();
+function xpCambioDeDia(){const d=pedidoDiaDeHora(Date.now())+aramoLocalDate();if(d===_diaVisto)return;_diaVisto=d;_pedVer=null;pedidoCambio();ciTraerNube(true);xpRefresh();}
+window.xpDailyReady=()=>{window._aramoPedidoListo=true;xpDailyRollover();ciTraerNube(true);};
+setInterval(()=>{xpDailyRollover();xpCambioDeDia();if(document.visibilityState==='visible')ciTraerNube();},30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){xpDailyRollover();xpCambioDeDia();ciTraerNube();}});
 // El «Deshacer» del reinicio también se ve en Pedido (en Ambos el reinicio se hace desde ahí).
 function xpPedidoUndo(){
   const n=$('pedidoUndo');
@@ -2994,12 +3142,13 @@ function wrap(name,after){
 // Las pantallas viejas (Inicio, Hoy, Pedir) se unificaron en Proveedores y Pedido.
 const VIEW_MAP={home:'proveedores',express:'proveedores',resumen:'pedido',mercado:'pedido',precios:'productos'};
 const _switchView=window.switchView;
-window.switchView=function(name){
+window.switchView=function(name,fechaCierre){
   name=VIEW_MAP[name]||name;
   // En Ambos no hay pestaña «Proveedores» (los pedidos ya se hacen en cada tienda): se cae en Pedido. En una sola tienda no hay «Cierre de compras».
   if(name==='proveedores'&&scopeSide()==='both'&&!XP.verProv)name='pedido';
   if(name==='cierre'&&scopeSide()!=='both')name='proveedores';
   ['xpSheet','xpChain'].forEach(id=>{if($(id)?.classList.contains('open'))xpClose(id);});
+  _pedVer=null;document.body.classList.remove('pd-viendo');   // al cambiar de pestaña se vuelve a lo de hoy
   if(typeof cerrarEditorProv==='function')cerrarEditorProv();
   $('modalProvList')?.classList.remove('open');
   _switchView(name);
@@ -3008,7 +3157,7 @@ window.switchView=function(name){
   const resetMenu=$('inventoryResetMenu'),resetBtn=$('inventoryResetBtn');if(resetMenu)resetMenu.hidden=true;if(resetBtn)resetBtn.setAttribute('aria-expanded','false');
   window.scrollTo(0,0);
   if(name==='pedido'){_pdEntrar=true;xpRenderPedido();xpPedidoUndo();}
-  if(name==='cierre'){CI.fecha=null;ciRenderTab();}
+  if(name==='cierre'){if(!fechaCierre)CI.fecha=null;ciRenderTab();}
   if(name==='proveedores')xpRenderProveedores();
   xpRenderBadge();
 };
@@ -3017,6 +3166,8 @@ wrap('persist',()=>ciCopiaPedido());   // cada cambio del pedido deja su copia p
 wrap('chooseOrderScope',()=>{
   // Al cambiar de tienda desde la pestaña Cierre (solo de Ambos), se vuelve a Proveedores.
   if(scopeSide()!=='both'&&$('view-cierre')?.classList.contains('active'))switchView('proveedores');
+  _pedVer=null;
+  if(_irCierre&&scopeSide()==='both'){const f=_irCierre;_irCierre='';setTimeout(()=>xpIrAlCierre(f),60);}
   xpRefresh();
 });
 wrap('openProv',()=>xpRenderProvSuggest());
