@@ -260,13 +260,15 @@ const EST={ok:['En vivo','Todo guardado en la nube'],sube:['Guardando','Subiendo
 function pintarEstado(){
   const el=D.getElementById('cbEstado');
   if(el){const k=S.est.k||'ok';el.className='cb-estado '+(k==='comp'?'ok':k);const vn=vendeValido()?S.vende.n:'';   // quién vende, en la misma línea del estado (con la caja en la compu: «Con la compu»)
-    el.innerHTML=`<b><em class="cb-cual">POS celular</em>${esc(SUCS[S.suc]||'ARAMO')}</b><span><i></i>${k==='comp'&&vn?'Con la compu':EST[k][0]}${vn?' · vende '+esc(vn):k==='comp'?' · con '+esc(S.est.d||'la compu'):''}</span>`;el.title=(k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1])+(vn?' · Vende '+vn:'');}
+    // Calma: con todo bien basta el punto verde y quién vende (cabe debajo de la tienda, sin renglón aparte)
+    const corto=CALMA&&k==='ok'&&vn?'Vende '+esc(vn):'';
+    el.innerHTML=`<b><em class="cb-cual">POS celular</em>${esc(SUCS[S.suc]||'ARAMO')}</b><span><i></i>${corto||(k==='comp'&&vn?'Con la compu':EST[k][0])+(vn?' · vende '+esc(vn):k==='comp'?' · con '+esc(S.est.d||'la compu'):'')}</span>`;el.title=(k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1])+(vn?' · Vende '+vn:'');}
   const al=D.getElementById('cbAlerta');
-  if(al)al.innerHTML=S.est.k==='lee'?`<div class="cb-alerta"><div><b>La caja está en ${esc(S.est.d||'otro aparato')}</b><small>Aquí ves todo al día. Para cobrar desde este teléfono, pasala para acá.</small></div><button type="button" class="cb-alerta-b" data-a="tomar">Cobrar aquí</button></div>`:'';
+  if(al)al.innerHTML=S.est.k==='lee'?`<div class="cb-alerta"><div><b>La caja está en ${esc(S.est.d||'otro aparato')}</b><small>${CALMA?'Para cobrar aquí, pasala a este teléfono.':'Aquí ves todo al día. Para cobrar desde este teléfono, pasala para acá.'}</small></div><button type="button" class="cb-alerta-b" data-a="tomar">Cobrar aquí</button></div>`:'';
   const n=D.getElementById('cbListoNube');
   if(n&&S.ultima&&S.ultima.v&&S.ultima.v.pendiente)n.innerHTML=`${ic('reloj',16)} Quedó en la fila: se anota en la caja apenas responda`;
   else if(n&&S.ultima&&S.est.k==='comp')n.innerHTML=`${ic('nube',16)} Anotada en la caja de ${esc(S.est.d||'la compu')} · ya sale allá`;
-  else if(n&&S.ultima)n.innerHTML=S.est.k==='ok'?`${ic('nube',16)} Guardada en la nube · ya sale en el POS computadora`:S.est.k==='off'?`${ic('aviso',16)} Guardada en este teléfono. Sube sola cuando vuelva el internet.`:`${ic('reloj',16)} Subiendo a la nube…`;
+  else if(n&&S.ultima)n.innerHTML=S.est.k==='ok'?`${ic('nube',16)} ${CALMA?'Guardada en la nube':'Guardada en la nube · ya sale en el POS computadora'}`:S.est.k==='off'?`${ic('aviso',16)} Guardada en este teléfono. Sube sola cuando vuelva el internet.`:`${ic('reloj',16)} Subiendo a la nube…`;
 }
 function barra(o){
   return `<header class="cb-barra">${o.izq||'<span></span>'}<div class="cb-estado" id="cbEstado"></div>${o.der||'<span class="cb-hueco"></span>'}</header>`;
@@ -314,9 +316,11 @@ DESPUES.venta=()=>{pintarPedidos();pintarCuentas();pintarRes();pintarDock();};
 function pintarCuentas(){
   const el=D.getElementById('cbCuentas');if(!el)return;
   // (2026-11-30) con una sola cuenta vacía, solo el botón; con más, cada cuenta (factura) con su nombre y el botón al final
+  if(CALMA&&el.parentElement)el.parentElement.classList.toggle('ca-varias',S.tk.length>1); // con varias facturas, «Pedidos» queda en su ícono
   if(S.tk.length<2&&!tk().items.length&&!tk().n&&!tk().pedido){el.innerHTML=`<button type="button" class="cb-cta mas cb-anadir" data-a="cta-nueva">${ic('mas',16)}<span>Añadir factura</span></button>`;return;}
-  el.innerHTML=S.tk.map(t=>{const T=totalDe(t);return `<button type="button" class="cb-cta${t.id===S.act?' on':''}" data-a="cta" data-id="${t.id}">${t.pedido?ic('canasta',16):''}<b>${esc(nombreTk(t))}</b>${T.n?`<span>${col(T.total)}</span>`:''}${t.id===S.act?ic('editar',14):''}</button>`;}).join('')+
-    (S.tk.length<6?`<button type="button" class="cb-cta mas" data-a="cta-nueva">${ic('mas',16)}<span>Añadir factura</span></button>`:'');
+  // Calma: el total de la cuenta abierta ya está en el botón «Cobrar»; en las otras sí se ve
+  el.innerHTML=S.tk.map(t=>{const T=totalDe(t),on=t.id===S.act;return `<button type="button" class="cb-cta${on?' on':''}" data-a="cta" data-id="${t.id}">${t.pedido?ic('canasta',16):''}<b>${esc(nombreTk(t))}</b>${T.n&&!(CALMA&&on)?`<span>${col(T.total)}</span>`:''}${on?ic('editar',14):''}</button>`;}).join('')+
+    (S.tk.length<6?`<button type="button" class="cb-cta mas" data-a="cta-nueva"${CALMA?' aria-label="Añadir factura"':''}>${ic('mas',16)}<span>${CALMA?'Factura':'Añadir factura'}</span></button>`:'');
 }
 function pintarRes(){
   const el=D.getElementById('cbRes');if(!el)return;
@@ -334,21 +338,23 @@ function pintarRes(){
     return;
   }
   const t=tk(),T=totalDe(t);
+  // Calma: el nombre ya está en la pastilla de la factura y la cantidad en «Cobrar»; vaciar queda al final de la cuenta
+  const vaciarB=CALMA?`<button type="button" class="ca-co-vaciar" data-a="vaciar">${ic('borrar',18)}<span>${t.pedido?'Quitar esta cuenta':'Vaciar esta cuenta'}</span></button>`:'';
   if(!T.n){
-    el.innerHTML=(t.pedido||t.n?cabeceraCuenta(t,T):'');
+    el.innerHTML=(t.pedido||t.n?cabeceraCuenta(t,T)+vaciarB:'');
     return;
   }
   const rec=S.recien;S.recien=null;
   el.innerHTML=cabeceraCuenta(t,T)+
     `<div class="cb-lista">${[...t.items].reverse().map(i=>`<button type="button" class="cb-item${i.id===rec?' nuevo':''}${!(i.pc>0)?' falta':''}" data-a="item" data-id="${i.id}">${plato({_f:i.f,_e:i.e,_col:i.col},'ch')}<span class="cb-item-t"><b>${esc(i.n)}</b><small>${i.pc>0?lineaTxt(i):'Falta el precio · tocá aquí'}${i.promo_txt?` · ${esc(i.promo_txt)}`:''}</small></span><span class="cb-item-m">${col(i.sub)}</span></button>`).join('')}</div>`+
-    (T.rebajo?`<button type="button" class="cb-desc-linea" data-a="descuento"><span>Descuento</span><b>${descTxt(T)}</b></button>`:'');
+    (T.rebajo?`<button type="button" class="cb-desc-linea" data-a="descuento"><span>Descuento</span><b>${descTxt(T)}</b></button>`:'')+vaciarB;
 }
 function cabeceraCuenta(t,T){
   const p=t.pedido;
-  return `<div class="cb-cab"><button type="button" class="cb-cab-n" data-a="cliente"><b>${esc(nombreTk(t))}</b>${t.tel?`<small>${telTxt(t.tel)}</small>`:''}${ic('editar',15)}</button>
-    <span class="cb-cab-c">${T.n} ${T.n===1?'producto':'productos'}</span>${T.n||t.pedido||t.n?`<button type="button" class="cb-cab-v" data-a="vaciar" aria-label="Vaciar esta cuenta">${ic('borrar',18)}</button>`:''}</div>`+
+  return (CALMA?'':`<div class="cb-cab"><button type="button" class="cb-cab-n" data-a="cliente"><b>${esc(nombreTk(t))}</b>${t.tel?`<small>${telTxt(t.tel)}</small>`:''}${ic('editar',15)}</button>
+    <span class="cb-cab-c">${T.n} ${T.n===1?'producto':'productos'}</span>${T.n||t.pedido||t.n?`<button type="button" class="cb-cab-v" data-a="vaciar" aria-label="Vaciar esta cuenta">${ic('borrar',18)}</button>`:''}</div>`)+
     (p&&estadoPedido(t)?`<div class="cb-ped-alerta"><div><b>${avisoPed(t)[0]}</b><small>${avisoPed(t)[1]}</small></div><div class="cb-ped-alerta-b">${estadoPedido(t)==='otro'?'<button type="button" class="cb-alerta-b" data-a="retomar">Traerlo aquí</button>':''}<button type="button" class="cb-alerta-b gris" data-a="vaciar">Quitar</button></div></div>`:'')+
-    (p?`<div class="cb-ped-info${!estadoPedido(t)?' cot-'+cotEstado(t):''}">${ic('canasta',18)}<span>Pedido de La Feria <b>${esc(p.ref||'')}</b>${p.envio?' · a domicilio':p.cuando?' · recoge '+hora(p.cuando):''}${p.pago&&METODOS[p.pago]?' · paga con '+METODOS[p.pago].n.toLowerCase():''}${estadoPedido(t)?'.':cotNota(t)}</span></div>`:'');
+    (p?`<div class="cb-ped-info${!estadoPedido(t)?' cot-'+cotEstado(t):''}">${ic('canasta',18)}<span>${CALMA?'Pedido':'Pedido de La Feria'} <b>${esc(p.ref||'')}</b>${p.envio?' · a domicilio':p.cuando?' · recoge '+hora(p.cuando):''}${p.pago&&METODOS[p.pago]?(CALMA?' · '+METODOS[p.pago].n:' · paga con '+METODOS[p.pago].n.toLowerCase()):''}${estadoPedido(t)?(CALMA?'':'.'):cotNota(t)}</span></div>`:'');
 }
 function pintarDock(){
   const el=D.getElementById('cbDock');if(!el)return;
@@ -488,6 +494,11 @@ function sincEnvio(t){
 }
 function cotNota(t){
   const st=cotEstado(t),o=N&&t.pedido?N.get(t.pedido.id):null,c=COT&&o?COT.confirmado(o):null;
+  if(CALMA){ // Calma: un renglón corto aparte; lo que hay que hacer ya lo dice el botón de abajo
+    const n=st==='precio'?`<b>Falta el precio de ${esc(COT.sinPrecio(lineasDe(t)).n)}</b>`:st==='mandar'?'<b>Cambió lo que pidió:</b> mandale el total nuevo':st==='esperando'?'Se cobra cuando confirme o te diga que sí'
+      :c?`<b>${c.por==='cliente'?'Confirmó':'Te dijo que sí a'} ${col(c.total)}</b>: ya se puede cobrar`:'Pesá cada producto';
+    return `<em class="ca-co-nota">${n}</em>`;
+  }
   if(st==='precio')return `. <b>Falta el precio de ${esc(COT.sinPrecio(lineasDe(t)).n)}</b>: ponelo para mandar el total o cobrar.`;
   if(st==='mandar')return '. <b>Cambió lo que pidió:</b> mandale el total nuevo y se cobra cuando lo confirme.';
   if(st==='esperando')return '. Le mandamos el total nuevo: se cobra cuando lo confirme en La Feria o te diga que sí.';
@@ -606,7 +617,7 @@ function pintarCant(){
   if(pre){
     const sm=pre.querySelector('small'),b=pre.querySelector('b');
     if(sm)sm.textContent=`Precio ${u.por}`;
-    if(b)b.innerHTML=c.pc>0?`${col(c.pc)} <i>${u.l}</i>${c.promo_txt?` <em>${esc(c.promo_txt)}</em>`:''}${ic('editar',14)}`:`Poner precio ${u.por} ${ic('editar',14)}`;
+    if(b)b.innerHTML=c.pc>0?`${col(c.pc)}${CALMA?'':` <i>${u.l}</i>`}${c.promo_txt?` <em>${esc(c.promo_txt)}</em>`:''}${ic('editar',14)}`:`Poner precio ${u.por} ${ic('editar',14)}`;
     pre.classList.toggle('falta',!(c.pc>0));
   }
   const us=D.getElementById('cbUnis');
@@ -727,7 +738,7 @@ function pintarBascula(){
   const e=BA.estado(),kg=e.kg!=null?num(e.kg)+' kg':'';
   el.innerHTML=e.estado==='lista'||e.estado==='callada'?`<div class="cb-bascula on${e.estable?' quieta':''}">${ic('balanza',20)}<span><b>${e.estado==='callada'?'La báscula no manda nada':'Báscula'}</b><small>${e.estado==='callada'?'Revisá que esté encendida':e.estable?'Peso listo':'Esperando que se quede quieta…'}</small></span><b class="cb-bascula-kg">${esc(kg)}</b></div>`
     :e.estado==='conectando'?`<div class="cb-bascula">${ic('balanza',20)}<span><b>Conectando la báscula…</b></span></div>`
-    :`<button type="button" class="cb-bascula boton" data-a="bascula">${ic('balanza',20)}<span><b>${e.estado==='perdida'?'La báscula se desconectó':'Conectar la báscula'}</b><small>${e.estado==='perdida'?'Tocá para volver a conectarla':'Y el peso entra solo'}</small></span>${ic('siguiente',18)}</button>`;
+    :`<button type="button" class="cb-bascula boton" data-a="bascula">${ic('balanza',20)}<span><b>${e.estado==='perdida'?'La báscula se desconectó':'Conectar la báscula'}</b>${CALMA&&e.estado!=='perdida'?'':`<small>${e.estado==='perdida'?'Tocá para volver a conectarla':'Y el peso entra solo'}</small>`}</span>${ic('siguiente',18)}</button>`;
 }
 function aplicarBascula(){
   const c=S.cant;if(!c||!usaBascula()||c.manual)return;
@@ -787,18 +798,20 @@ function abrirCobroYa(){
 }
 V.cobrar=()=>{
   const t=tk(),T=totalDe(t);
+  // Calma: primero «¿Cómo paga?» y con cuánto; cliente y descuento en renglones abajo; desecho y «dos partes» al final
+  const ops=`<div class="cb-ops">
+      <button type="button" class="cb-op" data-a="cliente">${ic('clientes',22)}<span><small>Cliente</small><b>${t.n||t.tel?(CALMA&&t.tel?(t.n?esc(t.n)+' · ':'')+'<span class="ca-nw">'+esc(telTxt(t.tel))+'</span>':esc([t.n,telTxt(t.tel)].filter(Boolean).join(' · '))):CALMA?'Sin nombre':'Nombre y teléfono'}</b></span>${ic('siguiente',18)}</button>
+      <button type="button" class="cb-op${T.rebajo?' on':''}" data-a="descuento">${ic('precio',22)}<span><small>Descuento</small><b>${T.rebajo?descTxt(T):CALMA?'No hay':'Hacer un descuento'}</b></span>${ic('siguiente',18)}</button>
+    </div>`,partes=`<button type="button" class="cb-enlace" data-a="partes">${ic('mas',16)} Paga en dos partes</button>`;
   return barra({izq:bVolver('Volver')})+
   `<div class="cb-cuerpo">
     <div class="cb-hero"><div class="cb-hero-quien quieto">A cobrar</div><div class="cb-hero-n">${col(T.total)}</div>
-      <div class="cb-hero-s">${T.n} ${T.n===1?'producto':'productos'}${T.rebajo?` · ${col(T.neto)} menos ${col(T.rebajo)} de descuento`:''}</div></div>
-    <div class="cb-ops">
-      <button type="button" class="cb-op" data-a="cliente">${ic('clientes',22)}<span><small>Cliente</small><b>${t.n||t.tel?esc([t.n,telTxt(t.tel)].filter(Boolean).join(' · ')):'Nombre y teléfono'}</b></span>${ic('siguiente',18)}</button>
-      <button type="button" class="cb-op${T.rebajo?' on':''}" data-a="descuento">${ic('precio',22)}<span><small>Descuento</small><b>${T.rebajo?descTxt(T):'Hacer un descuento'}</b></span>${ic('siguiente',18)}</button>
-    </div>
+      <div class="cb-hero-s">${T.n} ${T.n===1?'producto':'productos'}${T.rebajo?(CALMA?` · antes ${col(T.neto)}`:` · ${col(T.neto)} menos ${col(T.rebajo)} de descuento`):''}</div></div>
+    ${CALMA?'':ops}
     <h2 class="cb-h2">¿Cómo paga?</h2>
     <div class="cb-metodos" id="cbMetodos"></div>
     <div id="cbPanel"></div>
-    <button type="button" class="cb-enlace" data-a="partes">${ic('mas',16)} Paga en dos partes</button>
+    ${CALMA?ops+`<div class="ca-co-otros"><span id="cbDesecho"></span>${partes}</div>`:partes}
   </div>
   <footer class="cb-dock"><button type="button" class="cb-principal" data-a="pagar" id="cbPagar"><span>Listo, cobrado</span><i>${ic('ok',20)}</i></button></footer>`;
 };
@@ -808,7 +821,7 @@ function sinpeHtml(P){
   return `<div class="cb-sinpe"><h3 class="cb-h3">¿A quién le hacen el SINPE?</h3><div class="cb-dest">${ds.map(d=>`<button type="button" class="cb-dest-b${d.label===P.destino?' on':''}" data-a="destino" data-l="${esc(d.label)}"><small>${esc(d.nombre||'SINPE')}</small><b>${esc(d.tel||d.nombre||'')}</b></button>`).join('')}
     ${propio?`<button type="button" class="cb-dest-b on" data-a="destino" data-l="${esc(P.destino)}"><small>Solo esta venta</small><b>${esc(P.destino)}</b></button>`:''}
     <button type="button" class="cb-dest-b mas" data-a="destino-nuevo">${ic('mas',18)}<b>Otra persona</b></button></div>
-    ${!ds.length&&!propio?'<p class="cb-nota">Todavía no hay nadie registrado para recibir SINPE. Tocá <b>Otra persona</b> y anotá a quién se lo hicieron: queda en la venta.</p>':''}</div>`;
+    ${!ds.length&&!propio?(CALMA?'<p class="cb-nota">Nadie registrado todavía: tocá <b>Otra persona</b>.</p>':'<p class="cb-nota">Todavía no hay nadie registrado para recibir SINPE. Tocá <b>Otra persona</b> y anotá a quién se lo hicieron: queda en la venta.</p>'):''}</div>`;
 }
 function costoUnitarioDesecho(i){
   const m=S.pago&&S.pago.desechoCostos||{};
@@ -831,7 +844,10 @@ async function guardarCostoDesecho(p,n){
 function pintarPago(){
   const P=S.pago,t=tk(),T=totalDe(t),me=D.getElementById('cbMetodos'),pa=D.getElementById('cbPanel');if(!P||!me||!pa)return;
   const costo=costoDe(t);
-  me.innerHTML=['efectivo','sinpe','tarjeta','fiado','desecho'].map(k=>`<button type="button" class="cb-metodo ${k}${P.metodo===k&&!P.parte?' on':''}" data-a="metodo" data-k="${k}" aria-pressed="${P.metodo===k&&!P.parte}">${ic(METODOS[k].i,26)}<b>${METODOS[k].n}</b></button>`).join('');
+  const mb=k=>`<button type="button" class="cb-metodo ${k}${P.metodo===k&&!P.parte?' on':''}" data-a="metodo" data-k="${k}" aria-pressed="${P.metodo===k&&!P.parte}">${ic(METODOS[k].i,26)}<b>${METODOS[k].n}</b></button>`;
+  const od=CALMA?D.getElementById('cbDesecho'):null; // Calma: el desecho va aparte, más tranquilo (casi nunca se usa)
+  me.innerHTML=(od?['efectivo','sinpe','tarjeta','fiado']:['efectivo','sinpe','tarjeta','fiado','desecho']).map(mb).join('');
+  if(od)od.innerHTML=mb('desecho');
   const listo=D.getElementById('cbPagar');if(listo){const s=listo.querySelector('span');if(s)s.textContent=P.desechoGuardando?'Guardando costo…':P.metodo==='desecho'?'Anotar desecho':'Listo, cobrado';listo.disabled=!!P.desechoGuardando;}
   let h='';
   if(P.parte){
@@ -846,9 +862,9 @@ function pintarPago(){
   else if(P.metodo==='desecho'){
     const filas=(t.items||[]).map(i=>{
       const p=i.pid&&S.porId.get(i.pid),cu=costoUnitarioDesecho(i),puedeCambiar=!!(p&&p.id);
-      return `<div class="cb-desecho-linea"><span class="cb-desecho-linea-t"><b>${esc(i.n)}</b><small>${num(i.q)} ${esc(uniPal(i.u,i.q))} · costo de inventario</small></span>${puedeCambiar?`<button type="button" class="cb-desecho-costo${cu>0?'':' falta'}" data-a="desecho-costo" data-id="${esc(i.id)}"><small>${cu>0?'Cambiar':'Poner costo'}</small>${cu>0?col(cu):'Falta'}</button>`:`<span class="cb-desecho-costo falta"><small>Sin inventario</small>Falta</span>`}</div>`;
+      return `<div class="cb-desecho-linea"><span class="cb-desecho-linea-t"><b>${esc(i.n)}</b><small>${num(i.q)} ${esc(uniPal(i.u,i.q))}${CALMA?'':' · costo de inventario'}</small></span>${puedeCambiar?`<button type="button" class="cb-desecho-costo${cu>0?'':' falta'}" data-a="desecho-costo" data-id="${esc(i.id)}"><small>${cu>0?'Cambiar':'Poner costo'}</small>${cu>0?col(cu):'Falta'}</button>`:`<span class="cb-desecho-costo falta"><small>Sin inventario</small>Falta</span>`}</div>`;
     }).join('');
-    h=`<div class="cb-desecho"><h3 class="cb-h3">Se anota como desecho</h3><p class="cb-nota">No es una venta ni entra plata a la caja. Revisá el costo de cada producto; si lo cambiás, queda actualizado en Inventario y en este POS.</p><div class="cb-desecho-lista">${filas}</div><div class="cb-desecho-total"><small>Costo que se registra</small><b>${col(costo)}</b></div>${costo<=0?'<p class="cb-nota cb-mal-t">Falta el costo de uno o más productos. Tocá «Poner costo» antes de anotarlo.</p>':''}</div>`;
+    h=`<div class="cb-desecho"><h3 class="cb-h3">Se anota como desecho</h3><p class="cb-nota">${CALMA?'No entra plata. Si cambiás un costo, queda en Inventario.':'No es una venta ni entra plata a la caja. Revisá el costo de cada producto; si lo cambiás, queda actualizado en Inventario y en este POS.'}</p><div class="cb-desecho-lista">${filas}</div><div class="cb-desecho-total"><small>Costo que se registra</small><b>${col(costo)}</b></div>${costo<=0?'<p class="cb-nota cb-mal-t">Falta el costo de uno o más productos. Tocá «Poner costo» antes de anotarlo.</p>':''}</div>`;
   }
   else h=`<p class="cb-nota">Pasá la tarjeta en el datáfono por <b>${col(T.total)}</b> y después tocá «Listo, cobrado».</p>`;
   pa.innerHTML=h;
@@ -1004,12 +1020,16 @@ const comoPago=v=>v.metodo_pago==='fiado'?`Al fiado${v.cliente_nombre?' · '+v.c
   :v.metodo_pago==='sinpe'?`SINPE${v.sinpe_destino?' a '+String(v.sinpe_destino).split(' · ')[0]:''}`:(METODOS[v.metodo_pago]||{n:v.metodo_pago}).n;
 V.listo=()=>{
   const u=S.ultima;if(!u)return '';const v=u.v;
+  // Calma: con vuelto, el vuelto es lo primero; y «Factura 0002 · Don Luis» en vez del código largo (el código completo está en Ventas)
+  const vuelta=u.vuelto>0?`<div class="cb-vuelto gr"><small>Dale de vuelto</small><b>${col(u.vuelto)}</b></div>`:'';
+  const quien=CALMA?[v.numero?(/-\d+$/.test(v.numero)?'Factura '+String(v.numero).split('-').pop():v.numero):'',/^Cliente \d+$/.test(u.cliente)?'':u.cliente,u.pedido?'pedido '+u.pedido+' cobrado':''].filter(Boolean).join(' · ')
+    :`${v.numero||''} · ${u.cliente}${u.pedido?' · pedido '+u.pedido+' cobrado en La Feria':''}`;
   return `<div class="cb-cuerpo cb-listo">
     <div class="cb-ok" aria-hidden="true"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42"/><path d="M29 49.5 42.5 63 68 36.5"/></svg></div>
     <h1 class="cb-listo-h">${v.metodo_pago==='desecho'?'Desecho anotado':'Cobrado'}</h1>
-    <p class="cb-listo-t"><b>${col(v.total)}</b> · ${esc(comoPago(v))}${v.descuento_total>0?` · descuento ${col(v.descuento_total)}`:''}</p>
-    ${u.vuelto>0?`<div class="cb-vuelto gr"><small>Dale de vuelto</small><b>${col(u.vuelto)}</b></div>`:''}
-    <p class="cb-listo-n">${esc(v.numero||'')} · ${esc(u.cliente)}${u.pedido?' · pedido '+esc(u.pedido)+' cobrado en La Feria':''}</p>
+    ${CALMA?vuelta:''}<p class="cb-listo-t${CALMA&&vuelta?' ca-co-menor':''}"><b>${col(v.total)}</b> · ${esc(comoPago(v))}${v.descuento_total>0?` · descuento ${col(v.descuento_total)}`:''}</p>
+    ${CALMA?'':vuelta}
+    <p class="cb-listo-n">${esc(quien)}</p>
     <p class="cb-listo-nube" id="cbListoNube"></p>
     <div class="cb-listo-acc"><button type="button" class="cb-segundo cb-wa" data-a="factura">${ic('enviar',18)}<span>${u.tel?'Enviar la factura al '+telTxt(u.tel):'Enviar la factura por WhatsApp'}</span></button><button type="button" class="cb-segundo" data-a="imprimir">${ic('imprimir',18)}<span>Imprimir</span></button></div>
   </div>
@@ -1143,7 +1163,14 @@ const ultimosDias=()=>Array.from({length:7},(_,i)=>{const f=new Date();f.setDate
 const diaTxt=(f,i)=>i===0?'Hoy':i===1?'Ayer':f.toLocaleDateString('es-CR',{weekday:'short',day:'numeric'}).replace('.','');
 async function cargarVentas(dia){if(dia)S.vdia=dia;if(!S.vdia)S.vdia=hoyISO();S.ventas=await window.db.ventas.listar({desde:S.vdia,hasta:S.vdia});}
 const pagoDe=v=>{const s=(+v.pago_efectivo||0)+(+v.pago_tarjeta||0)+(+v.pago_sinpe||0);return s>0?{e:+v.pago_efectivo||0,t:+v.pago_tarjeta||0,s:+v.pago_sinpe||0}:{e:v.metodo_pago==='efectivo'?v.total:0,t:v.metodo_pago==='tarjeta'?v.total:0,s:v.metodo_pago==='sinpe'?v.total:0};};
-const filaVenta=(v,conDesc)=>`<button type="button" class="cb-item${v.estado!=='completada'?' anulada':''}" data-a="venta-ver" data-id="${v.id}"><span class="cb-plato ch m-${esc(v.metodo_pago)}"><i>${ic((METODOS[v.metodo_pago]||METODOS.efectivo).i,22)}</i></span><span class="cb-item-t"><b>${hora(v.fecha)}${v.cliente_nombre?' · '+esc(v.cliente_nombre):''}</b><small>${v.estado!=='completada'?'Anulada · ':''}${conDesc?`De ${col(v.subtotal)} quedó en ${col(v.total)}${v.cajero?' · '+esc(v.cajero):''}`:(v.sinpe_destino?'SINPE a '+esc(String(v.sinpe_destino).split(' · ')[0])+' · ':'')+esc(String(v.productos_texto||'').slice(0,60))}</small></span><span class="cb-item-m${conDesc?' menos':''}">${conDesc?'−'+col(v.descuento_total):col(v.total)}</span></button>`;
+// Calma: arriba a quién (o qué se llevó); abajo, chiquito, hora · cómo pagó · cuántos productos
+function filaCalma(v,conDesc){
+  const L=String(v.productos_texto||'').split(', ').filter(Boolean),que=L.length>2?L.slice(0,2).join(', ')+' y '+(L.length-2)+' más':L.join(', ');
+  const m=METODOS[v.metodo_pago]||{n:v.metodo_pago},como=v.sinpe_destino?(v.metodo_pago==='mixto'?'En dos partes':'SINPE')+' a '+String(v.sinpe_destino).split(' · ')[0]:m.n;
+  const abajo=[hora(v.fecha),v.estado!=='completada'?'Anulada':'',conDesc?`${col(v.subtotal)} → ${col(v.total)}`:como,conDesc?v.cajero||'':''].filter(Boolean).join(' · ');
+  return `<button type="button" class="cb-item${v.estado!=='completada'?' anulada':''}" data-a="venta-ver" data-id="${v.id}"><span class="cb-plato ch m-${esc(v.metodo_pago)}"><i>${ic((METODOS[v.metodo_pago]||METODOS.efectivo).i,22)}</i></span><span class="cb-item-t"><b>${esc(v.cliente_nombre||que||'Venta')}</b><small>${esc(abajo)}</small></span><span class="cb-item-m${conDesc?' menos':''}">${conDesc?'−'+col(v.descuento_total):col(v.total)}</span></button>`;
+}
+const filaVenta=(v,conDesc)=>CALMA?filaCalma(v,conDesc):`<button type="button" class="cb-item${v.estado!=='completada'?' anulada':''}" data-a="venta-ver" data-id="${v.id}"><span class="cb-plato ch m-${esc(v.metodo_pago)}"><i>${ic((METODOS[v.metodo_pago]||METODOS.efectivo).i,22)}</i></span><span class="cb-item-t"><b>${hora(v.fecha)}${v.cliente_nombre?' · '+esc(v.cliente_nombre):''}</b><small>${v.estado!=='completada'?'Anulada · ':''}${conDesc?`De ${col(v.subtotal)} quedó en ${col(v.total)}${v.cajero?' · '+esc(v.cajero):''}`:(v.sinpe_destino?'SINPE a '+esc(String(v.sinpe_destino).split(' · ')[0])+' · ':'')+esc(String(v.productos_texto||'').slice(0,60))}</small></span><span class="cb-item-m${conDesc?' menos':''}">${conDesc?'−'+col(v.descuento_total):col(v.total)}</span></button>`;
 V.ventas=()=>{
   const ok=S.ventas.filter(v=>v.estado==='completada'),anu=S.ventas.length-ok.length,tot=ok.reduce((s,v)=>s+v.total,0),m=ok.reduce((a,v)=>{const p=pagoDe(v);a.e+=p.e;a.t+=p.t;a.s+=p.s;return a;},{e:0,t:0,s:0}),de=ok.reduce((s,v)=>s+(+v.descuento_total||0),0);
   const dias=ultimosDias(),hoy=dias.find(x=>x.d===S.vdia)||dias[0];
@@ -1152,7 +1179,7 @@ V.ventas=()=>{
     <div class="cb-hero"><div class="cb-hero-quien quieto">Ventas · ${esc(diaTxt(hoy.f,hoy.i))} · ${ok.length} ${ok.length===1?'factura':'facturas'}</div><div class="cb-hero-n">${col(tot)}</div>
       <div class="cb-hero-3"><span><small>Efectivo</small><b>${col(m.e)}</b></span><span><small>SINPE</small><b>${col(m.s)}</b></span><span><small>Tarjeta</small><b>${col(m.t)}</b></span></div></div>
     <button type="button" class="cb-hoy" data-a="descuentos" data-d="${S.vdia}">${ic('precio',18)}<span>Descuentos: <b>${col(de)}</b>${anu?` · ${anu} ${anu===1?'anulada':'anuladas'}`:''}</span>${ic('siguiente',16)}</button>
-    ${S.ventas.length?`<div class="cb-lista cb-lista--sep">${S.ventas.map(v=>filaVenta(v)).join('')}</div><p class="cb-guia">Tocá una factura para verla, enviarla, devolver un producto o anularla.</p>`:`<p class="cb-vacio">Ese día no hay ventas.</p>`}
+    ${S.ventas.length?`<div class="cb-lista cb-lista--sep">${S.ventas.map(v=>filaVenta(v)).join('')}</div><p class="cb-guia">${CALMA?'Tocá una para verla, enviarla o anularla.':'Tocá una factura para verla, enviarla, devolver un producto o anularla.'}</p>`:`<p class="cb-vacio">Ese día no hay ventas.</p>`}
   </div>`;
 };
 // Descuentos por día: cuánto se rebajó, en cuántas ventas y cuáles fueron
@@ -1188,11 +1215,13 @@ function pedirMotivo(){
 }
 async function verVenta(id){
   const v=await window.db.ventas.obtener(id);if(!v)return;const de=descDe(v),dev=devueltos(v),viva=v.estado==='completada',quedan=(v.items||[]).filter(i=>!dev.has(i.nombre));
-  const r=await abrirHoja(`<h2 class="cb-hoja-t">${col(v.total)} · ${hora(v.fecha)}</h2><p class="cb-hoja-s">${esc(v.numero||'')} · ${esc(comoPago(v))}${v.cajero?' · cobró '+esc(v.cajero):''}${v.cliente_nombre?' · '+esc(v.cliente_nombre):''}</p>
+  const sub=CALMA?[v.cliente_nombre,comoPago(v),v.cajero?'cobró '+v.cajero:'',v.numero?(/-\d+$/.test(v.numero)?'factura '+String(v.numero).split('-').pop():v.numero):''].filter(Boolean).join(' · ')
+    :`${v.numero||''} · ${comoPago(v)}${v.cajero?' · cobró '+v.cajero:''}${v.cliente_nombre?' · '+v.cliente_nombre:''}`;
+  const r=await abrirHoja(`<h2 class="cb-hoja-t">${col(v.total)} · ${hora(v.fecha)}</h2><p class="cb-hoja-s">${esc(sub)}</p>
     ${viva?'':`<p class="cb-nota cb-nota--mal"><b>Factura anulada</b>${v.anulado_por?' por '+esc(v.anulado_por):''}${v.anulado_motivo?': '+esc(v.anulado_motivo):''}</p>`}
     <div class="cb-detalle">${(v.items||[]).map(i=>`<div${dev.has(i.nombre)?' class="dev"':''}><span>${esc(cantTxt(i.cantidad,i.unidad))} ${esc(i.nombre)}${dev.has(i.nombre)?' · devuelto':''}</span><b>${col(i.subtotal)}</b></div>`).join('')}${de?`<div><span>${esc(de.et)}</span><b>-${col(de.d)}</b></div>`:''}</div>
-    <div class="cb-hoja-bot"><button type="button" class="cb-segundo cb-wa" data-h="factura">${ic('enviar',18)}<span>Enviar la factura por WhatsApp</span></button><button type="button" class="cb-segundo" data-h="imprimir">${ic('imprimir',18)}<span>Imprimir</span></button>
-    ${viva&&quedan.length>1?`<button type="button" class="cb-segundo" data-h="devolver">${ic('deshacer',18)}<span>Devolver un producto</span></button>`:''}
+    <div class="cb-hoja-bot${CALMA?' ca-co-dos':''}"><button type="button" class="cb-segundo cb-wa" data-h="factura">${ic('enviar',18)}<span>${CALMA?'WhatsApp':'Enviar la factura por WhatsApp'}</span></button><button type="button" class="cb-segundo" data-h="imprimir">${ic('imprimir',18)}<span>Imprimir</span></button>
+    ${viva&&quedan.length>1?`<button type="button" class="cb-segundo" data-h="devolver">${ic('deshacer',18)}<span>${CALMA?'Devolver algo':'Devolver un producto'}</span></button>`:''}
     ${viva?`<button type="button" class="cb-segundo cb-mal" data-h="anular">${ic('borrar',18)}<span>Anular la factura</span></button>`:''}</div>`,{click(a){cerrarHoja(a);}});
   if(r==='factura')enviarFactura(v,(String(v.notas||'').match(/Tel (\d{4}-\d{4})/)||[])[1]||'');
   if(r==='imprimir')imprimirFactura(v);
@@ -1213,11 +1242,16 @@ async function verVenta(id){
 V.caja=()=>{
   const r=S.resumen,c=r&&r.caja,v=r&&r.ventas||{};if(!c)return barra({izq:bVolver('Volver')})+'<div class="cb-cuerpo"><p class="cb-vacio">No hay caja abierta.</p></div>';
   const debe=(+c.monto_apertura||0)+(+v.efectivo||0);
+  const fAp=`<div><span>Sencillo con que empezó</span><b>${col(c.monto_apertura)}</b></div><div><span>Ventas en efectivo</span><b>${col(v.efectivo)}</b></div>`,
+    fOtros=`<div><span>Ventas por SINPE</span><b>${col(v.sinpe)}</b></div>
+      ${(v.sinpe_destinos||[]).map(x=>`<div class="sub"><span>↳ ${esc(x.destino)}</span><b>${col(x.monto)}</b></div>`).join('')}
+      <div><span>Ventas con tarjeta</span><b>${col(v.tarjeta)}</b></div>${v.abonos_n?`<div class="sub"><span>↳ incluye pagos de fiados</span><b>${col((v.abonos_efectivo||0)+(v.abonos_sinpe||0)+(v.abonos_tarjeta||0))}</b></div>`:''}${v.fiado?`<div><span>Vendido al fiado (no entra plata)</span><b>${col(v.fiado)}</b></div>`:''}<div><span>Descuentos dados</span><b>${col(v.descuentos)}</b></div>`,
+    fTot=`<div class="t"><span>${v.num_ventas||0} ${v.num_ventas===1?'venta':'ventas'} en el turno</span><b>${col(v.total_ventas)}</b></div>`;
+  const hay=[['SINPE',v.sinpe],['tarjeta',v.tarjeta],['fiado',v.fiado],['descuentos',v.descuentos]].filter(x=>+x[1]>0).map(x=>x[0]);
   return barra({izq:bVolver('Volver')})+`<div class="cb-cuerpo">
     <div class="cb-hero"><div class="cb-hero-quien quieto">Debe haber en el cajón</div><div class="cb-hero-n">${col(debe)}</div><div class="cb-hero-s">Turno de ${esc(c.usuario||'')} · desde ${hora(c.fecha_apertura)}</div></div>
-    <div class="cb-detalle tarjeta"><div><span>Sencillo con que empezó</span><b>${col(c.monto_apertura)}</b></div><div><span>Ventas en efectivo</span><b>${col(v.efectivo)}</b></div><div><span>Ventas por SINPE</span><b>${col(v.sinpe)}</b></div>
-      ${(v.sinpe_destinos||[]).map(x=>`<div class="sub"><span>↳ ${esc(x.destino)}</span><b>${col(x.monto)}</b></div>`).join('')}
-      <div><span>Ventas con tarjeta</span><b>${col(v.tarjeta)}</b></div>${v.abonos_n?`<div class="sub"><span>↳ incluye pagos de fiados</span><b>${col((v.abonos_efectivo||0)+(v.abonos_sinpe||0)+(v.abonos_tarjeta||0))}</b></div>`:''}${v.fiado?`<div><span>Vendido al fiado (no entra plata)</span><b>${col(v.fiado)}</b></div>`:''}<div><span>Descuentos dados</span><b>${col(v.descuentos)}</b></div><div class="t"><span>${v.num_ventas||0} ${v.num_ventas===1?'venta':'ventas'} en el turno</span><b>${col(v.total_ventas)}</b></div></div>
+    ${CALMA?`<div class="cb-detalle tarjeta">${fAp}</div><details class="ca-co-det"><summary><b>No va al cajón</b><small>${hay.length?esc(hay.join(', ')):'nada todavía'}</small></summary><div class="cb-detalle">${fOtros}</div></details><div class="cb-detalle tarjeta">${fTot}</div>`
+      :`<div class="cb-detalle tarjeta">${fAp}${fOtros}${fTot}</div>`}
   </div><footer class="cb-dock"><button type="button" class="cb-principal" data-a="cerrar-caja"><span>Cerrar la caja</span><i>${ic('candado',20)}</i></button></footer>`;
 };
 async function cerrarCaja(){
@@ -1264,7 +1298,7 @@ function fiadoPanel(t,T){
   return `<div class="cb-fiado"><div><small>Se le anota a</small><b>${esc(t.n)}${t.tel?' · '+telTxt(t.tel):''}</b></div>
     <div class="cb-fiado-n"><small>${deb?'Ya debía':'Debía'}</small><b>${deb===null?'…':col(deb)}</b></div>
     <div class="cb-fiado-n tot"><small>Va a deber</small><b>${deb===null?'…':col(deb+T.total)}</b></div></div>
-    <p class="cb-nota">No entra plata a la caja: queda como venta al fiado. Los pagos se reciben en <b>Más → Fiados</b>.</p>`;
+    <p class="cb-nota">${CALMA?'No entra plata. Se paga después en <b>Más → Fiados</b>.':'No entra plata a la caja: queda como venta al fiado. Los pagos se reciben en <b>Más → Fiados</b>.'}</p>`;
 }
 async function cargarFiados(){S.fiados=await window.db.fiados.clientes();}
 V.fiados=()=>{
@@ -1278,16 +1312,17 @@ V.fiados=()=>{
 V.fiadoCli=()=>{
   const c=S.fiadoCli;if(!c)return '';
   const movs=[...c.ventas.map(v=>({t:'v',f:v.fecha,v})),...c.pagos.map(p=>({t:'p',f:p.fecha,p}))].sort((a,b)=>String(b.f).localeCompare(String(a.f)));
+  const recordar=c.tel&&c.debe>0?`<button type="button" class="cb-op" data-a="fiado-recordar">${ic('enviar',22)}<span><small>WhatsApp</small><b>Recordarle lo que debe</b></span>${ic('siguiente',18)}</button>`:'';
   return barra({izq:bVolver('Fiados')})+`<div class="cb-cuerpo">
-    <div class="cb-hero cb-hero--fiado"><div class="cb-hero-quien quieto">${esc(c.cliente||'Cliente')}${c.tel?' · '+telTxt(c.tel):''}</div><div class="cb-hero-n">${col(c.debe)}</div><div class="cb-hero-s">${c.debe>0?'Debe en total':c.aFavor>0?'Tiene '+col(c.aFavor)+' a favor':'Está al día'} · se llevó ${col(c.fiado)} y pagó ${col(c.pagado)}</div></div>
-    <div class="cb-ops">
+    <div class="cb-hero cb-hero--fiado"><div class="cb-hero-quien quieto">${esc(c.cliente||'Cliente')}${c.tel?' · '+telTxt(c.tel):''}</div><div class="cb-hero-n">${col(c.debe)}</div><div class="cb-hero-s">${c.debe>0?'Debe en total':c.aFavor>0?'Tiene '+col(c.aFavor)+' a favor':'Está al día'}${CALMA&&!(c.pagado>0)?'':` · se llevó ${col(c.fiado)} y pagó ${col(c.pagado)}`}</div></div>
+    ${CALMA?(recordar?`<div class="cb-ops">${recordar}</div>`:''):`<div class="cb-ops">
       <button type="button" class="cb-op" data-a="fiado-pagar">${ic('efectivo',22)}<span><small>Recibir un pago</small><b>${c.debe>0?'Pagó todo o una parte':'Adelantar un pago'}</b></span>${ic('siguiente',18)}</button>
-      ${c.tel&&c.debe>0?`<button type="button" class="cb-op" data-a="fiado-recordar">${ic('enviar',22)}<span><small>WhatsApp</small><b>Recordarle lo que debe</b></span>${ic('siguiente',18)}</button>`:''}
-    </div>
+      ${recordar}
+    </div>`}
     <h3 class="cb-h3">Lo que se llevó y lo que pagó</h3>
-    <div class="cb-lista">${movs.map(m=>m.t==='v'?`<button type="button" class="cb-item" data-a="venta-ver" data-id="${m.v.id}"><span class="cb-plato ch m-fiado"><i>${ic('libro',22)}</i></span><span class="cb-item-t"><b>Se llevó · ${esc(diaHora(m.v.fecha))}</b><small>${esc(m.v.numero||'')}${m.v.pagada?' · pagada':m.v.abonado>0?' · abonado '+col(m.v.abonado):''}</small></span><span class="cb-item-m debe">${col(m.v.total)}</span></button>`
-      :`<button type="button" class="cb-item" data-a="fiado-pago" data-id="${m.p.id}"><span class="cb-plato ch m-${esc(m.p.metodo)}"><i>${ic((METODOS[m.p.metodo]||METODOS.efectivo).i,22)}</i></span><span class="cb-item-t"><b>Pagó · ${esc(diaHora(m.p.fecha))}</b><small>${esc((METODOS[m.p.metodo]||{n:m.p.metodo}).n)}${m.p.usuario?' · recibió '+esc(m.p.usuario):''}</small></span><span class="cb-item-m menos">−${col(m.p.monto)}</span></button>`).join('')}</div>
-  </div>`;
+    <div class="cb-lista">${movs.map(m=>m.t==='v'?`<button type="button" class="cb-item" data-a="venta-ver" data-id="${m.v.id}"><span class="cb-plato ch m-fiado"><i>${ic('libro',22)}</i></span><span class="cb-item-t">${CALMA?`<b>Se llevó</b><small>${esc(diaHora(m.v.fecha))}`:`<b>Se llevó · ${esc(diaHora(m.v.fecha))}</b><small>${esc(m.v.numero||'')}`}${m.v.pagada?' · pagada':m.v.abonado>0?' · abonado '+col(m.v.abonado):''}</small></span><span class="cb-item-m debe">${col(m.v.total)}</span></button>`
+      :`<button type="button" class="cb-item" data-a="fiado-pago" data-id="${m.p.id}"><span class="cb-plato ch m-${esc(m.p.metodo)}"><i>${ic((METODOS[m.p.metodo]||METODOS.efectivo).i,22)}</i></span><span class="cb-item-t">${CALMA?`<b>Pagó</b><small>${esc(diaHora(m.p.fecha))} · `:`<b>Pagó · ${esc(diaHora(m.p.fecha))}</b><small>`}${esc((METODOS[m.p.metodo]||{n:m.p.metodo}).n)}${m.p.usuario?' · recibió '+esc(m.p.usuario):''}</small></span><span class="cb-item-m menos">−${col(m.p.monto)}</span></button>`).join('')}</div>
+  </div>${CALMA?`<footer class="cb-dock"><button type="button" class="cb-principal" data-a="fiado-pagar"><span>${c.debe>0?'Recibir un pago':'Adelantar un pago'}</span><i>${ic('flecha',20)}</i></button></footer>`:''}`;
 };
 const diaHora=s=>{try{const d=new Date(/T/.test(String(s))?s:String(s).replace(' ','T'));return d.toLocaleDateString('es-CR',{weekday:'short',day:'numeric',month:'short'}).replace(/\./g,'')+' '+d.toLocaleTimeString('es-CR',{hour:'numeric',minute:'2-digit'});}catch{return String(s||'');}};
 async function verFiado(clave){S.fiadoCli=await window.db.fiados.cliente(clave);if(!S.fiadoCli){aviso('Ese cliente ya no tiene fiados');return false;}return true;}
