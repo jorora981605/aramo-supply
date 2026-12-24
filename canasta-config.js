@@ -144,10 +144,11 @@ window.ARAMO_CANASTA={
     // Operación y comunicación pública. Se pueden ajustar desde Mostrador.
     // Envío con Uber. El estimado se calcula en el aparato (sin servicios externos):
     //   km por calle = km en línea recta × factorCalle
-    //   Uber aprox. = máx(uberMinimo, tarifaBase + km por calle × tarifaKm)   (tarifaKm se afina con el historial real)
+    //   Uber aprox. = máx(uberMinimo, tarifaBase + km por calle × (tarifaKm + tarifaMin × minPorKm))   (se afina con el historial real)
+    //   Tarifa publicada de Uber Envíos en Costa Rica: ₡400 + ₡240 por km + ₡40 por minuto, mínimo ₡855.
     //   pedido < repartoMin → el cliente paga todo el envío; desde repartoMin → el cliente paga repartoPct %
     //   minimo = pedido mínimo (₡ de productos) para pedir envío; radioKm = distancia máxima en línea recta.
-    envioConfig:{activa:true,zona:'Moravia y alrededores',radioKm:8,tarifaBase:800,tarifaKm:380,uberMinimo:1800,factorCalle:1.35,minimo:0,repartoMin:10000,repartoPct:50,historial:[]},
+    envioConfig:{activa:true,zona:'Moravia y alrededores',radioKm:8,tarifaBase:400,tarifaKm:240,tarifaMin:40,minPorKm:2.5,uberMinimo:855,factorCalle:1.35,minimo:0,repartoMin:10000,repartoPct:50,historial:[]},
     pagoTarjeta:false,      // preparado pero oculto: por ahora La Feria cobra solo por SINPE Móvil
     feriados:[],            // fechas YYYY-MM-DD sin servicio
     horariosEspeciales:{},  // fecha -> {cerrada,abre,cierra}

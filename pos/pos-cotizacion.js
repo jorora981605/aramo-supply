@@ -79,6 +79,7 @@ function aplicar(y,lineas){
 function totalCon(o,lineas){
   const n=N();if(!n||!o)return 0;
   const y=aplicar(JSON.parse(JSON.stringify(o)),JSON.parse(JSON.stringify(lineas||[])));
+  if(n.repartirOtraVez)n.repartirOtraVez(y);
   return n.totalDe(y);
 }
 async function mandar(id,lineas,origen,quien){
@@ -87,6 +88,7 @@ async function mandar(id,lineas,origen,quien){
   return n.cambiar(id,y=>{
     if(y.cobro||y.estado==='cancelado'||y.estado==='entregado')return;
     aplicar(y,lineas);
+    if(n.repartirOtraVez)n.repartirOtraVez(y);
     const t=n.totalDe(y);
     y.estado='alistando';y.fase='confirmacion';y.totalFinal=t;delete y.confirmacion;
     if(y.retiro&&y.retiro.envio)y.retiro.envio.fijo=true;

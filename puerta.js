@@ -430,10 +430,12 @@ const cerradosHoy=()=>N.lista().filter(o=>!o.archivado&&['entregado','cancelado'
 function avance(o){const it=o.items||[],r=it.filter(x=>x.estado==='listo'||x.estado==='nohay').length;return{r,n:it.length};}
 // El Uber se pacta ANTES de pagar: con envío, la cotización no sale sin el costo real que la tienda ve en la app de Uber.
 const sinUber=o=>!!o?.retiro?.envio&&!(+o.retiro.envio.costoUber>0);
+// El costo ya sale calculado con la tarifa de Uber (N.propuestaUber): la tienda solo lo acepta o lo corrige.
 function pedirUber(o){
-  toast('🛵 Antes de mandar la cotización poné el costo del Uber (mirá el precio en la app de Uber)');
+  const ya=N.propuestaUber(o)>0;
+  toast(ya?'🛵 Revisá el costo del Uber: aceptalo o corregilo':'🛵 Antes de mandar la cotización poné el costo del Uber (mirá el precio en la app de Uber)');
   if(M.abierto===o.id&&$('moSheet')?.classList.contains('open')){M.vista='encargo';repintar(pintarEncargo);}
-  setTimeout(()=>{const i=$('moUberReal');if(i){i.scrollIntoView({block:'center',behavior:'smooth'});i.focus({preventScroll:true});}},120);
+  setTimeout(()=>{const i=$('moUberReal');if(i){i.scrollIntoView({block:'center',behavior:'smooth'});if(!ya)i.focus({preventScroll:true});}},120);   // ya puesto: que no suba el teclado
 }
 const urgente=o=>o.estado!=='listo'&&minsA(o.retiro.at)<=15;
 // «Pagado» = ya pagó (cobro o SINPE confirmado): no se le vuelve a pedir el comprobante.
@@ -867,7 +869,7 @@ function siguientePaso(o){
   if(fase==='confirmacion'&&['alistando','listo'].includes(o.estado))return{acc:'abrir',txt:'Ver el pedido de '+nom,espera:true};
   if(o.estado==='alistando'){
     if(r<n)return{acc:'pesar',txt:r?'Seguir pesando':'Pesar el pedido'};
-    if(fase==='recibido')return sinUber(o)?{acc:'costo-uber',txt:'Poné el costo del Uber'}:{acc:'listo',txt:'Enviar cotización a '+nom};
+    if(fase==='recibido')return sinUber(o)?{acc:'costo-uber',txt:N.propuestaUber(o)>0?'Aceptar el costo del Uber':'Poné el costo del Uber'}:{acc:'listo',txt:'Enviar cotización a '+nom};
     if(N.porConfirmar?.(o))return{acc:'listo',txt:'Mandarle el total nuevo a '+nom};
     return{acc:'marcar-listo',txt:'Lista · avisar a '+nom};
   }
@@ -1057,6 +1059,7 @@ function pesoHtml(it,i,edit){
 // La cotización se manda al cliente y el pedido SIGUE en Alistando: nunca queda «Listo» hasta que el cliente confirma
 // y todo está pesado (si no, parecería que ya salió).
 function sellarCotizacion(x,origen){
+  N.repartirOtraVez(x);
   const t=N.totalDe(x);
   x.estado='alistando';x.fase='confirmacion';x.totalFinal=t;delete x.confirmacion;
   (x.items||[]).forEach(i=>{delete i.cambio;delete i.qAntes;});if(x.retiro?.envio)x.retiro.envio.fijo=true;
@@ -1262,8 +1265,9 @@ function pintarEncargo(){
     const ci=$('moUberReal'),env0=o.retiro.envio;
     if(ci){
       ci.addEventListener('input',()=>{M.uberTxt={id:o.id,v:ci.value};if(envioFijo(o)||!$('pdU'))return;   // mientras se escribe ya se ve cuánto paga cada uno
-        const v=Math.round(+ci.value||0)||+env0.costoUber||+env0.uberEst||0,q=N.repartoEnvio(N.productosDe(o),v);
+        const v=Math.round(+ci.value||0)||+env0.costoUber||N.propuestaUber(o),q=N.repartoEnvio(N.productosDe(o),v);
         $('pdU').textContent=$c(v);$('pdC').textContent=$c(env0.gratis?0:q.cliente);$('pdT').textContent=$c(env0.gratis?v:q.tienda);});
+      ci.addEventListener('focus',()=>{if(ci.value)ci.select();});   // ya trae el costo: lo que se escriba lo reemplaza
       ci.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ci.closest('.pd-costo').querySelector('[data-mo="uber-costo"]').click();}});
     }
   }else{
@@ -1393,23 +1397,24 @@ function mapaMini(la,ln){
   return `<span class="pd-mapa-c" aria-hidden="true">${h}</span><i class="pd-pin" aria-hidden="true"></i><small>© OpenStreetMap</small>`;
 }
 function envioCalma(o,pie){
-  const e=o.retiro.envio,ub=N.ubiSuc(suc(o.sucursal)),real=+e.costoUber>0,estU=+e.uberEst>0?+e.uberEst:0,cli=+e.costo||0,fijo=envioFijo(o);
-  const totU=real?+e.costoUber:estU,tie=e.tienda!=null?+e.tienda:(totU?Math.max(0,totU-cli):null),min=N.envioCfg().repartoMin;
+  const e=o.retiro.envio,ub=N.ubiSuc(suc(o.sucursal)),real=+e.costoUber>0,fijo=envioFijo(o),prop=real||fijo?0:N.propuestaUber(o),estU=prop||(+e.uberEst>0?+e.uberEst:0);
+  const totU=real?+e.costoUber:estU,q0=prop?N.repartoEnvio(N.productosDe(o),prop):null,cli=q0?(e.gratis?0:q0.cliente):+e.costo||0,tie=q0?prop-cli:e.tienda!=null?+e.tienda:(totU?Math.max(0,totU-cli):null),min=N.envioCfg().repartoMin;
   const gps=e.lat!=null&&e.lng!=null&&Number.isFinite(+e.lat)&&Number.isFinite(+e.lng),rp=N.repartoEnvio(N.productosDe(o),totU);
   const mapa=!gps?'':fijo?`<a class="pd-mapa" href="${mapaUrl(e)}" target="_blank" rel="noopener" aria-label="Ver en el mapa">${mapaMini(+e.lat,+e.lng)}</a>`
     :`<button type="button" class="pd-mapa" data-mo="uber-precio" aria-label="Abrir Uber con el viaje hasta donde el cliente">${mapaMini(+e.lat,+e.lng)}</button>`;
   const ver=fijo?'':`<button type="button" class="mo-btn w pd-uber" data-mo="uber-precio">🚗 <span><b>Ver cuánto cuesta en Uber</b><small>Con el viaje puesto, sin pedirlo</small></span></button>`;
   const pedir=(fijo||o.estado==='listo')&&pie!=='uber'?`<button type="button" class="mo-btn w pd-uber" data-mo="uber">🚗 <span><b>${e.uber?'Abrir Uber de nuevo':'Pedir el Uber'}</b><small>${e.uber?'Pedido a las '+esc(fh(e.uber)):'Con el viaje ya puesto'}</small></span></button>`:'';
-  const tres=totU||cli?`<div class="pd-3"><div><small>${real?'Uber cotizado':'Uber estimado'}</small><b id="pdU">${$c(totU||cli)}</b></div><div><small>Paga el cliente</small><b id="pdC">${$c(cli)}</b></div><div><small>Pone ARAMO</small><b id="pdT">${$c(tie||0)}</b></div></div>`:'';
+  const tres=totU||cli?`<div class="pd-3"><div><small>${real&&!e.calculado?'Uber cotizado':'Uber calculado'}</small><b id="pdU">${$c(totU||cli)}</b></div><div><small>Paga el cliente</small><b id="pdC">${$c(cli)}</b></div><div><small>Pone ARAMO</small><b id="pdT">${$c(tie||0)}</b></div></div>`:'';
   const regla=e.gratis?'Envío gratis por la promo: lo pone todo ARAMO.':rp.pct>=100?`Los productos no llegan a ${$c(min)}: el envío lo paga todo el cliente.`:`Los productos pasan de ${$c(min)}: ${rp.pct===50?'mitad el cliente y mitad ARAMO':rp.pct+' % el cliente y el resto ARAMO'}.`;
   const caja=(ph,v,b)=>`<div class="pd-costo-f"><span aria-hidden="true">₡</span><input type="number" inputmode="numeric" min="0" step="50" placeholder="${ph}" value="${v}" id="moUberReal" aria-label="Costo del Uber en colones"><button type="button" class="mo-btn p" data-mo="uber-costo">${b}</button></div>`;
   const escrito=M.uberTxt?.id===o.id?esc(M.uberTxt.v):'';
   const dif=e.difTienda!=null&&e.uberPedido?`<div class="pd-fila"><span>${+e.difTienda>=0?'Diferencia que pone la tienda':'Salió más barato que lo pactado'}</span><b>${$c(Math.abs(+e.difTienda))}</b></div>`:'';
   const costo=fijo?`<div class="mo-uber-paso pd-costo"><b>🔒 Envío pactado: ya no cambia</b><small>¿Cuánto cobró el Uber al pedirlo? Si sale distinto, la diferencia la pone la tienda.</small>${caja('Pactado '+totU,escrito||(e.uberPedido?+e.uberPedido:''),'Anotar')}${dif}</div>`
     :real?`<details class="mo-uber-paso pd-costo"${escrito?' open':''}><summary>Cambiar el costo del Uber</summary>${caja('Ej.: 3500',escrito||+e.costoUber,'Guardar')}</details>`
-    :`<div class="mo-uber-paso pd-costo"><b>Poné el costo ANTES de mandar la cotización</b>${caja(estU?'Estimado '+estU:'Ej.: 3500',escrito,'Guardar')}</div>`;
+    :prop?`<div class="mo-uber-paso pd-costo"><b>Costo del Uber, ya calculado</b><small>Con la tarifa de Uber y la distancia. Aceptalo o corregilo ANTES de mandar la cotización.</small>${caja('Ej.: 3500',escrito||prop,'Aceptar')}</div>`
+    :`<div class="mo-uber-paso pd-costo"><b>Poné el costo del Uber ANTES de mandar la cotización</b>${caja(estU?'Estimado '+estU:'Ej.: 3500',escrito,'Guardar')}</div>`;
   const H=(N.envioCfg().historial||[]).filter(h=>(!h.s||h.s===o.sucursal)&&+h.costo>0).slice(-6).reverse(),km=v=>String(+(+v).toFixed(1)).replace('.',',')+' km';
-  const hist=H.length?`<details class="pd-hist"><summary>Historial de Uber<small>${H.length===1?'1 viaje':'últimos '+H.length}</small></summary>${H.map(h=>`<div class="pd-fila"><span>${esc(fdia(h.t))} · ${km(h.km)}</span><b>${$c(h.costo)}</b></div>`).join('')}</details>`:'<p class="pd-nota">Queda en el historial y mejora el estimado.</p>';
+  const hist=H.length?`<details class="pd-hist"><summary>Historial de Uber<small>${H.length===1?'1 viaje':'últimos '+H.length}</small></summary>${H.map(h=>`<div class="pd-fila"><span>${esc(fdia(h.t))} · ${km(h.km)}</span><b>${$c(h.costo)}</b></div>`).join('')}</details>`:prop?'<p class="pd-nota">Si lo corregís, el cálculo aprende para los próximos.</p>':'<p class="pd-nota">Queda en el historial y mejora el estimado.</p>';
   return `<div class="mo-blk pd-envio"><h4>🛵 Envío con Uber${paraCuando(o)}</h4>
     <div class="pd-dir"><span>${e.senas?esc(e.senas):'Ubicación que mandó el cliente'}${+e.km>0?`<small>A ${km(e.km)} de la tienda</small>`:''}</span>${gps?`<a class="mo-btn" href="${mapaUrl(e)}" target="_blank" rel="noopener" aria-label="Ver en el mapa" title="Ver en el mapa">🗺️</a>`:''}<button type="button" class="mo-btn" data-mo="copiar" data-v="${esc((gps?mapaUrl(e):'')+(e.senas?' · '+e.senas:''))}" aria-label="Copiar la dirección" title="Copiar la dirección">📋</button></div>
     ${mapa}${ver}${pedir}${tres}<p class="pd-nota">${regla}${e.rango&&!fijo&&!real?` El cliente vio de ${$c(e.rango.min)} a ${$c(e.rango.max)}.`:''}</p>
@@ -1446,9 +1451,9 @@ function envioHtml(o){
       <button type="button" class="mo-btn o w" data-mo="uber-costo" style="margin-top:6px">Anotar lo que cobró</button>${dif}</div>`
     :`<div class="mo-uber-paso"><b>${real?'✅ Costo del Uber anotado':'1 · Poné el costo del Uber ANTES de mandar la cotización'}</b><small>El envío se pacta antes de que el cliente pague: la cotización lleva los productos más la parte del envío del cliente (menos de ${$c(N.envioCfg().repartoMin)} lo paga todo el cliente; desde ahí, mitad y mitad).${e.rango?` El cliente vio un rango de ${$c(e.rango.min)} a ${$c(e.rango.max)}.`:''}</small>
       <button type="button" class="mo-btn w" data-mo="uber-precio">👀 Ver el precio en Uber (sin pedirlo)</button>
-      <label class="mo-field">Costo del Uber (₡) · lo que ves en la app de Uber<input type="number" inputmode="numeric" min="0" step="50" placeholder="${estU?'Estimado '+estU:'Ej.: 3500'}" value="${real?+e.costoUber:''}" id="moUberReal"></label>
-      <button type="button" class="mo-btn o w" data-mo="uber-costo" style="margin-top:6px">${real?'Cambiar el costo del Uber':'Guardar el costo del Uber'}</button>
-      <div class="mo-s" style="margin-top:6px">Queda en el historial que mejora el estimado.</div></div>`;
+      <label class="mo-field">Costo del Uber (₡) · lo que ves en la app de Uber<input type="number" inputmode="numeric" min="0" step="50" placeholder="${estU?'Estimado '+estU:'Ej.: 3500'}" value="${real?+e.costoUber:fijo?'':N.propuestaUber(o)||''}" id="moUberReal"></label>
+      <button type="button" class="mo-btn o w" data-mo="uber-costo" style="margin-top:6px">${real?'Cambiar el costo del Uber':'Aceptar el costo del Uber'}</button>
+      <div class="mo-s" style="margin-top:6px">Ya sale calculado con la tarifa de Uber: si es otro, corregilo. Queda en el historial que mejora el estimado.</div></div>`;
   const puedePedir=fijo||o.estado==='listo';
   return `<div class="mo-blk"><h4>🛵 Envío con Uber</h4>
     <iframe class="mo-mapa" title="Ubicación del cliente" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${e.lng-d},${e.lat-d},${e.lng+d},${e.lat+d}&layer=mapnik&marker=${e.lat},${e.lng}"></iframe>
@@ -1902,12 +1907,15 @@ function pintarAjSec(sec){
       ${ajCampo('ajLink','Link de pago con tarjeta (opcional)',t.linkTarjeta,{tipo:'url',ph:'https://…',ayuda:'Preparado para más adelante: por ahora La Feria cobra solo por SINPE Móvil. Vale para las dos tiendas.'})}${guardar}`],
     envio:['Envío a domicilio',`${ajSw('ajEnvio','Ofrecer envío a domicilio',t.envio!==false,'Vale para las dos tiendas.')}
       ${ajCampo('ajZona','Zona que cubrís',ec.zona,{ph:'Moravia y alrededores'})}
-      <div class="aj6-dos">${ajCampo('ajRadio','Distancia máxima (km)',+ec.radioKm||8,{tipo:'number',modo:'decimal',min:0,paso:'0.5'})}${ajCampo('ajTarifa','Tarifa base ₡',+ec.tarifaBase||0,{tipo:'number',modo:'numeric',min:0,paso:100})}</div>
-      <div class="aj6-dos">${ajCampo('ajKm','Por cada km ₡',+ec.tarifaKm||0,{tipo:'number',modo:'numeric',min:0,paso:50})}${ajCampo('ajMinimo','Pedido mínimo ₡',+ec.minimo||0,{tipo:'number',modo:'numeric',min:0,paso:100})}</div>
-      <div class="aj6-dos">${ajCampo('ajUberMin','Uber mínimo ₡',+ec.uberMinimo||0,{tipo:'number',modo:'numeric',min:0,paso:100})}${ajCampo('ajFactor','Calle vs. línea recta (×)',+ec.factorCalle||1.35,{tipo:'number',modo:'decimal',min:1,paso:'0.05'})}</div>
+      <div class="aj6-dos">${ajCampo('ajRadio','Distancia máxima (km)',+ec.radioKm||8,{tipo:'number',modo:'decimal',min:0,paso:'0.5'})}${ajCampo('ajMinimo','Pedido mínimo ₡',+ec.minimo||0,{tipo:'number',modo:'numeric',min:0,paso:100})}</div>
+      <h3 class="ui-grupo-tit">Tarifa de Uber</h3>
+      <p class="aj6-txt">Es la que Uber publicó para Costa Rica. Con ella sale el costo ya puesto en cada pedido. Cambiala solo si Uber la cambia.</p>
+      <div class="aj6-dos">${ajCampo('ajTarifa','Tarifa base ₡',+ec.tarifaBase||0,{tipo:'number',modo:'numeric',min:0,paso:5})}${ajCampo('ajKm','Por cada km ₡',+ec.tarifaKm||0,{tipo:'number',modo:'numeric',min:0,paso:5})}</div>
+      <div class="aj6-dos">${ajCampo('ajTarMin','Por cada minuto ₡',+ec.tarifaMin||0,{tipo:'number',modo:'numeric',min:0,paso:5})}${ajCampo('ajUberMin','Uber mínimo ₡',+ec.uberMinimo||0,{tipo:'number',modo:'numeric',min:0,paso:5})}</div>
+      <div class="aj6-dos">${ajCampo('ajFactor','Calle vs. línea recta (×)',+ec.factorCalle||1.35,{tipo:'number',modo:'decimal',min:1,paso:'0.05'})}</div>
       <h3 class="ui-grupo-tit">Quién paga el envío</h3>
       <div class="aj6-dos">${ajCampo('ajRepMin','Pedido desde ₡',+ec.repartoMin||0,{tipo:'number',modo:'numeric',min:0,paso:500,ayuda:'Menos que esto: el cliente paga todo el Uber.'})}${ajCampo('ajRepPct','El cliente paga %',ec.repartoPct==null?50:+ec.repartoPct,{tipo:'number',modo:'numeric',min:0,paso:5,ayuda:'Desde ese monto. 50 = mitad y mitad.'})}</div>
-      ${(ap=>`<p class="aj6-txt">${ap.n?`📈 Aprendido de ${ap.n} ${ap.n===1?'Uber real':'Ubers reales'}: ₡${Math.round(ap.tk)} por km (${ap.real!=null?'el real da ₡'+Math.round(ap.real):''}). Cada vez que anotás cuánto costó un Uber, el estimado se afina.`:'📈 Todavía no hay Ubers reales anotados. Cuando anotés cuánto costó cada Uber, el estimado aprende solo.'}</p>`)(N.tarifaKmAprendida(N.envioCfg()))}
+      ${(ap=>`<p class="aj6-txt">${ap.n?`📈 Aprendido de ${ap.n} ${ap.n===1?'Uber real':'Ubers reales'}: ₡${Math.round(ap.tk)} por km, con los minutos (${ap.real!=null?'el real da ₡'+Math.round(ap.real):''}). Cada vez que anotás cuánto costó un Uber, el estimado se afina.`:'📈 Todavía no hay Ubers reales anotados. Cuando anotés cuánto costó cada Uber, el estimado aprende solo.'}</p>`)(N.tarifaKmAprendida(N.envioCfg()))}
       <h3 class="ui-grupo-tit">Ubicación de ${esc(ajZona(k))}</h3>
       <div class="aj6-dos">${ajCampo('ajLat','Latitud',s.lat??'',{tipo:'number',modo:'decimal',paso:'any'})}${ajCampo('ajLng','Longitud',s.lng??'',{tipo:'number',modo:'decimal',paso:'any'})}</div>
       <p class="aj6-txt">${N.ubiSuc(s).exacta?'Ubicación exacta guardada.':'Ahora son coordenadas aproximadas: sirven para el estimado, pero para que Uber recoja justo en la tienda tocá el botón estando ahí.'}</p>
@@ -2244,9 +2252,10 @@ const ACT={
   imprimir(){const o=N.get(M.abierto);imprimir(listaAlistado(o),'Lista para alistar · '+o.ref);},
   'imprimir-cierre'(){const {L,t,total}=resumenCaja();imprimir(`<p>${esc(M.suc==='todas'?'Ambas tiendas':sucNom(M.suc))} · ${new Date().toLocaleDateString('es-CR')}</p><table><tbody>${L.map(o=>`<tr><td>${fh(o.cobro.fecha)}</td><td>${esc(o.ref)}</td><td>${esc(o.cliente.nombre)}</td><td>${esc(PM(o.cobro.metodo).n||'')}${o.cobro.sinpeA?' · '+esc(o.cobro.sinpeA):''}</td><td>${$c(o.cobro.total)}</td></tr>`).join('')}</tbody></table><p>Efectivo ${$c(t.efectivo)} · Tarjeta ${$c((t.tarjeta||0)+(t.link||0))} · SINPE ${$c(t.sinpe)} · <b>Total ${$c(total)}</b></p>`,'Cierre de pedidos del día');},
   wa(){const o=N.get(M.abierto);if(o)waDe(o,msgCliente(o));}, // el botón 💬: la cotización o el total, o un saludo
-  'costo-uber'(){const o=N.get(M.abierto);if(o)pedirUber(o);},
+  // El botón grande: acepta el costo que está puesto (o el que se corrigió). Sin costo puesto, lleva al campo.
+  'costo-uber'(){const o=N.get(M.abierto);if(!o)return;if(+$('moUberReal')?.value>0)ACT['uber-costo']();else pedirUber(o);},
   // Ver el precio del viaje en la app de Uber SIN pedirlo (así se pacta el envío antes de que el cliente pague)
-  'uber-precio'(){const o=N.get(M.abierto);if(!o?.retiro?.envio)return;M.uberVer=o.id;abrir(uberLink(o));toast('👀 Mirá cuánto cobra Uber y anotalo abajo; todavía no se pide');},
+  'uber-precio'(){const o=N.get(M.abierto);if(!o?.retiro?.envio)return;M.uberVer=o.id;abrir(uberLink(o));toast('👀 Mirá cuánto cobra Uber y, si es otro precio, corregilo; todavía no se pide');},
   uber(){
     const o=N.get(M.abierto);if(!o?.retiro?.envio)return;
     abrir(uberLink(o));
@@ -2332,12 +2341,13 @@ const ACT={
         c.sucursales=(c.sucursales||t.sucursales||[]).map(s=>s.k===k?{...s,lat:la,lng:lo,aprox:false}:s);
       }
     }
-    if(['ajZona','ajRadio','ajTarifa','ajKm','ajMinimo','ajUberMin','ajFactor','ajRepMin','ajRepPct'].some(hay)){
+    if(['ajZona','ajRadio','ajTarifa','ajKm','ajTarMin','ajMinimo','ajUberMin','ajFactor','ajRepMin','ajRepPct'].some(hay)){
       const e={...(t.envioConfig||{})};
       if(hay('ajZona'))e.zona=v('ajZona');
       if(hay('ajRadio'))e.radioKm=Math.max(0,+v('ajRadio')||0);
       if(hay('ajTarifa'))e.tarifaBase=Math.max(0,+v('ajTarifa')||0);
       if(hay('ajKm'))e.tarifaKm=Math.max(0,+v('ajKm')||0);
+      if(hay('ajTarMin'))e.tarifaMin=Math.max(0,+v('ajTarMin')||0);
       if(hay('ajMinimo'))e.minimo=Math.max(0,+v('ajMinimo')||0);
       if(hay('ajUberMin'))e.uberMinimo=Math.max(0,+v('ajUberMin')||0);
       if(hay('ajFactor'))e.factorCalle=Math.max(1,+v('ajFactor')||1.35);

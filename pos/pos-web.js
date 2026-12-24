@@ -1009,7 +1009,8 @@ function feriaPanel(forzar){
   if(!forzar&&box&&firma===FP.firma)return;
   if(!forzar&&box&&box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return; // no le borra lo que está escribiendo
   FP.firma=firma;
-  if(!box){box=document.createElement('aside');box.id='pwFeria';box.setAttribute('role','region');box.setAttribute('aria-label','Pedidos de La Feria');document.body.appendChild(box);box.addEventListener('click',feriaClick);}
+  if(!box){box=document.createElement('aside');box.id='pwFeria';box.setAttribute('role','region');box.setAttribute('aria-label','Pedidos de La Feria');document.body.appendChild(box);box.addEventListener('click',feriaClick);
+    box.addEventListener('input',ev=>{const i=ev.target.closest('[data-fr-uber]');if(i)(FP.uber=FP.uber||{})[i.dataset.frUber]=i.value;});}   // lo que corrigió no se pierde si el cuadro se vuelve a pintar
   box.className='pw-feria'+(FP.chico?' chico':'');
   const falta=E.some(e=>e.st==='precio')?' · falta un precio':E.some(e=>e.st==='mandar')?' · falta mandar el total':E.some(e=>e.st==='esperando')?' · esperando al cliente':'';
   if(FP.chico){box.innerHTML=`<button type="button" class="pw-feria-pill" data-fr="abrir">🧺 ${ids.length===1?'1 pedido':ids.length+' pedidos'} de La Feria${falta}</button>`;return;}
@@ -1030,7 +1031,7 @@ function feriaFila(e){
   }else if(e.st==='mandar'){
     const tot=C.totalCon(o,e.L),dif=C.diferencias(o,e.L);
     tx=`<b>Cambió lo que pidió:</b> ${dif.slice(0,3).map(c=>esc(C.cambioTxt(c,col))).join(' · ')}${dif.length>3?' · …':''}. Mandale el total nuevo: se cobra cuando lo confirme.`;
-    bt=(C.necesitaUber(o)?`<label class="pw-feria-uber">Uber ₡<input type="text" inputmode="numeric" data-fr-uber="${esc(e.id)}" placeholder="costo" autocomplete="off"></label>`:'')
+    bt=(C.necesitaUber(o)?`<label class="pw-feria-uber">Uber ₡<input type="text" inputmode="numeric" data-fr-uber="${esc(e.id)}" placeholder="costo" value="${esc((FP.uber&&FP.uber[e.id])??(NUBE()?.propuestaUber?.(o)||''))}" title="Ya calculado con la tarifa de Uber: corregilo si es otro" autocomplete="off"></label>`:'')
       +`<button type="button" class="pw-feria-p" data-fr="mandar" data-id="${esc(e.id)}">📲 Mandarle el total nuevo · ${col(tot)}${C.necesitaUber(o)?' + Uber':''}</button>`;
   }else if(e.st==='esperando'){
     tx=`⏳ Esperando que ${uno} confirme <b>${col(n.totalDe(o))}</b> en La Feria. F12 lo cobra cuando lo confirme.`;
@@ -1076,7 +1077,7 @@ async function feriaClick(ev){
     const e=feriaEstado(id);
     if(a==='mandar'){
       if(e.st!=='mandar')return;
-      if(C.necesitaUber(e.o)){if(!(uber>0)){aviso('🛵 Falta el costo del Uber (miralo en la app de Uber)');return;}await n.costoRealUber(id,uber);}
+      if(C.necesitaUber(e.o)){if(!(uber>0)){aviso('🛵 Falta el costo del Uber (miralo en la app de Uber)');return;}await n.costoRealUber(id,uber);if(FP.uber)delete FP.uber[id];}
       const o=await C.mandar(id,e.L,'ARAMO POS computadora',NOMBRE||'');
       aviso(o&&n.faseDe(o)==='confirmacion'?'📲 Total nuevo enviado a '+((o.cliente&&o.cliente.nombre)||'el cliente')+' · esperando su confirmación':'⚠️ El pedido cambió en otro lado: revisalo');
     }else if(a==='si'){

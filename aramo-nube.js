@@ -293,6 +293,7 @@ async function cambiar(id,fn,quien,nota){
   const o=clone(cur);
   const antes=o.estado;
   fn(o);
+  repartirOtraVez(o);
   // Promos (aramo-promos.js): al entregar, la tienda pone las hojas dobles que ganó el cliente en su raspadita
   if((quien||'tienda')!=='cliente'&&o.estado==='entregado'&&antes!=='entregado'){try{window.AramoPromos?.alEntregar?.(o,Object.values(store));}catch(e){console.warn('[promos] al entregar',e);}}
   // fn puede dejar o._ev={tipo,monto,metodo,q}: queda en la bitácora con la hora y quién lo hizo.
@@ -356,14 +357,24 @@ function restaurar(lista){
 }
 
 // ── Ajustes de la tienda ──
-const ENVIO_DEF={activa:true,zona:'Moravia y alrededores',radioKm:8,tarifaBase:800,tarifaKm:380,uberMinimo:1800,factorCalle:1.35,minimo:0,repartoMin:10000,repartoPct:50,historial:[]};
+// La tarifa es la que publicó Uber Envíos para Costa Rica: ₡400 de base, ₡240 por km, ₡40 por minuto y ₡855 como mínimo.
+const ENVIO_DEF={activa:true,zona:'Moravia y alrededores',radioKm:8,tarifaBase:400,tarifaKm:240,tarifaMin:40,minPorKm:2.5,uberMinimo:855,factorCalle:1.35,minimo:0,repartoMin:10000,repartoPct:50,historial:[]};
+// Lo guardado antes de la tarifa de Uber no trae tarifaMin. Si son los números de fábrica de aquel entonces (800/380/1800), vale la
+// tarifa nueva; si la tienda los había cambiado a mano, se respetan tal cual (sin cobro por minuto).
+function tarifaAlDia(c){
+  if(!c||c.tarifaMin!=null)return c||{};
+  const z={...c},igual=(k,v)=>z[k]==null||+z[k]===v;
+  if(igual('tarifaBase',800)&&igual('tarifaKm',380)&&igual('uberMinimo',1800)){delete z.tarifaBase;delete z.tarifaKm;delete z.uberMinimo;}
+  else z.tarifaMin=0;
+  return z;
+}
 function tienda(){
   const base=clone(window.ARAMO_CANASTA?.tienda||{});
   const usar=(tiendaLocal&&(!tiendaNube||ts(tiendaLocal)>=ts(tiendaNube)))?tiendaLocal:tiendaNube;
   if(!usar)return base;
   const t={...base,...usar,sinpe:{...base.sinpe,...(usar.sinpe||{})}};
   if(!String(t.sinpe.numero||'').replace(/\D/g,''))t.sinpe.numero=base.sinpe?.numero||''; // sin número guardado, vale el de fábrica
-  t.envioConfig={...ENVIO_DEF,...(base.envioConfig||{}),...(usar.envioConfig||{})};
+  t.envioConfig={...ENVIO_DEF,...tarifaAlDia(base.envioConfig),...tarifaAlDia(usar.envioConfig)};
   t.sucursales=(base.sucursales||[]).map(s=>({...s,...((usar.sucursales||[]).find(x=>x.k===s.k)||{})}));
   if(!authPersonal&&modo==='nube')delete t.acceso; // nunca le entregamos al cliente hashes de acceso del Mostrador
   return t;
@@ -413,8 +424,8 @@ function sinpeDestinosDe(k){
 // ── Envío con Uber: estimado, reparto y aprendizaje del historial ──
 // Todo se calcula en el aparato (sin mapas ni servicios externos). La Feria y el Mostrador usan lo mismo.
 //   km por calle = km en línea recta × factorCalle
-//   Uber aprox.  = máx(uberMinimo, tarifaBase + km por calle × tarifaKm), redondeado hacia arriba a ₡100
-//   tarifaKm     = se mezcla con el promedio real de los últimos Ubers anotados (historial): con 5 o más, manda el real
+//   Uber aprox.  = máx(uberMinimo, tarifaBase + km por calle × (tarifaKm + tarifaMin × minPorKm)), redondeado hacia arriba a ₡100
+//   ₡ por km     = se mezcla con el promedio real de los últimos Ubers anotados (historial): con 5 o más, manda el real
 //   Reparto      = pedido < repartoMin → el cliente paga todo el envío; si no, el cliente paga repartoPct % y ARAMO el resto
 const envioCfg=()=>tienda().envioConfig||{...ENVIO_DEF}; // sin la tienda cargada (p. ej. el POS) valen las reglas de fábrica
 const esNum=v=>v!==null&&v!==''&&v!==undefined&&Number.isFinite(+v);
@@ -431,13 +442,15 @@ function ubiSuc(s){
 }
 const sube100=x=>Math.ceil(Math.max(0,x)/100-1e-9)*100;
 const sube5=x=>Math.ceil(Math.max(0,x)/5-1e-9)*5;
+// ₡ por km según la tarifa, con los minutos adentro (minPorKm: lo que se dura por km en calle, con presas)
+const porKm=c=>Math.max(0,+c.tarifaKm||0)+Math.max(0,+c.tarifaMin||0)*(+c.minPorKm||ENVIO_DEF.minPorKm);
 // ₡ por km que ya se aprendió de los Ubers reales (promedio de los últimos 10; con 5 o más, pesa todo)
 function tarifaKmAprendida(c=envioCfg()){
   const f=Math.max(1,+c.factorCalle||1),H=(c.historial||[]).filter(h=>+h.km>=.3&&+h.costo>0).slice(-10);
-  if(!H.length)return{tk:Math.max(0,+c.tarifaKm||0),n:0,real:null};
+  if(!H.length)return{tk:porKm(c),n:0,real:null};
   const km=H.reduce((t,h)=>t+h.km*f,0),extra=H.reduce((t,h)=>t+Math.max(0,h.costo-(+c.tarifaBase||0)),0);
   const real=km>0?extra/km:null,w=Math.min(1,H.length/5);
-  return{tk:real==null?Math.max(0,+c.tarifaKm||0):Math.max(0,(1-w)*(+c.tarifaKm||0)+w*real),n:H.length,real};
+  return{tk:real==null?porKm(c):Math.max(0,(1-w)*porKm(c)+w*real),n:H.length,real};
 }
 // Quién paga cuánto del Uber: pedido chico → todo el cliente; pedido grande → mitad y mitad (o el % que se ponga)
 function repartoEnvio(productos,uber,c=envioCfg()){
@@ -454,16 +467,30 @@ function rangoEnvio(e,productos,c=envioCfg()){
   const a=repartoEnvio(productos,bajo,c).cliente,b=repartoEnvio(productos,alto,c).cliente;
   return{min:Math.min(Math.floor(a/100)*100,e.cliente),max:Math.max(Math.ceil(b/100)*100,e.cliente)};
 }
+const uberPorKm=(km,c,tk)=>sube100(Math.max(+c.uberMinimo||0,(+c.tarifaBase||0)+(+km||0)*Math.max(1,+c.factorCalle||1)*tk));
 function estimarEnvio(s,u,productos){
   const c=envioCfg(),a=ubiSuc(s),km=a.lat==null?null:distKm(a,u),ap=tarifaKmAprendida(c);
   const fuera=km!=null&&+c.radioKm>0&&km>+c.radioKm,kmCalle=km==null?null:km*Math.max(1,+c.factorCalle||1);
-  const crudo=(+c.tarifaBase||0)+(kmCalle||0)*ap.tk;
-  const uber=sube100(Math.max(+c.uberMinimo||0,crudo));
+  const uber=uberPorKm(km,c,ap.tk);
   return{km,kmCalle,fuera,aprendidos:ap.n,tarifaKm:ap.tk,exacta:a.exacta,...repartoEnvio(productos,uber,c)};
 }
 // Total de productos de un pedido (sin envío ni premio), con el peso real si ya se pesó
 const productosDe=o=>redondear5((o?.items||[]).reduce((t,it)=>t+qtyItem(it)*(it.pr!=null&&it.pr!==''?+it.pr:+it.p||0),0));
+// Con el costo del Uber ya aceptado y la cotización sin mandar, si al pesar los productos pasan (o dejan de pasar) de repartoMin se
+// vuelve a sacar cuánto paga cada uno. Ya mandada la cotización no se toca.
+function repartirOtraVez(x){
+  const e=x?.retiro?.envio;
+  if(!e||e.fijo||e.gratis||!(+e.costoUber>0)||!['nuevo','alistando'].includes(x.estado)||x.confirmacion?.at||x.comprobante||x.cobro||['reportado','verificado'].includes(x.pago?.estado)||faseDe(x)==='confirmacion')return;
+  const rp=repartoEnvio(productosDe(x),+e.costoUber);e.costo=rp.cliente;e.tienda=rp.tienda;e.pct=rp.pct;
+}
+// El costo que sale ya puesto en el pedido para que la tienda solo lo acepte o lo corrija. 0 = no se sabe dónde es
+function propuestaUber(o){
+  const e=o?.retiro?.envio;if(!e)return 0;
+  const c=envioCfg(),s=(tienda().sucursales||[]).find(x=>x.k===o.sucursal),km=esNum(e.km)?+e.km:distKm(ubiSuc(s),e);
+  return km!=null?uberPorKm(km,c,tarifaKmAprendida(c).tk):Math.max(0,Math.round(+e.uberEst||0));
+}
 // La tienda anota cuánto costó de verdad el Uber: se recalcula la parte del cliente con la misma regla y se guarda en el historial
+// Si solo aceptó el costo calculado (e.calculado) no va al historial: el estimado aprende de Ubers de verdad, no de sí mismo.
 async function costoRealUber(id,costo){
   costo=Math.max(0,Math.round(+costo||0));
   const o0=store[id];if(!o0?.retiro?.envio)return null;
@@ -472,16 +499,18 @@ async function costoRealUber(id,costo){
   // Después de que el cliente confirmó el total (o pagó) el envío ya no cambia: si el Uber sale distinto al pedirlo,
   // la diferencia la pone la tienda y solo se anota (difTienda: positivo = la tienda pone de más).
   const frozen=!!(o0.confirmacion?.at||o0.comprobante||o0.cobro||['reportado','verificado'].includes(o0.pago?.estado)||faseDe(o0)==='confirmacion');   // con la cotización en manos del cliente el envío ya no cambia su total
+  const calculado=!frozen&&costo>0&&(+e0.costoUber>0?!!e0.calculado&&costo===+e0.costoUber:costo===propuestaUber(o0));
   const r=await cambiar(id,x=>{
     const e=x.retiro.envio;
     if(frozen){const pactado=+e.costoUber||+e.uberEst||0;e.uberPedido=costo;e.difTienda=costo-pactado;x._ev={tipo:'uber-real',monto:costo};return;}
+    if(calculado)e.calculado=true;else delete e.calculado;
     // Envío gratis por una promo (primer pedido o raspadita): todo el Uber lo pone ARAMO, el cliente sigue en ₡0
     if(e.gratis){e.costoUber=costo;e.costo=0;e.tienda=costo;e.pct=0;e.estimado=false;if(km!=null&&!esNum(e.km))e.km=+km.toFixed(2);return;}
     const rp=repartoEnvio(productosDe(x),costo,c);
     e.costoUber=costo;e.costo=rp.cliente;e.tienda=rp.tienda;e.pct=rp.pct;e.estimado=false;
     if(km!=null&&!esNum(e.km))e.km=+km.toFixed(2);
-  },'tienda',frozen?'Uber pedido: ₡'+costo+' (el total del cliente ya estaba confirmado: la diferencia la pone la tienda)':'Uber real: ₡'+costo);
-  if(costo>0&&km!=null&&km>=.3){
+  },'tienda',frozen?'Uber pedido: ₡'+costo+' (el total del cliente ya estaba confirmado: la diferencia la pone la tienda)':(calculado?'Costo del Uber aceptado: ₡':'Uber real: ₡')+costo);
+  if(!calculado&&costo>0&&km!=null&&km>=.3){
     const hist=(c.historial||[]).filter(h=>h.id!==id);
     hist.push({id,km:+(+km).toFixed(2),costo,t:now(),s:o0.sucursal});
     await guardarTienda({envioConfig:{...(tienda().envioConfig||{}),historial:hist.slice(-30)}});
@@ -936,7 +965,7 @@ window.AramoNube={
   on:f=>{subs.add(f);return()=>subs.delete(f);},
   tienda,guardarTienda,catalogo,recetas,waDe,sinpeDe,sinpeDestinosDe,posEnviar,posVaciar,posRegistradas,avisos,
   pack,unpack,enlace,
-  envioCfg,estimarEnvio,rangoEnvio,repartoEnvio,costoRealUber,puedeCambiar,aplicarCambioCliente,simularCambio,restaurarDeNube,rechazo,get ultimoError(){return ultimoError;},productosDe,ubiSuc,tarifaKmAprendida,distKm,
+  envioCfg,estimarEnvio,propuestaUber,repartirOtraVez,rangoEnvio,repartoEnvio,costoRealUber,puedeCambiar,aplicarCambioCliente,simularCambio,restaurarDeNube,rechazo,get ultimoError(){return ultimoError;},productosDe,ubiSuc,tarifaKmAprendida,distKm,
   nuevoId,nuevoRef,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
   FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},

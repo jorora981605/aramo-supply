@@ -1360,12 +1360,12 @@ const ACC={
     const L=lineasDe(t),dif=COT.diferencias(o,L);
     if(COT.sinPrecio(L)){repintarVenta();return abrirCobroYa();} // ahí dice cuál falta y abre ese producto
     if(!dif.length){repintarVenta();return cotEstado(t)==='esperando'?ACC['cot-espera']():abrirCobroYa();}
-    const uber=COT.necesitaUber(o),nom=esc(String(nombreTk(t)).split(' ')[0]),antes=N.totalDe(o),ahora=COT.totalCon(o,L);
+    const uber=COT.necesitaUber(o),uberYa=uber&&N.propuestaUber?N.propuestaUber(o):0,nom=esc(String(nombreTk(t)).split(' ')[0]),antes=N.totalDe(o),ahora=COT.totalCon(o,L);
     const r=await abrirHoja(`<h2 class="cb-hoja-t">Mandarle el total nuevo a ${nom}</h2>
       <p class="cb-hoja-s">Le llega a La Feria para que lo revise. Se cobra cuando lo confirme (o cuando te diga que sí).</p>
       <ul class="cb-cambios">${dif.map(c=>`<li>${esc(COT.cambioTxt(c,col))}</li>`).join('')}</ul>
       <div class="cb-cot-tot"><span>Antes <s>${col(antes)}</s></span><b>${uber?'Sin el Uber ':''}${col(ahora)}</b></div>
-      ${uber?`<label class="cb-etq">Costo del Uber (miralo en la app de Uber)<input class="cb-campo" id="cbUber" type="text" inputmode="numeric" placeholder="₡ 0" autocomplete="off"></label>`:''}
+      ${uber?`<label class="cb-etq">${uberYa?'Costo del Uber, ya calculado (corregilo si es otro)':'Costo del Uber (miralo en la app de Uber)'}<input class="cb-campo" id="cbUber" type="text" inputmode="numeric" placeholder="₡ 0" value="${uberYa||''}" autocomplete="off"></label>`:''}
       <button type="button" class="cb-principal" data-h="ok"><span>Mandárselo</span></button>
       <button type="button" class="cb-segundo" data-h="sigo"><span>Seguir pesando</span></button>`,{
       click(a){if(a==='sigo')return cerrarHoja();if(a!=='ok')return;
