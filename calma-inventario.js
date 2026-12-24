@@ -961,3 +961,68 @@
   Calma.listo(function () { setInterval(mirar, 2500); });
   window.CalmaCierreAviso = mirar;
 })();
+
+/* =========================================================
+   «No hay» en un producto de Inventario  (orden del dueño, 24 dic 2026: «súper simple y rápido desde cualquier parte de la app»)
+   · Ventana del producto (Productos y precios): arriba, «No hay en: Moravia · Los Ángeles» (solo las tiendas de esta vista). Un toque la prende
+     y ese producto deja de venderse en esa tienda (La Feria, Pedidos y los dos POS); otro toque lo devuelve.
+   · Ventana de pedirlo a un proveedor: «No hay» al lado del nombre de cada tienda.
+   No toca el pedido a proveedores ni los precios: es la lista de la tienda (AramoNube.noHay), aparte de lo que se pide.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  var NOMBRE = { moravia: 'Moravia', angeles: 'Los Ángeles' };
+  function nh() { return window.AramoNube && window.AramoNube.noHay; }
+  function vestir(b, no, txt) {
+    if (b.textContent !== txt) b.textContent = txt;
+    b.classList.toggle('si', !!no && !b.classList.contains('ca-in-nh-t'));
+    b.setAttribute('aria-pressed', no ? 'true' : 'false');
+  }
+  function productoVenta() {
+    var g = document.querySelector('#priceModalVenta [data-pm="venta-guardar"]'), k = g && g.getAttribute('data-key'), it = null;
+    if (k && typeof getProductosLista === 'function') getProductosLista().forEach(function (r) { if (r.key === k) it = r; });
+    return it ? it.name : '';
+  }
+  // Ventana del producto: un renglón con las tiendas
+  function enPrecio() {
+    var venta = document.getElementById('priceModalVenta'), m = document.getElementById('modalPriceCompare'), tit = document.getElementById('priceModalTitle');
+    if (!venta || !m || !tit || !m.classList.contains('open')) return;
+    var nom = productoVenta(), ts = [].map.call(venta.querySelectorAll('[data-venta]'), function (i) { return i.getAttribute('data-venta'); }), r = m.querySelector('.ca-in-nh');
+    if (!nom || !ts.length) { if (r) r.remove(); return; }
+    var firma = nom + '|' + ts.join();
+    if (!r || r.getAttribute('data-f') !== firma) {
+      if (r) r.remove();
+      r = document.createElement('div'); r.className = 'ca-in-nh'; r.setAttribute('data-f', firma); r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'No hay en');
+      r.innerHTML = '<span>No hay en</span>' + ts.map(function (t) { return '<button type="button" class="ca-nh ca-in-nh-t" data-nh-t="' + t + '"></button>'; }).join('');
+      r.setAttribute('data-n', nom); tit.parentNode.insertBefore(r, tit.nextSibling);
+    }
+    [].forEach.call(r.querySelectorAll('[data-nh-t]'), function (b) { var t = b.getAttribute('data-nh-t'); vestir(b, nh().es(t, { n: nom }), NOMBRE[t]); });
+  }
+  // Ventana de pedirlo: a la par del nombre de cada tienda
+  function enFicha() {
+    var c = document.getElementById('xpSheetBody'), t = c && c.querySelector('.xs-title'); if (!t) return;
+    var nom = t.textContent.trim();
+    [].forEach.call(c.querySelectorAll('.xs-side'), function (s) {
+      var lado = s.classList.contains('angeles') ? 'angeles' : 'moravia', cab = s.querySelector('.xs-side-top'), b = s.querySelector('[data-nh-t]'); if (!cab) return;
+      if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'ca-nh'; b.setAttribute('data-nh-t', lado); cab.appendChild(b); }
+      b.setAttribute('data-n', nom);
+      var no = nh().es(lado, { n: nom }); vestir(b, no, no ? 'Sí hay' : 'No hay'); b.setAttribute('aria-label', nom + (no ? ': sí hay en ' : ': no hay en ') + NOMBRE[lado]);
+    });
+  }
+  function todo() { if (!nh()) return; enPrecio(); enFicha(); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-nh-t]'); if (!b || !nh()) return;
+    e.preventDefault(); e.stopPropagation();
+    var t = b.getAttribute('data-nh-t'), n = b.getAttribute('data-n') || (b.parentNode.getAttribute('data-n') || '');
+    if (n) window.Calma.noHay(t, { n: n }, !nh().es(t, { n: n }));
+    todo();
+  }, true);
+  Calma.listo(function () {
+    var pend = false, pide = function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; todo(); }); };
+    ['modalPriceCompare', 'xpSheet'].forEach(function (id) { var el = document.getElementById(id); if (el) new MutationObserver(pide).observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); });
+    // #xpSheet se arma la primera vez que se abre un producto
+    if (!document.getElementById('xpSheet')) { var o = new MutationObserver(function () { var el = document.getElementById('xpSheet'); if (!el) return; o.disconnect(); new MutationObserver(pide).observe(el, { childList: true, subtree: true }); pide(); }); o.observe(document.body, { childList: true }); }
+    var oir = function (n) { if (window.AramoNube && window.AramoNube.on) return window.AramoNube.on(function (t) { if (t === 'tienda') pide(); }); if (n < 40) setTimeout(function () { oir(n + 1); }, 250); }; oir(0);
+  });
+})();

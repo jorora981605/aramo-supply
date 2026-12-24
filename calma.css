@@ -514,3 +514,16 @@ html.calma{
   --ca-i-ubicacion:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0'/%3E%3Ccircle cx='12' cy='10' r='3'/%3E%3C/svg%3E");
 }
 /* ICONOS:FIN */
+
+/* ── Aviso chiquito con botón en los POS (Calma.avisar): la misma pastilla de la app ── */
+html.calma .ca-avi{position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482000;display:grid;justify-items:center;padding:0 12px;pointer-events:none}
+html.calma .ca-avi-c{display:flex;align-items:center;gap:12px;min-height:44px;max-width:min(460px,100%);padding:4px 16px;border-radius:22px;background:#17231c;color:#fff;font:600 14.5px/1.3 var(--ar-f-ui);box-shadow:0 8px 24px rgba(0,0,0,.28);pointer-events:auto;animation:caAvisoEntra 180ms var(--ca-ease) both}
+html.calma .ca-avi-c.mal{background:#6b3a00}
+html.calma .ca-avi-c button{flex:none;min-width:44px;min-height:44px;margin:-4px -10px -4px 0;padding:0 12px;border:0;background:none;color:#a7e6b8;font:800 14.5px/1 var(--ar-f-ui);cursor:pointer}
+html.calma .ca-avi-c.mal button{color:#ffd9a0}
+
+/* ── «No hay» / «Sí hay»: el mismo botoncito en toda la app ── */
+html.calma .ca-nh{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 12px;border:1.5px solid var(--ca-linea);border-radius:14px;background:none;color:var(--ar-tinta-3);font:700 14px/1.05 var(--ar-f-ui);white-space:nowrap;cursor:pointer}
+html.calma .ca-nh:active{transform:scale(.96)}
+html.calma .ca-nh.si{border-color:transparent;background:var(--ar-v600);color:#fff}
+html.calma .ca-nh:focus-visible{outline:3px solid var(--ar-v500);outline-offset:2px}

@@ -1459,7 +1459,7 @@ function pintarPesarCalma(o0){
   }else if(P.modo==='nohay'){
     const quiere={avisar:'que le avisen',similar:'algo parecido',quitar:'que se lo quiten'}[o.sust],q=o.sust==='quitar';
     tit='No hay '+esc(it.n.toLowerCase());sub=quiere?`${nom1} pidió ${quiere}`:`${nom1} · Pedido ${esc(o.ref)}`;
-    cen=`<div class="pz-cual"><span class="e">${it.e}</span><b>${esc(it.n)}</b><small>Pidió ${esc(pidio(it))}</small></div>`;
+    cen=`<div class="pz-cual"><span class="e">${it.e}</span><b>${esc(it.n)}</b><small>Pidió ${esc(pidio(it))}</small>${N.noHay&&!o.prueba?`<p class="pz-nh">Queda en «No hay» en ${esc(suc(o.sucursal)?.zona||'la tienda')}: nadie más lo puede pedir.</p>`:''}</div>`;
     const A='<button type="button" class="'+(q?'pz-otro':'pz-si')+'" data-mo="pk-cambio">Cambiarlo por otro</button>',B='<button type="button" class="'+(q?'pz-si':'pz-otro')+'" data-mo="pk-quitar">Quitarlo del pedido</button>';
     pie=(q?B+A:A+B)+'<div class="ca-fijo-q"><button type="button" class="mo-q" data-mo="pk-sihay">Sí hay, volver</button></div>';
   }else if(P.modo==='cambio'){
@@ -1484,9 +1484,17 @@ function pintarPesarCalma(o0){
   if(b){b.addEventListener('input',()=>{M.pk.busca=b.value;$('pzOps').innerHTML=pzOpciones(o,it,b.value);});if(foco){b.focus();b.setSelectionRange(b.value.length,b.value.length);}}
 }
 // Marca el producto que está en la pantalla y pasa solo al siguiente que falta
+// «No hay» al alistar también lo pone en «No hay» en esa tienda (dueño, 24 dic 2026: un toque y que nadie más lo venda ni lo pida): La Feria, los dos
+// POS e Inventario. Sale el aviso con la tienda y «Deshacer». Corregirlo aquí mismo (al final sí había) lo devuelve.
+function nhPedido(o,it,no){
+  if(!CALMA||!N.noHay||!o||o.prueba||!it||N.noHay.es(o.sucursal,it)===no)return;
+  const k=String(it.k||'').split('~')[0];if(!N.catalogo(o.sucursal).some(p=>p.k===k))return;   // algo que no es de la lista (un mandado) no se bloquea
+  Calma.noHay(o.sucursal,{k,n:it.n},no);
+}
 function pzGuardar(v){
   const o=pzO(N.get(M.abierto)),P=pkSync(o),i=P?.i,it=o?.items[i];if(!it)return;
   const id=o.id,k=it.k,h={qr:v,estado:v===0?'nohay':'listo'};
+  if(v===0)nhPedido(o,it,true);else if(it.estado==='nohay')nhPedido(o,it,false);
   P.hechos={...(P.hechos||{}),[k]:h};P.ult=k;
   const q=pzO(N.get(id)).items,f=x=>!pzHecho(x),sig=q.findIndex((x,j)=>j>i&&f(x)),otro=sig>=0?sig:q.findIndex(f);
   if(otro>=0)pzIr(otro);else pzIr(i,'lista');
@@ -1501,7 +1509,7 @@ function pzPaso(d){const o=pzO(N.get(M.abierto)),P=pkSync(o),it=o?.items[P?.i];i
   const v=(P.buf!==''?+P.buf:it.estado==='listo'?qReal(it):+it.q)+d;if(v<=0){P.modo='nohay';P.buf='';}else P.buf=String(v);buzz(8);repintar(pintarEncargo);}
 async function pzPoner(k){   // cambia lo que no hay por otro producto: queda en su lugar, a la par, y se pesa de una vez
   const o=N.get(M.abierto),P=pkSync(o),it=o?.items[P?.i],p=N.catalogo(o?.sucursal).find(x=>x.k===k);if(!it||!p||P.poniendo)return;
-  P.poniendo=true;const id=o.id,k0=it.k;buzz(8);
+  P.poniendo=true;const id=o.id,k0=it.k;buzz(8);nhPedido(o,it,true);
   const x=await N.cambiar(id,x=>{const t=x.items.find(y=>y.k===k0);if(!t||!sePesa(x))return;t.qr=0;t.estado='nohay';delete t.subPropuesta;
     x.items=x.items.filter(y=>y.enVezDe!==k0&&y.k!==p.k);
     x.items.splice(x.items.indexOf(t)+1,0,{k:p.k,n:p.n,e:p.e||'',u:p.u,q:p.u===t.u?+t.q:1,p:+p.p,s:p.s,q0:0,p0:+p.p,mad:'',nota:'',estado:'',nuevo:1,enVezDe:k0,enVezDeN:t.n});},'tienda',`No hay ${it.n}: se cambia por ${p.n}`);
@@ -1782,13 +1790,16 @@ function pintarVitrina(){
   const t=T(),cat=N.catalogo(M.suc==='todas'?null:M.suc),q=nrm(M.vq);
   const L=cat.filter(p=>(M.vcat==='todos'||p.c===M.vcat)&&(!q||nrm(p.n+' '+(p.d||'')).includes(q)));
   const margen=margenTienda(),notas=notasVit();
+  const nhM=CALMA&&!!M.vnh,sucP=M.suc==='todas'?localK():M.suc;
+  if(CALMA)cat.forEach(p=>{p.agotado=N.noHay.es(sucP,p);});   // con las dos tiendas a la vez, vale la de este aparato (como el precio)
+  const nNo=CALMA?cat.filter(p=>p.agotado).length:0,modos=`<div class="lv-modos" role="group" aria-label="Qué querés cambiar"><button type="button" data-mo="vit-modo" data-k="" aria-pressed="${!nhM}">Precio</button><button type="button" data-mo="vit-modo" data-k="nohay" aria-pressed="${nhM}">No hay${nNo?` <b>${nNo}</b>`:''}</button></div>`;
   const buscar=`<label class="mo-field">Buscar<input type="search" id="moVitQ" value="${esc(M.vq)}" placeholder="Ej.: aguacate" autocomplete="off"></label>`;
   const margenH=`<label class="mo-field">🤖 Margen automático (mínimo 40 %)<input type="number" id="moMargen" min="40" max="300" step="1" value="${margen}"></label>`;
   const chips=`<div class="mo-chips" style="flex-wrap:nowrap;overflow-x:auto">${[{k:'todos',n:'Todos',e:'🧺'},...CFG.pasillos.filter(p=>p.k!=='top')].map(p=>`<button type="button" class="mo-chip${M.vcat===p.k?' on':''}" data-mo="vcat" data-k="${p.k}">${p.e} ${esc(p.n)}</button>`).join('')}</div>`;
-  const cabeza=CALMA?`<p class="mo-kick">Lo que ven los clientes en La Feria</p><div class="mo-h">🏷️ Precios y productos</div><div class="mo-s">Cada cambio se guarda solo.</div>
-    ${buscar}${chips}
-    <button type="button" class="mo-btn w lv-nuevo" data-mo="prod-nuevo">＋ Producto nuevo</button>
-    ${pleg('margen','Precio automático',`costo + ${margen}%`,margenH+'<p class="lp-nota">Sale en los productos marcados como automáticos. Los pedidos ya sellados conservan su precio.</p>',false,'lp-margen')}`
+  const cabeza=CALMA?`<p class="mo-kick">Lo que ven los clientes en La Feria</p><div class="mo-h">🏷️ Precios y productos</div><div class="mo-s">${nhM?'Tocá «No hay» y nadie lo puede pedir ni vender en '+esc(suc(sucP)?.zona||'la tienda')+'.':'Cada cambio se guarda solo.'}</div>
+    ${modos}${buscar}${chips}
+    ${nhM?'':'<button type="button" class="mo-btn w lv-nuevo" data-mo="prod-nuevo">＋ Producto nuevo</button>'}
+    ${nhM?'':pleg('margen','Precio automático',`costo + ${margen}%`,margenH+'<p class="lp-nota">Sale en los productos marcados como automáticos. Los pedidos ya sellados conservan su precio.</p>',false,'lp-margen')}`
     :`<p class="mo-kick">Vitrina · lo que ven los clientes en La Feria</p><div class="mo-h">🏷️ Precios y productos</div><div class="mo-s">Todo se guarda solo y se ve al instante en La Feria y las recetas. Los pedidos ya sellados conservan su precio.</div>
     <div class="mo-dos" style="margin-top:10px">${buscar}${margenH}</div>
     ${chips}
@@ -1796,7 +1807,7 @@ function pintarVitrina(){
   abrirHoja(`${cabeza}
     <div class="mo-blk" style="padding:4px 12px">${L.map(p=>{
       const auto=!!(t.prods||{})[p.k]?.auto,c=auto||M.vq?costoHoy(p.n):null;
-      if(CALMA)return vitFila(p,auto,c,margen,notas);
+      if(CALMA)return nhM?vitNoHay(p):vitFila(p,auto,c,margen,notas);
       return `<div class="mo-vi${p.oculto?' oculto':''}"><button type="button" class="e" data-mo="prod-edit" data-k="${p.k}" aria-label="Editar ${esc(p.n)}">${p.e}</button>
         <button type="button" class="t" data-mo="prod-edit" data-k="${p.k}"><strong>${esc(p.n)}${p.propio?' <span class="mo-pill">nuevo</span>':''}</strong><small>${auto&&notas[p.k]?'':esc(p.d||'')+(p.d?' · ':'')}por ${esc(UNI[p.u]||p.u)}${auto?(notas[p.k]?` · 💡 podés bajarlo a ${$c(notas[p.k].sug)}`:` · 🤖 ${c?'costo '+$c(c.pr)+' + '+margen+'%':'sin costo en Inventario'}`):''}</small></button>
         <input type="number" inputmode="numeric" min="0" step="5" value="${p.p}" data-mo-pr="${p.k}" aria-label="Precio de ${esc(p.n)}" ${auto?'disabled':''}>
@@ -1813,10 +1824,14 @@ function pintarVitrina(){
     N.guardarTienda({sucursales});toast('🏷️ Precio guardado · ya se ve en La Feria');
   }));
 }
+// Un producto en la lista «No hay» de Precios: un toque lo quita de la venta en esta tienda, otro lo devuelve
+function vitNoHay(p){
+  return `<div class="mo-vi lv lv-n${p.agotado?' no':''}"><span class="e" aria-hidden="true">${p.e}</span><span class="t"><strong>${esc(p.n)}</strong>${p.agotado?'<small>No hay</small>':''}</span><button type="button" class="ca-nh${p.agotado?' si':''}" data-mo="ago" data-k="${p.k}" aria-label="${esc(p.n)}: ${p.agotado?'sí hay':'no hay'}">${p.agotado?'Sí hay':'No hay'}</button></div>`;
+}
 // Un producto en Precios (diseño nuevo): nombre y precio a la vista; automático, visible y agotado salen al abrirlo
 function vitFila(p,auto,c,margen,notas){
   const baja=auto&&notas[p.k],ab=M.vitAb===p.k;
-  const tags=[p.agotado?'<em class="lv-et ag">Agotado</em>':'',p.oculto?'<em class="lv-et">Oculto</em>':'',auto?'<em class="lv-et au">Automático</em>':'',p.propio?'<em class="lv-et">nuevo</em>':''].join('');
+  const tags=[p.agotado?'<em class="lv-et ag">No hay</em>':'',p.oculto?'<em class="lv-et">Oculto</em>':'',auto?'<em class="lv-et au">Automático</em>':'',p.propio?'<em class="lv-et">nuevo</em>':''].join('');
   const nota=[p.d?esc(p.d):'',auto&&!baja?(c?`Costo ${$c(c.pr)} + ${margen}%`:'Sin costo en Inventario'):''].filter(Boolean).join(' · ');
   return `<div class="mo-vi lv${p.oculto?' oculto':''}${ab?' abierta':''}"><button type="button" class="e" data-mo="prod-edit" data-k="${p.k}" aria-label="Editar ${esc(p.n)}">${p.e}</button>
     <button type="button" class="t" data-mo="prod-edit" data-k="${p.k}"><strong>${esc(p.n)}</strong><small>por ${esc(UNI[p.u]||p.u)}${tags}</small></button>
@@ -2145,7 +2160,7 @@ function pintarAjustesApp(){
       ${fila('envio','camion','Envío a domicilio',t.envio===false?'Apagado':t.envioConfig?.tarifaBase?$c(t.envioConfig.tarifaBase):'Activo')}
       ${fila('programa','hoja','Programa de hojas',N.lealtad().activa?'Activo':'Apagado')}
       ${fila('compartir','qr','Compartir La Feria')}
-      ${fila('vitrina','precio','Precios de La Feria','','Precio, foto, agotado y ocultar')}
+      ${fila('vitrina','precio','Precios de La Feria','','Precio, foto, «No hay» y ocultar')}
       ${fila('clientes','clientes','Clientes','','Sus pedidos y sus hojas')}
       ${fila('recetario','libro','Recetario')}
       ${fila('caja','caja','Caja de pedidos de hoy')}
@@ -2400,7 +2415,14 @@ const ACT={
     N.guardarTienda({prods,precios,sucursales});toast(on?'🤖 Precio automático: sigue al costo de Inventario':'Precio manual');repintar(pintarVitrina);
   },
   vis(el){const k=el.dataset.k,t=T();if(M.suc==='todas'){const ocultos=new Set(t.ocultos||[]);ocultos.has(k)?ocultos.delete(k):ocultos.add(k);N.guardarTienda({ocultos:[...ocultos]});}else{const branches=t.sucursales||[],base=branches.find(s=>s.k===M.suc)||{},global=new Set(t.ocultos||[]),ocultos=new Set(base.ocultos||[]),visibles=new Set(base.visibles||[]),estaOculto=(global.has(k)||ocultos.has(k))&&!visibles.has(k);if(estaOculto){if(global.has(k))visibles.add(k);else ocultos.delete(k);}else{if(global.has(k))visibles.delete(k);else ocultos.add(k);}const sucursales=branches.map(s=>s.k===M.suc?{...s,ocultos:[...ocultos],visibles:[...visibles]}:s);N.guardarTienda({sucursales});}repintar(pintarVitrina);},
-  ago(el){const k=el.dataset.k,t=T(),base=(t.sucursales||[]).find(s=>s.k===M.suc)||{},s=new Set(base.agotados||t.agotados||[]);s.has(k)?s.delete(k):s.add(k);const sucursales=(t.sucursales||[]).map(x=>x.k===M.suc?{...x,agotados:[...s]}:x);N.guardarTienda({agotados:[...s],sucursales});toast(s.has(k)?'🚫 Agotado hoy':'De vuelta en la vitrina');repintar(pintarVitrina);},
+  // «No hay» / «Sí hay» en UNA tienda (antes también marcaba la lista de las dos: agotarlo en Moravia lo agotaba en Los Ángeles)
+  ago(el){
+    const k=el.dataset.k,s=M.suc==='todas'?localK():M.suc,p=N.catalogo(s).find(x=>x.k===k);if(!p)return;
+    const no=!N.noHay.es(s,p),ver=()=>{if(M.vista==='vitrina')repintar(pintarVitrina);};
+    if(CALMA)Calma.noHay(s,{k,n:p.n},no,{alDeshacer:ver});else{N.noHay.marcar(s,{k,n:p.n},no);toast(no?'🚫 No hay':'De vuelta en la vitrina');}
+    ver();
+  },
+  'vit-modo'(el){M.vnh=el.dataset.k==='nohay';repintar(pintarVitrina);},
   'vit-ok'(){cerrarHoja();},
   recetario(){M.vista='recetario';pintarRecetario();},
   'rec-nueva'(){editarReceta(null);},

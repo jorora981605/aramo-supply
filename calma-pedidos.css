@@ -598,7 +598,8 @@ html.calma .mo-vi .tg[data-mo="auto"]::after{content:"Auto"}
 html.calma .mo-vi .tg[data-mo="vit-bajar"]::after{content:"Bajar"}
 html.calma .mo-vi .tg[data-mo="vis"]::after{content:"Oculto"}
 html.calma .mo-vi .tg[data-mo="vis"].on::after{content:"Visible"}
-html.calma .mo-vi .tg[data-mo="ago"]::after{content:"Agotado"}
+html.calma .mo-vi .tg[data-mo="ago"]::after{content:"No hay"}
+html.calma .mo-vi .tg.on[data-mo="ago"]::after{content:"Sí hay"}
 html.calma .mo-vi .tg[data-mo="rec-vis"]::after{content:"Oculta"}
 html.calma .mo-vi .tg[data-mo="rec-vis"].on::after{content:"Visible"}
 html.calma .mo-vi .tg[data-mo="rec-edit"]::after{content:"Editar"}
@@ -1508,3 +1509,14 @@ html.calma .mo-card small.lc-antes{display:block;margin-top:2px;color:var(--ar-p
 html.calma .mo-card.antes small.lc-cuando{margin-top:1px;font:600 15px/1.4 var(--ar-f-ui)}
 html.calma .mo-card.antes small.lc-cuando.tarde{color:var(--ar-peligro-tinta)}
 html.calma .pe-aldia-h{margin:8px 4px 0;color:var(--ar-tinta-2);font:800 16px/1.3 var(--ar-f-ui)}
+
+/* ── «No hay» (24 dic 2026) ── Precios: «Precio | No hay»; al pesar: lo que pasa al tocar «No hay» */
+html.calma .lv-modos{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:12px 0 4px;padding:4px;border-radius:16px;background:var(--ar-sup-2)}
+html.calma .lv-modos button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border:0;border-radius:12px;background:none;color:var(--ar-tinta-2);font:700 16px/1 var(--ar-f-ui)}
+html.calma .lv-modos button[aria-pressed="true"]{background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
+html.calma .lv-modos b{min-width:24px;padding:4px 7px;border-radius:999px;background:var(--ar-peligro-suave);color:var(--ar-peligro-tinta);font:800 13px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .mo-vi.lv.lv-n{grid-template-columns:44px minmax(0,1fr) auto;gap:12px}
+html.calma .mo-vi.lv.lv-n .ca-nh{min-width:78px}
+html.calma .mo-vi.lv.lv-n small{color:var(--ar-peligro-tinta);font-weight:700}
+html.calma .mo-vi.lv.lv-n.no .e,html.calma .mo-vi.lv.lv-n.no strong{opacity:.5}
+html.calma .pz-cual .pz-nh{margin:10px auto 0;max-width:300px;color:var(--ar-tinta-2);font:600 14.5px/1.4 var(--ar-f-ui);text-align:center;text-wrap:balance}

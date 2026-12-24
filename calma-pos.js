@@ -692,3 +692,69 @@
     var n = 0, t = setInterval(function () { ponerTienda(); if (++n > 40 || tienda()) clearInterval(t); }, 500);
   });
 })();
+
+/* =========================================================
+   «No hay» en la pantalla de vender  (orden del dueño, 24 dic 2026: «que sean igual: si no hay no hay… súper simple y rápido»)
+   · Cada producto lleva un botoncito «No hay»: en los cuadritos sale al pasar el mouse (en pantalla táctil, un circulito tachado) y en los
+     dos buscadores, al final del renglón. Un toque lo bloquea en ESTA tienda, en los dos POS, en La Feria y en Pedidos.
+   · El que no hay queda apagado y con «Sí hay» a la vista: otro toque y se vende. Tocarlo, o leerlo con el lector, ofrece «Sí hay» ahí mismo.
+   La regla y la lista viven en pos-web.js (POSWEB.noHay) y aramo-nube.js: aquí solo se dibuja. Los nombres se leen del renglón al tocar.
+   ========================================================= */
+(function () {
+  'use strict';
+  var d = document, SEL = '.product-card,.sdrop-item,.bm-tr', TIENDA = { moravia: 'Moravia', angeles: 'Los Ángeles' };
+  function api() { return window.POSWEB && window.POSWEB.noHay; }
+  function nombre(el) {
+    var n = el.querySelector('.prod-name') || el.querySelector('.bm-td-nombre') || el.querySelector('div > div > span');
+    if (!n) return '';
+    if (n.className === 'bm-td-nombre') return n.firstChild ? String(n.firstChild.nodeValue || '').trim() : '';
+    return n.textContent.trim();
+  }
+  function bloqueado(el) { return el.classList.contains('sinstock') || el.classList.contains('nostock'); }
+  function pon(el, a, si) { if (el && el.hasAttribute(a) !== !!si) { if (si) el.setAttribute(a, ''); else el.removeAttribute(a); } }
+  // las existencias que nadie lleva no se enseñan («Stock:  kg» no dice nada); las que sí se llevan, igual que siempre
+  function sinCuenta(t) { return /^\s*(Stock:\s*)?(kg|und|unidad|caja)?\s*$/i.test(t); }
+  function vestir(el) {
+    var no = bloqueado(el), t = no ? 'Sí hay' : 'No hay', b = el.querySelector('.ca-nh'), casa = el.classList.contains('bm-tr') ? el.lastElementChild : el;
+    if (!casa) return;
+    if (!b) { b = d.createElement('button'); b.type = 'button'; b.className = 'ca-nh'; b.setAttribute('data-nh', ''); b.innerHTML = '<span></span>'; casa.appendChild(b); }
+    if (b.firstChild.textContent !== t) b.firstChild.textContent = t;
+    if (b.classList.contains('si') !== no) b.classList.toggle('si', no);
+    var al = nombre(el) + (no ? ': sí hay' : ': no hay'); if (b.getAttribute('aria-label') !== al) b.setAttribute('aria-label', al);
+    if (el.classList.contains('product-card')) { pon(el.querySelector('.prod-stock'), 'data-ca-nada', !no && sinCuenta(el.querySelector('.prod-stock').textContent)); if (el.title && no) el.title = 'No hay'; }
+    else if (el.classList.contains('sdrop-item')) { var s = el.querySelector('div > div:nth-child(2) > span:first-child'); pon(s, 'data-ca-nada', no || (s && sinCuenta(s.textContent))); }
+    else { var td = el.lastElementChild; pon(td, 'data-ca-nada', no || sinCuenta([].map.call(td.childNodes, function (n) { return n.nodeType === 3 ? n.nodeValue : ''; }).join(''))); }
+  }
+  function marcar(nom, no) { var A = api(), p = A && A.buscar(nom); if (p) A.marcar(p, no); }
+  function ofrecer(nom) {
+    var A = api(); if (!A || !nom) return;
+    window.Calma.avisar(nom + ': no hay en ' + (TIENDA[A.tienda()] || 'esta tienda'), { txt: 'Sí hay', fn: function () { marcar(nom, false); } });
+  }
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-nh]'), f = b ? b.closest(SEL) : e.target.closest && e.target.closest('.product-card.sinstock,.sdrop-item.sinstock,.bm-tr.nostock');
+    if (!f || !api()) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b) marcar(nombre(f), !bloqueado(f)); else ofrecer(nombre(f));
+  }, true);
+  function mirar(rs) {
+    var vistos = [];
+    function ver(el) { if (el && vistos.indexOf(el) < 0) { vistos.push(el); vestir(el); } }
+    rs.forEach(function (r) {
+      var t = r.target.nodeType === 1 ? r.target : r.target.parentNode;
+      if (!t || !t.closest || t.closest('.ca-nh')) return;
+      ver(t.closest(SEL));
+      [].forEach.call(r.addedNodes, function (n) {
+        if (n.nodeType !== 1 || n.classList.contains('ca-nh')) return;
+        if (n.matches(SEL)) ver(n); else if (n.firstElementChild) [].forEach.call(n.querySelectorAll(SEL), ver);
+      });
+      // con Enter o el lector de códigos el programa solo dice «no tiene stock»: en su lugar sale el aviso con «Sí hay»
+      var al = t.closest('.alert-error') || [].filter.call(r.addedNodes, function (n) { return n.nodeType === 1 && n.matches('.alert-error'); })[0], m = al && al.textContent.match(/^⚠️\s*(.+?) (no tiene stock disponible|sin stock)$/);
+      if (al && !m && al.hasAttribute('data-ca-nada')) al.removeAttribute('data-ca-nada');
+      if (m && !al.hasAttribute('data-ca-nada')) { al.setAttribute('data-ca-nada', ''); ofrecer(m[1]); }
+    });
+  }
+  window.Calma.listo(function () {
+    [].forEach.call(d.querySelectorAll(SEL), vestir);
+    new MutationObserver(mirar).observe(d.getElementById('root') || d.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+  });
+})();
