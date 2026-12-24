@@ -493,7 +493,7 @@ function xpRenderProveedores(){
   }).join('');
   sxMarcarBusqueda(); // también cuando el buscador se limpia solo
   const w=list.closest('.pv-wrap');let u=$('caUrgeProv');
-  if(w&&!u){u=document.createElement('div');u.id='caUrgeProv';w.prepend(u);u.addEventListener('click',xpPedidoClick);}
+  if(w&&!u){u=document.createElement('div');u.id='caUrgeProv';w.before(u);u.addEventListener('click',xpPedidoClick);}
   if(u){const h=xpAlertaCierre(true);if(u._h!==h){u.innerHTML=h;u._h=h;}}   // el cierre que falta también se avisa en la primera pestaña
 }
 window.renderProveedoresNav=xpRenderProveedores;
