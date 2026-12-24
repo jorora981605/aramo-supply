@@ -304,11 +304,21 @@
       }
     }
     var fer = c.querySelector('#ajFeriados'), esp = c.querySelector('#ajEspecial');
-    if (fer && esp && card('ajFeriados')) {                             // Horario: los días especiales se escogen en un calendario
+    var dias = card('ajFeriados');
+    if (fer && esp && dias) {                             // Horario: los días especiales se escogen en un calendario
       var lf = fer.closest('label'), le = esp.closest('label'), leido = el('p', 'aj6-txt cai-fechas');
       var lineas = function () { return esp.value.split('\n').filter(function (x) { return x.trim(); }); };
       var fechas = function () { return fer.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
-      var decir = function () { var F = fechas(); leido.textContent = F.length ? 'Cerrado: ' + F.map(diaTxt).join(' · ') : 'Sin feriados.'; };
+      var resumen = function () {
+        var nf = fechas().length, ne = lineas().length;
+        return nf || ne ? [nf ? nf + (nf === 1 ? ' feriado' : ' feriados') : '', ne ? ne + (ne === 1 ? ' horario distinto' : ' horarios distintos') : ''].filter(Boolean).join(' · ') : 'ninguno';
+      };
+      var plegado = null;
+      var decir = function () {                        // lo escrito, dicho como se habla
+        var F = fechas(), E = lineas().map(function (x) { var p = x.split('|'); return diaTxt(p[0].trim()) + ' ' + String(p[1] || '').trim(); });
+        leido.textContent = [F.length ? 'Cerrado: ' + F.map(diaTxt).join(' · ') : 'Sin feriados.', E.length ? 'Horario distinto: ' + E.join(' · ') : ''].filter(Boolean).join('. ');
+        if (plegado) plegado.querySelector('summary span').textContent = resumen();
+      };
       var masF = el('label', 'ui-campo cai-nuevo', '<span class="ui-campo-et">Agregar un feriado</span><input class="ui-campo-in" id="caiFeriado" type="date">');
       masF.querySelector('input').addEventListener('change', function (e) {
         var d1 = e.target.value; if (!d1) return; var F = fechas(); if (F.indexOf(d1) < 0) F.push(d1); fer.value = F.sort().join(', '); e.target.value = ''; decir();
@@ -325,10 +335,9 @@
       });
       var mano = el('details', 'cai-mano', '<summary>Ver o corregir a mano</summary>'); mano.appendChild(lf); mano.appendChild(le);
       mano.addEventListener('toggle', function () { if (mano.open) esp.dispatchEvent(new Event('input')); });
-      fer.addEventListener('input', decir); decir();
-      var nf = fechas().length, ne = lineas().length;
-      var dias = card('ajFeriados'); [leido, masF, masE, mano].forEach(function (n) { dias.appendChild(n); });
-      plegarTarjeta(dias, 'Días especiales', nf || ne ? [nf ? nf + (nf === 1 ? ' feriado' : ' feriados') : '', ne ? ne + (ne === 1 ? ' horario distinto' : ' horarios distintos') : ''].filter(Boolean).join(' · ') : 'ninguno', false);
+      fer.addEventListener('input', decir); esp.addEventListener('input', decir); decir();
+      [leido, masF, masE, mano].forEach(function (n) { dias.appendChild(n); });
+      plegado = plegarTarjeta(dias, 'Días especiales', resumen(), false);
     }
     if (c.querySelector('#ajLink') && card('ajLink')) plegarTarjeta(card('ajLink'), 'Pago con tarjeta', v('ajLink') ? 'con link' : 'no se usa', !!v('ajLink'));
     if (c.querySelector('#ajPriv')) {                                   // Legales: un renglón por texto

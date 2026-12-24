@@ -88,7 +88,7 @@ function avisoCalma(ev,o,m,id,s,cambio){
     ${ev.nota?`<p class="pp-nota">📝 ${esc(ev.nota)}</p>`:''}
     ${ev.foto?`<div class="pp-foto" data-path="${esc(ev.foto)}">Cargando la foto…</div>`:'<p class="pp-sin">Sin foto</p>'}
     <div class="pp-acc">
-      ${plata?`<button type="button" class="mo-btn p w" data-mo="pp-res" data-id="${id}" data-v="devuelto">💸 Ya le devolví <span data-pp-monto="${id}">${$c(m)}</span> por SINPE</button>`
+      ${plata?`<button type="button" class="mo-btn p w" data-mo="pp-res" data-id="${id}" data-v="devuelto">💸 <span>Ya le devolví <b data-pp-monto="${id}">${$c(m)}</b> por SINPE</span></button>`
         :`<button type="button" class="mo-btn p w" data-mo="pp-res" data-id="${id}" data-v="reponer">✅ Sí, se repone gratis</button>`}
       <button type="button" class="mo-btn w" data-mo="pp-wa" data-id="${id}">💬 Escribirle por WhatsApp</button>
       <details class="pp-no pp-otra"><summary>Otra respuesta u otra cantidad</summary>
