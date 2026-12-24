@@ -903,8 +903,8 @@ html.calma .cx .ca-cx-mas-l + .ca-cx-mas-l{margin-top:8px}
 html.calma .cx .ca-cx-mas-l .cx-cuadro{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"ico nom num flecha";align-items:center;gap:0 12px;min-height:56px;padding:8px 14px}
 html.calma .cx .ca-cx-mas-l .cx-cuadro .cx-ico{width:36px;height:36px}
 html.calma .cx .ca-cx-mas-l .cx-num{display:block;justify-self:end;text-align:right}
-html.calma .cx .ca-cx-mas-l .cx-num small{display:none}
-html.calma .cx .ca-cx-mas-l .cx-cuadro.alerta .cx-num small,html.calma .cx .ca-cx-mas-l .cx-cuadro.ojo .cx-num small,html.calma .cx .ca-cx-mas-l .cx-cuadro.nuevo .cx-num small{display:block;font-size:13px}
+html.calma .cx .ca-cx-mas-l .cx-num > small{display:none}
+html.calma .cx .ca-cx-mas-l .cx-cuadro.alerta .cx-num > small,html.calma .cx .ca-cx-mas-l .cx-cuadro.ojo .cx-num > small,html.calma .cx .ca-cx-mas-l .cx-cuadro.nuevo .cx-num > small{display:block;font-size:13px}
 html.calma .cx .ca-cx-mas-l .cx-fila{min-height:56px;padding:8px 14px}
 html.calma .cx .ca-cx-mas-l .cx-fila .cx-ico{width:36px;height:36px}
 html.calma .cx .ca-cx-mas-l .cx-fila small{display:none}
@@ -990,7 +990,7 @@ html.calma .cx .cb-socios .cx-progreso{display:none}
 html.calma .cx .cb-socios .cx-socio2{padding-block:10px}
 html.calma .cx .cx-renglon-b{min-height:56px;padding-block:8px}
 /* Productos y Desechos: un renglón por producto (la barrita repetía los números) */
-html.calma .cx .cp2-lista .cp2-fila-b,html.calma .cx .cp2-ley.mini,html.calma .cx .cp2-top .cp2-barra{display:none}
+html.calma .cx .cp2-lista .cp2-fila-b,html.calma .cx .cp2-ley.mini,html.calma .cx .cp2-top .cp-barra{display:none}
 html.calma .cx .cp2-fila{padding-block:8px;min-height:52px}
 html.calma .cx .cp2-colon{padding-block:12px}
 html.calma .cx .cp2-kpis{gap:8px}
@@ -1002,7 +1002,7 @@ html.calma .cx .fin-head h1{margin:0}
 html.calma .cx .fin-head .fin-actions{margin-top:8px}
 html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing{padding:14px 18px 16px}
 html.calma .cx .fin-kpis .fin-kpi{min-height:52px;padding-block:8px}
-html.calma .cx .ca-cent{display:inline;font-size:.66em;font-weight:700;color:inherit;opacity:.75}
+html.calma .cx .ca-cent,html.calma .cx .cx-num b small.ca-cent{display:inline;font-size:max(13px,.66em);font-weight:700;color:inherit;opacity:.75}
 html.calma .cx .ca-cx-pl-fin .fin-panel{margin:0}
 
 /* formularios: lo opcional, plegado */

@@ -289,7 +289,8 @@
     if (!q(pag, '.cx-semana')) return;
     var s = q(pag, '.cx-cab .cx-sobre'); if (!s) return;
     var t = s.textContent.trim();
-    if (/^Semana \d+\s*·\s*hasta hoy/.test(t)) s.textContent = t.replace(/^Semana \d+\s*·\s*/, '');
+    var tit = q(pag, '.cx-cab .cx-tit'), m = /^Semana \d+\s*·\s*(hasta hoy.*)$/.exec(t);
+    if (m && tit) { var h = d.createElement('small'); h.textContent = ' · ' + m[1]; tit.appendChild(h); s.classList.add('ca-cx-rep'); }
     else if (/^Semana \d+$/.test(t) || /^(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo),? \d+ de \S+$/i.test(t)) s.classList.add('ca-cx-rep');
   }
 
