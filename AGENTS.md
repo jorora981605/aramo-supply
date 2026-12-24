@@ -43,4 +43,5 @@ Estas reglas las pidió el dueño varias veces. Valen para cualquier asistente (
 - Ningún aparato, cambio de día, sincronización ni proceso automático puede vaciar, archivar ni reiniciar el pedido.
 - Se vacía únicamente cuando una persona toca «Reiniciar» en Inventario (una tienda por vez), confirma, y queda copia (regla 2).
 - Al cambiar de día solo se avisa que el pedido anterior sigue guardado (`xpDailyRollover` en `express.js`).
+- Orden del dueño del 24 dic 2026: «si no hay pedido ese día esa parte de la app queda limpia porque eso es un pedido guardado, y si no se hizo el cierre aparece una alerta… que indique es urgente de hacerlo». La pantalla de Pedido muestra SOLO el pedido de hoy (lo hecho ayer después de las 7 p. m. cuenta como de hoy, hasta su cierre). Eso es solo la vista: el pedido anterior NO se borra, se abre desde «Pedidos guardados», y pasa a la copia recién cuando una persona anota algo nuevo a ese mismo proveedor y tienda (`pedidoVer` y `pedidoEstrenar` en `APP.html`).
 - Por qué: el 2 dic 2026 a las 8:31 pm un aparato que no se abría desde el 30 nov creyó que era «día nuevo» y borró el pedido de las 7 pm en todos los teléfonos.

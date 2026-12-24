@@ -1635,7 +1635,7 @@ html.calma #provEditBody .prov-cfg-body *{max-width:100%}
 html.calma .ca-urge{box-sizing:border-box;width:100%;margin:0 0 14px;padding:14px;border:2px solid var(--ar-peligro);border-radius:var(--ca-r-tarjeta);background:var(--ar-peligro-suave);color:var(--ar-tinta);text-align:left}
 html.calma .ca-urge header{display:flex;align-items:center;gap:10px;color:var(--ar-peligro-tinta)}
 html.calma .ca-urge header b{font:800 19px/1.2 var(--ar-f-ui)}
-html.calma .ca-urge .pdx-i,html.calma .cit-urge .pdx-i{flex:none;width:24px;height:24px;color:var(--ar-peligro)}
+html.calma .ca-urge .pdx-i,html.calma .cit-hoy .cit-urge .pdx-i{flex:none;width:24px;height:24px;color:var(--ar-peligro)}
 html.calma .ca-urge-f{display:flex;align-items:center;gap:10px;margin-top:10px}
 html.calma .ca-urge-v{flex:1;min-width:0;min-height:48px;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
 html.calma .ca-urge-v b{display:block;font:700 16px/1.25 var(--ar-f-ui)}
@@ -1646,10 +1646,12 @@ html.calma .ca-urge.chica span{flex:1;min-width:0}
 html.calma .ca-urge.chica b{display:block;font:800 17px/1.2 var(--ar-f-ui);color:var(--ar-peligro-tinta)}
 html.calma .ca-urge.chica small{display:block;margin-top:2px;font:600 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
 html.calma .ca-urge.chica>i{flex:none;font:700 24px/1 var(--ar-f-ui);color:var(--ar-peligro-tinta)}
-html.calma .cit-urge{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:800 17px/1.2 var(--ar-f-ui);color:var(--ar-peligro-tinta)}
+html.calma .cit-hoy .cit-urge{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:44px;margin:0 0 12px;padding:8px 14px;border-radius:var(--ca-r-fila);background:var(--ar-peligro);font:800 17px/1.2 var(--ar-f-ui);color:var(--ar-sobre-peligro)}
+html.calma .cit-hoy .cit-urge .pdx-i{color:inherit}
+html.calma .pdx-hero.guardado .pdx-cuerpo:not(:has(.pdx-ley)){display:none}
 html.calma .cit-hoy.urge{box-shadow:inset 0 0 0 2px var(--ar-peligro)}
-html.calma .cit-fechas button.urge small{color:var(--ar-peligro-tinta);font-weight:700}
-html.calma .cit-fechas button.urge.on small{color:inherit}
+html.calma .cit-fechas button.urge:not(.on){border-color:#ffb4a6}html.calma .cit-fechas button.urge small{color:#ffd9d2;font-weight:700}
+html.calma .cit-fechas button.urge.on small{color:#b3261e}
 html.calma .pd-gd{margin:18px 0 0}
 html.calma .pd-gd h3{margin:0 0 8px;font:var(--ca-t-tarjeta);color:var(--ar-tinta)}
 html.calma .pd-gd button{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:60px;margin:0 0 8px;padding:8px 14px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:inset 0 0 0 1px var(--ca-linea);color:var(--ar-tinta);text-align:left;cursor:pointer}
