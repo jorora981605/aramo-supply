@@ -216,7 +216,7 @@
       if (m && el.children.length === 0) el.textContent = el.textContent.replace(m[0], 'Diferencia de caja: ' + mon(Number(m[1]) / 100));
     });
     // palabras de todos los días
-    var PAL = { 'Ventas / ingresos': 'Ventas', 'Salidas reconocidas': 'Lo que salió', 'Resultado central': 'Resultado', 'Efectivo neto': 'Efectivo que queda' };
+    var PAL = { 'Ventas / ingresos': 'Ventas', 'Salidas reconocidas': 'Lo que salió', 'Resultado central': 'Ganancia antes del ahorro', 'Efectivo neto': 'Efectivo que queda' };
     qa(pag, ':scope > .fin-kpis .fin-kpi').forEach(function (k) {
       var s = q(k, ':scope > span'); if (s && PAL[s.textContent]) s.textContent = PAL[s.textContent];
       var sm = q(k, 'small'); if (sm) sm.classList.add('ca-cx-rep');
