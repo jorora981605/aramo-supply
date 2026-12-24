@@ -686,6 +686,7 @@ function vGanancia(){
   let rep;
   if(PL&&PL.cfg()&&clDateAdd(W.inicio,6)>=PL.cfg().desde){const r=PL.reparto(V);rep=PL.redondear({jefes:r.jefes,roger:r.roger,joseph:r.joseph});}
   else{const pt=(pct,sal,jo)=>sumar(V,d=>parteViejo(d,pct,sal,jo));rep={jefes:pt(.2,false,false),roger:pt(.4,true,false),joseph:pt(.4,true,true)};}
+  const cd=window.Cierres&&window.Cierres.conDeudas?window.Cierres.conDeudas(W.inicio,V):null;   // si se deben entre ellos, en el reparto les toca otro monto
   return barra()+tiraDias()+cabeza(`Semana ${clWeekNumber(W.inicio)}${enCurso()?` · hasta hoy (${n} de 7 días)`:''}`,'Ganancia de la semana',col(gan),gan>=0?'Lo que entró menos lo que salió':'Pérdida: salió más de lo que entró',gan<0?'mal':'ing')+`
   <div class="cx-cajitas">
     <div class="cx-cajita"><small>Vendido</small><b>${col(ventas)}</b></div>
@@ -722,6 +723,7 @@ function vGanancia(){
     ${PL?PL.SOCIOS.map(s=>`<span><small>${s.n} · ${s.pct}%</small><b class="${rep[s.id]<0?'cx-rojo':''}">${col(rep[s.id])}</b></span>`).join(''):''}
     <span class="cx-reparto-ver">Ver el reparto${ic('siguiente',16)}</span>
   </button>
+  ${cd?`<p class="cx-nota cx-con-deudas">Con lo que se deben entre ellos, a cada uno le toca: ${PL.SOCIOS.map(s=>`${s.n} <b>${col(cd.final[s.id])}</b>`).join(' · ')}.</p>`:''}
   ${enCurso()?`<p class="cx-nota">Faltan ${7-n} día${7-n===1?'':'s'}: sus gastos fijos y salarios se cuentan cuando lleguen. Tocá un día de arriba para ver su cuenta.</p>`:'<p class="cx-nota">Tocá un día de arriba para ver su cuenta.</p>'}`;
 }
 

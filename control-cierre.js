@@ -103,6 +103,19 @@ function libro(dias){
     quedo:G,entroTotal:E,seFueTotal:S,partes,partesSuma,cuadra:sinExplicar===0,sinExplicar};
 }
 
+// Los mismos renglones sin redondear, para que otra pantalla (Finanzas) compruebe uno por uno los suyos.
+//  → [{k,t,s:+1 entró / −1 se fue,v}]
+const renglones=dias=>ENTRO.map(d=>({k:d.k,t:d.t,s:1,v:dias.reduce((t,x)=>t+d.v(x),0)})).concat(SEFUE.map(d=>({k:d.k,t:d.t,s:-1,v:dias.reduce((t,x)=>t+d.v(x),0)})));
+// Las partes de la ganancia son 20/40/40. Si alguien le debe a otro (compras o la bolsa), en el reparto se arregla con
+// su parte: entonces «A cada uno le toca» es otro número. → null si nadie debe nada; si no {final,ajustes}
+function conDeudas(L,dias){
+  try{
+    const P=PLATA(),c=P&&P.cfg&&P.cfg();if(!c||!dias||!dias.length||clDateAdd(L,6)<c.desde)return null;
+    const p=P.plan(L,dias),aj=p?p.ajustes.filter(a=>a.monto>0):[];
+    return aj.length?{final:p.final,ajustes:aj}:null;
+  }catch(e){console.error(e);return null;}
+}
+
 /* ================= cerrar un día ================= */
 // La foto de los números del día (enteros): con esto se nota si después cambia algo.
 function foto(d){
@@ -278,6 +291,8 @@ function textoSemana(L,Wk){
   if(!lb.cuadra)R.push(`Ojo: hay ${fmt(Math.abs(lb.sinExplicar))} sin explicar.`);
   const cs=n=>(n<0?'−':'')+fmt(Math.abs(n));
   if(lb.partes)R.push(`Jefes ${cs(lb.partes.jefes)} · Roger ${cs(lb.partes.roger)} · Joseph ${cs(lb.partes.joseph)}`);
+  const cd=lb.partes?conDeudas(L,dias):null;
+  if(cd)R.push(`Con lo que se deben entre ellos, a cada uno le toca: Jefes ${cs(cd.final.jefes)} · Roger ${cs(cd.final.roger)} · Joseph ${cs(cd.final.joseph)}`);
   const pend=[];dias.forEach(d=>{const z=c.dias[d.date];if(!z)return;const P=z.pend||[],caja=P.filter(x=>/^La caja de /.test(x)),otros=P.filter(x=>!/^La caja de /.test(x));
     const dia=`${d.dayName.slice(0,3)} ${new Date(d.date+'T12:00:00').getDate()}`;
     if(caja.length)pend.push(`${dia}: la caja no se contó${caja.length>1?` (${caja.length} turnos)`:''}`);
@@ -296,7 +311,7 @@ async function mandar(texto){
   try{window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank','noopener');return true;}catch(e){console.error(e);return false;}
 }
 
-window.Cierres={congelado,permiso,libro,cerrado,dia:f=>(C().dias[f]||null),semana:L=>(C().semanas[L]||null),
+window.Cierres={congelado,permiso,libro,renglones,conDeudas,cerrado,dia:f=>(C().dias[f]||null),semana:L=>(C().semanas[L]||null),
   cambios:()=>C().cambios,autoCerrar,revisarCambios,pendDe,foto,texto:textoSemana};
 
 /* ================= la cara ================= */
@@ -359,7 +374,7 @@ window.Cierres={congelado,permiso,libro,cerrado,dia:f=>(C().dias[f]||null),seman
       else if(sob>0){const q=(D.cajaSegments||[]).filter(s=>s.diff!=null&&s.diff>0.5).map(s=>esc(s.personName)).join(' y ');
         marca=`<span class="cx-marca ojo">Hay ${fmt(sob)} de más${q?' en la caja de '+q:''}</span><small>Es venta en efectivo que no se anotó. Ya cuenta como entrada.</small>`;}
       else if((D.cajaSegments||[]).length&&D.cajaSegments.every(s=>s.diff!=null))marca='<span class="cx-marca bien">La caja cuadra exacto</span>';
-      L.push(lugar('caja','En el cajón',esp,sub,marca));
+      L.push(lugar('caja','En el cajón debe haber',esp,sub,marca));
     }
     // SINPE
     if(ent(D.manual.sinpe)){
@@ -471,7 +486,7 @@ window.Cierres={congelado,permiso,libro,cerrado,dia:f=>(C().dias[f]||null),seman
     <section class="cx-calma cz-estado${e.ok?'':' ojo'}"><span aria-hidden="true">${ic(c.semanas[L]?'candado':'reloj',22)}</span><div><b>${esc(e.b)}</b><small>${esc(e.small)}</small></div></section>
     <div class="cz-dias" role="list">${W.perDay.map(d=>{const m=marcaDia(d,c),z=c.dias[d.date];
       return `<button type="button" role="listitem" class="cz-dia" data-cx="dia-res" data-d="${d.date}"><span class="cz-dia-f"><b>${esc(d.dayName)}</b><small>${new Date(d.date+'T12:00:00').getDate()}</small></span>
-        <span class="cz-dia-m">${m.t?`<span class="cx-marca ${m.c}">${esc(m.t)}</span>`:''}${z?`<small>${esc(u.col(z.n.ganancia))} de ganancia</small>`:''}</span>${ic('siguiente',16)}</button>`;}).join('')}</div>
+        <span class="cz-dia-m">${m.t?`<span class="cx-marca ${m.c}">${esc(m.t)}</span>`:''}${z?(g=>`<small>${esc(u.col(g))} de ganancia${Math.abs(g-z.n.ganancia)>=1?` (al cerrar era ${esc(u.col(z.n.ganancia))})`:''}</small>`)(libro([d]).quedo):''}</span>${ic('siguiente',16)}</button>`;}).join('')}</div>
     ${pend.length?`<h2 class="cx-h2">Lo que quedó pendiente <span>${pend.length}</span></h2><ul class="cz-pend">${pend.map(x=>`<li><b>${esc(x.dn.slice(0,3))} ${new Date(x.f+'T12:00:00').getDate()}</b> ${esc(x.t)}</li>`).join('')}</ul>`:''}
     ${hayCerrados?`<h2 class="cx-h2">Cambios después de cerrar <span>${cb.length}</span></h2>
     ${cb.length?`<div class="cz-cambios">${cb.map(x=>`<article class="cz-cambio${c.vistos[x.id]?' visto':''}"><b>${esc(u.diaBonito(x.f))}</b>

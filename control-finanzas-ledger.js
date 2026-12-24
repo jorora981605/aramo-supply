@@ -1,5 +1,9 @@
 // control-finanzas-ledger.js — motor financiero central de ARAMO.
 //
+// (dueño, 24 dic 2026: «todo debe de calzar bien y exacto entre sí») Finanzas NO tiene otra cuenta: lo que entró, lo que se
+// fue y la ganancia salen de la cuenta del Cierre (clComputeWeek + Cierres.libro), que es con la que se reparte 20/40/40.
+// Los movimientos de abajo son el detalle de esa misma cuenta; si no suman lo mismo, se dice cuánto y en qué.
+//
 // Este módulo no reemplaza todavía la hoja histórica: construye una capa
 // append-only, con importes en céntimos, que lee las fuentes existentes (POS,
 // cierres de compras y Control) y permite conciliar/cerrar períodos sin
@@ -74,9 +78,12 @@
   }
   const AUDIT_MAX=1500;   // antes 5000 entradas de varios KB cada una: unos 5 MB, toda la memoria del navegador
   let state=ensure();
+  let diaIgual=false;            // el día bloqueado que se está sincronizando no ha cambiado en el Cierre: cualquier diferencia es solo de cuenta
+  let callado=false,cambios=0;   // «callado»: mientras se pinta la pantalla se guarda sin avisar (el aviso vuelve a pintar)
   function persist(next){
     state=next||state;
     try{localStorage.setItem(NS,JSON.stringify(state));}catch(e){console.error('Finanzas: no se pudo guardar',e);}
+    if(callado)return state;
     try{window.dispatchEvent(new CustomEvent('aramo-finanzas',{detail:{tienda:TIENDA}}));}catch(e){}
     return state;
   }
@@ -111,11 +118,22 @@
   // días cerrados se volvían a abrir para revisión sin que nada hubiera cambiado.
   const sinHoras=x=>JSON.stringify(Object.assign({},x,{createdAt:0,updatedAt:0,locked:0}));
   const igual=(a,b)=>sinHoras(a)===sinHoras(b);
+  // Mismo monto y mismo estado: solo cambió cómo se clasifica (un cobro que estaba como gasto, el ahorro que no restaba…).
+  // Eso no es un cambio del día: se corrige sin volver a abrir un día bloqueado.
+  const soloClasifica=(a,b)=>Math.abs(a.amountCents)===Math.abs(b.amountCents)&&a.estado===b.estado&&a.fecha===b.fecha;
   function upsert(input,source,opts){
     const m=normalize(input,source),i=state.movements.findIndex(x=>x&&x.id===m.id),old=i>=0?state.movements[i]:null;
     if(old&&igual(old,m))return old;                       // sin cambios: nada que anotar ni guardar
+    if(old&&old.locked&&!opts?.force&&(diaIgual||soloClasifica(old,m))){
+      m.createdAt=old.createdAt;m.locked=true;state.movements[i]=m;cambios++;
+      audit('reclasificar',opts?.actor,'La cuenta de Finanzas es la misma del Cierre',{id:m.id,antes:{amountCents:old.amountCents,tipo:old.tipo,cuenta:old.cuenta,affectsResult:old.affectsResult},despues:{amountCents:m.amountCents,tipo:m.tipo,cuenta:m.cuenta,affectsResult:m.affectsResult}});
+      return m;
+    }
     if(old&&old.locked&&!opts?.force){
       if(!igual(old,m)){
+        const ya=state.closes.days[old.fecha],firma=hash(sinHoras(m));
+        if(ya){ya.avisados=ya.avisados||{};if(ya.avisados[m.id]===firma)return old;ya.avisados[m.id]=firma;}   // ese mismo cambio ya quedó anotado
+        cambios++;
         audit('cambio_bloqueado',opts?.actor,'Movimiento confirmado; se requiere reverso o ajuste',{id:m.id,antes:old,solicitud:m});
         const cierre=state.closes.days[old.fecha];
         if(cierre&&cierre.status==='bloqueado'){
@@ -127,6 +145,7 @@
       }
       return old;
     }
+    cambios++;
     if(old){m.createdAt=old.createdAt;m.locked=old.locked;state.movements[i]=m;audit('actualizar_movimiento',opts?.actor,opts?.motivo||'Sincronización de fuente',{id:m.id,antes:old,despues:m});}
     else{state.movements.push(m);audit('crear_movimiento',opts?.actor,opts?.motivo||'Sincronización de fuente',{id:m.id,movimiento:m});}
     return m;
@@ -138,7 +157,7 @@
   }
   function list(filter){
     const f=filter||{};return state.movements.filter(m=>{
-      if(!m||m.estado==='anulado'||m.estado==='suprimido_por_manual')return false;
+      if(!m||m.estado==='anulado'||m.estado==='suprimido_por_manual'||m.estado==='sin_fuente')return false;
       if(f.fecha&&m.fecha!==f.fecha)return false;
       if(f.desde&&m.fecha<f.desde)return false;
       if(f.hasta&&m.fecha>f.hasta)return false;
@@ -160,70 +179,132 @@
   function dayData(date){
     try{const w=typeof clComputeWeek==='function'?clComputeWeek(monday(date)):null;return w&&w.perDay.find(d=>d.date===date)||null;}catch(e){return null;}
   }
-  function addManual(date,field,amount,tipo,cuenta,opts){
-    if(!number(amount))return null;
-    const source='manual|'+date+'|'+field;
-    return upsertAuto({fecha:date,tipo,cuenta,monto:amount,metodo:opts?.metodo||'',origen:'Control · dato manual',origenId:source,justificacion:opts?.justificacion||'Dato conservado de la hoja de Control',affectsResult:opts?.affectsResult!==false,affectsCash:opts?.affectsCash===true,metadata:{campo:field}},source,false);
+  // ── De dónde sale cada renglón: de las MISMAS fuentes que suma el motor (clDailyEntry), con sus mismas reglas ──
+  // casilla del día → [tipo, cuenta, forma de pago, +1 entra / −1 sale]
+  const CASILLA={
+    cash:['venta','ventas','efectivo',1],sinpe:['venta','ventas','sinpe',1],card:['venta','ventas','tarjeta',1],otros:['venta','ventas','otros',1],
+    bodega:['ingreso_interno','bodega','',1],
+    compras:['compra','inventario','',-1],grupoInversion:['aporte_inventario','inventario','',-1],
+    comprasEfectivo:['compra','inventario','efectivo',-1],comprasSinpe:['compra','inventario','sinpe',-1],comprasTarjeta:['compra','inventario','tarjeta',-1],
+    comprasUber:['compra','inventario','uber',-1],comprasCredito:['compra_credito','inventario','credito',-1],
+    desechos:['merma','mermas','',-1]};
+  // El ahorro de un día: es un gasto fijo más (va dentro de «Gastos fijos»), pero la plata queda a nombre de los tres.
+  function ahorroDe(d){
+    if(!d)return 0;
+    let v;const C=window.Cierres,cz=C&&typeof C.dia==='function'?C.dia(d.date):null;
+    if(cz&&cz.fij&&Object.keys(cz.fij).length)v=number(cz.fij.savings);       // un día cerrado: el de cuando se cerró
+    else if(d.gastosDet&&Array.isArray(d.gastosDet.items))v=d.gastosDet.items.filter(x=>x&&x.id==='savings').reduce((t,x)=>t+number(x.monto),0);
+    else v=typeof data!=='undefined'&&data.settings?number(data.settings.savings)/7:0;
+    return Math.min(Math.max(0,v),Math.max(0,number(d.fixedTotal)));
   }
-  function syncDay(date){
-    const d=dayData(date),raw=rawFor(date),pu=window.AramoPuente||null;
+  function semanaMotor(L){try{return typeof clComputeWeek==='function'?clComputeWeek(L).perDay:[];}catch(e){console.error('Finanzas: motor',e);return[];}}
+  // Un día que se bloqueó en Finanzas con la cuenta de antes: ¿la foto que le tomó el Cierre al cerrarlo sigue igual?
+  function sinCambiosEnCierre(d){
+    const c=d&&state.closes.days[d.date];if(!c||c.status!=='bloqueado'||c.snapshot&&c.snapshot.cuenta==='cierre')return false;
+    try{const C=window.Cierres,z=C&&C.dia(d.date);return !!(z&&z.n&&C.foto&&JSON.stringify(C.foto(d))===JSON.stringify(z.n));}catch(e){return false;}
+  }
+  function syncDay(date,dia){
+    const d=dia||dayData(date);
+    diaIgual=sinCambiosEnCierre(d);
+    try{return anotarDia(date,d);}finally{diaIgual=false;}
+  }
+  function anotarDia(date,d){
+    const raw=rawFor(date),pu=window.AramoPuente||null,datos=typeof data!=='undefined'?data:{},fuera=datos.autoFuera||{};
+    const nuevo=d?!!d.nuevo:true,vistos=new Set();
+    const pon=(input,source,suprimido)=>{vistos.add(idFor(source));return upsertAuto(Object.assign({fecha:date},input),source,!!suprimido);};
     const pos=pu&&pu.pos?pu.pos(date,tiendaActual):null;
-    const lines=pu&&pu.lineas?pu.lineas(date,tiendaActual)||[]:[];
+    let lines=[];try{lines=(typeof clAutoLineas==='function'?clAutoLineas(date):(pu&&pu.lineas?pu.lineas(date,tiendaActual):[]))||[];}catch(e){console.error(e);}
     const posResponsables=pu&&pu.tiquetes?[...new Set((pu.tiquetes(date,tiendaActual)||[]).map(t=>String(t&&t.c||'').trim()).filter(Boolean))].join(', '):'';
     const now=new Date().toISOString();
-    // El POS usa los nombres de pago completos; la hoja histórica usa
-    // `cash`/`card`. Mantener ambos nombres explícitos evita que efectivo y
-    // tarjeta se pierdan al sincronizar el resumen diario.
-    const methods=[['efectivo','efectivo','cash'],['sinpe','sinpe','sinpe'],['tarjeta','tarjeta','card'],['fiado','fiado','fiado'],['otros','otros','otros']];
+    // 1) Las ventas del POS, por forma de pago (ya sin devoluciones, anuladas, desechos ni descuentos). No cuentan si alguien
+    //    escribió ese número en la hoja o marcó el renglón «no contar»: igual que en el Cierre.
+    const methods=[['efectivo','cash'],['sinpe','sinpe'],['tarjeta','card'],['fiado',''],['otros','otros']];
     if(pos&&pos.ventas){
-      methods.forEach(([method,posKey,rawKey])=>{
-        const amount=number(pos.ventas[posKey]);if(!amount)return;
-        const manual=number(raw[rawKey]);
-        upsertAuto({fecha:date,tipo:'venta',cuenta:'ventas',monto:amount,metodo:method,origen:'POS',origenId:'pos|'+date+'|venta|'+method,responsable:posResponsables||'POS',justificacion:'Resumen diario publicado por POS',affectsResult:true,affectsCash:method!=='fiado',metadata:{tiquetes:pos.n||0,at:pos.at||''}},'pos|'+date+'|venta|'+method,manual>0);
+      const suma=L=>(L||[]).reduce((t,x)=>t+number(x&&x.amount),0);
+      const cuentan=typeof clAutoFiados==='function'?clAutoFiados(date):(pu.fiados?pu.fiados(date,tiendaActual):[]);
+      methods.forEach(([method,rawKey])=>{
+        const amount=method==='fiado'?suma(cuentan):number(pos.ventas[method]);if(!amount)return;
+        pon({tipo:'venta',cuenta:'ventas',monto:amount,metodo:method,origen:'POS',origenId:'pos|'+date+'|venta|'+method,responsable:posResponsables||'POS',justificacion:'Resumen diario publicado por POS',affectsResult:true,affectsCash:method!=='fiado',metadata:{tiquetes:pos.n||0,at:pos.at||''}},'pos|'+date+'|venta|'+method,rawKey?number(raw[rawKey])!==0||!!fuera['p:'+date+':'+method]:false);
       });
-      if(number(pos.descuentos))upsertAuto({fecha:date,tipo:'descuento',cuenta:'descuentos',monto:-number(pos.descuentos),origen:'POS',origenId:'pos|'+date+'|descuentos',justificacion:'Descuentos informados por POS (ya rebajados de las ventas)',affectsResult:false,affectsCash:false},'pos|'+date+'|descuentos');
-      if(number(pos.desechos))upsertAuto({fecha:date,tipo:'merma',cuenta:'mermas',monto:-number(pos.desechos),origen:'POS',origenId:'pos|'+date+'|desechos',justificacion:'Desechos informados por POS (ya están en las compras)',affectsResult:false,affectsCash:false},'pos|'+date+'|desechos');
+      // un fiado que el POS sumó pero del que no mandó a quién: el Cierre no lo puede contar. Se ve, no se tapa.
+      const sinQuien=number(pos.ventas.fiado)-suma(pu.fiados?pu.fiados(date,tiendaActual):[]);
+      if(Math.abs(sinQuien)>=1)pon({tipo:'aviso',cuenta:'fiado_sin_cliente',monto:sinQuien,metodo:'fiado',origen:'POS',origenId:'pos|'+date+'|fiado-sin-cliente',justificacion:'El POS lo sumó como fiado sin decir a quién: el Cierre no lo cuenta',affectsResult:false,affectsCash:false},'pos|'+date+'|fiado-sin-cliente');
+      if(number(pos.descuentos))pon({tipo:'descuento',cuenta:'descuentos',monto:-number(pos.descuentos),origen:'POS',origenId:'pos|'+date+'|descuentos',justificacion:'Descuentos informados por POS (ya rebajados de las ventas)',affectsResult:false,affectsCash:false},'pos|'+date+'|descuentos');
+      if(number(pos.desechos))pon({tipo:'merma',cuenta:'mermas',monto:-number(pos.desechos),origen:'POS',origenId:'pos|'+date+'|desechos',justificacion:'Desechos informados por POS (ya están en las compras)',affectsResult:false,affectsCash:false},'pos|'+date+'|desechos');
     }
+    // 2) Lo que llega solo, renglón por renglón: cobros de Pedidos, compras del Cierre de compras, gastos del viaje y entregas.
     lines.forEach(l=>{
-      // Las líneas p:* son el detalle de las ventas del POS. Se muestran en
-      // Control, pero el ingreso positivo se registra arriba desde pos.ventas;
-      // nunca deben entrar aquí como un gasto de transporte.
-      if(/^p:/.test(String(l&&l.id||''))){
-        const stale='puente|'+l.id;
+      const id=String(l&&l.id||'');
+      // Las líneas p:* son el detalle de las ventas del POS: el ingreso ya se registró arriba.
+      if(/^p:/.test(id)){
+        const stale='puente|'+id;
         if(find(idFor(stale)))upsertAuto({fecha:date,tipo:'venta',cuenta:'ventas',monto:0,metodo:l.campo||'',origen:'POS',origenId:l.id,justificacion:'Corrección: la venta POS se registra como ingreso',affectsResult:false,affectsCash:false},stale,true);
         return;
       }
-      const amount=number(l.monto);if(!amount)return;
-      const purchase=/^c:/.test(l.id),travel=/^g:/.test(l.id),manualField=l.campo&&number(raw[l.campo]);
-      const manualPurchaseOverride=number(raw.compras)>0||number(raw.grupoInversion)>0||number(raw.comprasCredito)>0;
-      const source='puente|'+l.id;
-      upsertAuto({fecha:date,tipo:purchase?'compra':'gasto',cuenta:purchase?'inventario':'transporte',monto:-amount,metodo:l.campo||'',origen:l.origen||'Cierre de compras',origenId:l.id,responsable:l.firma||'',justificacion:(l.titulo||'Compra')+' · datos del cierre',affectsResult:true,affectsCash:!/(credito|cuenta)/i.test(String(l.pago||l.campo||'')),metadata:{proveedor:l.titulo||'',items:l.items||[],firma:l.firma||'',viaje:travel}},source,manualField>0||manualPurchaseOverride);
+      const amount=number(l.monto),c=CASILLA[l.campo];if(!amount||!c)return;
+      const source='puente|'+id,suprimido=number(raw[l.campo])!==0||!!fuera[id];
+      if(c[3]>0){   // un cobro de Pedidos que el POS todavía no registró: es una VENTA (antes entraba como gasto)
+        pon({tipo:c[0],cuenta:c[1],monto:amount,metodo:c[2],origen:l.origen||'Cobro de Pedidos',origenId:l.id,responsable:l.firma||'',justificacion:(l.titulo||'Pedido')+' · cobro de un pedido',affectsResult:true,affectsCash:true},source,suprimido);
+        return;
+      }
+      const travel=/^g:/.test(id);
+      pon({tipo:travel?'gasto':'compra',cuenta:travel?'transporte':'inventario',monto:-amount,metodo:l.campo||'',origen:l.origen||'Cierre de compras',origenId:l.id,responsable:l.firma||'',justificacion:(l.titulo||'Compra')+' · datos del cierre',affectsResult:true,affectsCash:!/(credito|cuenta)/i.test(String(l.pago||l.campo||'')),metadata:{proveedor:l.titulo||'',items:l.items||[],firma:l.firma||'',viaje:travel}},source,suprimido);
     });
-    // Lo escrito a mano tiene prioridad en la hoja actual. Se conserva como
-    // movimiento separado; las fuentes automáticas que chocan quedan visibles
-    // como suprimidas, nunca se eliminan.
-    [['cash','venta','ventas','efectivo',true],['sinpe','venta','ventas','sinpe',true],['card','venta','ventas','tarjeta',true],['otros','venta','ventas','otros',true],['bodega','ingreso_interno','bodega','',true],['compras','compra','inventario','',false],['grupoInversion','aporte_inventario','inventario','',false],['comprasCredito','compra_credito','inventario','credito',false],['desechos','merma','mermas','',false]].forEach(x=>addManual(date,x[0],number(raw[x[0]]),x[1],x[2],{metodo:x[3],affectsCash:x[4],affectsResult:true}));
+    // 3) Lo escrito a mano en la hoja (manda sobre lo que llega solo) y 4) lo anotado uno por uno en el Control.
+    Object.keys(CASILLA).forEach(k=>{
+      const v=number(raw[k]);if(!v)return;const c=CASILLA[k];
+      pon({tipo:c[0],cuenta:c[1],monto:c[3]*v,metodo:c[2],origen:'Control · dato manual',origenId:'manual|'+date+'|'+k,justificacion:'Dato conservado de la hoja de Control',affectsResult:k!=='desechos'||!nuevo,affectsCash:c[3]>0,metadata:{campo:k}},'manual|'+date+'|'+k);
+    });
+    const cuentaMov=typeof CL_MOV!=='undefined'?CL_MOV:Object.keys(CASILLA);
+    (datos.movs||[]).forEach(m=>{
+      if(!m||m.date!==date)return;const v=number(m.monto),c=CASILLA[m.campo];if(!v||!c)return;
+      pon({tipo:c[0],cuenta:c[1],monto:c[3]*v,metodo:c[2],origen:'Anotado en el Control',origenId:String(m.id),justificacion:m.nota||'Anotado a mano',affectsResult:cuentaMov.includes(m.campo)&&(m.campo!=='desechos'||!nuevo),affectsCash:c[3]>0,metadata:{campo:m.campo}},'mov|'+m.id);
+    });
+    // 5) Los fiados anotados a mano (los del POS van arriba). Lo que un cliente paga después no es venta nueva.
+    if(typeof clReceivablesFor==='function')clReceivablesFor(date).forEach(r=>{
+      const v=number(r&&r.amount);if(!v)return;
+      pon({tipo:'venta',cuenta:'ventas',monto:v,metodo:'fiado',origen:'Fiado anotado en el Control',origenId:String(r.id),responsable:r.fiadoPor||'',justificacion:r.concept||'Cliente',affectsResult:true,affectsCash:false},'fiado|'+r.id);
+    });
+    // 6) Lo que calcula el motor
     if(d){
-      const fee=Math.max(0,number(d.manual?.card)-number(d.datafonoNeto));
-      const reserve=(d.gastosDet&&Array.isArray(d.gastosDet.items)?d.gastosDet.items.filter(x=>x&&x.id==='savings').reduce((t,x)=>t+number(x.monto),0):(!d.gastosDet&&typeof data!=='undefined'&&data.settings?number(data.settings.savings)/7:0));
+      const fee=Math.max(0,number(d.manual?.card)-number(d.datafonoNeto)),reserve=ahorroDe(d);
       const fixedOperational=Math.max(0,number(d.fixedTotal)-reserve);
       [['comision_datáfono',fee,'comision_bancaria'],['gastos_fijos',fixedOperational,'gastos_operativos'],['salarios',d.salarioTotal,'salarios'],['gastos_variables',d.gastosVarios,'gastos_operativos'],['rebajos',d.rebajoTotal,'responsabilidades'],['cuentas_por_pagar',d.cuentaXpagarTotal,'obligaciones'],['retiros',d.retirosGasto,'retiros']].forEach(x=>{
-        if(number(x[1]))upsertAuto({fecha:date,tipo:x[0]==='cuentas_por_pagar'?'obligacion':'gasto',cuenta:x[2],monto:-number(x[1]),origen:'Motor de Control',origenId:'motor|'+date+'|'+x[0],justificacion:'Cálculo derivado del cierre diario; revisar pago y soporte',affectsResult:true,affectsCash:x[0]==='retiros'},'motor|'+date+'|'+x[0]);
+        if(number(x[1]))pon({tipo:x[0]==='cuentas_por_pagar'?'obligacion':'gasto',cuenta:x[2],monto:-number(x[1]),origen:'Motor de Control',origenId:'motor|'+date+'|'+x[0],justificacion:'Cálculo derivado del cierre diario; revisar pago y soporte',affectsResult:true,affectsCash:x[0]==='retiros'},'motor|'+date+'|'+x[0]);
       });
-      if(reserve)upsertAuto({fecha:date,tipo:'reserva',cuenta:'reservas',monto:-reserve,origen:'Motor de Control',origenId:'motor|'+date+'|reserva',justificacion:'Ahorro/reserva separado de la utilidad operativa',affectsResult:false,affectsCash:true},'motor|'+date+'|reserva');
+      if(reserve)pon({tipo:'reserva',cuenta:'reservas',monto:-reserve,origen:'Motor de Control',origenId:'motor|'+date+'|reserva',justificacion:'Ahorro de los tres: es un gasto fijo más y sale antes de la ganancia, igual que en el Cierre',affectsResult:true,affectsCash:true},'motor|'+date+'|reserva');
+      if(number(d.cajaSobrante))pon({tipo:'sobrante_caja',cuenta:'caja_de_mas',monto:number(d.cajaSobrante),metodo:'efectivo',origen:'Caja',origenId:'motor|'+date+'|sobrante',justificacion:'Efectivo de más en la caja: es venta que no se anotó, igual que en el Cierre',affectsResult:true,affectsCash:true},'motor|'+date+'|sobrante');
     }
     // Aportes, reembolsos y transferencias entre socios no son ventas ni
     // gastos operativos. Se conservan en el mismo libro para que la deuda
     // patrimonial nunca se confunda con la utilidad.
-    if(typeof data!=='undefined'&&Array.isArray(data.plata))data.plata.filter(m=>m&&m.f===date).forEach(m=>{
+    if(Array.isArray(datos.plata))datos.plata.filter(m=>m&&m.f===date).forEach(m=>{
       const v=number(m.monto);if(!v)return;
       const esAporte=m.t==='pone',esDev=m.t==='devuelve',esPaso=m.t==='paso';
       const amount=esDev?-v:esAporte?v:0;if(!amount&&!esPaso)return;
       const source='socio|'+m.id;
       upsertAuto({fecha:date,tipo:esAporte?'aporte_socio':esDev?'reembolso_socio':'transferencia_socio',cuenta:esAporte?'capital_socios':esDev?'obligaciones_socios':'movimientos_patrimoniales',monto:amount,metodo:m.metodo||'',origen:'Plata de socios',origenId:m.id,responsable:m.de||m.a||'',justificacion:m.nota||'Movimiento patrimonial documentado',affectsResult:false,affectsCash:esAporte||esDev,metadata:{de:m.de||'',a:m.a||'',para:m.para||''}},source);
     });
+    quitarSinFuente(date,vistos,pos,pu);
     reconcileDay(date,d);
     return {date,at:now,movimientos:state.movements.filter(m=>m.fecha===date).length};
+  }
+  // Un movimiento cuya fuente ya no existe (se borró la compra, se anuló la única venta en SINPE…) deja de contar: queda
+  // guardado con su historia. Si no se puede saber (el dato no ha bajado de la nube o es muy viejo), no se toca.
+  function quitarSinFuente(date,vistos,pos,pu){
+    const viejo=date<dayAdd(isoDate(new Date()),-60);let hayCierres=false;
+    try{hayCierres=!!(pu&&pu.cierres&&pu.cierres().length);}catch(e){}
+    const puede=s=>/^(manual\|\d{4}-\d\d-\d\d|mov|fiado|motor)\|/.test(s)||/^puente\|e:/.test(s)?true:viejo?false:/^(pos\||puente\|v:)/.test(s)?!!pos:/^puente\|/.test(s)?hayCierres:false;
+    state.movements.filter(m=>m&&m.fecha===date&&m.estado==='confirmado'&&m.sourceId&&!vistos.has(m.id)&&puede(m.sourceId))
+      .forEach(m=>upsert(Object.assign({},m,{estado:'sin_fuente',affectsResult:false,affectsCash:false}),m.sourceId,{actor:'sistema',motivo:'Ya no está en su fuente'}));
+  }
+  // Pone al día los movimientos de un día mientras se pinta la pantalla: guarda si algo cambió, sin volver a pintar.
+  function alDia(date,dia){
+    const antes=cambios;callado=true;
+    try{syncDay(date,dia);if(cambios!==antes)persist(state);}
+    catch(e){console.error('Finanzas: poner al día',e);}
+    finally{callado=false;}
+    return cambios-antes;
   }
   function reconcileDay(date,d){
     d=d||dayData(date);
@@ -234,59 +315,118 @@
     const segs=(d&&d.cajaSegments)||[];
     segs.forEach(s=>{const t=s&&s.turno||{};if(t.cierre!=null){counted=cents(t.cierre);if(s.personName)responsables.push(s.personName);}});
     const expected=d&&d.cajaEsperada!=null?cents(d.cajaEsperada):cashIn+cashOut;
-    const diff=counted==null?null:counted-expected;
+    // Faltante y sobrante son los de Caja (turno por turno): el sobrante suma en la ganancia y el faltante lo debe quien cerró.
+    const falt=d?Math.max(0,cents(d.cajaFaltante)):0,sobr=d?Math.max(0,cents(d.cajaSobrante)):0;
+    const diff=d?(counted==null&&!falt&&!sobr?null:sobr-falt):(counted==null?null:counted-expected);
     const issues=[];
     if(!movs.length)issues.push('No hay movimientos sincronizados');
     if(d&&d.cajaPendingConfirm)issues.push('Hay una caja pendiente de confirmar');
     if(segs.some(s=>!s.turno||s.turno.cierre==null))issues.push('Falta contar uno o más turnos');
-    const status=diff==null?'sin_contar':diff===0?'cuadra':diff<0?'faltante':'sobrante';
-    state.reconciliations[date]={fecha:date,updatedAt:isoNow(),cashInCents:cashIn,cashOutCents:cashOut,expectedCents:expected,countedCents:counted,differenceCents:diff,status,responsables:[...new Set(responsables)],issues};
+    const status=diff==null?'sin_contar':falt?'faltante':sobr?'sobrante':diff===0?'cuadra':diff<0?'faltante':'sobrante';
+    state.reconciliations[date]={fecha:date,updatedAt:isoNow(),cashInCents:cashIn,cashOutCents:cashOut,expectedCents:expected,countedCents:counted,differenceCents:diff,faltanteCents:falt,sobranteCents:sobr,status,responsables:[...new Set(responsables)],issues};
     return state.reconciliations[date];
   }
   function sync(opts){
     const h=isoDate(new Date()),from=opts?.desde||dayAdd(h,-90),to=opts?.hasta||h;
-    let n=0;for(let f=from;f<=to;f=dayAdd(f,1)){syncDay(f);n++;}
+    let n=0,sem=null;
+    for(let f=from;f<=to;f=dayAdd(f,1)){
+      const L=monday(f);if(!sem||sem.L!==L)sem={L,dias:semanaMotor(L)};
+      syncDay(f,sem.dias.find(d=>d.date===f));n++;
+    }
     state.sync={lastAt:isoNow(),days:n,desde:from,hasta:to};audit('sincronizar',opts?.actor||'sistema','Reconstrucción idempotente desde las fuentes actuales',{desde:from,hasta:to,dias:n});persist(state);return {days:n,from,to};
   }
-  function daySummary(date){
-    const r=state.reconciliations[date]||reconcileDay(date,dayData(date));
-    const movs=list({fecha:date});
-    const revenue=movs.filter(m=>m.affectsResult&&m.amountCents>0).reduce((t,m)=>t+m.amountCents,0);
-    const expenses=-movs.filter(m=>m.affectsResult&&m.amountCents<0).reduce((t,m)=>t+m.amountCents,0);
-    const result=revenue-expenses;
-    const cash=movs.filter(m=>m.affectsCash).reduce((t,m)=>t+m.amountCents,0);
-    return {fecha:date,revenueCents:revenue,expensesCents:expenses,resultCents:result,cashCents:cash,reconciliation:r,movimientos:movs};
+  // ── Los números: los del Cierre ──
+  // Los días del motor de un rango. Como en el Cierre, un día que todavía no llega no cuenta (sus gastos fijos tampoco).
+  function diasDelCierre(from,to,semana){
+    const h=isoDate(new Date()),fin=to>h?h:to,out=[];
+    for(let L=monday(from);L<=fin;L=dayAdd(L,7)){
+      const dias=semana&&semana.perDay&&semana.perDay[0]&&semana.perDay[0].date===L?semana.perDay:semanaMotor(L);
+      dias.forEach(d=>{if(d.date>=from&&d.date<=fin)out.push(d);});
+    }
+    return out;
   }
-  function periodSummary(from,to){
-    const movs=list({desde:from,hasta:to}),revenue=movs.filter(m=>m.affectsResult&&m.amountCents>0).reduce((t,m)=>t+m.amountCents,0),expenses=-movs.filter(m=>m.affectsResult&&m.amountCents<0).reduce((t,m)=>t+m.amountCents,0);
-    const cash=movs.filter(m=>m.affectsCash).reduce((t,m)=>t+m.amountCents,0);
-    const days=weekDays(monday(from)).filter(f=>f>=from&&f<=to).map(f=>state.reconciliations[f]||reconcileDay(f,dayData(f)));
-    return {from,to,revenueCents:revenue,expensesCents:expenses,resultCents:revenue-expenses,cashCents:cash,movimientos:movs,days};
+  const renglon=(lb,k)=>number(((lb.entro||[]).concat(lb.seFue||[]).find(x=>x.k===k)||{}).monto);
+  // Lo que entró, lo que se fue y la ganancia de esos días: la misma cuenta del Cierre, en colones enteros.
+  function cuentaCierre(dias){
+    dias=(dias||[]).filter(Boolean);
+    const C=window.Cierres;let lb;
+    if(C&&typeof C.libro==='function')lb=C.libro(dias);
+    else{
+      const E=Math.round(dias.reduce((t,d)=>t+number(d.ventas)+number(d.manual?.bodega)+number(d.cajaSobrante),0)),G=Math.round(dias.reduce((t,d)=>t+number(d.ganancia),0));
+      lb={entro:[],seFue:[],entroTotal:E,seFueTotal:E-G,quedo:G,cuadra:true,sinExplicar:0,partes:null};
+    }
+    const credito=Math.round(dias.reduce((t,d)=>t+number(d.manual?.comprasCredito),0)),fiado=renglon(lb,'fiado');
+    return {libro:lb,revenueCents:lb.entroTotal*100,expensesCents:lb.seFueTotal*100,resultCents:lb.quedo*100,sinExplicarCents:lb.sinExplicar*100,
+      ventasCents:Math.round(dias.reduce((t,d)=>t+number(d.ventas),0))*100,
+      ahorroCents:Math.round(dias.reduce((t,d)=>t+ahorroDe(d),0))*100,sobranteCents:renglon(lb,'sobrante')*100,
+      fiadoCents:fiado*100,creditoCents:credito*100,enPlataCents:(lb.quedo-fiado+credito)*100,
+      metodos:{efectivo:renglon(lb,'efectivo')*100,sinpe:renglon(lb,'sinpe')*100,tarjeta:renglon(lb,'tarjeta')*100},comisionCents:renglon(lb,'comision')*100};
   }
-  function validationDay(date){
-    const s=daySummary(date),issues=[...(s.reconciliation.issues||[])];
-    const cierre=state.closes.days[date];
+  // ¿A qué renglón del Cierre pertenece un movimiento?
+  const DEL_MOTOR={'comision_datáfono':'comision',gastos_fijos:'fijos',reserva:'fijos',salarios:'salarios',gastos_variables:'varios',retiros:'retiros',rebajos:'rebajos',cuentas_por_pagar:'abonos',sobrante:'sobrante'};
+  function renglonDe(m){
+    const x=/^motor\|[^|]+\|(.+)$/.exec(m.sourceId||'');if(x)return DEL_MOTOR[x[1]]||'otro';
+    if(m.tipo==='venta')return m.metodo||'otros';
+    if(m.cuenta==='bodega')return 'bodega';
+    if(m.cuenta==='inventario'||m.cuenta==='transporte')return 'compras';
+    if(m.cuenta==='mermas')return 'desechos';
+    return 'otro';
+  }
+  // Los movimientos contra el Cierre, renglón por renglón. Lo que no calza sale con su nombre y su monto: nunca se tapa.
+  function cotejar(movs,dias){
+    const C=window.Cierres,R=C&&typeof C.renglones==='function'?C.renglones((dias||[]).filter(Boolean)):[];
+    const suma={},n={};
+    movs.forEach(m=>{if(!m.affectsResult)return;const k=renglonDe(m);suma[k]=(suma[k]||0)+m.amountCents;n[k]=(n[k]||0)+1;});
+    const out=[];
+    R.forEach(r=>{
+      const dif=r.s*r.v*100-(suma[r.k]||0);delete suma[r.k];
+      if(Math.abs(dif)>(n[r.k]||0)/2+1)out.push({k:r.k,t:r.t,cents:Math.round(dif)});   // medio céntimo por movimiento es redondeo
+    });
+    Object.keys(suma).forEach(k=>{if(suma[k])out.push({k,t:'Anotado solo en Finanzas',cents:-suma[k]});});
+    return {calza:!out.length,renglones:out,cents:out.reduce((t,x)=>t+x.cents,0)};
+  }
+  // Un día o una semana que se bloqueó: lo que decía ese día contra lo que dice la cuenta ahora.
+  function bloqueo(c,ahora){
+    if(!c||!c.snapshot)return null;
+    const antes=number(c.snapshot.resultCents);
+    return {status:c.status,antesCents:antes,cambio:antes!==ahora,otraCuenta:c.snapshot.cuenta!=='cierre'};
+  }
+  function daySummary(date,dia){
+    const d=dia||dayData(date),r=reconcileDay(date,d),movs=list({fecha:date}),c=cuentaCierre(d?[d]:[]);
+    const cajon=d&&number(d.cajaEsperada)&&typeof clEnCajon==='function'?cents(clEnCajon(d)):null;
+    return Object.assign({fecha:date},c,{cashCents:cajon||0,cajonCents:cajon,reconciliation:r,movimientos:movs,cotejo:cotejar(movs,d?[d]:[]),bloqueo:bloqueo(state.closes.days[date],c.resultCents)});
+  }
+  function periodSummary(from,to,semana){
+    const dias=diasDelCierre(from,to,semana),movs=list({desde:from,hasta:to}),c=cuentaCierre(dias);
+    return Object.assign({from,to},c,{cashCents:c.enPlataCents,movimientos:movs,days:dias.map(d=>reconcileDay(d.date,d)),bloqueo:to===dayAdd(from,6)?bloqueo(state.closes.weeks[from],c.resultCents):null});
+  }
+  function validationDay(date,dia){
+    const s=daySummary(date,dia),issues=[...(s.reconciliation.issues||[])];
+    const cierre=state.closes.days[date],colones=c=>'₡'+money(Math.abs(c));
     if(cierre&&cierre.status==='reabierto_revision')issues.push('El cierre fue modificado después de bloquearse; requiere revisión y nuevo bloqueo');
     if(!s.movimientos.length)issues.push('No hay movimientos para cerrar');
-    if(s.reconciliation.status==='faltante'||s.reconciliation.status==='sobrante')issues.push(`Diferencia de caja: ${crc(s.reconciliation.differenceCents)} colones`);
+    if(s.reconciliation.faltanteCents)issues.push(`Diferencia de caja: faltan ${colones(s.reconciliation.faltanteCents)}`);
+    if(s.reconciliation.sobranteCents)issues.push(`Diferencia de caja: hay ${colones(s.reconciliation.sobranteCents)} de más`);
+    if(s.sinExplicarCents)issues.push(`Hay ${colones(s.sinExplicarCents)} sin explicar`);
     return {ok:issues.length===0,issues,summary:s};
   }
   function closeDay(date,opts){
-    date=isoDate(date);const v=validationDay(date);if(!v.ok){const e=new Error('El día no está listo para bloquearse');e.issues=v.issues;throw e;}
+    date=isoDate(date);const dia=dayData(date);syncDay(date,dia);const v=validationDay(date,dia);if(!v.ok){const e=new Error('El día no está listo para bloquearse');e.issues=v.issues;throw e;}
     const actor=opts?.actor||'usuario',old=state.closes.days[date];
-    state.closes.days[date]={status:'bloqueado',fecha:date,lockedAt:isoNow(),actor,snapshot:{revenueCents:v.summary.revenueCents,expensesCents:v.summary.expensesCents,resultCents:v.summary.resultCents,cashCents:v.summary.cashCents,reconciliation:clone(v.summary.reconciliation)},version:VERSION};
+    state.closes.days[date]={status:'bloqueado',fecha:date,lockedAt:isoNow(),actor,snapshot:{revenueCents:v.summary.revenueCents,expensesCents:v.summary.expensesCents,resultCents:v.summary.resultCents,cashCents:v.summary.cashCents,reconciliation:clone(v.summary.reconciliation),cuenta:'cierre'},version:VERSION};
     state.movements.filter(m=>m.fecha===date&&m.estado==='confirmado').forEach(m=>{m.locked=true;});
     audit(old?'reabrir_y_bloquear_dia':'bloquear_dia',actor,opts?.motivo||'Cierre diario aprobado',{fecha:date,antes:old||null,despues:state.closes.days[date]});persist(state);return clone(state.closes.days[date]);
   }
-  function validationWeek(start){
-    start=monday(start);const days=weekDays(start),issues=[];days.forEach(f=>{const v=validationDay(f);if(!state.closes.days[f]||state.closes.days[f].status!=='bloqueado')issues.push(`${f}: día no bloqueado`);v.issues.forEach(x=>issues.push(`${f}: ${x}`));});
-    const p=periodSummary(start,dayAdd(start,6));if(p.resultCents<0)issues.push('La semana tiene pérdida; no se puede distribuir');
+  function validationWeek(start,semana){
+    start=monday(start);const days=weekDays(start),issues=[],motor=semana&&semana.perDay?semana.perDay:semanaMotor(start);
+    days.forEach(f=>{const v=validationDay(f,motor.find(d=>d.date===f));if(!state.closes.days[f]||state.closes.days[f].status!=='bloqueado')issues.push(`${f}: día no bloqueado`);v.issues.forEach(x=>issues.push(`${f}: ${x}`));});
+    const p=periodSummary(start,dayAdd(start,6),semana);if(p.resultCents<0)issues.push('La semana tiene pérdida; no se puede distribuir');
     return {ok:issues.length===0,issues,summary:p};
   }
   function closeWeek(start,opts){
     start=monday(start);const v=validationWeek(start);if(!v.ok){const e=new Error('La semana no está lista para bloquearse');e.issues=v.issues;throw e;}
     const actor=opts?.actor||'usuario',key=start,old=state.closes.weeks[key];
-    state.closes.weeks[key]={status:'bloqueada',inicio:key,fin:dayAdd(key,6),lockedAt:isoNow(),actor,snapshot:{revenueCents:v.summary.revenueCents,expensesCents:v.summary.expensesCents,resultCents:v.summary.resultCents,cashCents:v.summary.cashCents,partners:clone(state.settings.partners)},version:VERSION};
+    state.closes.weeks[key]={status:'bloqueada',inicio:key,fin:dayAdd(key,6),lockedAt:isoNow(),actor,snapshot:{revenueCents:v.summary.revenueCents,expensesCents:v.summary.expensesCents,resultCents:v.summary.resultCents,cashCents:v.summary.cashCents,partners:clone(state.settings.partners),cuenta:'cierre'},version:VERSION};
     audit(old?'reabrir_y_bloquear_semana':'bloquear_semana',actor,opts?.motivo||'Cierre semanal aprobado',{inicio:key,antes:old||null,despues:state.closes.weeks[key]});persist(state);return clone(state.closes.weeks[key]);
   }
   function reverse(id,opts){
@@ -340,5 +480,5 @@
   // vuelve a pasar por cents(), porque eso inflaría cada importe 100×.
   function money(c){const n=number(c)/100;return n.toLocaleString('es-CR',{minimumFractionDigits:(Math.abs(number(c))%100?2:0),maximumFractionDigits:2});}
   function exportData(){return clone(state);}
-  window.Finanzas={version:VERSION,namespace:NS,cents,crc,money,estado:()=>clone(state),lista:list,sum,append,reverse,sincronizar:sync,syncDay,daySummary,periodSummary,reconcileDay,validationDay,validationWeek,closeDay,closeWeek,setSettings,bankTransaction,importBankCsv,bankSummary,matchBank,partnerSummary,exportData,weekDays,monday,dayAdd,fuente:sourcePresent};
+  window.Finanzas={version:VERSION,namespace:NS,cents,crc,money,estado:()=>clone(state),lista:list,sum,append,reverse,sincronizar:sync,syncDay,alDia,daySummary,periodSummary,diasDelCierre,cotejar,bloqueo,reconcileDay,validationDay,validationWeek,closeDay,closeWeek,setSettings,bankTransaction,importBankCsv,bankSummary,matchBank,partnerSummary,exportData,weekDays,monday,dayAdd,fuente:sourcePresent};
 })();

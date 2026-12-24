@@ -4218,9 +4218,11 @@ function clSheetManualRow(label,field,perDay,extraClass,guideKey,tone,noWeeklyTo
   return `<tr class="${extraClass||''}">${clSheetLabel(label,guideKey||field,tone||'manual','?')}${cells}${totalCell}</tr>`;
 }
 
+// Un día que todavía no llega no tiene cuentas (ni en el Inicio ni en el Cierre): sus gastos fijos se ven cuando llegue.
+function clSheetFuturo(d){return d.date>clDateISO(new Date())&&clSheetWeekDays.length>0&&!clSheetWeekDays.includes(d);}
 function clSheetAutoRow(label,perDay,getValue,extraClass,totalValue,guideKey,tone){
   const values=perDay.map(getValue);
-  const cells=values.map(value=>`<td>${clSheetAuto(value,tone||'blue')}</td>`).join('');
+  const cells=values.map((value,i)=>clSheetFuturo(perDay[i])?'<td><div class="sheet-auto caja-na">—</div></td>':`<td>${clSheetAuto(value,tone||'blue')}</td>`).join('');
   const allDays=clSheetWeekDays.length?clSheetWeekDays:perDay;
   const total=totalValue===undefined?allDays.map(getValue).reduce((sum,value)=>sum+num(value),0):totalValue;
   return `<tr class="${extraClass||''}">${clSheetLabel(label,guideKey||'automatico',tone||'blue','i')}${cells}<td class="sheet-total">${clSheetAuto(total,tone||'blue')}</td></tr>`;
@@ -4324,7 +4326,7 @@ function clOpenCajaTurnoModal(date,segKey){
     ?(waitingApertura?'Cuente la caja al iniciar y escriba la Apertura'
       :waitingPrev?'Falta que el turno anterior escriba su Cierre'
       :'Cuente la caja al terminar y escriba el Cierre')
-    :seg.diff===0?'✓ Cuadra exacto':seg.diff<0?`Faltan ${fmt(-seg.diff)} sin justificar — se le cobran a ${seg.personName}`:`Sobran ${fmt(seg.diff)} sin justificar — pasa a Ganancia (⅓ a cada socio)`;
+    :seg.diff===0?'✓ Cuadra exacto':seg.diff<0?`Faltan ${fmt(-seg.diff)} sin justificar — se le cobran a ${seg.personName}`:`Sobran ${fmt(seg.diff)} sin justificar — pasa a Ganancia${typeof clIntocable==='function'&&clIntocable(date)?'':' (⅓ a cada socio)'}`;
   // La apertura del primer turno se cuenta a mano; la de los siguientes es
   // automática (el cierre de quien lo tuvo antes) — no se vuelve a contar
   // a mano, salvo que se reporte una diferencia (ahí sí queda editable el
@@ -4467,7 +4469,9 @@ function clRenderSpreadsheet(){
   const mount=document.getElementById('clSpreadsheet');
   if(!mount)return;
   const {perDay,fixedMonthly}=clComputeWeek(clState.start);
-  clSheetWeekDays=perDay;
+  // la columna del total suma hasta hoy, igual que el Inicio y el Cierre (una semana que ya pasó suma los 7 días)
+  const hastaHoy=perDay.filter(d=>d.date<=clDateISO(new Date())),enCurso=hastaHoy.length>0&&hastaHoy.length<perDay.length;
+  clSheetWeekDays=hastaHoy.length?hastaHoy:perDay;
   const visibleDays=clSheetDayFilter==='all'
     ?perDay
     :clSheetDayFilter==='none'
@@ -4475,7 +4479,7 @@ function clRenderSpreadsheet(){
       :perDay.filter(day=>day.date===clSheetDayFilter);
   clSheetVisibleCount=visibleDays.length;
   const fixed=Object.fromEntries(fixedMonthly.map(item=>[item.key,item]));
-  const weeklyGain=perDay.reduce((sum,d)=>sum+d.ganancia,0);
+  const weeklyGain=clSheetWeekDays.reduce((sum,d)=>sum+d.ganancia,0);
 
   const filter=document.getElementById('clDayFilter');
   if(filter){
@@ -4501,14 +4505,16 @@ function clRenderSpreadsheet(){
   //    descontar ese salario, así los jefes no pagan nada de eso.
   // 2) El sobrante de caja se reparte en TRES partes iguales (no 20/40/40).
   // Las tres filas siguen sumando exactamente la Ganancia del día.
+  // (2026-12-24) La misma cuenta del Cierre: desde que la plata es de los tres, el sobrante también va 20/40/40.
   const partnerShare=(d,pct,paysSalary,netJoseph)=>{
+    if(window.Plata&&window.Plata.parteDe)return window.Plata.parteDe(d,pct,paysSalary,netJoseph);
     const base=d.ganancia-d.cajaSobrante+d.salarioTotal;
     return base*pct+d.cajaSobrante/3-(paysSalary?d.salarioTotal/2:0)-(netJoseph?num(d.manual.rebajoJoseph):0);
   };
   const adminRow=(label,pct,paysSalary,netJoseph)=>{
     const values=visibleDays.map(d=>partnerShare(d,pct,paysSalary,netJoseph));
-    const weeklyValues=perDay.map(d=>partnerShare(d,pct,paysSalary,netJoseph));
-    const cells=values.map(value=>`<td>${clSheetAuto(value,'green')}</td>`).join('');
+    const weeklyValues=clSheetWeekDays.map(d=>partnerShare(d,pct,paysSalary,netJoseph));
+    const cells=values.map((value,i)=>clSheetFuturo(visibleDays[i])?'<td><div class="sheet-auto caja-na">—</div></td>':`<td>${clSheetAuto(value,'green')}</td>`).join('');
     return `<tr>${clSheetLabel(label,'administracion','green','i',Math.round(pct*100)+'%')}${cells}<td class="sheet-total">${clSheetAuto(weeklyValues.reduce((sum,value)=>sum+value,0),'green')}</td></tr>`;
   };
 
@@ -4516,7 +4522,7 @@ function clRenderSpreadsheet(){
   // viendo un día — por eso el título cambia: "Total semana" solo cuando
   // de verdad se ve la semana completa; si se ve un solo día, dice "Total
   // según sistema" para no confundirlo con el total de ese día.
-  const totalColLabel=clSheetDayFilter==='all'?'Total semana':'Total según sistema';
+  const totalColLabel=clSheetDayFilter==='all'?(enCurso?'Total hasta hoy':'Total semana'):'Total según sistema';
   // "Total según sistema" es el comparable que usa Roger para revisar un
   // día suelto contra lo que el sistema calcula — queda solo para su
   // perfil (Propietario). "Total semana" (viendo toda la semana) sigue
@@ -4738,44 +4744,46 @@ function clCsvField(v){
 }
 
 function clExportCSV(){
-  const {perDay}=clComputeWeek(clState.start);
-  const sum=key=>perDay.reduce((t,d)=>t+num(d[key]),0);
-  const sumManual=field=>perDay.reduce((t,d)=>t+num(d.manual[field]),0);
-
+  const W=clComputeWeek(clState.start),h=clDateISO(new Date()),hasta=W.perDay.filter(d=>d.date<=h);
+  const perDay=hasta.length?hasta:W.perDay,enCurso=perDay.length<W.perDay.length;   // hasta hoy, igual que el Cierre
+  const sumManual=field=>Math.round(perDay.reduce((t,d)=>t+num(d.manual[field]),0));
+  const sum=key=>Math.round(perDay.reduce((t,d)=>t+num(d[key]),0));
+  // los mismos renglones, la misma ganancia y las mismas partes de la pantalla del Cierre
+  const lb=window.Cierres&&window.Cierres.libro?window.Cierres.libro(perDay):null;
+  const cd=lb&&window.Cierres.conDeudas?window.Cierres.conDeudas(clState.start,perDay):null;
   const rows=[
     ['CIERRE SEMANAL ARAMO',''],
     ['Semana',clWeekNumber(clState.start)],
-    ['Período',clState.start+' al '+clState.end],
+    ['Período',clState.start+' al '+clState.end+(enCurso?' (hasta el '+perDay[perDay.length-1].date+')':'')],
     [],
-    ['CONCEPTO','MONTO'],
-    ['Efectivo',sumManual('cash')],
-    ['SINPE',sumManual('sinpe')],
-    ['Tarjeta',sumManual('card')],
+    ['ENTRÓ','MONTO'],
+    ...(lb?lb.entro.map(x=>[x.t,x.monto]):[]),
+    ['Total que entró',lb?lb.entroTotal:sum('ingresoReal')],
+    [],
+    ['SE FUE','MONTO'],
+    ...(lb?lb.seFue.map(x=>[x.t,x.monto]):[]),
+    ['Total que se fue',lb?lb.seFueTotal:sum('ingresoReal')-sum('ganancia')],
+    [],
+    ['Ganancia de la semana',lb?lb.quedo:sum('ganancia')],
+    ...(lb&&lb.sinExplicar?[['Sin explicar',lb.sinExplicar]]:[]),
+    ...(lb&&lb.partes?[['Jefes 20%',lb.partes.jefes],['Roger 40%',lb.partes.roger],['Joseph 40%',lb.partes.joseph]]:[]),
+    ...(cd?[['CON LO QUE SE DEBEN ENTRE ELLOS',''],['A Jefes le toca',cd.final.jefes],['A Roger le toca',cd.final.roger],['A Joseph le toca',cd.final.joseph]]:[]),
+    [],
+    ['OTROS DATOS','MONTO'],
     ['Ventas totales',sum('ventas')],
-    ['Desechos (rebajo)',sumManual('desechos')],
     ['Datáfono neto',sum('datafonoNeto')],
-    ['Compras',sum('compras')],
-    ['Grupo Inversión efectivo',sumManual('comprasEfectivo')],
-    ['Grupo Inversión SINPE',sumManual('comprasSinpe')],
-    ['Grupo Inversión Tarjeta',sumManual('comprasTarjeta')],
-    ['Grupo Inversión Uber',sumManual('comprasUber')],
-    ['Grupo Inversión total',sum('grupoInversion')],
-    ['Caja faltante',sum('cajaFaltante')],
-    ['Caja sobrante',sum('cajaSobrante')],
-    ['Gastos fijos prorrateados',sum('fixedTotal')],
-    ['Salario compartido',sum('salarioTotal')],
-    ['Bodega (suma a ganancia)',sumManual('bodega')],
-    ['Cuentas por pagar',sum('cuentaXpagarTotal')],
-    ['Rebajo Joseph',sumManual('rebajoJoseph')],
-    ['Ganancia semanal',sum('ganancia')],
-    ['Jefes 20% neto',sum('ganancia')*0.2],
-    ['Roger 40% neto',sum('ganancia')*0.4],
-    ['Joseph 40% neto',sum('ganancia')*0.4-sumManual('rebajoJoseph')],
+    ['Compras en efectivo',sumManual('comprasEfectivo')],
+    ['Compras por SINPE',sumManual('comprasSinpe')],
+    ['Compras con tarjeta',sumManual('comprasTarjeta')],
+    ['Compras Uber',sumManual('comprasUber')],
+    ['Compras que se deben',sumManual('comprasCredito')],
+    ['Desechos (ya van en las compras)',sumManual('desechos')],
+    ['Caja faltante (lo debe quien cerró)',sum('cajaFaltante')],
     [],
     ['FACTURAS DE LA SEMANA','MONTO'],
     ...perDay.flatMap(d=>clInvoicesFor(d.date).map(inv=>[d.dayName+' · '+inv.concept,inv.amount]))
   ];
-  download('ARAMO_Cierre_Semanal_'+clState.start+'.csv','﻿'+rows.map(r=>r.map(clCsvField).join(';')).join('\n'),'text/csv;charset=utf-8');
+  download('ARAMO_Cierre_Semanal_'+clState.start+'.csv','\ufeff'+rows.map(r=>r.map(clCsvField).join(';')).join('\n'),'text/csv;charset=utf-8');
 }
 
 // ---------- Hoja de cierre semanal día por día (estilo hoja de cálculo) ----------
