@@ -1476,3 +1476,16 @@ html.calma .pp-rec-h small{font-size:14px}
 html.calma .pp-sin{font-size:13px}
 html.calma .mo-sheet .pp-otra > summary{justify-content:center;color:var(--ar-tinta-2);font-size:14px}
 html.calma .pp-otra > .mo-btn{margin:8px 0 0}
+/* debajo del pie fijo no se asoma nada (queda el relleno de la hoja): se pinta con la sombra, que no agrega desplazamiento */
+html.calma .mo-sheet > .ca-fijo{box-shadow:var(--ca-s-pie),0 22px 0 var(--ar-fondo)}
+/* teléfono chico: en Cobrar que se vean el billete y el vuelto sin bajar */
+@media (max-height:700px){
+  html.calma .mo-sheet:has(.mo-metodos) .mo-metodos button{min-height:56px;gap:3px;padding:6px 4px}
+  html.calma .mo-sheet:has(.mo-metodos) .mo-ticket{padding-top:6px;padding-bottom:8px}
+  html.calma .mo-sheet:has(.mo-metodos) .mo-field input{min-height:46px}
+  html.calma .mo-sheet:has(.mo-metodos) .mo-kick{display:none}   /* «Caja» y «¿Cómo paga?» se entienden solos */
+  html.calma .mo-sheet:has(.mo-metodos) .mo-ticket + .mo-kick + .mo-metodos{margin-top:10px}
+  html.calma .mo-sheet:has(.mo-metodos) .ca-fijo{padding-top:4px}
+  html.calma .mo-sheet:has(.mo-metodos) .ca-fijo .mo-sw{min-height:44px}
+  html.calma .mo-sheet:has(.mo-metodos) .ca-fijo .mo-btn.p{min-height:54px}
+}
