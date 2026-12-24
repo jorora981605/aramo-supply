@@ -852,3 +852,218 @@ html.calma:not(.cx-on) #closure button[onclick="clSave()"]{border:0;background:l
   html.calma .cx .cx-dias{gap:2px;margin-inline:-8px}
   html.calma .cx .cx-dia{min-width:44px}
 }
+
+/* =========================================================
+   18 · Sencillo (v156): menos alto, cada dato una vez y lo de uso raro en un renglón cerrado
+   ========================================================= */
+/* arriba: barra y semana en la mitad del alto */
+html.calma .cx .cx-barra{min-height:52px;margin-bottom:6px}
+html.calma .cx .cx-semana{margin:0 0 12px}
+html.calma .cx .cx-sem{grid-template-columns:44px max-content 44px;margin-bottom:6px}
+html.calma .cx .cx-flecha{width:44px;height:44px}
+html.calma .cx .cx-sem-t b{font:800 15px/1.2 var(--ar-f-ui)}
+html.calma .cx .cx-sem-t .cx-fecha{font:600 14px/1.25 var(--ar-f-ui)}
+html.calma .cx .cx-sem-b{margin-bottom:6px}
+html.calma .cx .cx-dia{min-height:50px;padding:5px 0 4px;border-radius:14px}
+html.calma .cx .cx-dia b{font:800 17px/1.1 var(--ar-f-ui)}
+html.calma .cx .cx-dia i{width:6px;height:6px}
+html.calma .ca-cx-rep{display:none !important}
+/* la cabeza de cada pantalla: nombre chico, la cifra y el estado */
+html.calma .cx .cx-cab{margin:0 0 12px}
+html.calma .cx .cx-cab:has(.cx-cifra){padding:14px 18px 16px}
+html.calma .cx .cx-cab:has(.cx-cifra) .cx-tit{margin:0;font:800 16px/1.3 var(--ar-f-ui);letter-spacing:0;color:var(--ca-heroe-tinta-2)}
+html.calma .cx .cx-cab .cx-tit small{font:600 14px/1.3 var(--ar-f-ui)}
+html.calma .cx .cx-cab:has(.cx-cifra) .cx-cifra{margin-top:6px}
+html.calma .cx .cx-h2{margin:20px 2px 10px}
+
+/* Inicio */
+html.calma .cx .cx-heroe{padding:14px 18px 10px;margin-bottom:8px}
+html.calma .cx .ca-cx-grande,html.calma .cx .cx-heroe-cifra{margin:4px 0 8px}
+html.calma .cx .ca-cx-linea{padding-top:8px}
+html.calma .cx .cx-heroe-2{padding-top:8px}
+html.calma .cx .cx-heroe-ver{min-height:0;margin-top:8px;padding:2px 0;background:none;font:700 14px/1.2 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
+html.calma .cx .cx-sem-gan.ca-cx-gan-f{display:flex;width:100%;min-height:48px;margin:0 0 10px;padding:0 14px 0 18px;border-radius:var(--ca-r-fila);font:700 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .cx .cx-sem-gan.ca-cx-gan-f span{margin-right:auto}
+html.calma .cx .cx-sem-gan.ca-cx-gan-f b{font-size:17px}
+html.calma .cx .cx-urgente{padding:14px 16px;margin-bottom:10px}
+html.calma .cx .cx-urgente .cx-sobre{display:flex;align-items:center;gap:6px}
+html.calma .cx .ca-cx-cuantas{margin-left:auto;letter-spacing:0;text-transform:none;color:var(--ar-tinta-3)}
+html.calma .cx .cx-urgente h2{margin:6px 0 4px;font:800 18px/1.25 var(--ar-f-ui)}
+html.calma .cx .cx-urgente p{margin:0 0 10px;font:500 14px/1.4 var(--ar-f-ui)}
+html.calma .cx .cx-urgente .cx-accion{min-height:52px}
+html.calma .cx .cx-cuadros{gap:10px}
+html.calma .cx .cx-cuadros > .cx-cuadro{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ico nom" "num num";align-content:start;align-items:center;gap:8px 10px;min-height:0;padding:12px 14px}
+html.calma .cx .cx-cuadros > .cx-cuadro .cx-ico{width:32px;height:32px;margin:0;border-radius:10px}
+html.calma .cx .cx-cuadros > .cx-cuadro .cx-flechita{display:none}
+html.calma .cx .cx-cuadros > .cx-cuadro .cx-num{align-self:start}
+html.calma .cx .cx-cuadros > .cx-cuadro .cx-num b{font-size:21px}
+html.calma .cx .cx-cuadro.ca-cx-repite .cx-num b{display:none}
+html.calma .cx .ca-cx-mas{margin:18px 0 12px}
+html.calma .cx .ca-cx-mas-g{display:none}
+html.calma .cx .ca-cx-mas-l + .ca-cx-mas-l{margin-top:8px}
+html.calma .cx .ca-cx-mas-l .cx-cuadro{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"ico nom num flecha";align-items:center;gap:0 12px;min-height:56px;padding:8px 14px}
+html.calma .cx .ca-cx-mas-l .cx-cuadro .cx-ico{width:36px;height:36px}
+html.calma .cx .ca-cx-mas-l .cx-num{display:block;justify-self:end;text-align:right}
+html.calma .cx .ca-cx-mas-l .cx-num > small{display:none}
+html.calma .cx .ca-cx-mas-l .cx-cuadro.alerta .cx-num > small,html.calma .cx .ca-cx-mas-l .cx-cuadro.ojo .cx-num > small,html.calma .cx .ca-cx-mas-l .cx-cuadro.nuevo .cx-num > small{display:block;font-size:13px}
+html.calma .cx .ca-cx-mas-l .cx-fila{min-height:56px;padding:8px 14px}
+html.calma .cx .ca-cx-mas-l .cx-fila .cx-ico{width:36px;height:36px}
+html.calma .cx .ca-cx-mas-l .cx-fila small{display:none}
+
+/* el renglón que se abre */
+html.calma .cx .ca-cx-pl{margin:0 0 10px;min-width:0}
+html.calma .cx .ca-cx-pl > summary{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;min-height:52px;padding:10px 40px 10px 16px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);cursor:pointer;list-style:none;touch-action:manipulation}
+html.calma .cx .ca-cx-pl > summary::-webkit-details-marker{display:none}
+html.calma .cx .ca-cx-pl > summary::after{content:"";position:absolute;right:17px;top:50%;width:9px;height:9px;margin-top:-7px;border:solid var(--ar-tinta-3);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+html.calma .cx .ca-cx-pl[open] > summary::after{transform:rotate(-135deg);margin-top:-2px}
+html.calma .cx .ca-cx-pl > summary span{font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .cx .ca-cx-pl > summary b{margin-left:auto;font:800 15px/1.3 var(--ar-f-ui);font-variant-numeric:tabular-nums;color:var(--ar-tinta-2);text-align:right}
+html.calma .cx .ca-cx-pl > summary b:empty{display:none}
+html.calma .cx .ca-cx-pl-c{padding-top:10px}
+html.calma .cx .ca-cx-pl-c > :first-child{margin-top:0}
+html.calma .cx .ca-cx-pl-c > :last-child{margin-bottom:0}
+html.calma .cx .ca-cx-pl-c > .ca-cx-pl-h{display:none}
+html.calma .cx .ca-cx-pl-como{margin-top:20px}
+html.calma .cx .ca-cx-pl-como > summary{background:transparent;box-shadow:inset 0 0 0 1px var(--ca-linea-2)}
+html.calma .cx .ca-cx-pl-como > summary span{color:var(--ar-tinta-2)}
+/* dentro de una tarjeta: el renglón es solo una línea de texto */
+html.calma .cx .ca-cx-pl-dentro{margin:8px 0 0}
+html.calma .cx .ca-cx-pl-dentro > summary{justify-content:center;gap:10px;min-height:44px;padding:6px 16px;background:transparent;box-shadow:none}
+html.calma .cx .ca-cx-pl-dentro > summary span{color:var(--ar-v700)}
+html.calma .cx .ca-cx-pl-dentro > summary::after{position:static;margin:-4px 0 0;border-color:var(--ar-v700);width:8px;height:8px}
+html.calma .cx .ca-cx-pl-dentro[open] > summary::after{margin:4px 0 0}
+html.calma .cx .ca-cx-pl-dentro > .ca-cx-pl-c{padding-top:4px;display:grid;gap:8px}
+html.calma .cx .ca-cx-pl-dentro .cx-cuenta,html.calma .cx .ca-cx-pl-dentro .cx-nota{margin:0}
+html.calma .cx .ca-cx-pl-dentro .cx-enlace{justify-self:center}
+
+/* Caja */
+html.calma .cx .cx-turno{padding:14px}
+html.calma .cx .cx-turno header{margin-bottom:0}
+html.calma .cx .ca-cx-tl{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:10px}
+html.calma .cx .ca-cx-tl span{display:grid;gap:2px}
+html.calma .cx .ca-cx-tl small{font:600 13px/1.2 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .cx .ca-cx-tl b{font:800 22px/1.15 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .cx .cx-turno-acc{margin-top:10px}
+html.calma .cx .ca-cx-pl-c > .cj-dia{margin:0}
+html.calma .cx .ca-cx-extra{display:flex;justify-content:space-between;gap:12px;margin:-4px 0 10px;padding:0 16px;font:600 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .cx .ca-cx-extra b{color:var(--ar-v700);white-space:nowrap}
+html.calma .cx .ca-cx-pl[open] + .ca-cx-extra{display:none}
+
+/* Ventas y Compras: un renglón por cosa */
+html.calma .cx .cv-pos{margin-bottom:0}
+html.calma .cx .cv-traer{margin-bottom:8px}
+html.calma .cx .cm-qs{gap:8px}
+html.calma .cx .cm-q-b{min-height:52px;padding-top:8px;padding-bottom:8px}
+html.calma .cx .cm-q-bar{display:none}
+html.calma .cx .cv-ico{width:32px;height:32px}
+html.calma .cx .cm-sem{margin-top:16px;padding:10px 10px 8px}
+html.calma .cx .cm-sem-c{height:108px}
+html.calma .cx .cv-fac-b{min-height:52px;padding-top:6px;padding-bottom:6px}
+html.calma .cx .cm-ir{margin:12px 0 4px;min-height:56px}
+html.calma .cx .cm-ir .cm-ir-t small{display:none}
+html.calma .cx .cx-h2:has(+ .cm-deudas){display:none}
+html.calma .cx .cm-deudas{margin:16px 0 10px}
+
+/* Gastos */
+html.calma .cx .cg-reparto{padding-block:12px}
+html.calma .cx .cg-teja{min-height:56px;padding-block:8px}
+html.calma .cx .cg-acciones{margin-top:10px}
+html.calma .cx .cg-acc{min-height:72px}
+
+/* Contar la plata: el total en su propia franja, encima de los botones */
+html.calma .cx-contar .ui-hoja-cuerpo{padding-bottom:12px}
+html.calma .cx-contar .cx-den-total{position:static;flex:none;margin:0 16px;padding:10px 16px;gap:0 12px}
+
+/* explicaciones: a un toque */
+html.calma .cx .cx-pagina:not(.ca-cx-explica) .ca-cx-ex{display:none !important}
+html.calma .cx .ca-cx-ex-b{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:16px 0 0;padding:0 16px;border:0;border-radius:var(--ca-r-fila);background:transparent;box-shadow:inset 0 0 0 1px var(--ca-linea-2);color:var(--ar-tinta-2);font:700 15px/1.2 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .cx .cx-pagina:has(.cx-pie,.cx-pie-2) .ca-cx-ex-b{margin-bottom:12px}
+/* Cada colón, Ganancia y Cierre: renglones bajos */
+html.calma .cx .cx-res h2{min-height:52px}
+html.calma .cx .cx-res-f{min-height:44px}
+html.calma .cx .cz-lugares{gap:8px}
+html.calma .cx .cz-lugar{padding-block:10px}
+html.calma .cx .cx-paso{padding-block:8px;min-height:52px}
+html.calma .cx .cx-lista > .cx-socio-r{padding-block:8px}
+html.calma .cx .ca-cx-resumen{margin-bottom:12px}
+html.calma .cx .ca-cx-resumen .cx-fila{min-height:56px}
+html.calma .cx .cz-dias{gap:6px}
+html.calma .cx .cz-dia{min-height:52px;padding-block:6px}
+/* Bolsa */
+html.calma .cx .cb-socios .cx-progreso{display:none}
+html.calma .cx .cb-socios .cx-socio2{padding-block:10px}
+html.calma .cx .cx-renglon-b{min-height:56px;padding-block:8px}
+/* Productos y Desechos: un renglón por producto (la barrita repetía los números) */
+html.calma .cx .cp2-lista .cp2-fila-b,html.calma .cx .cp2-ley.mini,html.calma .cx .cp2-top .cp-barra{display:none}
+html.calma .cx .cp2-fila{padding-block:8px;min-height:52px}
+html.calma .cx .cp2-colon{padding-block:12px}
+html.calma .cx .cp2-kpis{gap:8px}
+html.calma .cx .ca-cx-pl-c > .cp2-impacto,html.calma .cx .ca-cx-pl-c > .cp2-puente,html.calma .cx .ca-cx-pl-c > .cp2-kpis,html.calma .cx .ca-cx-pl-c > .cb-sem{margin:0}
+html.calma .cx .ca-cx-pl-c > .cp2-regla{margin:0;text-align:left}
+/* Finanzas */
+html.calma .cx .fin-head{margin:0 0 10px}
+html.calma .cx .fin-head h1{margin:0}
+html.calma .cx .fin-head .fin-actions{margin-top:8px}
+html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing{padding:14px 18px 16px}
+html.calma .cx .fin-kpis .fin-kpi{min-height:52px;padding-block:8px}
+html.calma .cx .ca-cent,html.calma .cx .cx-num b small.ca-cent{display:inline;font-size:max(13px,.66em);font-weight:700;color:inherit;opacity:.75}
+html.calma .cx .ca-cx-pl-fin .fin-panel{margin:0}
+
+/* formularios: lo opcional, plegado */
+html.calma .cx-hoja .ca-cx-op{margin:12px 0 0}
+html.calma .cx-hoja .ca-cx-op > summary{display:flex;align-items:center;min-height:48px;padding:0 14px;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);font:700 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2);cursor:pointer}
+html.calma .cx-hoja .ca-cx-op[open] > summary{margin-bottom:10px}
+
+/* Caja sin contar: el título se lee normal */
+html.calma .cx .cx-pagina .cx-cab.ca-cx-sin .cx-tit{text-transform:none;letter-spacing:-.015em}
+/* Ventas: la hora del POS y «Traer lo último» en un renglón */
+html.calma .cx .cv-traer{flex-wrap:nowrap;gap:8px}
+html.calma .cx .cv-traer small{min-width:0}
+
+/* Contar la plata: en un teléfono normal caben todos los billetes y monedas sin rodar */
+html.calma .cx-contar.ui-hoja{max-height:97dvh}
+html.calma .cx-contar .ui-hoja-cab{min-height:52px;padding-block:6px 2px}
+html.calma .cx-contar .cx-den{min-height:45px;padding-block:0}
+html.calma .cx-contar .cx-den-b,html.calma .cx-contar .cx-den input{height:44px;min-height:44px}
+html.calma .cx-contar .cx-den-t{margin:6px 0 2px}
+html.calma .cx-contar .cx-den-total{margin:0;padding:8px 20px;border-radius:0;box-shadow:none}
+html.calma .cx-contar .ui-hoja-pie{padding-top:8px}
+
+/* Ajustes y Personal (la hoja de siempre): cada parte, un renglón que se abre */
+html.calma:not(.cx-on) .ca-cx-vp{display:block;margin:0 0 10px;min-width:0}
+html.calma:not(.cx-on) .ca-cx-vp > summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 18px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);font:700 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta);list-style:none;cursor:pointer;touch-action:manipulation}
+html.calma:not(.cx-on) .ca-cx-vp > summary::-webkit-details-marker{display:none}
+html.calma:not(.cx-on) .ca-cx-vp > summary::after{content:"";flex:none;width:9px;height:9px;margin-top:-5px;border:solid var(--ar-tinta-3);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+html.calma:not(.cx-on) .ca-cx-vp[open] > summary::after{transform:rotate(-135deg);margin-top:4px}
+html.calma:not(.cx-on) .ca-cx-vp[open] > summary{margin-bottom:8px}
+html.calma:not(.cx-on) .ca-cx-vp > .panel{margin:0}
+html.calma:not(.cx-on) #settings .grid.two > .ca-cx-vp{align-self:start}
+/* Personal: una persona en tres renglones cortos */
+html.calma:not(.cx-on) #staff > .panel:first-child .hint{display:none}
+@media (max-width:759px){
+  html.calma:not(.cx-on) #staff .table-wrap tr{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:0 0 10px;padding:10px 16px}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(1){flex:1 1 calc(100% - 110px);order:0;padding:0;font-size:18px}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(5){flex:none;order:1;margin-left:auto}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(2),html.calma:not(.cx-on) #staff .table-wrap td:nth-child(3),html.calma:not(.cx-on) #staff .table-wrap td:nth-child(4){display:block;flex:none;order:2;padding:2px 0;border:0;font-size:14px;color:var(--ar-tinta-2);text-align:left}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(2)::before{content:none}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(3)::before{content:"· "}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(4){order:3;flex:1 1 100%}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(4)::before{content:"Por hora: ";font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(6){flex:1 1 100%;order:4;justify-content:flex-end;margin-top:6px;padding-top:8px;border-top:1px solid var(--ca-linea)}
+  html.calma:not(.cx-on) #staff .table-wrap td:nth-child(6) .btn{flex:0 0 auto;min-height:44px}
+}
+
+/* el «hasta hoy» de la cabeza se lee sobre el verde */
+html.calma .cx .cx-cab:has(.cx-cifra) .cx-tit small{color:var(--ca-heroe-tinta-2)}
+/* teléfono angosto o letra grande: la columna del total de cada billete ya no se sale */
+@media (max-width:389px){
+  html.calma .cx-contar .cx-den{grid-template-columns:minmax(66px,1fr) 44px 48px 44px minmax(64px,1fr);gap:4px}
+  html.calma .cx-contar .cx-den-v{padding-inline:6px}
+  html.calma .cx-contar .cx-den-s{font-size:14px}
+}
+/* «Para revisar»: si no cabe, el botón baja */
+@media (max-width:359px){
+  html.calma .cx div.cm-rev-f{flex-wrap:wrap}
+  html.calma .cx div.cm-rev-f .cm-rev-t{flex:1 1 60%}
+  html.calma .cx div.cm-rev-f .cm-rev-btn{margin-left:auto}
+}

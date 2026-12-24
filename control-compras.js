@@ -471,7 +471,7 @@ function vPagar(){
   return u.barra()+`<div class="cx-cab">
     <p class="cx-sobre">Lo que se debe</p><h1 class="cx-tit">Por pagar</h1>
     <p class="cx-cifra cx-t-com">${col(t)}</p>
-    <p class="cx-cab-pie">Compras que ya llegaron y todavía no se han pagado. Cada una contó como compra el día que llegó; pagarla solo mueve plata, no cambia la ganancia.</p></div>
+    <p class="cx-cab-pie">${window.Calma?'Ya llegaron y falta pagarlas. Pagar no cambia la ganancia.':'Compras que ya llegaron y todavía no se han pagado. Cada una contó como compra el día que llegó; pagarla solo mueve plata, no cambia la ganancia.'}</p></div>
   ${L.length?`<div class="cx-lista">${L.map(tarj).join('')}</div>`:u.vacio('Nada por pagar. Cuando recibás una entrega y escojás «Se debe», aparece aquí hasta que se pague.')}
   ${pagadas.length?`<h2 class="cx-h2">Ya pagadas <span>${pagadas.length}</span></h2><div class="cx-lista">${pagadas.map(e=>`<article class="cx-renglon"><button type="button" class="cx-renglon-b" data-cx="cm-ent" data-id="${esc(e.id)}"><span class="cx-ico" aria-hidden="true">${ic('listo',20)}</span><span class="cx-renglon-t"><b>${esc(e.prov)}</b><small>Llegó ${esc(u.diaCorto(e.f))}</small></span><span class="cx-renglon-m"><span class="cx-marca bien">Pagada</span><b>${fmt(e.total)}</b></span></button></article>`).join('')}</div>`:''}
   `;
@@ -549,7 +549,7 @@ function recibirEntrega(o){
     ${conocidos.length?u.chips('provc','¿Quién entregó?',conocidos.map(n=>({v:n,t:n})),r?r.prov:null,''):''}
     <label class="cx-campo" data-campo-de="provt">${conocidos.length?'':'<span class="cx-et">¿Quién entregó?</span>'}<input id="cmProv" class="ui-campo-in" type="text" autocomplete="off" maxlength="60" placeholder="${conocidos.length?'O escribí un proveedor nuevo':'Nombre del proveedor'}" value="${esc(r?r.prov:'')}" ${conocidos.length?'aria-label="Proveedor nuevo"':''}><span class="cx-error" role="alert"></span></label>
     <div class="cx-campo cm-prods-c" data-campo-de="prods"><span class="cx-et">¿Qué trajo?</span>
-      <span class="cx-ayuda">Con el detalle de cada producto se sabe cuánto se gana con él. Si no lo tenés a mano, escribí solo el total más abajo.</span>
+      <span class="cx-ayuda">${window.Calma?'Si no tenés el detalle, poné solo el total abajo.':'Con el detalle de cada producto se sabe cuánto se gana con él. Si no lo tenés a mano, escribí solo el total más abajo.'}</span>
       <div id="cmProds">${(prevItems.length?prevItems:[null]).map(filaProd).join('')}</div>
       <button type="button" class="cx-segundo cm-otro" id="cmAdd">${ic('mas',18)} Agregar otro producto</button></div>
     ${u.campoMonto('cmT','Total de la entrega',r?r.total:'','')}

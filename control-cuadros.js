@@ -321,11 +321,13 @@ function contar(o){
       `<p class="cx-den-t">Billetes</p>${DEN.filter(d=>d.b).map(fila).join('')}<p class="cx-den-t">Monedas</p>${DEN.filter(d=>!d.b).map(fila).join('')}
       <div class="cx-den-total"><span>Total contado</span><b id="cxDT">₡0</b><small id="cxDE"></small></div>
       ${o.quitar?`<button type="button" class="cx-borrar" data-quitar>${ic('borrar',18)} ${esc(o.quitar)}</button>`:''}`;
+    const tot=h.cuerpo.querySelector('.cx-den-total'),eT=tot.querySelector('#cxDT'),eE=tot.querySelector('#cxDE');
+    if(window.Calma)h.cuerpo.after(tot);   // el total va en su franja, fuera de lo que se rueda: no tapa monedas
     const cuantos=f=>Number(f.querySelector('input').value.replace(/\D/g,''))||0;
     const total=()=>{
       let t=0;h.cuerpo.querySelectorAll('.cx-den').forEach(f=>{const n=cuantos(f),s=n*Number(f.dataset.den);f.querySelector('.cx-den-s').textContent=fmt(s);f.classList.toggle('con',n>0);t+=s;});
-      h.cuerpo.querySelector('#cxDT').textContent=fmt(t);
-      const e=h.cuerpo.querySelector('#cxDE');
+      eT.textContent=fmt(t);
+      const e=eE;
       if(o.debe!=null){const d=t-Math.round(o.debe);e.textContent=d===0?'Cuadra exacto':d<0?`Faltan ${fmt(-d)} para ${fmt(o.debe)}`:`Hay ${fmt(d)} de más`;e.className=d===0?'bien':d<0?'mal':'ojo';}
       return t;
     };
@@ -936,7 +938,7 @@ async function cajaApertura(k){
   const s=segDe(k);if(!s)return;
   const sen=plataActiva(D.date)?sencillo():0,antes=(s.turno||{}).apertura,cn=conteoDe(D.date,k,'apertura');
   const r=await contar({titulo:'¿Con cuánto empieza la caja?',sub:`${s.personName} · ${diaLargo(D.date)}`,den:cn&&cn.den,debe:sen||null,
-    texto:'Poné cuántos hay de cada billete y de cada moneda. La suma sale sola.'+(sen?` Debería ser el sencillo: <b>${fmt(sen)}</b>.`:''),quitar:antes!==undefined?'Quitar este conteo':''});
+    texto:window.Calma?(sen?`Debería ser el sencillo: <b>${fmt(sen)}</b>.`:'Poné cuántos hay de cada uno.'):'Poné cuántos hay de cada billete y de cada moneda. La suma sale sola.'+(sen?` Debería ser el sencillo: <b>${fmt(sen)}</b>.`:''),quitar:antes!==undefined?'Quitar este conteo':''});
   if(!r)return;
   anotarCambio(D.date,k,'apertura',antes,r.monto,s.personName);guardarConteo(D.date,k,'apertura',r.den);
   clCajaSetTurno(D.date,k,'apertura',r.monto==null?'':r.monto);
@@ -965,7 +967,7 @@ async function cajaCierre(k){
   const s=segDe(k);if(!s)return;
   const antes=(s.turno||{}).cierre,cn=conteoDe(D.date,k,'cierre');
   const r=await contar({titulo:'Contar la caja',sub:`${s.personName} · ${s.start} a ${s.end}`,den:cn&&cn.den,debe:s.esperado,
-    texto:(s.esperado!=null?`Debe haber <b>${fmt(s.esperado)}</b>. `:'')+'Poné cuántos hay de cada billete y de cada moneda.',quitar:antes!==undefined?'Quitar este conteo':''});
+    texto:window.Calma&&s.esperado!=null?`Debe haber <b>${fmt(s.esperado)}</b>.`:(s.esperado!=null?`Debe haber <b>${fmt(s.esperado)}</b>. `:'')+'Poné cuántos hay de cada billete y de cada moneda.',quitar:antes!==undefined?'Quitar este conteo':''});
   if(!r)return;
   anotarCambio(D.date,k,'cierre',antes,r.monto,s.personName);guardarConteo(D.date,k,'cierre',r.den);
   clCajaSetTurno(D.date,k,'cierre',r.monto==null?'':r.monto);

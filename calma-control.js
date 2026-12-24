@@ -67,12 +67,9 @@
     var peq = d.createElement('small'); peq.textContent = 'Ganancia ' + (esHoy ? 'hasta ahora' : 'de ese día');
     linea.appendChild(peq); linea.appendChild(cifra);
     cifra.classList.add('ca-cx-gan');
-    var nota = d.createElement('span'); nota.className = 'ca-cx-nota';
-    nota.textContent = esHoy ? 'La ganancia se confirma cuando se cierra el día.' : 'Ese día todavía no se cerró.';
     sobre.after(grande);
     var dos = q(h, '.cx-heroe-2');
-    if (dos) { h.insertBefore(linea, dos); h.insertBefore(nota, dos); }
-    else { h.appendChild(linea); h.appendChild(nota); }
+    if (dos) h.insertBefore(linea, dos); else h.appendChild(linea);
   }
 
   /* ---------- Inicio: 4 cuadros y «Más del Control» ---------- */
@@ -208,7 +205,7 @@
     if (c && /^[\s—–-]*$/.test(c.textContent)) cab.classList.add('ca-cx-sin');
   }
 
-  /* ---------- Finanzas: a la vista el cierre del día y el de la semana; lo demás tras «Ver más» ---------- */
+  /* ---------- Finanzas: a la vista lo de hoy; los cierres y el resto, en renglones ---------- */
   var finAbierto = false;
   function finanzas(pag) {
     var kb = q(pag, '.fin-kpi.bad'), ff = diaElegido();
@@ -218,17 +215,273 @@
       var m = /Diferencia de caja:\s*(-?\d+)\s*colones/.exec(el.textContent);
       if (m && el.children.length === 0) el.textContent = el.textContent.replace(m[0], 'Diferencia de caja: ' + mon(Number(m[1]) / 100));
     });
-    var paneles = qa(pag, ':scope > .fin-panel'), k = -1;
-    paneles.forEach(function (p, i) { if (k < 0 && /LIQUIDEZ Y BANCOS/.test((q(p, '.fin-eyebrow') || {}).textContent || '')) k = i; });
-    if (k < 0) return;
-    var det = d.createElement('details'); det.className = 'ca-cx-vermas'; if (finAbierto) det.open = true;
-    det.innerHTML = '<summary><span>Ver más de Finanzas</span><small>Bancos, socios, movimientos, inventario y auditoría</small></summary><div class="ca-cx-vermas-c"></div>';
-    var c = q(det, '.ca-cx-vermas-c');
-    var desde = paneles[k], sig = desde, fin = [];
-    while (sig) { fin.push(sig); sig = sig.nextElementSibling; }
-    pag.insertBefore(det, desde);
-    fin.forEach(function (n) { c.appendChild(n); });
-    det.addEventListener('toggle', function () { finAbierto = det.open; });
+    // palabras de todos los días
+    var PAL = { 'Ventas / ingresos': 'Ventas', 'Salidas reconocidas': 'Lo que salió', 'Resultado central': 'Resultado', 'Efectivo neto': 'Efectivo que queda' };
+    qa(pag, ':scope > .fin-kpis .fin-kpi').forEach(function (k) {
+      var s = q(k, ':scope > span'); if (s && PAL[s.textContent]) s.textContent = PAL[s.textContent];
+      var sm = q(k, 'small'); if (sm) sm.classList.add('ca-cx-rep');
+    });
+    var cab = q(pag, ':scope > .fin-head');
+    if (cab) { var ey = q(cab, '.fin-eyebrow'), p = q(cab, 'p'); if (ey) ey.classList.add('ca-cx-rep'); if (p) p.classList.add('ca-cx-rep'); }
+    var FRASE = [[/^Bloquear conserva la foto/, 'Bloquear lo deja fijo; para cambiarlo después hay que anotar por qué.'],
+      [/^Ventas reconocidas no son/, 'Lo vendido no siempre está ya en el banco.'], [/^Los importes están en céntimos/, 'Con céntimos, sin redondear.']];
+    qa(pag, '.fin-panel p, .fin-actions .fin-muted').forEach(function (el) { FRASE.forEach(function (f) { if (f[0].test(el.textContent)) el.textContent = f[1]; }); });
+    // los céntimos, chiquitos
+    qa(pag, '.fin-amount').forEach(centimos);
+    var paneles = qa(pag, ':scope > .fin-panel'), k2 = -1;
+    paneles.forEach(function (p, i) { if (k2 < 0 && /LIQUIDEZ Y BANCOS/.test((q(p, '.fin-eyebrow') || {}).textContent || '')) k2 = i; });
+    if (k2 >= 0) {
+      var det = d.createElement('details'); det.className = 'ca-cx-vermas'; if (finAbierto) det.open = true;
+      det.innerHTML = '<summary><span>Ver más de Finanzas</span><small>Bancos, socios, movimientos, inventario y auditoría</small></summary><div class="ca-cx-vermas-c"></div>';
+      var c = q(det, '.ca-cx-vermas-c');
+      var desde = paneles[k2], sig = desde, fin = [];
+      while (sig) { fin.push(sig); sig = sig.nextElementSibling; }
+      pag.insertBefore(det, desde);
+      fin.forEach(function (n) { c.appendChild(n); });
+      det.addEventListener('toggle', function () { finAbierto = det.open; });
+    }
+    qa(pag, ':scope > .fin-panel').forEach(function (p) {
+      var ey = (q(p, '.fin-eyebrow') || {}).textContent || '', est = (q(p, '.fin-panel-title .fin-status') || {}).textContent || '';
+      if (ey === 'CIERRE DIARIO') pliegue(pag, p, [p], 'Cierre del día', est, 'dia', 'ca-cx-pl-fin');
+      else if (ey === 'CIERRE SEMANAL') pliegue(pag, p, [p], 'Cierre de la semana', est, 'semana', 'ca-cx-pl-fin');
+    });
+  }
+  function centimos(el) {
+    var m = /^(.*),(\d{2})$/.exec(el.textContent.trim());
+    if (!m || el.children.length) return;
+    el.textContent = m[1];
+    var s = d.createElement('small'); s.className = 'ca-cent'; s.textContent = ',' + m[2]; el.appendChild(s);
+  }
+
+  /* =========================================================
+     Sencillo (v156): lo de uso raro queda en un renglón cerrado. Nada se quita: sigue en la pantalla.
+     ========================================================= */
+  var abiertos = {};
+  // mete «nodos» en un renglón que se abre; «antes» dice dónde va (null = al final de «padre»)
+  function pliegue(padre, antes, nodos, titulo, resumen, clave, clase) {
+    nodos = nodos.filter(Boolean); if (!nodos.length || !padre) return null;
+    var det = d.createElement('details'); det.className = 'ca-cx-pl' + (clase ? ' ' + clase : '');
+    det.innerHTML = '<summary><span></span><b></b></summary><div class="ca-cx-pl-c"></div>';
+    q(det, 'summary span').textContent = titulo; q(det, 'summary b').textContent = resumen || '';
+    padre.insertBefore(det, antes || null);
+    var c = q(det, '.ca-cx-pl-c'); nodos.forEach(function (n) { c.appendChild(n); });
+    var k = (d.getElementById('cx').dataset.vista || '') + ':' + clave;
+    if (abiertos[k]) det.open = true;
+    det.addEventListener('toggle', function () { abiertos[k] = det.open; });
+    return det;
+  }
+  // un título (h2) y todo lo que le sigue hasta el próximo título
+  function seccion(pag, re) {
+    var h = qa(pag, ':scope > .cx-h2').filter(function (x) { return re.test(x.textContent); })[0];
+    if (!h) return null;
+    var L = [h], n = h.nextElementSibling;
+    while (n && !n.matches('.cx-h2,.cx-pie,.cx-pie-2,.cg-acciones,.cg-quitados,.ca-cx-pl')) { L.push(n); n = n.nextElementSibling; }
+    return { h: h, nodos: L, monto: (q(h, 'span') || {}).textContent || '' };
+  }
+  function plegarSeccion(pag, re, titulo, clave, antes) {
+    var s = seccion(pag, re); if (!s) return null;
+    s.h.classList.add('ca-cx-pl-h');
+    return pliegue(pag, antes === undefined ? s.h : antes, s.nodos, titulo, s.monto.trim(), clave);
+  }
+
+  /* ---------- la fecha ya está en la tira de la semana: no se repite en la cabeza ---------- */
+  function cabecera(pag) {
+    if (!q(pag, '.cx-semana')) return;
+    var s = q(pag, '.cx-cab .cx-sobre'); if (!s) return;
+    var t = s.textContent.trim();
+    var tit = q(pag, '.cx-cab .cx-tit'), m = /^Semana \d+\s*·\s*(hasta hoy.*)$/.exec(t);
+    if (m && tit) { var h = d.createElement('small'); h.textContent = ' · ' + m[1]; tit.appendChild(h); s.classList.add('ca-cx-rep'); }
+    else if (/^Semana \d+$/.test(t) || /^(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo),? \d+ de \S+$/i.test(t)) s.classList.add('ca-cx-rep');
+  }
+
+  /* ---------- Inicio: lo de hoy de un vistazo ---------- */
+  function inicioArriba(pag) {
+    var h = q(pag, '.cx-heroe'), g = q(pag, '.cx-sem-gan');
+    if (h && g) {                                   // la ganancia de la semana pasa debajo del cuadro grande
+      var sb = g.parentNode; h.parentNode.insertBefore(g, h.nextSibling);
+      if (sb && !sb.children.length) sb.remove();
+      g.classList.add('ca-cx-gan-f');
+    }
+    var u = q(pag, '.cx-urgente');
+    if (u) {
+      var m = q(u, '.cx-urgente-mas'), s = q(u, '.cx-sobre'), n = m && /y (\d+) cosa/.exec(m.textContent);
+      if (n && s) { var c = d.createElement('span'); c.className = 'ca-cx-cuantas'; c.textContent = '1 de ' + (Number(n[1]) + 1); s.appendChild(c); m.remove(); }
+    }
+    // lo vendido y la ganancia de la semana ya están arriba: los cuadros no los repiten
+    if (h && h.classList.contains('ca-cx-parcial')) {
+      var v = q(pag, '.cx-cuadro[data-v="ingresos"]'), sm = q(v, '.cx-num small');
+      if (sm) { v.classList.add('ca-cx-repite'); sm.textContent = sm.textContent.replace(/^vendido [^·]*?(?=\s*·|$)/, 'Ver el detalle'); }
+    }
+    var ci = q(pag, '.cx-cuadro[data-v="admin"]'); if (ci && g) ci.classList.add('ca-cx-repite');
+    var fi = q(pag, '.cx-cuadro[data-v="finanzas"] .cx-num b'); if (fi) centimos(fi);
+  }
+
+  /* ---------- Caja: la cuenta se abre si se quiere; lo que hay que hacer queda a la vista ---------- */
+  function caja(pag) {
+    var pie = q(pag, '.cx-cab-pie');
+    if (pie && pie.firstChild && pie.firstChild.nodeType === 3 && /^(Solo entran ventas|Lo que debe haber en el cajón)/.test(pie.firstChild.textContent)) pie.firstChild.textContent = '';
+    var cj = q(pag, '.cj-dia');
+    if (cj) {
+      var tot = qa(cj, '.cb-sem-f.total').filter(function (f) { return /Debe haber/.test(f.textContent); })[0];
+      var v = tot ? q(tot, 'b').textContent.trim() : '';
+      var det = pliegue(pag, cj, [cj], 'La cuenta del cajón', v && v !== '—' ? 'Debe haber ' + v : '', 'dia');
+      // los fiados cobrados en efectivo se ven sin abrir: no son venta de hoy
+      var fia = qa(cj, '.cb-sem-f').filter(function (f) { return /Fiados que pagaron/.test(f.textContent); })[0];
+      if (det && fia) { var x = d.createElement('div'); x.className = 'ca-cx-extra'; x.innerHTML = '<span></span><b></b>'; x.firstChild.textContent = q(fia, 'span').textContent; x.lastChild.textContent = q(fia, 'b').textContent; pag.insertBefore(x, det.nextSibling); }
+    }
+    qa(pag, '.cx-turno').forEach(function (t, i) {
+      var cu = q(t, ':scope > .cx-cuenta'); if (!cu) return;
+      var debe = q(cu, '.cx-cuenta-f.total b'), conto = q(cu, '.cx-cuenta-f.contado b');
+      var par = [];
+      if (debe && debe.textContent.trim() !== '—') par.push(['Debe haber', debe.textContent]);
+      if (conto) par.push(['Contó', conto.textContent]);
+      if (par.length) {
+        var l = d.createElement('div'); l.className = 'ca-cx-tl';
+        par.forEach(function (p) { var s = d.createElement('span'); s.innerHTML = '<small></small><b></b>'; s.firstChild.textContent = p[0]; s.lastChild.textContent = p[1]; l.appendChild(s); });
+        t.insertBefore(l, cu);
+      }
+      // «Al recibir contó…» es plata que alguien debe: se queda a la vista
+      var notas = qa(t, ':scope > .cx-nota').filter(function (n) { return !/^Al recibir/.test(n.textContent.trim()); });
+      pliegue(t, cu, [cu].concat(notas, qa(t, '.cx-turno-acc > .cx-enlace')), 'Ver la cuenta y corregir', '', 'turno' + i, 'ca-cx-pl-dentro');
+    });
+    plegarSeccion(pag, /^Sobres de la semana/, 'Sobres de la semana', 'sobres');
+    var expl = qa(pag, ':scope > .cx-nota,:scope > .cx-regla,:scope > .ca-cx-pl .ca-cx-pl-c > .cx-nota');
+    var regla = expl.some(function (n) { return n.matches('.cx-regla') && /La caja no se toca/.test(n.textContent); });
+    pliegue(pag, null, expl, regla ? 'La caja no se toca' : 'Cómo funciona la caja', regla ? 'Por qué' : '', 'como', 'ca-cx-pl-como');
+  }
+
+  /* ---------- Ventas: primero cómo se vendió; lo demás debajo ---------- */
+  function ventas(pag) {
+    var tq = q(pag, ':scope > .cv-tq'), ch = q(pag, ':scope > .cv-pos');
+    if (tq && ch && /tiquetes?/.test(ch.textContent)) tq.textContent = tq.textContent.replace(/^\d+ tiquetes? · /, '');
+    var hr = q(pag, '.cv-traer small'); if (hr) hr.textContent = hr.textContent.replace(/^Actualizado a las /, 'Actualizado ');
+    var tr = q(pag, '.cv-traer .cx-enlace span'); if (tr && /^Traer lo último del POS$/.test(tr.textContent)) tr.textContent = 'Traer lo último';
+    qa(pag, '.cv-m .cv-n small').forEach(function (s) { if (/^(Del POS|Nada este día|Tocá para anotar)$/.test(s.textContent.trim())) s.classList.add('ca-cx-rep'); });
+    var deps = q(pag, ':scope > .cv-deps'), lista = q(pag, ':scope > .cm-qs');
+    if (deps && lista) {
+      var res = qa(deps, '.cv-dep-m span').map(function (s) { return s.textContent.trim(); }).join(' · ');
+      pliegue(pag, lista.nextSibling, [deps], 'Verdurería · Bodega', res, 'deps');
+    }
+    var sem = q(pag, ':scope > .cm-sem');
+    var tras = q(pag, ':scope > .cv-quien');
+    var antes = tras ? tras.previousElementSibling : q(pag, ':scope > .cm-ir');
+    if (sem && lista && antes) pag.insertBefore(sem, antes);
+    var resp = q(pag, ':scope > .cv-resp'); if (resp) resp.classList.add('ca-cx-rep');
+    var juntas = q(pag, ':scope > .cv-juntas'); if (juntas) juntas.classList.add('ca-cx-rep');
+    var pag2 = seccion(pag, /^Pagaron fiados/);
+    if (pag2) { var nota = pag2.nodos.filter(function (n) { return n.matches('.cx-nota'); })[0]; if (nota) nota.textContent = 'Fiados de otros días: no es venta nueva.'; }
+  }
+
+  /* ---------- Compras: primero a quién se le compró ---------- */
+  function compras(pag) {
+    var sem = q(pag, ':scope > .cm-sem'), lista = q(pag, ':scope > .cm-qs');
+    if (sem && lista) pag.insertBefore(sem, lista.nextSibling);
+    var pg = q(pag, ':scope > .cm-pg');
+    if (pg) {
+      var res = qa(pg, '.cm-pg-l li').map(function (li) { var s = q(li, 'span'), t = s && s.firstChild ? s.firstChild.textContent.trim() : ''; return t + ' ' + q(li, 'b').textContent.trim(); }).join(' · ');
+      plegarSeccion(pag, /Quién lo pagó/, '¿Quién lo pagó?', 'pago');
+      var det = pg.closest('details'); if (det) q(det, 'summary b').textContent = res;
+    }
+  }
+
+  /* ---------- Gastos: lo de esta semana arriba; lo fijo, en un renglón ---------- */
+  function gastos(pag) {
+    var semana = seccion(pag, /^Lo de esta semana/);
+    var rep = q(pag, ':scope > .cg-reparto');
+    var antesDe = rep ? rep.nextSibling : (q(pag, ':scope > .cx-cab') || {}).nextSibling;
+    if (semana) {
+      var bloque = semana.nodos.slice(), n = bloque[bloque.length - 1].nextElementSibling;
+      while (n && !n.matches('.cx-h2,.cx-pie,.cg-quitados')) { bloque.push(n); n = n.nextElementSibling; }   // las listas abiertas, los botones y su aviso
+      bloque.forEach(function (x) { pag.insertBefore(x, antesDe); });
+    }
+    var pie = q(pag, ':scope > .cx-pie');
+    var irProd = q(pag, ':scope > .cm-ir'), nota = qa(pag, ':scope > .cg-nota').filter(function (p) { return /se cobran solos/.test(p.textContent); })[0];
+    var fij = plegarSeccion(pag, /^Gastos fijos/, 'Gastos fijos', 'fijos');
+    var sal = plegarSeccion(pag, /^Salarios y datáfono/, 'Salarios y datáfono', 'salarios');
+    var fal = plegarSeccion(pag, /Te falta alguno/, '¿Te falta alguno?', 'faltan');
+    if (fal) q(fal, 'summary b').textContent += ' sin agregar';
+    var como = pliegue(pag, pie, [nota, irProd], 'Cómo se cuentan los gastos', '', 'como', 'ca-cx-pl-como');
+    var quit = q(pag, ':scope > .cg-quitados');
+    if (quit) { var sig = quit.nextElementSibling; pag.insertBefore(quit, como || pie); if (sig && sig.matches('.cg-abierta')) pag.insertBefore(sig, como || pie); }
+  }
+
+  /* ---------- las explicaciones se abren con un botón: los números quedan a la vista ---------- */
+  function explicar(pag, nodos, texto) {
+    nodos = nodos.filter(Boolean); if (!nodos.length) return;
+    nodos.forEach(function (n) { n.classList.add('ca-cx-ex'); });
+    var k = d.getElementById('cx').dataset.vista + ':explica';
+    var b = d.createElement('button'); b.type = 'button'; b.className = 'ca-cx-ex-b';
+    var poner = function () {
+      var si = !!abiertos[k]; pag.classList.toggle('ca-cx-explica', si); b.setAttribute('aria-pressed', String(si));
+      b.textContent = si ? 'Ocultar las explicaciones' : (texto || 'Ver cómo se calcula');
+    };
+    b.addEventListener('click', function () { abiertos[k] = !abiertos[k]; poner(); });
+    var pie = q(pag, ':scope > .cx-pie,:scope > .cx-pie-2');
+    pag.insertBefore(b, pie || null); poner();
+  }
+  function notas(pag, re) { return qa(pag, ':scope > .cx-nota').filter(function (p) { return re.test(p.textContent); }); }
+
+  /* ---------- Cada colón del día ---------- */
+  function resultado(pag) {
+    var lug = qa(pag, '.cz-lugar-t small').filter(function (s) { return /^(Es lo que debe haber|El banco deposita)/.test(s.textContent.trim()); });
+    explicar(pag, qa(pag, '.cx-res-f small').concat(qa(pag, '.cz-fin-sub'), lug, notas(pag, /suman|No es la ganancia/)));
+  }
+  /* ---------- Ganancia de la semana ---------- */
+  function ganancia(pag) {
+    explicar(pag, qa(pag, '.cx-res-f.sub').concat(notas(pag, /^Faltan? \d+ d[ií]a/)), 'Ver cada gasto por separado');
+  }
+  /* ---------- Cierre y reparto ---------- */
+  function cierre(pag) {
+    // los pasos con montos se quedan a la vista; las frases que solo explican, no
+    var L = qa(pag, '.cx-paso small').filter(function (s) { return !/₡/.test(s.textContent); }).concat(qa(pag, '.cx-socio-det'),
+      qa(pag, '.cz-estado small').filter(function (s) { return /^Cada día se cierra solo/.test(s.textContent.trim()); }), notas(pag, /suman|Nada cambió|Es un texto corto/));
+    qa(pag, '.cx-ahorro small').forEach(function (s) { L.push(s); });
+    qa(pag, ':scope > .cx-h2').forEach(function (h) {
+      var s = q(h, 'span');
+      if (/^Cambios después de cerrar/.test(h.textContent) && s && s.textContent.trim() === '0') L.push(h);
+    });
+    qa(pag, '.cz-cambios > .cx-h2').forEach(function (h) { var s = q(h, 'span'); if (s && s.textContent.trim() === '0') L.push(h); });
+    qa(pag, '.cz-cambios > .cx-nota,.cz-pend > .cx-nota,.cz-semana > .cx-nota').forEach(function (p) { if (/Nada cambió|Es un texto corto/.test(p.textContent)) L.push(p); });
+    qa(pag, '.cx-nota').forEach(function (p) { if (/Nada cambió|Es un texto corto|suman/.test(p.textContent) && L.indexOf(p) < 0) L.push(p); });
+    var r = q(pag, '.ca-cx-resumen small'); if (r) r.classList.add('ca-cx-rep');
+    explicar(pag, L);
+  }
+  /* ---------- Bolsa: la cuenta de la semana, en un renglón ---------- */
+  function bolsa(pag) {
+    var sem = q(pag, ':scope > .cb-sem');
+    if (!sem) return;
+    var f = qa(sem, '.cb-sem-f'), res = f.filter(function (x) { return /Entró|Salió/.test(x.textContent); })
+      .map(function (x) { var b = q(x, 'b'); return (/Entró/.test(x.textContent) ? '+' : '−') + (b ? b.textContent.trim().replace(/^[+−-]/, '') : ''); }).join(' · ');
+    pliegue(pag, sem, [sem], 'La semana en la bolsa', res, 'semana');
+  }
+  /* ---------- Productos: la lista manda; lo demás en renglones ---------- */
+  function productos(pag) {
+    var pie = q(pag, ':scope > .cx-pie');
+    var mas = seccion(pag, /^Lo que más se botó/);
+    if (mas) {
+      mas.h.classList.add('ca-cx-pl-h');
+      var fin = mas.nodos.filter(function (n) { return !n.matches('.cp2-puente'); });
+      pliegue(pag, mas.h, fin, 'Lo que más se botó', mas.monto.trim(), 'botado');
+    }
+    var pu = q(pag, ':scope > .cp2-puente');
+    if (pu) pliegue(pag, pu, [pu], 'Lo que se compró: a dónde fue', (q(pu, '.cp2-puente-h b') || {}).textContent || '', 'puente');
+    var con = seccion(pag, /^Cómo se conecta/);
+    if (con) { con.h.classList.add('ca-cx-pl-h'); pliegue(pag, con.h, con.nodos, 'Ver estas cifras en otras pantallas', '', 'conecta'); }
+    qa(pag, '.cp2-colon .cp2-ley small').forEach(function (s) { s.classList.add('ca-cx-rep'); });
+    void pie;
+  }
+  /* ---------- Desechos ---------- */
+  function desechos(pag) {
+    var imp = q(pag, ':scope > .cp2-impacto');
+    if (imp) {
+      var bs = qa(imp, 'p b'), t = q(imp, '.cp2-impacto-t'); if (t) t.classList.add('ca-cx-rep');
+      pliegue(pag, imp, [imp], 'Cuánto cuesta lo botado', bs[1] ? 'Reponerlo: vender ' + bs[1].textContent : '', 'impacto');
+    }
+    var k = q(pag, ':scope > .cp2-kpis'), regla = q(pag, ':scope > .cp2-regla'), pie = q(pag, ':scope > .cx-pie');
+    if (k) pliegue(pag, k, [k], 'Por sección y de dónde llegó', '', 'secciones');
+    var dia = seccion(pag, /^Día por día/);
+    if (dia) { dia.h.classList.add('ca-cx-pl-h'); pliegue(pag, dia.h, dia.nodos.filter(function (n) { return n !== regla; }), 'Día por día', '', 'dias'); }
+    if (regla) pliegue(pag, pie, [regla], 'Cómo se cuentan los desechos', '', 'como', 'ca-cx-pl-como');
   }
 
   function decorar() {
@@ -236,20 +489,41 @@
     var pag = q(raiz, '.cx-pagina'); if (!pag || pag.getAttribute('data-ca-hecho')) return;
     pag.setAttribute('data-ca-hecho', '1');
     var v = raiz.dataset.vista;
-    try { barra(pag); semana(pag); } catch (e) { console.error(e); }
+    try { barra(pag); semana(pag); cabecera(pag); } catch (e) { console.error(e); }
     try {
-      if (v === 'inicio') { heroe(pag); inicio(pag); }
-      else if (v === 'admin') resumenEnCierre(pag);
+      if (v === 'inicio') { heroe(pag); inicioArriba(pag); inicio(pag); }
+      else if (v === 'admin') { resumenEnCierre(pag); cierre(pag); }
       else if (v === 'mas') enMas(pag);
       else if (v === 'finanzas') finanzas(pag);
-      else if (v === 'caja') sinCifra(pag);
-      else if (v === 'ingresos' || v === 'compras') diaAbierto(pag);
-      else if (v === 'ganancia') { var kc = q(pag, '.cx-cifra.cx-t-mal'), fg = diaElegido(); if (kc && fg && clDateAdd(clMonday(fg), 6) >= hoyISO()) kc.classList.add('ca-parcial'); }
-      else if (v === 'resultado') { var fin = q(pag, '.cx-res-fin.neg'), f = diaElegido(); if (fin && f && !cerrado(f)) fin.classList.add('ca-parcial'); resultadoAbierto(pag); }
+      else if (v === 'caja') { sinCifra(pag); caja(pag); }
+      else if (v === 'ingresos') { diaAbierto(pag); ventas(pag); }
+      else if (v === 'compras') { diaAbierto(pag); compras(pag); }
+      else if (v === 'gastos' || v === 'fijos') gastos(pag);
+      else if (v === 'productos') productos(pag);
+      else if (v === 'desechos') desechos(pag);
+      else if (v === 'bolsa') bolsa(pag);
+      else if (v === 'fiados') explicar(pag, qa(pag, ':scope > .cf-regla'), 'Cómo funcionan los fiados');
+      else if (v === 'ganancia') { var kc = q(pag, '.cx-cifra.cx-t-mal'), fg = diaElegido(); if (kc && fg && clDateAdd(clMonday(fg), 6) >= hoyISO()) kc.classList.add('ca-parcial'); ganancia(pag); }
+      else if (v === 'resultado') { var fin = q(pag, '.cx-res-fin.neg'), f = diaElegido(); if (fin && f && !cerrado(f)) fin.classList.add('ca-parcial'); resultadoAbierto(pag); resultado(pag); }
     } catch (e) { console.error(e); }
   }
 
+  /* ---------- Las hojas de siempre (Ajustes, Personal): lo largo queda en renglones ---------- */
+  function plegarViejo(el, titulo) {
+    if (!el || el.closest('.ca-cx-vp')) return;
+    var det = d.createElement('details'); det.className = 'ca-cx-vp';
+    det.innerHTML = '<summary></summary>'; det.firstChild.textContent = titulo;
+    el.parentNode.insertBefore(det, el); det.appendChild(el);
+  }
+  function viejas() {
+    qa(d, '#settings .panel').forEach(function (p) { var h = q(p, 'h2'); plegarViejo(p, h ? h.textContent.trim() : 'Cómo abrirlo'); });
+    plegarViejo(d.querySelector('#staff .rubrica-panel'), 'Desempeño y salario por rúbricas');
+    plegarViejo(d.getElementById('rubricaCatalogPanel'), 'Trabajos de cada rúbrica');
+    plegarViejo(d.querySelector('#staff .callout'), 'Cómo corregir al personal');
+  }
+
   Calma.listo(function () {
+    try { viejas(); } catch (e) { console.error(e); }
     var raiz = d.getElementById('cx'); if (!raiz) return;
     var obs = new MutationObserver(function () { obs.disconnect(); try { decorar(); } finally { obs.observe(raiz, { childList: true }); } });
     decorar();
