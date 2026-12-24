@@ -817,3 +817,108 @@
     if (body) new MutationObserver(sacarEnvio).observe(body, { childList: true, subtree: true });
   });
 })();
+
+/* =========================================================
+   Pantallas más simples  (orden del dueño, 24 dic 2026: «simplificalas… no me refiero a que quites funcionalidades»)
+   · Pedido: el proveedor que YA se envió queda recogido en un renglón (nombre, hora, total); «Ver» lo abre. Lo que falta enviar sigue abierto.
+   · Lapicito del proveedor: cada producto en un renglón (nombre, unidad, precio); al tocarlo salen sus campos de siempre.
+   · Ventana de un producto y producto nuevo: la categoría (y el ícono) en un renglón cerrado que dice cuál tiene puesta.
+   Todo son las piezas de siempre: aquí solo se abren y se cierran.
+   ========================================================= */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  function $(id) { return document.getElementById(id); }
+  var F = '<i class="ca-in-fl" aria-hidden="true"></i>';
+
+  // ── Pedido: lo enviado, recogido ──
+  var abiertos = {};   // los que la persona abrió: no se cierran solos cuando el pedido se vuelve a pintar
+  function recoger() {
+    var body = $('pedidoBody'); if (!body) return;
+    [].forEach.call(body.querySelectorAll('.sx-card.enviado'), function (c) {
+      if (c.querySelector('.ca-in-ver')) return;
+      if (c.querySelector('.pd-late')) return;   // cambió algo después de enviarlo: eso se tiene que ver
+      var h = c.querySelector('.sx-card-h'), prov = c.getAttribute('data-sx-drop'); if (!h) return;
+      var tot = c.querySelectorAll('.pd2-lado-tot'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'ca-in-ver'; b.setAttribute('data-prov', prov);
+      b.innerHTML = (tot.length === 1 ? '<b>' + Calma.esc(tot[0].textContent) + '</b>' : '') + '<span></span>' + F;
+      h.appendChild(b); poner(c, b, !!abiertos[prov]);
+    });
+    [].forEach.call(body.querySelectorAll('.ca-in-envio .pdx-cta-t small'), function (s) {
+      var t = s.textContent.replace(/ · te guío paso a paso$/, ''); if (t !== s.textContent) s.textContent = t;
+    });
+  }
+  function poner(c, b, on) {
+    c.classList.toggle('ca-in-rec', !on); b.setAttribute('aria-expanded', String(on));
+    b.setAttribute('aria-label', (on ? 'Recoger' : 'Ver') + ' lo que se le pidió a ' + b.getAttribute('data-prov'));
+    b.querySelector('span').textContent = on ? 'Recoger' : 'Ver';
+  }
+
+  // ── Lapicito: un renglón por producto ──
+  function resumen(row) {
+    var b = row.querySelector('.ca-in-pf'); if (!b) return;
+    var n = row.querySelector('.prod-cfg-name'), u = row.querySelector('.prod-cfg-units .on'), p = row.querySelector('.prod-cfg-price input'), v = p ? parseFloat(p.value) : 0;
+    var html = '<span class="n">' + Calma.esc((n && n.value) || 'Sin nombre') + '</span><small>' + Calma.esc(u ? u.textContent : '') + '</small>' +
+      (v > 0 ? '<b>₡' + (typeof fmt === 'function' ? fmt(v) : v) + '</b>' : '<b class="no">Sin precio</b>') + F;
+    if (b.innerHTML !== html) b.innerHTML = html;
+  }
+  function filas() {
+    var box = $('provEditBody'); if (!box) return;
+    [].forEach.call(box.querySelectorAll('.prod-cfg-row:not(.ca-in-pr)'), function (row) {
+      var c = row.querySelector('.prod-cfg-row-content'); if (!c || !row.querySelector('.prod-cfg-units')) return;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'ca-in-pf'; b.setAttribute('aria-expanded', 'false');
+      c.insertBefore(b, c.firstChild); row.classList.add('ca-in-pr'); resumen(row);
+    });
+  }
+  function abrirFila(row) {
+    [].forEach.call(document.querySelectorAll('#provEditBody .prod-cfg-row.ab'), function (r) { if (r !== row) { r.classList.remove('ab'); r.querySelector('.ca-in-pf').setAttribute('aria-expanded', 'false'); resumen(r); } });
+    if (!row) return;
+    var on = row.classList.toggle('ab'); row.querySelector('.ca-in-pf').setAttribute('aria-expanded', String(on)); resumen(row);
+  }
+
+  // ── Categoría (y el ícono en el producto nuevo): un renglón cerrado que dice qué tiene puesto ──
+  function plegar(titulo, nodos, clase) {
+    var d = document.createElement('details'); d.className = 'ca-in-pl ' + (clase || '');
+    d.innerHTML = '<summary><span>' + titulo + '</span><b></b>' + F + '</summary>';
+    nodos[0].parentNode.insertBefore(d, nodos[0]); nodos.forEach(function (n) { d.appendChild(n); });
+    return d;
+  }
+  function categorias() {
+    var t = $('pmCatT'), c = $('pmCat');
+    if (t && c && !t.closest('.ca-in-pl')) plegar('Categoría', [t, c], 'una');
+    var nt = $('newCatalogProductCatT'), nc = $('newCatalogProductCat'), nh = $('newCatalogProductCatHint'), ic = $('newCatalogProductEmoji');
+    if (nt && nc && ic && !nt.closest('.ca-in-pl')) plegar('Ícono y categoría', [ic.closest('label'), nt, nc].concat(nh ? [nh] : []), 'nuevo');
+    decir();
+  }
+  function decir() {
+    [].forEach.call(document.querySelectorAll('.ca-in-pl'), function (d) {
+      var on = d.querySelector('.pm-cat.on'), b = d.querySelector('summary b'), nuevo = d.classList.contains('nuevo'), ic = $('newCatalogProductEmoji');
+      var txt = on ? (nuevo && ic ? ic.value + ' ' : '') + on.lastChild.textContent.trim() : (nuevo ? 'Se ponen solos' : 'Escogela');
+      if (b.textContent !== txt) b.textContent = txt;
+    });
+  }
+  function revisarNuevo() {   // escribió el nombre y la app no supo la categoría: se abre para escogerla
+    var d = document.querySelector('.ca-in-pl.nuevo'), n = $('newCatalogProductName'); decir();
+    if (d && n && n.value.trim().length > 3 && !d.querySelector('.pm-cat.on')) d.open = true;
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var v = t.closest('.ca-in-ver');
+    if (v) { var p = v.getAttribute('data-prov'); abiertos[p] = !abiertos[p]; poner(v.closest('.sx-card'), v, abiertos[p]); return; }
+    var f = t.closest('.ca-in-pf'); if (f) return abrirFila(f.closest('.prod-cfg-row'));
+    if (t.closest('.pm-cat')) requestAnimationFrame(decir);
+    if (t.closest('#saveNewCatalogProduct')) revisarNuevo();
+  });
+  var _n; document.addEventListener('input', function (e) {
+    if (!e.target || !/^newCatalogProduct(Name|Emoji)$/.test(e.target.id)) return;
+    requestAnimationFrame(decir); clearTimeout(_n); if (e.target.id === 'newCatalogProductName') _n = setTimeout(revisarNuevo, 900);
+  });
+
+  function todo() { recoger(); filas(); categorias(); }
+  Calma.listo(function () {
+    todo();
+    var pend = false;
+    new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; todo(); }); }).observe(document.body, { childList: true, subtree: true });
+  });
+})();

@@ -1569,3 +1569,64 @@ html.calma .ci-sig.guardar small{font:600 13px/1.2 var(--ar-f-ui);opacity:.9}
   html.calma .ci-pie{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   html.calma .ci-sig,html.calma .ci-ant{min-height:52px}
 }
+
+/* ═════════ Pantallas más simples (24 dic 2026) ═════════ */
+html.calma .ca-in-fl{flex:none;width:18px;height:18px;background:var(--ar-tinta-3);-webkit-mask:var(--ca-i-bajar) center/contain no-repeat;mask:var(--ca-i-bajar) center/contain no-repeat;transition:transform .18s ease}
+html.calma [aria-expanded="true"]>.ca-in-fl,html.calma details[open]>summary>.ca-in-fl{transform:rotate(180deg)}
+/* Pedido: el título y el primer filtro en el mismo renglón; la tienda sin el número repetido */
+@media (min-width:375px) and (max-width:640px){
+  html.calma .pdx-barra-f{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px}
+  html.calma .pdx-barra-f .pdx-fil-g{display:contents}
+  html.calma .pdx-barra-f .pdx-filtros.tienda~.pdx-filtros{grid-column:1/-1}
+}
+@media (max-width:640px){
+  html.calma .pdx-filtros.tienda button b{display:none}
+  html.calma .pdx-filtros button{min-height:44px;font-size:14px;white-space:nowrap}
+  html.calma .pdx-filtros.tienda{gap:0}
+  html.calma .pdx-filtros.tienda button{flex:1 1 auto;gap:5px;padding:0 5px}
+  html.calma .pdx-filtros.tienda button i{width:8px;height:8px}
+}
+/* el estado se dice una vez por proveedor: en cada tienda solo cuando una ya se envió y la otra no */
+html.calma #pedidoBody .sx-card:not(.parcial) .pd2-estado.pend{display:none}
+/* celular: el total va a la altura del nombre y el estado usa todo el renglón de abajo */
+@media (max-width:640px){
+  html.calma #pedidoBody .sx-card-h{column-gap:8px}
+  html.calma #pedidoBody .sx-card-h.con-dos .sx-card-id{grid-column:1/-1;grid-row:1;align-items:flex-start}
+  html.calma #pedidoBody .sx-card-h.con-dos .sx-card-t{flex:1;padding-top:5px}
+  html.calma #pedidoBody .sx-card-h.con-dos .sx-card-t b{padding-right:112px}
+  html.calma #pedidoBody .sx-card-h.con-dos .sx-card-tot{grid-row:1;align-self:start!important;margin-top:5px;font-size:23px;pointer-events:none}
+}
+/* lo ya enviado, recogido */
+html.calma #pedidoBody .sx-card.enviado .sx-card-h{padding-bottom:12px}
+html.calma #pedidoBody .sx-card.ca-in-rec>.pd2-lados,html.calma #pedidoBody .sx-card.ca-in-rec>.pd2-otro{display:none}
+html.calma .ca-in-ver{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;min-height:44px;padding:0 4px 0 12px;border:0;background:none;color:var(--ar-tinta-2);font:700 15px/1 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .ca-in-ver b{color:var(--ar-tinta);font:800 17px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .sx-card-h.con-dos .ca-in-ver{grid-column:1/-1;justify-content:center;margin:-6px 0 -10px}
+html.calma .ca-in-ver[aria-expanded="true"] b,html.calma .ca-in-ver b+span{display:none}
+/* lapicito: un renglón por producto */
+html.calma .ca-in-pr .prod-cfg-row-bg{inset:2px;border-radius:14px}
+html.calma .ca-in-pr .prod-cfg-row-content{border-radius:16px;background:var(--ar-sup-2)}
+html.calma .ca-in-pf{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 14px;border:0;border-radius:16px;background:none;color:var(--ar-tinta);font:600 16px/1.25 var(--ar-f-ui);text-align:left;cursor:pointer;touch-action:pan-y}
+html.calma .ca-in-pf .n{flex:1;min-width:0;overflow-wrap:anywhere}
+html.calma .ca-in-pf small{flex:none;font:600 14px/1 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ca-in-pf b{flex:none;min-width:66px;text-align:right;font:800 16px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .ca-in-pf b.no{font:600 14px/1 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .ca-in-pr:not(.ab) .prod-cfg-row-content>:not(.ca-in-pf){display:none}
+html.calma .ca-in-pr:not(.ab){margin-bottom:6px}
+html.calma .ca-in-pr.ab .prod-cfg-row-content{padding:4px 10px 12px;background:var(--ar-sup);box-shadow:inset 0 0 0 2px var(--ar-v600)}
+html.calma .ca-in-pr.ab .ca-in-pf{padding:0 4px;min-height:44px}
+html.calma .ca-in-pr.ab .ca-in-pf :is(small,b){display:none}
+/* categoría cerrada, con lo que tiene puesto */
+html.calma .ca-in-pl{margin:12px 0;border-radius:16px;background:var(--ar-sup-2)}
+html.calma .ca-in-pl>summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;list-style:none;cursor:pointer;font:600 16px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .ca-in-pl>summary::-webkit-details-marker{display:none}
+html.calma .ca-in-pl>summary span{flex:1}
+html.calma .ca-in-pl>summary b{font:700 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ca-in-pl[open]{padding:0 12px 12px}
+html.calma .ca-in-pl[open]>summary{padding:0 2px}
+html.calma .ca-in-pl.una>#pmCatT{display:none}
+html.calma .ca-in-pr.ab .prod-cfg-units{flex:1 1 100%}
+html.calma .ca-in-pr.ab .prod-cfg-price{flex:1}
+html.calma .ca-in-pr.ab .prod-cfg-rm{order:9;flex:none;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-peligro)}
+html.calma #provEditBody input{min-width:0}
+html.calma #provEditBody .prov-cfg-body *{max-width:100%}
