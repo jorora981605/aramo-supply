@@ -1542,7 +1542,10 @@ const pintarTodo=renderAll;
 renderAll=function(){pintarTodo.apply(this,arguments);pintar();};
 // si cambia el día mientras la app está abierta (pasó la medianoche), se sigue en "hoy"
 let ultimoHoy=hoy();
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const h=hoy();if(h!==ultimoHoy){if(E.dia===ultimoHoy)E.dia=h;ultimoHoy=h;}pintar();});
+const diaNuevo=()=>{const h=hoy();if(h===ultimoHoy)return false;if(E.dia===ultimoHoy)E.dia=h;ultimoHoy=h;return true;};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;diaNuevo();pintar();});
+// abierta toda la noche en la compu: también pasa sola al día nuevo (dueño, 24 dic 2026). Si hay algo abierto o se está escribiendo, espera.
+setInterval(()=>{if(document.hidden||hoy()===ultimoHoy)return;const a=document.activeElement;if(document.querySelector('.ui-hoja,dialog[open]')||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;diaNuevo();pintar();},60000);
 
 /* ---------- módulos ---------- */
 // Lo que un módulo puede usar y poner. Cada módulo: (window.CX_MODULOS=window.CX_MODULOS||[]).push(u=>{ … });
