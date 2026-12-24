@@ -3029,6 +3029,7 @@ window.xpDailyRollover=xpDailyRollover;
 let _diaVisto=pedidoDiaDeHora(Date.now())+aramoLocalDate();
 function xpCambioDeDia(){const d=pedidoDiaDeHora(Date.now())+aramoLocalDate();if(d===_diaVisto)return;_diaVisto=d;_pedVer=null;pedidoCambio();ciTraerNube(true);xpRefresh();window.dispatchEvent(new CustomEvent('aramo-cierres'));}
 window.xpDailyReady=()=>{window._aramoPedidoListo=true;xpDailyRollover();ciTraerNube(true);};
+if(window._aramoPedidoListo)setTimeout(window.xpDailyReady,0);   // la nube contestó antes de que cargara este archivo: sin esto la alerta del cierre esperaba 12 segundos
 setInterval(()=>{xpDailyRollover();xpCambioDeDia();if(document.visibilityState==='visible')ciTraerNube();},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){xpDailyRollover();xpCambioDeDia();ciTraerNube();}});
 // El «Deshacer» del reinicio también se ve en Pedido (en Ambos el reinicio se hace desde ahí).
