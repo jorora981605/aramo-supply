@@ -484,6 +484,7 @@
   function estado() {
     var a = crudo();
     var email = String(a.email || (a.user && a.user.email) || '');
+    if (/@aparatos\.invalid$/.test(email)) email = 'este aparato tiene permiso';          // un teléfono que entró con un toque no tiene correo de verdad
     var nombre = email ? email.split('@')[0] : '';
     nombre = nombre ? nombre.charAt(0).toUpperCase() + nombre.slice(1) : '';
     var corto = nombre.split(/[._\-+0-9]/)[0];                              // «Maria.lopez» → «Maria»: lo que cabe en el botón

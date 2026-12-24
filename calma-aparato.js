@@ -275,6 +275,16 @@
     }
     if (quien() && !enPantalla1()) entro(false);
   }
+  // A este teléfono le quitaron el permiso (se perdió, ya no trabaja aquí): se le borra también la entrada al POS. Solo si la nube dice que NO; sin señal no se toca nada.
+  function quitado() {
+    var n = N(), u = null; try { u = (n.authEstadoReal || n.authEstado)().user; } catch (e) {}
+    if (!u || !/@aparatos\.invalid$/.test(u.email || '')) return Promise.resolve(false);
+    return nube('aramo_es_personal').then(function (r) {
+      if (r !== false) return false;
+      ['moravia', 'angeles'].forEach(function (k) { js('pos_clave_' + k, null); js('aramo_llave_ok_' + k, null); });
+      return Promise.resolve(n.salir()).then(function () { return true; });
+    }).then(null, function () { return false; });
+  }
   // Cada vez que alguien queda adentro (recién entró, o la app se volvió a abrir con la sesión puesta)
   function entro(recien) {
     var n = N(); if (!n) return;
@@ -282,7 +292,10 @@
     Promise.resolve(n.conectar()).then(null, function () {}).then(function () { return esPersonal(ses() ? 6 : 1); }).then(function (si) {   // con una cuenta puesta se espera a que conteste
       if (!quien()) return;
       if (si) { PED = null; js(K.apar, null); repintar(); llaves(); avisos(); revisar(); return; }
-      hayNube().then(function (si) { if (si && !personal() && quien()) pedir(recien && !d.querySelector('.ca-hoja,#moSheet.open')); });
+      hayNube().then(function (si) {
+        if (!si || personal() || !quien()) return;
+        return quitado().then(function () { if (!personal() && quien()) pedir(recien && !d.querySelector('.ca-hoja,#moSheet.open')); });
+      });
     });
   }
   window.addEventListener('aramo-entro', function (e) {
