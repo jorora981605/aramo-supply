@@ -985,6 +985,37 @@ const PAGOS={
 
 // La lista única de productos (catalogo-aramo.js): cuando llega lo nuevo de Surtido o del POS, se vuelve a pintar
 try{if(window.ARAMO_CAT){window.addEventListener('aramo-catalogo',()=>emit('tienda'));const cargarCat=()=>window.ARAMO_CAT.cargar().catch(()=>{});setTimeout(cargarCat,300);setInterval(cargarCat,10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cargarCat();});}}catch(e){}
+// ── LO DE UN DÍA ANTERIOR SIN HACER (orden del dueño, 24 dic 2026: «no los podemos perder… máxima urgencia porque era del día anterior») ──
+// La regla vive SOLO aquí; la usan Pedidos, el Inicio y los dos POS. Un pedido sin terminar es «de antes» si:
+//   · nadie lo ha aceptado y entró antes de las 12 de la noche de hoy (el de anoche a las 11:30 p. m. también), o
+//   · ya se aceptó, pero la hora para la que era cayó en un día anterior.
+// Uno aceptado ayer para hoy (o para otro día) es normal. Aquí nada se esconde, se archiva ni se cambia: solo se mira.
+const _fechaD=ms=>{const x=new Date(ms);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
+const _hora=ms=>new Date(ms).toLocaleTimeString('es-CR',{hour:'numeric',minute:'2-digit'}).replace(/\s/g,'\u00a0');   // «11:30 p. m.» no se parte
+const _iniDia=ms=>{const x=new Date(ms);x.setHours(0,0,0,0);return +x;};
+// 'hoy' · 'ayer' · 'mañana' · 'el lunes 22' · 'el 3 de diciembre'
+function _diaTxt(ms,ahora){
+  const n=Math.round((_iniDia(ms)-_iniDia(ahora))/864e5);
+  return n===0?'hoy':n===-1?'ayer':n===1?'mañana':'el '+new Date(ms).toLocaleDateString('es-CR',Math.abs(n)<7?{weekday:'long',day:'numeric'}:{day:'numeric',month:'long'}).replace(',','');
+}
+// null si va al día; si no: {dia (AAAA-MM-DD del que quedó), nuevo (sin aceptar), t, txt («Entró anoche a las 11:30 p. m.»), para («Es para hoy a las 7:20 a. m.»), tarde}
+function deAntes(o,ms){
+  if(!o||o.borrado||o.archivado||o.prueba||!['nuevo','alistando','listo'].includes(o.estado))return null;
+  const ahora=ms||Date.now(),ini=_iniDia(ahora),entro=Date.parse(o.created||o.log?.[0]?.t||0)||0,para=Date.parse(o.retiro?.at||0)||0;
+  const nuevo=o.estado==='nuevo'&&entro>0&&entro<ini,tarde=para>0&&para<ini;
+  if(!nuevo&&!tarde)return null;
+  const t=nuevo?entro:para,noche=nuevo&&_iniDia(t)===_iniDia(ini-1)&&new Date(t).getHours()>=(window.Calma?.dia?.CORTE||19);
+  const paraTxt=para?(para<ahora?'Era':'Es')+' para '+_diaTxt(para,ahora)+' a las '+_hora(para):'';
+  return{dia:_fechaD(t),nuevo,t,tarde:para>0&&para<ahora,txt:nuevo?'Entró '+(noche?'anoche':_diaTxt(t,ahora))+' a las '+_hora(t):paraTxt,para:nuevo?paraTxt:''};
+}
+// Los de una tienda ('todas' = las dos), el que más lleva esperando primero
+function antesDe(suc,ms){return Object.values(store).map(o=>({o,a:deAntes(o,ms)})).filter(x=>x.a&&(!suc||suc==='todas'||x.o.sucursal===suc)).sort((x,y)=>x.a.t-y.a.t).map(x=>x.o);}
+// «de ayer» · «del lunes 22» · «de otros días» (si hay de varios)
+function antesTit(L,ms){
+  const d=[...new Map((L||[]).map(o=>deAntes(o,ms)).filter(Boolean).map(a=>[a.dia,a.t])).values()];
+  return d.length!==1?'de otros días':('de '+_diaTxt(d[0],ms||Date.now())).replace('de el ','del ');
+}
+
 window.AramoNube={
   conectar,crear,cambiar,importar,borrarTodo,restaurar,
   get desfase(){return desfase;},
@@ -999,6 +1030,7 @@ window.AramoNube={
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
   FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
   authEstado,actualizarCuenta:refrescarAuth,registrarCorreo,entrarCorreo,recuperarCorreo,enviarCodigo,verificarCodigo,salir,direcciones,guardarDireccion,borrarDireccion,
+  deAntes,antesDe,antesTit,
   registrarEvento,metricas,enviarReclamo,reclamos,pedidosDeTel,guardarSuscripcion,cupoHorario,subirComprobante,comprobanteUrl,subirFoto,
 };
 })();
