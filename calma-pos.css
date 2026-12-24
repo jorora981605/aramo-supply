@@ -1245,6 +1245,11 @@ html.calma [data-ca-caj] > div:nth-child(3) > button{min-height:48px;font-size:1
 
 /* ---- Venta ---- */
 html.calma .product-card:not(.kg) .prod-unit{display:none}
+/* en la compu los filtros quedan a la vista y los cajeros necesitan aire para el nombre */
+@media (min-width:821px){
+html.calma .ca-po-filtrar{display:none}
+html.calma [data-ca-cajs]{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))!important}
+}
 /* en la compu: la cifra grande a la izquierda y el detalle a la derecha */
 @media (min-width:1000px){
 html.calma .ca-po-caja,html.calma .ca-po-rep{max-width:980px}
@@ -1300,8 +1305,13 @@ html.calma .page[data-ca-po="caja"] > .alert{order:-2}
 html.calma .page[data-ca-po="caja"] > div[style*="border-bottom: 2px solid"]{order:-1;margin-bottom:14px!important}
 html.calma .page[data-ca-po="caja"] > .page-header > button{order:9;width:100%;min-height:60px;margin-top:6px;border-radius:22px;font-size:17px}
 html.calma .page[data-ca-po="caja"] > .page-header > button.btn-danger{background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:#fff}
-html.calma.calma .page[data-ca-po="caja"] > .page-header > button.btn{display:flex!important;align-items:center;justify-content:center;gap:10px}
-html.calma .page[data-ca-po="caja"] > .page-header > button.btn::before{margin:0}
+/* sin flex: con flex el emoji de fábrica vuelve a salir junto al ícono */
+html.calma.calma .page[data-ca-po="caja"] > .page-header > button.btn{display:block!important;text-align:center}
+html.calma.calma .page[data-ca-po="caja"] > .page-header > button.btn[data-ca-e]::before{display:none}
+/* el botón de la caja siempre a la vista, arriba de las pastillas de abajo */
+html.calma .page[data-ca-po="caja"] > .page-header > button.btn{position:sticky;bottom:62px;z-index:5}
+html.calma .page[data-ca-po="caja"] > div[style*="border-bottom: 2px solid"] > button{white-space:nowrap}
+html.calma .page[data-ca-po="reportes"] .btn-sm{min-width:44px}
 
 /* --- cierre del turno: contar primero --- */
 html.calma .modal[data-ca-cierre] > div[style*="grid-template-columns"]{display:flex!important;flex-direction:column}
@@ -1464,4 +1474,13 @@ html.calma .page[data-ca-po="config"] .form-input[style*="flex: 1 1 150px"]{flex
 /* cajeros en una columna */
 html.calma [data-ca-cajs]{grid-template-columns:minmax(0,1fr)!important;gap:8px!important;margin-bottom:20px!important}
 html.calma .page-container > div:first-child{margin-bottom:16px!important}
+
+/* nueva entrada: buscar a lo ancho, cantidad y costo al lado, botones que caben */
+html.calma .ent-grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+html.calma .ent-grid3 > .ent-search-wrap{grid-column:1/-1}
+html.calma .ent-grid3 input.ent-input{width:100%;min-width:0;box-sizing:border-box}
+html.calma .ent-footer{flex-wrap:wrap;gap:8px}
+html.calma .ent-footer-info{flex:1 1 100%}
+html.calma .ent-footer-btns{flex:1 1 100%;gap:8px}
+html.calma .ent-footer-btns > button{flex:1 1 auto;min-width:0;justify-content:center}
 }

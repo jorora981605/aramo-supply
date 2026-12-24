@@ -178,13 +178,28 @@
     if (p && p.nodeType === 1 && p.closest && /^\s*(\u{1F4CD}|\u{1F4E6}|⚖|\u{1F9F4}|\u{1F4A7}|\u{1F9EA}|\u{1F95B}|\u{1F4CF})/u.test(n) &&
         (p.closest('.pw-sucs') || (p.tagName === 'LABEL' && p.querySelector('input[name="unidad"]'))))
       n = n.replace(/^\s*\S[\uFE0F\u200D]*\s*/u, '');   // tiendas y unidades: el ícono lo pone el CSS, no el emoji
+    if (TECNICAS.test(n)) n = llano(n);
     if (TEL.matches && p && p.nodeType === 1) n = cortito(n, p);
     if (n !== v) t.nodeValue = n;
   }
+  /* palabras de todos los días (solo cambia lo que se ve) */
+  var TECNICAS = /k[aá]rdex|arqueo|ítem|transacci|\b1 ventas\b/i;
+  function llano(n) {
+    return n.replace(/\b1 ventas\b/, '1 venta').replace('Historial / Kardex', 'Historial')
+      .replace('Kardex — historial de movimientos de inventario', 'Lo que entró y salió del inventario')
+      .replace('para llevar un Kardex completo', 'para llevar la cuenta')
+      .replace('Resultado del Arqueo', 'Resultado')
+      .replace('Total contado (arqueo)', 'Total contado')
+      .replace('Arqueo — Dinero Físico Contado', 'Plata contada')
+      .replace('Realiza el arqueo y cierra el turno', 'Contá la plata y cerrá el turno')
+      .replace(/(\d+) transacci(ón|ones)\b/g, function (m, c) { return c + (c === '1' ? ' venta' : ' ventas'); })
+      .replace(/(\d+) ítems?\b/g, function (m, c) { return c + (c === '1' ? ' producto' : ' productos'); });
+  }
+
   /* celular: sin atajos de teclado, sin repetir el total y sin «ítems» (solo cambia lo que se ve) */
   function cortito(n, p) {
     var c = p.classList;
-    if (c.contains('pos-cart-info')) return n.replace(/ · ₡[\d\s.,]+$/, '').replace(/ítem/g, 'producto');
+    if (c.contains('pos-cart-info')) return n.replace(/ · ₡[\d\s.,]+$/, '');
     if (c.contains('btn-cobrar')) return n.replace('F12 — ', '');
     if (c.contains('bm-btn-ok')) return n.replace('ENTER — ', '');
     if (c.contains('bm-btn-esc')) return n.replace('ESC — ', '');
