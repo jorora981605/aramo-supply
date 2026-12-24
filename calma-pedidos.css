@@ -1492,3 +1492,7 @@ html.calma .mo-sheet > .ca-fijo{box-shadow:var(--ca-s-pie),0 22px 0 var(--ar-fon
 /* letra grande o pantalla muy angosta: cinco billetes no caben en un renglón */
 html.grande.calma .mo-sheet .mo-chips:has([data-mo="recibido"]){grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:350px){html.calma .mo-sheet .mo-chips:has([data-mo="recibido"]){grid-template-columns:repeat(3,minmax(0,1fr))}}
+html.grande.calma .mo-sheet:has(.mo-metodos) .mo-kick{display:none}
+html.grande.calma .mo-sheet:has(.mo-metodos) .mo-ticket + .mo-kick + .mo-metodos{margin-top:8px}
+html.grande.calma .mo-sheet:has(.mo-metodos) .mo-metodos button{min-height:56px;gap:3px;padding:6px 4px}
+html.grande.calma .mo-sheet:has(.mo-metodos) .ca-fijo .mo-sw{min-height:44px}
