@@ -1483,6 +1483,10 @@ html.calma .ent-footer{flex-wrap:wrap;gap:8px}
 html.calma .ent-footer-info{flex:1 1 100%}
 html.calma .ent-footer-btns{flex:1 1 100%;gap:8px}
 html.calma .ent-footer-btns > button{flex:1 1 auto;min-width:0;justify-content:center}
+/* lo que va en la entrada: que el nombre del producto quepa */
+html.calma .ent-list-head,html.calma .ent-list-row{grid-template-columns:minmax(0,1fr) 68px 72px 34px!important;gap:6px!important;padding-left:8px!important;padding-right:8px!important}
+html.calma .ent-list-head{font-size:13px!important;letter-spacing:0!important;text-transform:none!important}
+html.calma .ent-row-costo{font-size:13px}
 }
 
 /* título y botón del inventario sin montarse */
