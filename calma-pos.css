@@ -1129,3 +1129,339 @@ html.calma .ca-po-wa input{flex:1;min-width:0;min-height:56px;padding:0 16px;bor
 html.calma .ca-po-wa-m{margin:8px 0 0;color:var(--ar-peligro-tinta);font:600 14px/1.35 var(--ar-f-ui)}
 html.calma .ca-po-wa-m:empty{display:none}
 html.calma .ca-po-wa-b{display:block;width:100%;min-height:56px;margin:16px 0 14px;border:0;border-radius:16px;background:var(--ar-v700);color:#fff;font:800 17px/1 var(--ar-f-ui);cursor:pointer}
+
+
+/* =========================================================
+   23 · PANTALLAS SIMPLES (punto 50 del dueño, 24 dic 2026)
+   Primero lo que se vino a ver; lo demás en renglones que se abren. Los pone calma-pos.js (.ca-po-…, data-ca-…).
+   ========================================================= */
+/* lo que ya se dice en otro lado, y lo que está cerrado */
+html.calma body [data-ca-orig][data-ca-orig][data-ca-orig]{display:none!important}
+html.calma body [data-ca-pl][data-ca-cerrado][data-ca-cerrado]{display:none!important}
+
+/* el renglón que se abre: título · resumen · flechita */
+html.calma .ca-po-pl{display:flex;flex:none;align-items:center;gap:10px;width:100%;min-height:52px;margin:0 0 10px;padding:8px 16px;border:0;border-radius:var(--ca-r-dentro);
+  background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 15px/1.25 var(--ar-f-ui);text-align:left;cursor:pointer}
+html.calma .ca-po-pl > span{flex:none;max-width:100%}
+html.calma .ca-po-pl > small{flex:1;min-width:0;font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2);text-align:right}
+html.calma .ca-po-pl > i{flex:none;width:9px;height:9px;margin:-4px 2px 0 0;border:solid var(--ar-tinta-3);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+html.calma .ca-po-pl[aria-expanded="true"] > i{margin-top:4px;transform:rotate(-135deg)}
+
+/* cifra grande y lista corta (Caja y Reportes) */
+html.calma .ca-po-caja,html.calma .ca-po-rep{max-width:720px;margin-bottom:14px}
+html.calma .ca-po-heroe{display:grid;gap:4px;padding:20px 22px;border-radius:var(--ca-r-heroe);background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:#fff}
+html.calma .ca-po-heroe small{font:700 15px/1.3 var(--ar-f-ui);opacity:.85}
+html.calma .ca-po-heroe b{font:700 44px/1.1 var(--ar-f-display);letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+html.calma .ca-po-heroe span{font:600 14px/1.35 var(--ar-f-ui);opacity:.85}
+html.calma .ca-po-grande{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;margin-top:12px;padding:10px 18px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .ca-po-grande span{font:800 17px/1.2 var(--ar-f-ui)}
+html.calma .ca-po-grande b{font:700 26px/1.1 var(--ar-f-display);font-variant-numeric:tabular-nums}
+html.calma .ca-po-lista{margin:12px 0 0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .ca-po-lista > div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:8px 18px;border-top:1px solid var(--ca-linea)}
+html.calma .ca-po-lista > div:first-child{border-top:0}
+html.calma .ca-po-lista dt{font:600 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ca-po-lista dd{margin:0;font:800 16px/1.3 var(--ar-f-ui);text-align:right;font-variant-numeric:tabular-nums}
+html.calma .ca-po-lista > div.ca-po-dentro{min-height:40px;padding-left:32px}
+html.calma .ca-po-lista > div.ca-po-cero{font:600 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .page[data-ca-po="caja"] > .card:not(:has(table)){margin-bottom:14px}
+
+/* ---- Cierre del turno ---- */
+html.calma .ca-po-cab{display:grid;gap:2px;margin:0 0 12px;padding:14px 18px;border-radius:var(--ca-r-fila);background:var(--ar-v50);color:var(--ar-v800)}
+html.calma .ca-po-cab small{font:700 15px/1.3 var(--ar-f-ui)}
+html.calma .ca-po-cab b{font:700 36px/1.1 var(--ar-f-display);font-variant-numeric:tabular-nums}
+html.calma .ca-po-cab span{font:600 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .modal[data-ca-cierre] > div[style*="grid-template-columns"] > div:first-child{display:flex;flex-direction:column}
+html.calma .modal[data-ca-cierre] .ca-po-cab{order:1;flex:none}
+html.calma .modal[data-ca-cierre] .ca-po-pl[data-k="ventas"]{order:3}
+html.calma .modal[data-ca-cierre] [data-ca-pl="ventas"]{order:4;flex:none}
+html.calma .modal[data-ca-cierre] .ca-po-pl[data-k="turno"]{order:5}
+html.calma .modal[data-ca-cierre] [data-ca-pl="turno"]{order:6;flex:none}
+html.calma .modal[data-ca-cierre] .modal-footer{flex-wrap:wrap;justify-content:flex-end}
+html.calma .ca-po-cf{display:flex;flex-basis:100%;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;min-height:52px;padding:10px 16px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);font:700 16px/1.3 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .ca-po-cf small{flex-basis:100%;font:600 13px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ca-po-cf b{font-weight:800}
+html.calma .ca-po-cf em{font:800 19px/1.2 var(--ar-f-ui);font-style:normal}
+html.calma .ca-po-cf[data-t="ok"]{background:var(--ar-v50);color:var(--ar-v800)}
+html.calma .ca-po-cf[data-t="sobra"]{background:var(--ar-nota-fondo);color:var(--ar-nota-tinta)}
+html.calma .ca-po-cf[data-t="falta"]{background:var(--ar-rojo50);color:var(--ar-rojo700)}
+html.calma .den-sub[data-ca-cero]{visibility:hidden}
+
+/* ---- Reportes ---- */
+html.calma .page[data-ca-po="reportes"] .grid-2[data-ca-una]{grid-template-columns:minmax(0,1fr)!important}
+html.calma .page[data-ca-po="reportes"] [data-ca-pl="bajo"] > .card-header{display:none}
+
+/* ---- Promociones y Facturación: lo que repetía ---- */
+html.calma .page[data-ca-po="promos"] > .grid-3{display:none}
+html.calma .page[data-ca-po="factura"] > .card > .card-header{display:none}
+html.calma .page[data-ca-po="factura"] > .ca-po-pl ~ .alert-info{margin-top:-2px}
+
+/* ---- Ajustes del negocio: las explicaciones salen al tocar el campo ---- */
+html.calma .page[data-ca-po="config"] .form-group > .form-hint{display:none}
+html.calma .page[data-ca-po="config"] .form-group:focus-within > .form-hint{display:block}
+html.calma .page[data-ca-po="config"] .card-body[data-ca-emp]{display:flex;flex-direction:column}
+html.calma body [data-ca-c][data-ca-c]{display:contents!important}
+html.calma .card-body[data-ca-emp] > .ca-po-pl{order:4}
+html.calma .card-body[data-ca-emp] [data-ca-pl="fiscal"]{order:5}
+html.calma .page[data-ca-po="config"] .card-body .ca-po-pl{background:var(--ar-sup-2);box-shadow:none;margin:4px 0 12px}
+
+/* ---- Formularios en ventanas ---- */
+html.calma .modal-body .ca-po-pl{background:var(--ar-sup-2);box-shadow:none;margin:0}
+html.calma .modal-body[data-ca-form="producto"]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 12px;align-content:start}
+html.calma .modal-body[data-ca-form="producto"] *[data-ca-g],html.calma .modal-body[data-ca-form="producto"] > *,html.calma .modal-body[data-ca-form="producto"] [data-ca-c] > *{grid-column:1/-1;margin:0!important}
+html.calma .modal-body[data-ca-form="producto"] [data-ca-g="nombre"]{order:1}
+html.calma .modal-body[data-ca-form="producto"] [data-ca-g="precio"]{order:2;grid-column:span 1}
+html.calma .modal-body[data-ca-form="producto"] [data-ca-g="stock"]{order:3;grid-column:span 1}
+html.calma .modal-body[data-ca-form="producto"] [data-ca-g="unidad"]{order:4}
+html.calma .modal-body[data-ca-form="producto"] > .ca-po-pl{order:5}
+html.calma .modal-body[data-ca-form="producto"] [data-ca-g="extra"]{order:6}
+html.calma .modal-body[data-ca-form="producto"] [data-ca-g="precio"] .form-input,html.calma .modal-body[data-ca-form="producto"] [data-ca-g="stock"] .form-input{font-size:20px;font-weight:800;min-height:56px}
+html.calma .modal-body[data-ca-form="promo"],html.calma .modal-body[data-ca-form="comun"]{display:flex;flex-direction:column;gap:14px}
+html.calma .modal-body[data-ca-form="promo"] > *,html.calma .modal-body[data-ca-form="comun"] > *{flex:none;margin:0!important}
+html.calma .modal-body[data-ca-form="promo"] > .ca-po-pl,html.calma .modal-body[data-ca-form="comun"] > .ca-po-pl{order:2}
+html.calma .modal-body[data-ca-form="promo"] > [data-ca-pl="promo"],html.calma .modal-body[data-ca-form="comun"] > [data-ca-pl="com"]{order:3}
+html.calma .modal-body[data-ca-form="cajero"]{gap:14px!important}
+html.calma .modal-body[data-ca-form="cajero"] > *{flex:none}
+html.calma .modal-body[data-ca-form="cajero"] > .ca-po-pl[data-k="pin"]{order:2}
+html.calma .modal-body[data-ca-form="cajero"] > [data-ca-pl="pin"]{order:3}
+html.calma .modal-body[data-ca-form="cajero"] > .ca-po-pl[data-k="perm"]{order:4}
+html.calma .modal-body[data-ca-form="cajero"] > [data-ca-pl="perm"]{order:5}
+html.calma .modal-body[data-ca-form="cajero"] > .ca-po-pl[data-k="caj"]{order:6}
+html.calma .modal-body[data-ca-form="cajero"] > [data-ca-pl="caj"]{order:7}
+
+html.calma .modal-body[data-ca-form="comun"] > div:has(> .form-group[data-ca-cerrado]){grid-template-columns:minmax(0,1fr)!important}
+
+/* ---- Cajeros: una línea por persona ---- */
+html.calma [data-ca-caj]{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:center;gap:10px!important;padding:12px 14px!important;cursor:pointer}
+html.calma [data-ca-caj] > div:first-child{min-width:0;gap:12px!important}
+html.calma [data-ca-caj] > div:first-child > div:first-child{width:44px!important;height:44px!important;font-size:16px!important}
+html.calma [data-ca-caj] > div:first-child > div:nth-child(2) > div:first-child{white-space:normal!important;font-size:16px!important}
+html.calma [data-ca-caj] > div:nth-child(2){flex-wrap:wrap;justify-content:flex-end}
+html.calma [data-ca-caj]:not([data-ca-ab]) > div:first-child > div:nth-child(2) > div:nth-child(2){display:none}
+html.calma body [data-ca-caj]:not([data-ca-ab]) > div:nth-child(2) > span:not(:first-child),
+html.calma body [data-ca-caj]:not([data-ca-ab]) > div:nth-child(2) > span:first-child[data-ca-e="persona"]{display:none!important}
+html.calma [data-ca-caj]:not([data-ca-ab]) > div:nth-child(3){display:none!important}
+html.calma [data-ca-caj][data-ca-ab] > div:nth-child(2),html.calma [data-ca-caj][data-ca-ab] > div:nth-child(3){grid-column:1/-1;justify-content:flex-start}
+html.calma [data-ca-caj] > div:nth-child(3) > button{min-height:48px;font-size:15px!important}
+
+/* ---- Venta ---- */
+html.calma .product-card:not(.kg) .prod-unit{display:none}
+/* en la compu: la cifra grande a la izquierda y el detalle a la derecha */
+@media (min-width:1000px){
+html.calma .ca-po-caja,html.calma .ca-po-rep{max-width:980px}
+html.calma .ca-po-caja-l,html.calma .ca-po-rep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:start}
+html.calma .ca-po-caja-l > .ca-po-heroe{grid-column:1;grid-row:1}
+html.calma .ca-po-caja-l > .ca-po-grande{grid-column:1;grid-row:2}
+html.calma .ca-po-caja-l > .ca-po-lista,html.calma .ca-po-rep > .ca-po-lista{grid-column:2;grid-row:1/span 3;margin-top:0}
+html.calma .page[data-ca-po="caja"] > .ca-po-pl{max-width:980px}
+}
+
+/* =========================================================
+   24 · PANTALLAS SIMPLES EN EL CELULAR
+   ========================================================= */
+@media (max-width:820px){
+/* --- venta: buscar, lista y producto común en un renglón --- */
+html.calma .pos-search-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:8px}
+html.calma .pos-search-bar > .search-wrapper{grid-column:1;grid-row:1;min-width:0}
+html.calma .pos-search-bar > div:nth-child(2){display:contents!important}
+html.calma.calma .pos-search-bar > div:nth-child(2) > button{flex:none;justify-content:center;display:inline-flex!important;align-items:center;gap:6px!important;grid-row:1;min-width:52px;min-height:54px;margin:0;padding:0 10px!important;border-radius:18px!important;font-size:0!important}
+html.calma.calma .pos-search-bar > div:nth-child(2) > button:first-child{grid-column:2}
+html.calma.calma .pos-search-bar > div:nth-child(2) > button:last-child{grid-column:3}
+html.calma .pos-search-bar > div:nth-child(2) > button > span{display:none}
+html.calma.calma .pos-search-bar > div:nth-child(2) > button:first-child::before{content:"";display:block;float:none;width:24px;height:24px;margin:0;background:currentColor;
+  -webkit-mask:var(--ca-i-lista) center/contain no-repeat;mask:var(--ca-i-lista) center/contain no-repeat}
+html.calma.calma .pos-search-bar > div:nth-child(2) > button:last-child::before{display:block;float:none;width:18px;height:18px;margin:0}
+html.calma .pos-search-bar > div:nth-child(2) > button:last-child::after{content:"Común";font:800 14px/1 var(--ar-f-ui)}
+html.calma .pos-search-bar > div:nth-child(3){grid-column:1/-1}
+html.calma .pos-search-bar > div:nth-child(3):has(.caja-dot.abierta){display:none!important}
+html.calma .search-wrapper > div[style*="position: absolute"]{right:auto!important;width:calc(100vw - 24px)!important}
+html.calma .pos-totales .total-row.total-final{display:none}
+html.calma div[style*="color: rgb(187, 187, 187)"]{display:none}
+
+html.calma .pos-search-bar .search-bar input{padding:0 8px 0 44px}
+html.calma .pos-search-bar .search-bar > span{left:14px!important}
+
+/* --- cobrar: sin repetir el total; los montos rápidos parejos --- */
+html.calma .pm-panel > .pm-info-box:has(+ .pm-fl),html.calma .pm-panel > .pm-info-box:has(+ .pm-sd-lbl){display:none}
+html.calma .pm-atajos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+html.calma .pm-atajos > .pm-at:last-child{grid-column:span 2}
+
+/* --- abrir turno: cabe en una pantalla --- */
+html.calma .apertura-card > div:nth-child(1) > div:nth-child(1){display:none}
+html.calma .apertura-card > div:nth-child(2) > div:nth-child(1) > div:nth-child(2){display:none}
+html.calma .apertura-card > div:nth-child(2) > div:nth-child(4){display:none!important}
+html.calma .modal-body > div[style*="font-size: 13px"][style*="margin-bottom: 16px"]{display:none}
+
+/* --- caja: el botón de cerrar va abajo, donde se termina --- */
+html.calma .page[data-ca-po="caja"]{display:flex;flex-direction:column}
+html.calma .page[data-ca-po="caja"] > *{flex:none}
+html.calma .page[data-ca-po="caja"] > .page-header{display:contents}
+html.calma .page[data-ca-po="caja"] > .page-header > div:first-child{order:-3;margin-bottom:12px}
+html.calma .page[data-ca-po="caja"] > .alert{order:-2}
+html.calma .page[data-ca-po="caja"] > div[style*="border-bottom: 2px solid"]{order:-1;margin-bottom:14px!important}
+html.calma .page[data-ca-po="caja"] > .page-header > button{order:9;width:100%;min-height:60px;margin-top:6px;border-radius:22px;font-size:17px}
+html.calma .page[data-ca-po="caja"] > .page-header > button.btn-danger{background:var(--ca-heroe);box-shadow:var(--ca-s-heroe);color:#fff}
+html.calma.calma .page[data-ca-po="caja"] > .page-header > button.btn{display:flex!important;align-items:center;justify-content:center;gap:10px}
+html.calma .page[data-ca-po="caja"] > .page-header > button.btn::before{margin:0}
+
+/* --- cierre del turno: contar primero --- */
+html.calma .modal[data-ca-cierre] > div[style*="grid-template-columns"]{display:flex!important;flex-direction:column}
+html.calma .modal[data-ca-cierre] > div[style*="grid-template-columns"] > div:first-child{display:contents!important}
+html.calma .modal[data-ca-cierre] > div[style*="grid-template-columns"] > div + div{order:2;flex:none;padding:0 16px 12px!important;border-top:0!important}
+html.calma .modal[data-ca-cierre] .ca-po-cab{margin:8px 16px 12px}
+html.calma .modal[data-ca-cierre] .ca-po-pl{width:auto;margin:0 16px 10px}
+html.calma .modal[data-ca-cierre] [data-ca-pl]:not(.ca-po-pl){margin:0 16px 12px!important}
+html.calma .modal[data-ca-cierre] .modal-footer{padding:8px 16px 14px;gap:8px}
+html.calma .modal[data-ca-cierre] .modal-footer > button{flex:1}
+html.calma .modal[data-ca-cierre] .modal-footer > button.btn-danger{flex:2;min-width:0!important;background:var(--ca-heroe);color:#fff}
+
+/* --- reportes: el periodo en un renglón --- */
+html.calma .page .reportes-filtros{display:flex;flex-wrap:wrap;gap:4px;padding:8px!important;margin-bottom:12px!important}
+html.calma .page .reportes-filtros .btn{flex:1 0 auto;min-height:46px;padding:0 5px;font-size:13.5px;white-space:nowrap}
+html.calma .page .reportes-filtros > input,html.calma .page .reportes-filtros > div{flex:1 1 140px}
+html.calma .page .reportes-filtros > span{flex-basis:100%;font-size:13px!important}
+
+/* --- inventario: un renglón para buscar --- */
+html.calma .page[data-ca-po="inventario"] > .page-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px}
+html.calma .page[data-ca-po="inventario"] > .page-header > div:first-child{display:contents}
+html.calma .page[data-ca-po="inventario"] > .page-header .page-title{grid-column:1;grid-row:1}
+html.calma .page[data-ca-po="inventario"] > .page-header .page-subtitle{grid-column:1/-1;grid-row:2;margin:0;font-size:14px}
+html.calma .page[data-ca-po="inventario"] > .page-header .page-subtitle .badge{margin-left:8px!important;padding:0;background:transparent;font:700 14px/1.3 var(--ar-f-ui)}
+html.calma .page[data-ca-po="inventario"] > .page-header > div:last-child{grid-column:2;grid-row:1;flex-wrap:nowrap;justify-content:flex-end}
+html.calma .page[data-ca-po="inventario"][data-ca-filtros] > .page-header > div:last-child{grid-column:1/-1;grid-row:3}
+html.calma .page[data-ca-po="inventario"]:not([data-ca-filtros]) button[title="Próximamente"]{display:none!important}
+html.calma .page .inventario-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+html.calma .page .inventario-toolbar > .search-bar{grid-column:1;width:100%!important}
+html.calma .page .inventario-toolbar > select{grid-column:1/-1}
+html.calma .page:not([data-ca-filtros]) .inventario-toolbar > select{display:none}
+html.calma .page .inventario-toolbar > .ca-po-filtrar{grid-column:2;grid-row:1;width:auto!important}
+html.calma .ca-po-filtrar{display:inline-flex;align-items:center;justify-content:center;gap:8px;max-width:150px;min-height:48px;padding:4px 14px;border:0;border-radius:14px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 14px/1.2 var(--ar-f-ui);cursor:pointer}
+html.calma .ca-po-filtrar > i{display:none}
+html.calma .page .inventario-toolbar > .search-bar input::placeholder{font-size:14px}
+html.calma .ca-po-filtrar[data-puesto],html.calma .ca-po-filtrar[aria-expanded="true"]{background:var(--ar-tinta);color:var(--ar-fondo)}
+
+/* --- listas: una línea por cosa; el resto al tocar --- */
+html.calma .table[data-ca-t^="código-"] tbody,html.calma .table[data-ca-t="nombre-7"] tbody,html.calma .table[data-ca-t="número-6"] tbody,
+html.calma .table[data-ca-t="clave-6"] tbody,html.calma .table[data-ca-t="#-13"] tbody,html.calma .table[data-ca-t="folio-4"] tbody{gap:8px}
+html.calma .table[data-ca-t^="código-"] tbody tr,html.calma .table[data-ca-t="nombre-7"] tbody tr,html.calma .table[data-ca-t="número-6"] tbody tr,
+html.calma .table[data-ca-t="clave-6"] tbody tr,html.calma .table[data-ca-t="#-13"] tbody tr,html.calma .table[data-ca-t="folio-4"] tbody tr{grid-template-columns:minmax(0,1fr) auto;grid-auto-flow:row dense;gap:2px 12px;align-items:center;min-height:64px;padding:10px 14px;box-shadow:var(--ca-s-1);cursor:pointer}
+
+/* inventario */
+html.calma .table[data-ca-t^="código-"] tbody td{order:0}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l]{grid-column:auto;font-size:15px}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l]::before{margin:0}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Nombre"]{grid-column:1;grid-row:1;font-size:17px}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Con IVA"]{grid-column:2;grid-row:1;font-size:18px;text-align:right!important}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Con IVA"]::before{display:none}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Con IVA"][data-ca-cero]{font-size:0}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Con IVA"][data-ca-cero]::after{content:"Sin precio";font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Stock"]{grid-column:1;grid-row:2;font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Stock"]::before{content:"Hay ";display:inline;font:inherit;letter-spacing:0;text-transform:none;color:inherit}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Stock"]::after{content:" " attr(data-ca-u)}
+html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-agotado] td[data-ca-l="Stock"]{display:none}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Estado"]{grid-column:2;grid-row:2;justify-self:end}
+html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-agotado] td[data-ca-l="Estado"]{grid-column:1;justify-self:start}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Estado"]::before{display:none}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Estado"][data-ca-ok]{display:none}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Estado"] .badge{padding:0;background:transparent;font:700 14px/1.3 var(--ar-f-ui)}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Estado"] .badge::before{display:none}
+html.calma .table[data-ca-t^="código-"] tbody tr.stock-critico{box-shadow:var(--ca-s-1)}
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Categoría"],html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Unidad"],html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Código"],
+html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Costo"],html.calma .table[data-ca-t^="código-"] tbody td[data-ca-l="Mín."],html.calma .table[data-ca-t^="código-"] tbody td:last-child{display:none}
+html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Categoría"],html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Unidad"],html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Código"]:not([data-ca-nada]),
+html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Costo"]:not([data-ca-nada]),html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Mín."]:not([data-ca-nada]){display:block;margin-top:8px}
+html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td:last-child{display:block;grid-column:1/-1;order:12;margin-top:8px}
+html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Categoría"],html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Unidad"],html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Código"],html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Costo"],html.calma .table[data-ca-t^="código-"] tbody tr[data-ca-ab] td[data-ca-l="Mín."]{order:11}
+html.calma .table[data-ca-t^="código-"] .table-actions{justify-content:stretch;flex-wrap:nowrap}
+html.calma .table[data-ca-t^="código-"] .table-actions .btn{display:inline-flex!important;flex:1;align-items:center;justify-content:center;gap:6px}
+html.calma .table[data-ca-t^="código-"] .table-actions .btn::before{margin:0}
+html.calma .table[data-ca-t^="código-"] .table-actions .btn::after{font:700 14px/1 var(--ar-f-ui)}
+html.calma .table .table-actions .btn[title="Ajustar Stock"]::after{content:"Ajustar"}
+html.calma .table .table-actions .btn[title="Editar"]::after{content:"Editar"}
+html.calma .table .table-actions .btn[title="Eliminar"]::after{content:"Borrar"}
+
+/* promociones: nombre y valor; el estado solo si está apagada */
+html.calma .table[data-ca-t="nombre-7"] tbody td[data-ca-l]{grid-column:auto}
+html.calma .table[data-ca-t="nombre-7"] tbody td[data-ca-l="Nombre"]{grid-column:1;grid-row:1;font-size:16px;font-weight:800}
+html.calma .table[data-ca-t="nombre-7"] tbody td[data-ca-l="Valor"]{grid-column:2;grid-row:1;font-size:18px;font-weight:800;text-align:right!important}
+html.calma .table[data-ca-t="nombre-7"] tbody td[data-ca-l="Producto"]{grid-column:1;grid-row:2;font-size:14px;color:var(--ar-tinta-2)}
+html.calma .table[data-ca-t="nombre-7"] tbody td[data-ca-l]::before{display:none}
+html.calma .table[data-ca-t="nombre-7"] tbody td[data-ca-l="Tipo"],html.calma .table[data-ca-t="nombre-7"] tbody td[data-ca-l="Vigencia"],html.calma .table[data-ca-t="nombre-7"] tbody td:last-child,
+html.calma .table[data-ca-t="nombre-7"] tbody td[data-ca-l="Estado"]:has(.badge-verde){display:none}
+html.calma .table[data-ca-t="nombre-7"] tbody td[data-ca-l="Estado"]{grid-column:2;grid-row:2;justify-self:end}
+html.calma .table[data-ca-t="nombre-7"] tbody tr[data-ca-ab] td[data-ca-l="Tipo"],html.calma .table[data-ca-t="nombre-7"] tbody tr[data-ca-ab] td[data-ca-l="Vigencia"]{display:block;grid-column:1/-1;margin-top:6px;font-size:14px}
+html.calma .table[data-ca-t="nombre-7"] tbody tr[data-ca-ab] td[data-ca-l="Estado"]{display:block;grid-column:1/-1;grid-row:auto;justify-self:start;margin-top:6px}
+html.calma .table[data-ca-t="nombre-7"] tbody tr[data-ca-ab] td:last-child{display:block;grid-column:1/-1;margin-top:6px}
+
+/* ventas sin facturar: cuándo y cuánto */
+html.calma .table[data-ca-t="número-6"] tbody td[data-ca-l]{grid-column:auto}
+html.calma .table[data-ca-t="número-6"] tbody td[data-ca-l]::before{display:none}
+html.calma .table[data-ca-t="número-6"] tbody td[data-ca-l="Fecha"]{grid-column:1;grid-row:1;font-size:16px;font-weight:700}
+html.calma .table[data-ca-t="número-6"] tbody td[data-ca-l="Total"]{grid-column:2;grid-row:1;font-size:18px;font-weight:800;text-align:right!important}
+html.calma .table[data-ca-t="número-6"] tbody td[data-ca-l="Cliente"]{grid-column:1;grid-row:2;font-size:14px;color:var(--ar-tinta-2)}
+html.calma .table[data-ca-t="número-6"] tbody td[data-ca-l="Método"]{grid-column:2;grid-row:2;justify-self:end}
+html.calma .table[data-ca-t="número-6"] tbody td[data-ca-l="Número"],html.calma .table[data-ca-t="número-6"] tbody td:last-child{display:none}
+html.calma .table[data-ca-t="número-6"] tbody tr[data-ca-ab] td[data-ca-l="Número"],html.calma .table[data-ca-t="número-6"] tbody tr[data-ca-ab] td:last-child{display:block;grid-column:1/-1;margin-top:8px;font-size:14px}
+html.calma .table[data-ca-t="número-6"] tbody td:last-child .btn{width:100%;min-height:48px}
+
+/* facturas emitidas */
+html.calma .table[data-ca-t="clave-6"] tbody td[data-ca-l]{grid-column:auto}
+html.calma .table[data-ca-t="clave-6"] tbody td[data-ca-l]::before{display:none}
+html.calma .table[data-ca-t="clave-6"] tbody td[data-ca-l="Venta"]{grid-column:1;grid-row:1;font-weight:800}
+html.calma .table[data-ca-t="clave-6"] tbody td[data-ca-l="Total"]{grid-column:2;grid-row:1;font-size:18px;font-weight:800;text-align:right!important}
+html.calma .table[data-ca-t="clave-6"] tbody td[data-ca-l="Fecha"]{grid-column:1;grid-row:2;font-size:14px;color:var(--ar-tinta-2)}
+html.calma .table[data-ca-t="clave-6"] tbody td[data-ca-l="Estado"]{grid-column:2;grid-row:2;justify-self:end}
+html.calma .table[data-ca-t="clave-6"] tbody td[data-ca-l="Clave"],html.calma .table[data-ca-t="clave-6"] tbody td:last-child{display:none}
+html.calma .table[data-ca-t="clave-6"] tbody tr[data-ca-ab] td[data-ca-l="Clave"],html.calma .table[data-ca-t="clave-6"] tbody tr[data-ca-ab] td:last-child{display:block;grid-column:1/-1;margin-top:8px}
+
+/* turnos anteriores de la caja: cuándo, cuánto, quién y si faltó */
+html.calma .table[data-ca-t="#-13"] tbody td[data-ca-l]{grid-column:auto;grid-row:auto}
+html.calma .table[data-ca-t="#-13"] tbody td[data-ca-l="Apertura"]{grid-column:1;grid-row:1;font-size:15px!important;font-weight:800}
+html.calma .table[data-ca-t="#-13"] tbody td[data-ca-l="Total"]{grid-column:2;grid-row:1;font-size:18px;font-weight:800;text-align:right!important}
+html.calma .table[data-ca-t="#-13"] tbody td[data-ca-l="Cajero"]{grid-column:1;grid-row:2;font-size:14px;color:var(--ar-tinta-2)}
+html.calma .table[data-ca-t="#-13"] tbody td[data-ca-l="Diferencia"]{grid-column:2;grid-row:2;text-align:right!important;font-size:14px}
+html.calma .table[data-ca-t="#-13"] tbody td[data-ca-l="Apertura"]::before,html.calma .table[data-ca-t="#-13"] tbody td[data-ca-l="Total"]::before,html.calma .table[data-ca-t="#-13"] tbody td[data-ca-l="Cajero"]::before{display:none}
+html.calma .table[data-ca-t="#-13"] tbody tr:not([data-ca-ab]) td:not([data-ca-l="Apertura"]):not([data-ca-l="Total"]):not([data-ca-l="Cajero"]):not([data-ca-l="Diferencia"]):not([colspan]){display:none}
+html.calma .table[data-ca-t="#-13"] tbody tr:not([data-ca-ab]) td[data-ca-l="Diferencia"]::before{display:none}
+html.calma .table[data-ca-t="#-13"] tbody tr[data-ca-ab] td:not(:nth-child(2)):not(:nth-child(3)):not(:nth-child(11)):not(:nth-child(12)){margin-top:8px}
+
+/* ventas del día: hora y total; el número de tiquete, chiquito */
+html.calma .table[data-ca-t="folio-4"] tbody td[data-ca-l]{grid-column:auto;border:0!important}
+html.calma .table[data-ca-t="folio-4"] tbody td[data-ca-l]::before{display:none}
+html.calma .table[data-ca-t="folio-4"] tbody td[data-ca-l="Hora"]{grid-column:1;grid-row:1;font:800 17px/1.3 var(--ar-f-ui)!important;color:var(--ar-tinta)!important}
+html.calma .table[data-ca-t="folio-4"] tbody td[data-ca-l="Total"]{grid-column:2;grid-row:1/span 2;font-size:19px!important;text-align:right!important}
+html.calma .table[data-ca-t="folio-4"] tbody td[data-ca-l="Folio"]{grid-column:1;grid-row:2;font:600 13px/1.3 var(--ar-f-ui)!important;color:var(--ar-tinta-2)!important}
+html.calma .table[data-ca-t="folio-4"] tbody td[data-ca-l="Arts"]{display:none}
+
+/* al tocar una fila no se pintan bloques grises por dentro */
+html.calma .table tbody tr:hover td,html.calma .table tbody tr:active td{background:transparent}
+
+/* SINPE por destinatario y poco o sin existencias: una línea */
+html.calma .table[data-ca-t="destinatario-3"] tbody tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 14px}
+html.calma .table[data-ca-t="destinatario-3"] tbody td[data-ca-l]{grid-column:auto}
+html.calma .table[data-ca-t="destinatario-3"] tbody td[data-ca-l]::before{display:none}
+html.calma .table[data-ca-t="destinatario-3"] tbody td[data-ca-l="Destinatario"]{grid-column:1;grid-row:1}
+html.calma .table[data-ca-t="destinatario-3"] tbody td[data-ca-l="Monto"]{grid-column:2;grid-row:1;font-weight:800;text-align:right!important}
+html.calma .table[data-ca-t="destinatario-3"] tbody td[data-ca-l="Ventas"]{grid-column:1;grid-row:2;font-size:14px;color:var(--ar-tinta-2)}
+html.calma .table[data-ca-t="destinatario-3"] tbody td[data-ca-l="Ventas"]::after{content:" ventas"}
+html.calma .table[data-ca-t="producto-5"] tbody tr{grid-template-columns:auto auto minmax(0,1fr) auto;gap:2px 4px;padding:10px 14px}
+html.calma .table[data-ca-t="producto-5"] tbody td[data-ca-l]{grid-row:2;grid-column:auto;font:600 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .table[data-ca-t="producto-5"] tbody td[data-ca-l]::before{display:inline;margin:0;font:inherit;letter-spacing:0;text-transform:none;color:inherit}
+html.calma .table[data-ca-t="producto-5"] tbody td[data-ca-l="Producto"]{grid-row:1;grid-column:1/4;font:800 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .table[data-ca-t="producto-5"] tbody td[data-ca-l="Estado"]{grid-row:1;grid-column:4;text-align:right!important}
+html.calma .table[data-ca-t="producto-5"] tbody td[data-ca-l="Producto"]::before,html.calma .table[data-ca-t="producto-5"] tbody td[data-ca-l="Estado"]::before,html.calma .table[data-ca-t="producto-5"] tbody td[data-ca-l="Unidad"]::before{display:none}
+html.calma .table[data-ca-t="producto-5"] tbody td[data-ca-l="Stock Actual"]::before{content:"Hay "}
+html.calma .table[data-ca-t="producto-5"] tbody td[data-ca-l="Stock Mínimo"]::before{content:"· mínimo "}
+
+/* turnos anteriores: las fechas en un renglón */
+html.calma .page[data-ca-po="caja"] > div:has(> .form-select){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px!important}
+html.calma .page[data-ca-po="caja"] > div:has(> .form-select) > .form-select{grid-column:1/-1;width:100%!important}
+html.calma .page[data-ca-po="caja"] > div:has(> .form-select) > div{flex-direction:column;align-items:stretch!important;gap:2px!important;min-width:0}
+html.calma .page[data-ca-po="caja"] > div:has(> .form-select) > div > input{width:100%!important;min-width:0}
+
+/* destinatarios del SINPE: nombre y número en el mismo renglón */
+html.calma .page[data-ca-po="config"] .form-input[style*="flex: 1 1 150px"]{flex:1 1 100px!important}
+
+/* cajeros en una columna */
+html.calma [data-ca-cajs]{grid-template-columns:minmax(0,1fr)!important;gap:8px!important;margin-bottom:20px!important}
+html.calma .page-container > div:first-child{margin-bottom:16px!important}
+}

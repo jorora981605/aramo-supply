@@ -9,6 +9,8 @@
 //   4) celular: carrito plegado/abierto (clase ca-po-carrito en <html>), botón «Más» al final de la barra de abajo (hoja con el resto
 //      de los destinos y «Pantalla»), y etiquetas data-ca-l en las celdas de las tablas para verlas como tarjetas.
 //   5) textos: números con basura de decimales (19.000000000000004) a 3 decimales y días/meses en inglés → español (solo lo que se ve).
+//   6) pantallas simples (punto 50 del dueño): primero lo que se vino a ver, lo demás en renglones que se abren. Nada se mueve ni se borra
+//      del programa: se agregan cuadros y botones propios (.ca-po-…) y atributos data-ca-… que el CSS usa para ordenar o esconder.
 (function () {
   'use strict';
   var d = document, h = d.documentElement;
@@ -176,7 +178,18 @@
     if (p && p.nodeType === 1 && p.closest && /^\s*(\u{1F4CD}|\u{1F4E6}|⚖|\u{1F9F4}|\u{1F4A7}|\u{1F9EA}|\u{1F95B}|\u{1F4CF})/u.test(n) &&
         (p.closest('.pw-sucs') || (p.tagName === 'LABEL' && p.querySelector('input[name="unidad"]'))))
       n = n.replace(/^\s*\S[\uFE0F\u200D]*\s*/u, '');   // tiendas y unidades: el ícono lo pone el CSS, no el emoji
+    if (TEL.matches && p && p.nodeType === 1) n = cortito(n, p);
     if (n !== v) t.nodeValue = n;
+  }
+  /* celular: sin atajos de teclado, sin repetir el total y sin «ítems» (solo cambia lo que se ve) */
+  function cortito(n, p) {
+    var c = p.classList;
+    if (c.contains('pos-cart-info')) return n.replace(/ · ₡[\d\s.,]+$/, '').replace(/ítem/g, 'producto');
+    if (c.contains('btn-cobrar')) return n.replace('F12 — ', '');
+    if (c.contains('bm-btn-ok')) return n.replace('ENTER — ', '');
+    if (c.contains('bm-btn-esc')) return n.replace('ESC — ', '');
+    if (p.getAttribute('data-ca-l') === 'Stock') return n.replace(/^(-?\d+)\.0+$/, '$1').replace(/^(-?\d+\.\d*?)0+$/, '$1');
+    return n;
   }
   function campos(n) {
     if (n.nodeType !== 1) return;
@@ -188,7 +201,7 @@
   function vaciar() {
     pendiente = false; var L = cola; cola = [];
     procesar(L);
-    cabecera(); mas();
+    cabecera(); mas(); simplificar();
   }
   function mirar() {
     procesar([d.body]);
@@ -200,6 +213,383 @@
       }
       if (cola.length && !pendiente) { pendiente = true; (window.requestAnimationFrame || setTimeout)(vaciar, 30); }
     }).observe(d.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  /* =========================================================
+     6 · PANTALLAS SIMPLES. Se repasa después de cada cambio del programa; solo escribe cuando algo cambió.
+     ========================================================= */
+  function $(s, c) { return (c || d).querySelector(s); }
+  function $$(s, c) { return Array.prototype.slice.call((c || d).querySelectorAll(s)); }
+  function pon(el, k, v) {
+    if (!el) return;
+    if (v === false || v == null) { if (el.hasAttribute(k)) el.removeAttribute(k); }
+    else if (el.getAttribute(k) !== String(v)) el.setAttribute(k, v);
+  }
+  function escribe(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+  function pinta(el, html) { if (el && el.__ca !== html) { el.__ca = html; el.innerHTML = html; } }
+  function hacer(tag, cls) { var e = d.createElement(tag); if (tag === 'button') e.type = 'button'; e.className = cls; return e; }
+  function limpio(s) { return String(s || '').replace(/^\s*(?:(?:\p{Extended_Pictographic}|[✓⬆⬇])[️‍]*)+\s*/u, '').trim(); }
+  function cifra(s) { var m = String(s || '').replace(/[^\d-]/g, ''); return m ? parseInt(m, 10) || 0 : 0; }
+  function esc(s) { return window.Calma.esc(s); }
+  function de(el) { return el ? el.textContent.trim() : ''; }
+
+  /* un renglón cerrado: título a la izquierda, resumen a la derecha; al tocarlo aparece lo que guarda */
+  function pliegue(cont, k, titulo, resumen, els, antes) {
+    if (!cont) return;
+    var b = $(':scope > .ca-po-pl[data-k="' + k + '"]', cont);
+    els = (els || []).filter(Boolean);
+    if (!els.length) { if (b) b.remove(); return; }
+    if (!b) {
+      b = hacer('button', 'ca-po-pl'); b.innerHTML = '<span></span><small></small><i aria-hidden="true"></i>';
+      b.setAttribute('data-k', k); b.setAttribute('aria-expanded', 'false');
+      if (antes && antes.parentNode === cont) cont.insertBefore(b, antes); else cont.appendChild(b);
+    }
+    escribe(b.children[0], titulo); escribe(b.children[1], resumen || '');
+    var ab = b.getAttribute('aria-expanded') === 'true';
+    els.forEach(function (e) { pon(e, 'data-ca-pl', k); pon(e, 'data-ca-cerrado', ab ? false : ''); });
+    return b;
+  }
+  /* cifras en renglones; lo que está en cero se junta en uno solo */
+  function renglones(filas) {
+    var hay = '', cero = [];
+    filas.forEach(function (f) {
+      if (f[2]) cero.push(f[0].toLowerCase().replace('sinpe', 'SINPE').replace('iva', 'IVA'));
+      else hay += '<div' + (f[3] ? ' class="' + f[3] + '"' : '') + '><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';
+    });
+    return '<dl class="ca-po-lista">' + hay + (cero.length ? '<div class="ca-po-cero">Sin movimiento: ' + esc(cero.join(', ')) + '</div>' : '') + '</dl>';
+  }
+
+  /* ---- Caja: cuánto debe haber, cuánto se vendió y lo demás en una lista corta ---- */
+  function caja(p) {
+    var T = {}, contenedores = [];
+    $$('.stat-card', p).forEach(function (c) {
+      var l = limpio(de($('.stat-label', c)));
+      T[l] = { c: c, v: de($('.stat-value', c)), s: de($('.stat-sub', c)) };
+      if (contenedores.indexOf(c.parentNode) < 0) contenedores.push(c.parentNode);
+    });
+    var m = $(':scope > .ca-po-caja', p), ef = T['Efectivo en Caja'], dist = $(':scope > .card:not(:has(table))', p);
+    if (!ef) { if (m) m.remove(); pliegue(p, 'pago', '', '', []); return; }
+    if (!m) { m = hacer('div', 'ca-po-caja'); p.insertBefore(m, contenedores[0]); }
+    contenedores.forEach(function (c) { if (c !== p) pon(c, 'data-ca-orig', ''); });
+    var tar = T['Tarjeta + 📱 SINPE'] || T['Tarjeta + SINPE'] || {}, m2 = /T:\s*(.+?)\s*·\s*S:\s*(.+)$/.exec(tar.s || '') || ['', '₡0', '₡0'];
+    var tv = T['Total Ventas'] || {}, n = (T['Tiquetes'] || {}).v || '0', fondo = (T['Fondo inicial'] || {}).v || '';
+    var fiado = /Fiado:\s*(₡[\d\s.,-]*\d)/.exec(tv.s || ''), des = /Desecho:\s*(₡[\d\s.,-]*\d)/.exec(tv.s || ''), dcto = (T['Descuentos dados'] || {}).v || '₡0';
+    var efv = String(ef.s || '').replace(/^Ventas efectivo:\s*/, '');
+    var filas = [['Abierto', ((T['Apertura'] || {}).v || '').replace(/\/\d{4}/, ''), false], ['Tarjeta', m2[1], !cifra(m2[1])], ['SINPE', m2[2], !cifra(m2[2])]];
+    var sp = T['SINPE por destinatario'];
+    if (sp) $$(':scope > div:not(.stat-label):not(.stat-sub)', sp.c).forEach(function (x) { filas.push(['SINPE a ' + de(x.firstElementChild), de(x.lastElementChild), false, 'ca-po-dentro']); });
+    filas.push(['Fiado', fiado ? fiado[1] : '₡0', !fiado], ['Desechos', des ? des[1] : '₡0', !des], ['Descuentos dados', dcto, !cifra(dcto)]);
+    var h = '<div class="ca-po-heroe"><small>Debe haber en la caja</small><b>' + esc(ef.v) + '</b><span>Fondo ' + esc(fondo) + ' + efectivo ' + esc(efv) + '</span></div>' +
+      '<div class="ca-po-grande"><span>' + esc(n) + (n === '1' ? ' venta' : ' ventas') + '</span><b>' + esc(tv.v || '₡0') + '</b></div>' + renglones(filas);
+    var caj = $(':scope > .ca-po-caja-l', m) || m.appendChild(hacer('div', 'ca-po-caja-l'));
+    pinta(caj, h);
+    if (dist) {
+      var metodos = (cifra(efv) ? 1 : 0) + (cifra(m2[1]) ? 1 : 0) + (cifra(m2[2]) ? 1 : 0);
+      if (metodos > 1) pliegue(p, 'pago', 'Cómo pagaron', 'gráfico', [dist], dist);
+      else { pliegue(p, 'pago', '', '', []); pon(dist, 'data-ca-orig', ''); }
+      if (metodos > 1) pon(dist, 'data-ca-orig', false);
+    }
+  }
+
+  /* ---- Cierre del turno: primero se cuenta; falta o sobra aparece cuando ya hay algo contado ---- */
+  function cierre() {
+    var g = $('.modal > div[style*="grid-template-columns: 1fr 370px"]');
+    if (!g) return;
+    var md = g.parentNode, L = g.children[0], R = g.children[1];
+    if (!L || !R) return;
+    pon(md, 'data-ca-cierre', '');
+    var K = $$(':scope > *:not(.ca-po-cab):not(.ca-po-pl)', L);
+    if (K.length < 6) return;
+    var info = K[1], ventas = K[3], res = K[5].children;
+    var esperado = de(res[0] && res[0].lastElementChild), contado = de(res[1] && res[1].lastElementChild), dif = de(res[2] && res[2].lastElementChild);
+    var I = info.children, quien = de(I[0] && I[0].lastElementChild), fondo = de(I[1] && I[1].lastElementChild);
+    var efec = '', total = '';
+    $$(':scope > div', ventas).forEach(function (f) {
+      var t = limpio(de(f.firstElementChild));
+      if (t === 'Efectivo') efec = de(f.lastElementChild);
+      if (t === 'Total ventas') total = de(f.lastElementChild);
+    });
+    var cab = $(':scope > .ca-po-cab', L);
+    if (!cab) { cab = hacer('div', 'ca-po-cab'); L.insertBefore(cab, L.firstChild); }
+    pinta(cab, '<small>Debe haber en la caja</small><b>' + esc(esperado) + '</b><span>Fondo ' + esc(fondo) + ' + ventas en efectivo ' + esc(efec) + '</span>');
+    pliegue(L, 'ventas', 'Ventas del turno', total, [ventas]);
+    pliegue(L, 'turno', 'Datos del turno', quien, [info]);
+    [K[0], K[2], K[4], K[5]].forEach(function (x) { pon(x, 'data-ca-orig', ''); });
+    var R0 = R.children;
+    if (R0.length > 2) {
+      escribe(R0[0], 'Contá la plata');
+      escribe(R0[1], 'Cuántos billetes y monedas hay');
+      pon(R0[R0.length - 1], 'data-ca-orig', '');
+    }
+    $$('.den-sub', R).forEach(function (x) { pon(x, 'data-ca-cero', cifra(x.textContent) ? false : ''); });
+    var pie = $('.modal-footer', md);
+    if (!pie) return;
+    var f = $(':scope > .ca-po-cf', pie);
+    if (!f) { f = hacer('div', 'ca-po-cf'); f.setAttribute('role', 'status'); pie.insertBefore(f, pie.firstChild); }
+    var d0 = cifra(dif), h, tono;
+    if (!cifra(contado)) { tono = 'nada'; h = '<span>Todavía no contaste nada</span><small>Si cerrás así, queda como que falta todo.</small>'; }
+    else {
+      tono = !d0 ? 'ok' : d0 > 0 ? 'sobra' : 'falta';
+      h = '<span>Contaste <b>' + esc(contado) + '</b></span><em>' + (!d0 ? 'Cuadra' : (d0 > 0 ? 'Sobran ' : 'Faltan ') + esc(dif.replace(/[+-]/g, ''))) + '</em>';
+    }
+    pon(f, 'data-t', tono); pinta(f, h);
+  }
+
+  /* ---- Reportes: cuánto se vendió arriba; lo que está en cero, en un renglón ---- */
+  function reportes(p) {
+    var g = $(':scope > .stats-grid', p), m = $(':scope > .ca-po-rep', p);
+    if (!g) { if (m) m.remove(); return; }
+    var T = {};
+    $$('.stat-card', g).forEach(function (c) { T[limpio(de($('.stat-label', c)))] = { v: de($('.stat-value', c)), s: de($('.stat-sub', c)) }; });
+    var tv = T['Total Ventas'];
+    if (!tv) return;
+    if (!m) { m = hacer('div', 'ca-po-rep'); p.insertBefore(m, g); }
+    pon(g, 'data-ca-orig', '');
+    var sinpe = null, pago = null;
+    $$('.chart-container', p).forEach(function (c) {
+      var t = de($('.chart-title', c));
+      if (/SINPE/.test(t)) sinpe = c; else if (/Métodos de Pago/.test(t)) pago = c;
+    });
+    var n = cifra(tv.s), prom = (T['Ticket Promedio'] || {}).v || '', dc = (T['Descuentos dados'] || {}).v || '₡0', iva = (T['Impuestos'] || {}).v || '₡0';
+    var filas = [['Descuentos dados', dc, !cifra(dc)], ['IVA cobrado', iva, !cifra(iva)]];
+    var vacio = sinpe && $(':scope > p', sinpe);
+    if (vacio) filas.push(['SINPE', '', true]);
+    pon(sinpe, 'data-ca-orig', vacio ? '' : false);
+    if (pago) {
+      var ley = $$('.recharts-legend-item', pago);
+      if (ley.length === 1) filas.unshift(['Cómo pagaron', 'solo ' + de(ley[0]).toLowerCase().replace('sinpe', 'SINPE'), false]);
+      pon(pago, 'data-ca-orig', ley.length === 1 ? '' : false);
+      pon(pago.parentNode, 'data-ca-una', ley.length === 1 ? '' : false);
+    }
+    pinta(m, '<div class="ca-po-heroe"><small>Vendido</small><b>' + esc(tv.v) + '</b><span>' + n + (n === 1 ? ' venta' : ' ventas') + (n > 1 ? ' · promedio ' + esc(prom) : '') + '</span></div>' + renglones(filas));
+    var bajo = $(':scope > .card:not(.reportes-filtros)', p);
+    if (bajo) {
+      var tw = $('.table-wrapper', bajo), cuantos = de($('.card-header .badge', bajo));
+      if (tw) pliegue(p, 'bajo', 'Poco o sin existencias', cuantos, [bajo], bajo);
+    }
+  }
+
+  /* ---- Inventario: un solo renglón para buscar; categoría y orden, plegados ---- */
+  function inventario(p) {
+    var tb = $('.inventario-toolbar', p);
+    if (!tb) return;
+    var b = $(':scope > .ca-po-filtrar', tb);
+    if (!b) { b = hacer('button', 'ca-po-filtrar'); b.innerHTML = '<i aria-hidden="true"></i><span>Filtros</span>'; b.setAttribute('aria-expanded', 'false'); tb.appendChild(b); }
+    var sels = $$(':scope > select', tb), van = [];
+    sels.forEach(function (s, i) {
+      var o = s.options[s.selectedIndex];
+      if (o && s.value && s.value !== 'nombre') van.push(i ? o.text.replace('Ordenar: ', 'por ').toLowerCase() : o.text);
+    });
+    var ab = b.getAttribute('aria-expanded') === 'true';
+    escribe(b.lastElementChild, van.length ? van.join(' · ') : 'Filtros');
+    pon(b, 'data-puesto', van.length ? '' : false);
+    pon(p, 'data-ca-filtros', ab ? '' : false);
+    /* cada producto en un renglón */
+    $$('table[data-ca-t^="código-"] tbody tr', p).forEach(function (tr) {
+      var c = {};
+      for (var i = 0; i < tr.children.length; i++) c[tr.children[i].getAttribute('data-ca-l')] = tr.children[i];
+      if (!c.Nombre) return;
+      pon(c.Stock, 'data-ca-u', de(c.Unidad).replace('unidad', 'und'));
+      var precio = c['Con IVA'];
+      pon(precio, 'data-ca-cero', precio && !cifra(precio.textContent) ? '' : false);
+      var est = limpio(de(c.Estado));
+      pon(c.Estado, 'data-ca-ok', /^(Agotado|Bajo|Stock bajo|Crítico)/i.test(est) ? false : '');
+      pon(tr, 'data-ca-agotado', /^Agotado/i.test(est) ? '' : false);
+      pon(c['Código'], 'data-ca-nada', de(c['Código']) === '—' ? '' : false);
+      pon(c['Mín.'], 'data-ca-nada', de(c['Mín.']) === '—' ? '' : false);
+      pon(c.Costo, 'data-ca-nada', cifra(de(c.Costo)) ? false : '');
+    });
+  }
+
+  /* ---- Cajeros: una línea por persona; Editar y Desactivar al tocarla ---- */
+  function cajeros(pc) {
+    pon(pc, 'data-ca-po', 'cajeros');
+    $$('button', pc).forEach(function (b) {
+      if (limpio(de(b)) !== 'Editar') return;
+      var card = b.parentNode.parentNode, cab = card.firstElementChild;
+      pon(card, 'data-ca-caj', '');
+      pon(card.parentNode, 'data-ca-cajs', '');
+      pon(cab, 'tabindex', '0'); pon(cab, 'role', 'button'); pon(cab, 'aria-expanded', card.hasAttribute('data-ca-ab') ? 'true' : 'false');
+    });
+  }
+
+  /* ---- Ajustes del negocio ---- */
+  function grupos(cont) {
+    var R = {};
+    $$('.form-group, .form-label', cont).forEach(function (g) {
+      var l = g.classList.contains('form-label') ? g : $(':scope > .form-label', g);
+      if (!l) return;
+      R[limpio(l.childNodes[0] ? l.childNodes[0].textContent : '')] = l.parentNode;
+    });
+    return R;
+  }
+  function valor(g) { var i = g && $('input:not([type=checkbox]):not([type=radio]), select, textarea', g); if (!i) return ''; return i.tagName === 'SELECT' ? (i.selectedIndex >= 0 ? i.options[i.selectedIndex].text : '') : i.value; }
+  function config(p) {
+    $$('.card', p).forEach(function (card) {
+      var cuerpo = $(':scope > .card-body', card), t = limpio(de($('.card-title', card)));
+      if (!cuerpo) return;
+      var G = grupos(cuerpo);
+      if (/Datos de la Empresa/.test(t)) {
+        var resto = ['Tipo de cédula', 'Número de cédula / Razón social', 'Código de actividad económica', 'Correo electrónico', 'Provincia', 'Cantón (código)', 'Distrito (código)'].map(function (k) { return G[k]; });
+        var ced = valor(G['Número de cédula / Razón social']);
+        $$(':scope > .form-row', cuerpo).forEach(function (r) { pon(r, 'data-ca-c', ''); });
+        pon(cuerpo, 'data-ca-emp', '');
+        pliegue(cuerpo, 'fiscal', 'Datos para Hacienda', ced ? 'cédula ' + ced : 'sin cédula', resto);
+      } else if (/^Sistema/.test(t)) {
+        var fila = $(':scope > .form-row', cuerpo), abrir = fila && fila.nextElementSibling;
+        if (abrir && abrir.classList.contains('ca-po-pl')) abrir = abrir.nextElementSibling;
+        pliegue(cuerpo, 'sis', 'Más opciones', 'impuesto y moneda', [fila, abrir], fila);
+      } else if (/Respaldos/.test(t)) {
+        var nube = G['Carpeta de respaldo en la nube (opcional)'];
+        pliegue(cuerpo, 'nube', 'Carpeta en la nube', valor(nube) || 'sin escoger', [nube], nube);
+      }
+    });
+    var av = $$('.alert-info, .alert-warning', p);
+    var info = av.filter(function (a) { return /facturas electrónicas|integración completa/i.test(a.textContent); });
+    if (info.length) pliegue(info[0].parentNode, 'hacienda' + (info[0].classList.contains('alert-info') ? 'a' : 'b'), 'Qué se necesita', 'para facturar', [info[0]], info[0]);
+    if (info.length > 1) pliegue(info[1].parentNode, 'haciendab', 'Qué falta conectar', '', [info[1]], info[1]);
+  }
+
+  /* ---- Facturación ---- */
+  function factura(p) {
+    var a = $(':scope > .alert-info', p);
+    if (a) pliegue(p, 'fnota', 'Qué se necesita para facturar', '', [a], a);
+  }
+
+  /* ---- Ventanas con formulario: primero lo de siempre, lo demás en «Más opciones» ---- */
+  function formProducto(md, cuerpo) {
+    var G = grupos(cuerpo);
+    if (!G['Nombre del producto *'] || !G['Precio con impuesto (₡) *']) return;
+    pon(cuerpo, 'data-ca-form', 'producto');
+    var principal = { nombre: G['Nombre del producto *'], precio: G['Precio con impuesto (₡) *'], unidad: G['Unidad de medida'], stock: G['Stock actual'] };
+    Object.keys(principal).forEach(function (k) { pon(principal[k], 'data-ca-g', k); });
+    var extra = [];
+    ['Ícono', 'Código de barras', 'Categoría', 'Precio de costo (₡)', 'Precio sin impuesto (₡)', 'Tasa de impuesto (IVA)', 'Stock mínimo', 'Código CABYS'].forEach(function (k) { if (G[k]) { pon(G[k], 'data-ca-g', 'extra'); extra.push(G[k]); } });
+    $$(':scope > div:not(.form-group)', cuerpo).forEach(function (x) {
+      if ($('.form-group', x)) { pon(x, 'data-ca-c', ''); $$('.form-row', x).forEach(function (r) { pon(r, 'data-ca-c', ''); }); $$(':scope > div:not(.form-group):not(.form-row)', x).forEach(function (t) { pon(t, 'data-ca-orig', ''); }); }
+      else if (/Margen/.test(x.textContent)) { pon(x, 'data-ca-g', 'extra'); extra.push(x); }
+    });
+    /* existencias con basura de decimales (19.000000000000004): se ven limpias */
+    var si = G['Stock actual'] && $('input', G['Stock actual']);
+    if (si && /\.\d{7,}/.test(si.value) && d.activeElement !== si) si.value = String(Number(Number(si.value).toFixed(3)));
+    var res = [], cat = G['Categoría'] && $('select', G['Categoría']), costo = valor(G['Precio de costo (₡)']), cod = valor(G['Código de barras']);
+    if (cat && cat.value) res.push(valor(G['Categoría']));
+    if (cifra(costo)) res.push('costo ₡' + cifra(costo));
+    if (cod) res.push('código ' + cod);
+    pliegue(cuerpo, 'prod', 'Más opciones', res.join(' · ') || 'categoría, costo, código', extra);
+  }
+  function fechaCorta(v) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(v || ''); return m ? Number(m[3]) + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'][m[2] - 1] : ''; }
+  function formPromo(md, cuerpo) {
+    var G = grupos(cuerpo), chk = $('input#activo', cuerpo);
+    if (!G['Nombre de la promoción *'] || !chk) return;
+    pon(cuerpo, 'data-ca-form', 'promo');
+    var a = G['Válida desde'], b = G['Válida hasta'], fila = a && a.parentNode, desc = G['Descripción'];
+    var va = fechaCorta(valor(a)), vb = fechaCorta(valor(b));
+    var f = va && vb ? va + ' a ' + vb : va ? 'desde ' + va : vb ? 'hasta ' + vb : 'sin fechas';
+    pliegue(cuerpo, 'promo', 'Más opciones', f + ' · ' + (chk.checked ? 'activa' : 'apagada'), [desc, fila, chk.parentNode]);
+  }
+  function formCajero(md, cuerpo) {
+    var G = grupos(cuerpo);
+    var nombre = G['Nombre completo *'];
+    if (!nombre) return;
+    pon(cuerpo, 'data-ca-form', 'cajero');
+    var H = $$(':scope > div', cuerpo), editar = /Editar/.test(de($('.modal-title', md)));
+    pon(H[0], 'data-ca-orig', '');
+    var color = G['Color de avatar'], desc = G['Descuento máximo permitido (%)'], ced = G['Cédula (opcional)'];
+    var pin = null, perm = null, nota = null;
+    H.forEach(function (x) {
+      var t = limpio(de(x.firstElementChild));
+      if (/^(Cambiar PIN|PIN de acceso)/.test(t)) pin = x;
+      else if (/^Permisos del Sistema/.test(t)) perm = x;
+      if (x.classList.contains('form-hint')) nota = x;
+    });
+    var rol = G['Rol'] && G['Rol'].parentNode, est = G['Estado'];
+    if (editar && pin) {
+      var bp = pliegue(cuerpo, 'pin', 'Cambiar PIN', '', [pin]);
+      /* si el aviso habla del PIN, se abre solo para que se vea qué falta */
+      if (bp && bp.getAttribute('aria-expanded') !== 'true' && H.some(function (x) { return x !== pin && !x.classList.contains('form-hint') && /^\s*⚠️.*PIN/.test(x.textContent); })) { bp.setAttribute('aria-expanded', 'true'); pliegue(cuerpo, 'pin', 'Cambiar PIN', '', [pin]); }
+    }
+    if (perm) { var c = $$('input[type=checkbox]', perm); pliegue(cuerpo, 'perm', 'Permisos', c.filter(function (x) { return x.checked; }).length + ' de ' + c.length, [perm]); }
+    var res = [];
+    if (desc) res.push('descuento hasta ' + (valor(desc) || 0) + '%');
+    res.push('cédula', 'color');
+    pon(rol, 'data-ca-g', 'rol');
+    pliegue(cuerpo, 'caj', 'Más opciones', res.join(' · '), [ced, desc || nota, color]);
+    pon(est, 'data-ca-g', 'estado');
+  }
+  function formComun(md, cuerpo) {
+    var G = grupos(cuerpo);
+    var iva = G['Impuesto (IVA)'], uni = G['Unidad de venta'];
+    if (!uni) return;
+    pon(cuerpo, 'data-ca-form', 'comun');
+    var H = $$(':scope > div', cuerpo);
+    var info = H.filter(function (x) { return /no están en el inventario|No hay CABYS/.test(x.textContent); });
+    var r = [];
+    if (iva) r.push('IVA ' + valor(iva).split(' ')[0]);
+    r.push(valor(uni).toLowerCase());
+    pliegue(cuerpo, 'com', 'Más opciones', r.join(' · '), [iva, uni].concat(info));
+  }
+  function ventanas() {
+    $$('.modal').forEach(function (md) {
+      var t = limpio(de($(':scope > .modal-header .modal-title', md))), cuerpo = $(':scope > .modal-body', md);
+      if (!cuerpo) return;
+      if (/^(Nuevo|Editar) Producto/.test(t)) formProducto(md, cuerpo);
+      else if (/Promoción$/.test(t)) formPromo(md, cuerpo);
+      else if (/^(Nuevo|Editar) Cajero/.test(t)) formCajero(md, cuerpo);
+      else if (/^Producto Común/.test(t)) formComun(md, cuerpo);
+    });
+  }
+
+  /* ---- Historial de ventas del día: lo que está en cero no se anuncia ---- */
+  function historial() {
+    var t = $('table[data-ca-t="folio-4"]');
+    if (!t) return;
+    var md = t.closest('.modal');
+    pon(md, 'data-ca-hist', '');
+    $$('span', md).forEach(function (s) { if (!s.children.length && /^Descuentos dados:/.test(s.textContent)) pon(s, 'data-ca-orig', cifra(s.textContent) ? false : ''); });
+  }
+
+  var PAGINAS = [['Caja', 'caja', caja], ['Inventario', 'inventario', inventario], ['Reportes', 'reportes', reportes], ['Promociones', 'promos'],
+    ['Configuración', 'config', config], ['Facturación', 'factura', factura]];
+  function simplificar() {
+    var p = $('.app-main .page');
+    if (p) {
+      var t = limpio(de($('.page-title', p))), que = null;
+      for (var i = 0; i < PAGINAS.length; i++) if (t.indexOf(PAGINAS[i][0]) === 0) que = PAGINAS[i];
+      pon(p, 'data-ca-po', que ? que[1] : false);
+      if (que && que[2]) que[2](p);
+    }
+    var pc = $('.app-main .page-container');
+    if (pc && /Cajeros/.test(de($('h1', pc)))) cajeros(pc);
+    cierre(); ventanas(); historial();
+    var rows = $$('table[data-ca-t] tbody tr');
+    for (var j = 0; j < rows.length; j++) if (TEL.matches && rows[j].children.length > 2) { if (!rows[j].hasAttribute('tabindex')) rows[j].setAttribute('tabindex', '0'); }
+  }
+  var pronto = 0;
+  function repasar() { if (pronto) return; pronto = setTimeout(function () { pronto = 0; simplificar(); }, 40); }
+  /* qué se abre al tocar: renglones propios, filas de las tablas (celular) y las tarjetas de cajeros */
+  function abrirFila(e) {
+    if (!e.closest) return;
+    var tr = e.closest('table[data-ca-t] tbody tr');
+    if (tr && TEL.matches && tr.closest('table').getAttribute('data-ca-t') !== 'folio-4' && tr.children.length > 2) { pon(tr, 'data-ca-ab', tr.hasAttribute('data-ca-ab') ? false : ''); return true; }
+    var c = e.closest('[data-ca-caj]');
+    if (c) { pon(c, 'data-ca-ab', c.hasAttribute('data-ca-ab') ? false : ''); simplificar(); return true; }
+    return false;
+  }
+  function escuchar() {
+    d.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t.closest) return;
+      var b = t.closest('.ca-po-pl, .ca-po-filtrar');
+      if (b) { b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); simplificar(); return; }
+      if (t.closest('button, a, input, select, textarea, label')) return;
+      abrirFila(t);
+    });
+    d.addEventListener('keydown', function (e) {
+      var t = e.target;
+      if ((e.key === 'Enter' || e.key === ' ') && t.matches && (t.matches('table[data-ca-t] tbody tr') || t.matches('[data-ca-caj] > [role=button]')) && abrirFila(t)) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    d.addEventListener('input', repasar); d.addEventListener('change', repasar);
   }
 
   /* ---- WhatsApp: antes de abrirlo se ve el número del cliente; se puede cambiar o poner otro. El 506 se pone solo (dueño, 22 dic 2026) ---- */
@@ -223,7 +613,7 @@
     ponerTienda();
     boton();
     cabecera(); mas();
-    mirar();
+    mirar(); simplificar(); escuchar();
     // la tienda se escoge un instante después de abrir: se vuelve a leer unos segundos
     var n = 0, t = setInterval(function () { ponerTienda(); if (++n > 40 || tienda()) clearInterval(t); }, 500);
   });
