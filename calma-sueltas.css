@@ -275,6 +275,12 @@ html.calma .su-r-no[aria-pressed="true"]::before{content:"";display:inline-block
   -webkit-mask:var(--ca-i-ok) center/contain no-repeat;mask:var(--ca-i-ok) center/contain no-repeat}
 html.calma .su-r-mas{color:var(--ar-tinta-2)}
 html.calma .su-r-mas.su-r-puesto,html.calma .su-r-mas[aria-expanded="true"]{border-color:var(--ar-pendiente);background:var(--ar-pendiente-suave);color:var(--ar-pendiente-tinta)}
+/* cerrado: «Cambiar» al final del mismo renglón. Abierto: las dos opciones debajo */
+html.calma .lin.su-r-lin{grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+html.calma .su-r-abrir{grid-column:3;grid-row:1;min-height:44px;margin:0;padding:0 12px;border:0;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font:700 15px/1.15 var(--ar-f-ui);touch-action:manipulation;cursor:pointer}
+html.calma .lin.su-r-dice{grid-template-columns:minmax(0,1fr) auto}
+html.calma .su-r-dice .su-r-abrir{display:none}
+html.calma .su-r-lin:not(.su-r-ab) .su-r-fila{display:none}
 html.calma .su-r-es-no{background:var(--ar-peligro-suave)}
 html.calma .su-r-es-no .n{color:var(--ar-peligro-tinta)}
 html.calma .su-r-es-cambio{background:color-mix(in srgb,var(--ar-pendiente-suave) 55%,transparent)}
@@ -328,7 +334,7 @@ html.calma body.su-r-activo .acciones.su-fija{position:static;z-index:auto;margi
   html.calma .su-r-listo{grid-column:1/-1;justify-self:end;min-width:160px}
 }
 @media print{
-  html.calma .su-r-card,html.calma .su-r-fila,html.calma .su-r-nota,html.calma .su-r-barra{display:none}
+  html.calma .su-r-card,html.calma .su-r-fila,html.calma .su-r-lin .su-r-abrir,html.calma .su-r-nota,html.calma .su-r-barra{display:none}
   html.calma .su-r-es-no,html.calma .su-r-es-cambio{background:none}
 }
 html.calma .su-r-h{white-space:nowrap}
