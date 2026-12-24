@@ -738,7 +738,7 @@ function mesaCanasta(){
   ${it.length?`<div class="grupo cesta canasta-preview" aria-label="Productos en la canasta">${it.map(lineaHtml).join('')}</div>`:''}
   ${unirA?'':window.FeriaPromos?.canasta?.()||''}
   ${unirHtml}<section class="bq-hondo" id="tlPagar"><small>${unirA?'Se suma a tu pedido (aprox.)':'Total aproximado'}</small><b class="bq-tot" id="tlTotal">≈ ${$c(unirA?tot:totalPagar())}</b><p class="bq-nota">${unirA?'Sin otro envío. La tienda pesa y te confirma el total nuevo de '+esc(unirA.ref)+'.':'La tienda pesa y te confirma el total. Pagás por SINPE después.'}</p>${eP&&!unirA?(gratis?`<p class="bq-nota">🎁 Envío gratis: el Uber lo pone ARAMO.</p>`:`<p class="bq-nota">Envío Uber: entre <b>${$c(eP.rango.min)}</b> y <b>${$c(eP.rango.max)}</b> (te confirmamos el monto exacto con el total)</p>`):''}<button type="button" class="bq-pagar" id="tlSellar" data-act="pedir">${unirA?'Agregar a mi pedido '+esc(unirA.ref):'Enviar pedido'}</button>${fl?`<p class="bq-aviso" role="status">${esc(fl.b||fl.m)}</p>`:''}</section>
-  <div class="resumen quieto"><div><span>Productos</span><b>${$c(tot)}</b></div>${env?`<div><span>Envío con Uber · tu parte</span><b>${gratis?'🎁 Gratis':eP?'≈ '+$c(eP.costo):ee?'fuera de zona':'elegí ubicación'}</b></div>${eP&&!gratis?`<p class="reparte-r">${reparteTxt(eP)}</p>`:''}`:''}${pr?`<div class="desc"><span>🎁 ${esc(pr.n)}</span><b>−${$c(pr.valor)}</b></div>`:''}${L.activa&&c?`<div class="gana"><span>🍃 Con este pedido ganás</span><b>~${hojasEstimadas()} ${hojasEstimadas()===1?'hoja':'hojas'}${dobles?' 🔥':''}</b></div>`:''}<p>${sp?`${sp} ${sp===1?'producto va':'productos van'} con precio al pesar. `:''}Es un monto aproximado: la tienda pesa, ve qué hay y qué no hay, y te confirma el total antes de que pagués.</p></div>
+  <div class="resumen quieto"><div><span>Productos</span><b>${$c(tot)}</b></div>${env?`<div><span>Envío con Uber · tu parte</span><b>${gratis?'🎁 Gratis':eP?'≈ '+$c(eP.costo):ee?'fuera de zona':'elegí ubicación'}</b></div>${eP&&!gratis?`<p class="reparte-r">${reparteTxt(eP)}</p>`:''}`:''}${pr?`<div class="desc"><span>🎁 ${esc(pr.n)}</span><b>−${$c(pr.valor)}</b></div>`:''}${L.activa&&c?`<div class="gana"><span>🍃 Con este pedido ganás</span><b>~${hojasEstimadas()} ${hojasEstimadas()===1?'hoja':'hojas'}${dobles?' 🔥':''}</b></div>`:''}${CALMA()?'':`<p>${sp?`${sp} ${sp===1?'producto va':'productos van'} con precio al pesar. `:''}Es un monto aproximado: la tienda pesa, ve qué hay y qué no hay, y te confirma el total antes de que pagués.</p>`}</div>
   ${sinpeInfo(s)}`;
 }
 // Una fila de la lista (Canasta y Cambiar mi pedido): foto, nombre, precio y − cantidad +
@@ -793,7 +793,7 @@ function mesaEntrega(){
   ${env?`<p class="grupo-h">¿A dónde la llevamos?</p><div class="grupo" id="tlSecUbi">${u?`<div class="g-fila col"><iframe class="ubi-mapa" title="Tu ubicación" src="${mapaEmbed(u)}" loading="lazy"></iframe><div class="ubi-ok"><span>📍 Ubicación lista${u.acc?` · ±${u.acc} m`:''}</span><button type="button" class="link" data-act="ubi-gps">Volver a tomar</button></div></div>`
       :`<div class="g-fila col"><button type="button" class="btn ghost w" id="tlUbiBtn" data-act="ubi-gps">📍 Usar mi ubicación</button><input id="tlUbiLink" class="inp" placeholder="…o pegá un link de Google Maps" autocomplete="off"></div>`}
     <label class="g-fila"><span class="g-l">Señas</span><input id="tlSenas" placeholder="Casa verde, portón negro…" value="${esc(r.senas||'')}" autocomplete="street-address"></label></div>`:''}
-  ${s?`<p class="grupo-h">¿Cuándo?</p><div class="opciones" id="tlSecHora">${opcion(r.modo==='asap','cuando','data-v="asap"'+(a?'':' disabled'),'⚡','Lo antes posible',a?`Más o menos a las ${fh(a).replace(/\.$/,'')}. Puede ${env?'salir':'estar'} antes.`:'Hoy ya no da')}${opcion(r.modo==='prog','cuando','data-v="prog"','🗓️','Programar','Elegí día y hora')}</div>${r.modo==='asap'&&a?`<p class="hora-aprox" role="note">La hora es un ejemplo: ${env?'tu pedido sale':'tu pedido queda listo'} lo más temprano que se pueda. La tienda te confirma por mensaje.</p>`:''}
+  ${s?`<p class="grupo-h">¿Cuándo?</p><div class="opciones" id="tlSecHora">${opcion(r.modo==='asap','cuando','data-v="asap"'+(a?'':' disabled'),'⚡','Lo antes posible',a?(CALMA()?`Como a las ${fh(a)} (hora de ejemplo)`:`Más o menos a las ${fh(a).replace(/\.$/,'')}. Puede ${env?'salir':'estar'} antes.`):'Hoy ya no da')}${opcion(r.modo==='prog','cuando','data-v="prog"','🗓️','Programar','Elegí día y hora')}</div>${r.modo==='asap'&&a?`<p class="hora-aprox" role="note">${CALMA()?'La tienda te confirma la hora por mensaje.':`La hora es un ejemplo: ${env?'tu pedido sale':'tu pedido queda listo'} lo más temprano que se pueda. La tienda te confirma por mensaje.`}</p>`:''}
     ${r.modo==='prog'?`<div class="prog"><div class="chips">${[0,1,2].map(d=>`<button type="button" class="chip${r.dia===d?' on':''}" data-act="dia" data-d="${d}">${d===0?'Hoy':d===1?'Mañana':aFecha(2,0).toLocaleDateString('es-CR',{weekday:'long',...TZ})}</button>`).join('')}</div><div class="chips">${conLaEscogida(slots(s,r.dia),r).map(x=>`<button type="button" class="chip${r.hora&&+new Date(r.hora)===+x?' on':''}" data-act="hora" data-h="${x.toISOString()}">${fh(x)}</button>`).join('')||'<span class="nota">Ese día ya no hay horas. Probá otro.</span>'}</div></div>`:''}`:''}
   <button type="button" class="btn big w listo-b" data-act="listo-entrega">Listo</button>`;
 }
@@ -804,6 +804,8 @@ function envioEstHtml(e,u){
   if(e.fuera)return `<div class="envio-est fuera" id="tlFuera">⚠️ Esa dirección queda fuera de la zona<small>Está a ~${kmTxt(e.km)} km y llegamos hasta ${kmTxt(e.radioKm)} km.</small><button type="button" class="btn ghost w" data-act="entrega" data-v="tienda">🛍️ Mejor la retiro en la tienda</button></div>`;
   const falta=Math.max(0,e.min-cestaTotal()),pct=100-e.pct;
   const regla=e.bajo?(e.min>0?`En pedidos de menos de ${$c(e.min)} el envío lo pagás vos.${pct>0?` Con ${$c(falta)} más en productos, ARAMO pone ${pct===50?'la mitad':pct+' %'}.`:''}`:''):(e.tienda>0?`ARAMO pone ${pct===50?'la mitad':pct+' %'} del envío en pedidos desde ${$c(e.min)}.`:'');
+  if(CALMA()){const g=e.rango||N.rangoEnvio(e,cestaTotal()),tuya=g.min===g.max?$c(g.min):`${$c(g.min)} a ${$c(g.max)}`;
+    return `<div class="envio-est" id="tlEnvioEst">🛵 Tu parte del envío: ${tuya}<span class="reparte">Zona cubierta · ~${kmTxt(e.km)} km · Uber aprox. ${$c(e.uber)}. La tienda confirma el monto con el total.</span><details class="ca-fe-como"${_comoAbierto?' open':''}><summary>Ver cómo se calcula</summary>${regla?`<small>${regla}</small>`:''}<small>Es un cálculo aproximado según lo que suele cobrar Uber. La tienda confirma el monto exacto antes de que pagués${e.minimo?` · pedido mínimo ${$c(e.minimo)}`:''}.</small></details></div>`;}
   return `<div class="envio-est" id="tlEnvioEst">🛵 Zona cubierta · ~${kmTxt(e.km)} km · envío aprox. ${$c(e.uber)}<span class="reparte">${reparteTxt(e)}</span>${regla?`<small>${regla}</small>`:''}<small>Es un cálculo aproximado según lo que suele cobrar Uber. La tienda confirma el monto exacto junto con el total, antes de que pagués${e.minimo?` · pedido mínimo ${$c(e.minimo)}`:''}.</small></div>`;
 }
 function mejorarEntrega(){
@@ -813,6 +815,7 @@ function mejorarEntrega(){
   const saved=C.direcciones.length?`<div class="dir-guardadas"><small>Direcciones guardadas</small>${C.direcciones.map(d=>`<button type="button" class="dir-chip${u&&Math.abs(+u.lat-d.lat)<.00001&&Math.abs(+u.lng-d.lng)<.00001?' on':''}" data-act="direccion" data-id="${esc(d.id)}">📍 ${esc(d.nombre)}</button>`).join('')}</div>`:'';
   const extra=`${saved}${envioEstHtml(e,u)}${u&&N.authEstado?.().verificado?'<button type="button" class="link" data-act="guardar-direccion">Guardar esta dirección</button>':''}`;
   box.insertAdjacentHTML('afterbegin',extra);
+  const como=box.querySelector('.ca-fe-como');if(como)como.addEventListener('toggle',()=>{_comoAbierto=como.open;});
 }
 function mesaDatos(){
   sincronizarPerfilAuth();asegurarRetiro();
@@ -822,13 +825,13 @@ function mesaDatos(){
   const corto=m=>m.n.replace(' al recoger','').replace('Tarjeta en línea','Link de pago');
   const L=N.lealtad(),c=cuentaActiva()&&perfilOk()?miCuenta():null,ps=L.activa&&c?L.premios.filter(p=>c.saldo>=+p.hojas&&+p.valor<=tot):[];
   const pr=premioSel(),guardado=!pr&&C.premio&&L.premios.find(p=>p.k===C.premio);
-  return cabSub('Tus datos','canasta')+`<p class="sub paso-sub">Los usamos solo para atender este pedido y avisarte si hace falta coordinar algo.</p>
+  return cabSub('Tus datos','canasta')+`<p class="sub paso-sub">${CALMA()?'Solo para atender este pedido.':'Los usamos solo para atender este pedido y avisarte si hace falta coordinar algo.'}</p>
   <div class="grupo datos-contacto" id="tlSecDatos">
     <label class="g-fila"><span class="g-l">Nombre</span><input id="tlDatosNom" placeholder="Tu nombre" autocomplete="name" value="${esc(P.nombre)}"></label>
     <label class="g-fila"><span class="g-l">Teléfono *</span><input id="tlDatosTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="8888-8888" maxlength="20" value="${esc(P.tel)}"></label>
     <label class="g-fila"><span class="g-l">Correo <small>opcional</small></span><input id="tlDatosCorreo" type="email" autocomplete="email" placeholder="vos@correo.com" value="${esc(P.correo||perfilCorreo())}"></label>
   </div>
-  ${a.verificado?`<div class="cuenta-segura"><b>🔐 Sesión iniciada</b><small>Estos datos vienen de tu perfil y se reutilizan automáticamente. Podés revisarlos o cambiarlos aquí para este pedido.</small></div>`:`<div class="cuenta-segura"><b>🧺 Pedido como invitado</b><small>No necesitás crear una cuenta para comprar. Si querés guardar tus hojas, pedidos y datos para futuros teléfonos, iniciá sesión o creá una cuenta desde el perfil.</small><button type="button" class="btn ghost" data-act="perfil">Iniciar sesión o crear cuenta <small>(opcional)</small></button></div>`}
+  ${a.verificado?`<div class="cuenta-segura"><b>🔐 Sesión iniciada</b><small>${CALMA()?'Son los datos de tu perfil.':'Estos datos vienen de tu perfil y se reutilizan automáticamente. Podés revisarlos o cambiarlos aquí para este pedido.'}</small></div>`:CALMA()?`<div class="cuenta-segura ca-fe-invitado"><small>Comprás sin cuenta. Para guardar tus datos y ganar hojas:</small><button type="button" class="btn ghost" data-act="perfil">Iniciar sesión o crear cuenta <small>(opcional)</small></button></div>`:`<div class="cuenta-segura"><b>🧺 Pedido como invitado</b><small>No necesitás crear una cuenta para comprar. Si querés guardar tus hojas, pedidos y datos para futuros teléfonos, iniciá sesión o creá una cuenta desde el perfil.</small><button type="button" class="btn ghost" data-act="perfil">Iniciar sesión o crear cuenta <small>(opcional)</small></button></div>`}
   ${metodos.length>1?`<p class="grupo-h">Método de pago <small>el monto final se confirma al alistar</small></p><div class="opciones tres" id="tlSecPago">${metodos.map(([k,m])=>`<button type="button" class="opcion pago${C.pago.metodo===k?' on':''}" data-act="metodo" data-k="${k}"><span class="op-e">${m.e}</span><b>${esc(corto(m))}</b><i class="op-ck" aria-hidden="true"></i></button>`).join('')}</div>`:''}
   ${C.pago.metodo==='tarjeta'?`<p class="nota-pago">💳 Pagás con tarjeta (datáfono) al recoger en ${esc(nombreSuc(suc(C.retiro.suc))||'la tienda')}.</p>`:''}
   ${guardado&&c&&c.saldo>=+guardado.hojas?`<p class="nota-pago">🎁 Tu premio "${esc(guardado.n)}" se usa en pedidos desde ${$c(guardado.valor)}.</p>`:''}
@@ -843,7 +846,7 @@ function mejorarPago(){
   if(!C.factura.correo)C.factura.correo=perfilCorreo();
   if(C.factura.quiere&&!C.factura.nombre)C.factura.nombre=perfilNombre();
   const tp=FAC_TIPOS.find(x=>x[0]===C.factura.tipo)||FAC_TIPOS[0];
-  const factura=`<p class="grupo-h">Factura electrónica <small>opcional</small></p><div class="factura-box" id="tlFactura"><label class="check-line"><input type="checkbox" id="tlFacturaOn" ${C.factura.quiere?'checked':''}> Quiero factura electrónica</label>${C.factura.quiere?`<div class="factura-fields">${seg(FAC_TIPOS.map(([k,n])=>`<button type="button" class="${tp[0]===k?'on':''}" data-act="fact-tipo" data-v="${k}">${n}</button>`).join(''),'chico fac-tipo')}<input id="tlCedula" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Cédula (${tp[2].join(' o ')} números, sin guiones)" value="${esc(C.factura.cedula)}"><input id="tlFacNom" autocomplete="name" maxlength="80" placeholder="${tp[0]==='juridica'?'Razón social':'Nombre completo'}" value="${esc(C.factura.nombre||'')}"><input id="tlCorreo" type="email" autocomplete="email" maxlength="80" placeholder="Correo donde llega la factura" value="${esc(C.factura.correo)}"></div><small class="nota">Es opcional. Cada producto lleva su código CABYS cuando la tienda lo tiene cargado.</small>`:''}</div>`;
+  const factura=`${CALMA()?'':`<p class="grupo-h">Factura electrónica <small>opcional</small></p>`}<div class="factura-box" id="tlFactura"><label class="check-line"><input type="checkbox" id="tlFacturaOn" ${C.factura.quiere?'checked':''}> Quiero factura electrónica${CALMA()?' (opcional)':''}</label>${C.factura.quiere?`<div class="factura-fields">${seg(FAC_TIPOS.map(([k,n])=>`<button type="button" class="${tp[0]===k?'on':''}" data-act="fact-tipo" data-v="${k}">${n}</button>`).join(''),'chico fac-tipo')}<input id="tlCedula" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Cédula (${tp[2].join(' o ')} números, sin guiones)" value="${esc(C.factura.cedula)}"><input id="tlFacNom" autocomplete="name" maxlength="80" placeholder="${tp[0]==='juridica'?'Razón social':'Nombre completo'}" value="${esc(C.factura.nombre||'')}"><input id="tlCorreo" type="email" autocomplete="email" maxlength="80" placeholder="Correo donde llega la factura" value="${esc(C.factura.correo)}"></div>${CALMA()?'':'<small class="nota">Es opcional. Cada producto lleva su código CABYS cuando la tienda lo tiene cargado.</small>'}`:''}</div>`;
   const legal=`<label class="legal-check" id="tlConsent"><input type="checkbox" id="tlConsentOn" ${C.consent?'checked':''}> Acepto el <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a> y las <a href="condiciones.html" target="_blank" rel="noopener">condiciones</a>.</label>`;
   if(!$('tlFactura'))destino.innerHTML=factura+legal;
 }
@@ -872,6 +875,8 @@ function mejorarPedido(o){
 
 function sinpeInfo(s){
   const sp=N.sinpeDe(s?.k),num=telDig(sp.numero);
+  // Calma: un renglón (el número y que se paga después de confirmar el total)
+  if(CALMA())return `<div class="sinpe-info" id="tlSinpe"><span class="si-e">📲</span><div><b>${num?'SINPE '+esc(fmtTel(num)):'SINPE Móvil'}</b><small>${num?(sp.nombre?esc(sp.nombre)+' · ':'')+esc(nombreSuc(s))+'. No pagués todavía: primero te confirmamos el total.':'El número aparece cuando la tienda lo configure'}</small></div></div>`;
   return `<div class="sinpe-info" id="tlSinpe"><span class="si-e">📲</span><div><b>${num?'SINPE Móvil '+esc(fmtTel(num)):'SINPE Móvil'}</b><small>${num?(sp.nombre?esc(sp.nombre)+' · ':'')+esc(nombreSuc(s)):'El número aparece cuando la tienda lo configure'}</small><small>Esperá el monto definitivo que ARAMO indique al terminar de alistar y pesar. Recibir la canasta no confirma el total ni significa que debás transferir todavía.</small></div></div>`;
 }
 function billetes(t){
@@ -1215,7 +1220,7 @@ function hojasEstimadas(){const L=N.lealtad();return L.activa&&cuentaActiva()?Ma
 // Por ahora solo SINPE Móvil. Tarjeta, efectivo y link siguen preparados: se prenden con tienda.pagoTarjeta=true.
 function metodosPago(){const t=T(),env=esEnvio();return Object.entries(N.PAGOS).filter(([k])=>k==='sinpe'||(t.pagoTarjeta===true&&(k!=='link'||t.linkTarjeta)&&(!env||k==='link')));}
 const PERSONA='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
-let _hojasVis=0;
+let _hojasVis=0,_comoAbierto=false,_crearAbierto=false,_consumoAbierto=false;
 function filaPedido(o){
   const cls={nuevo:'run',alistando:'run',listo:'ok',entregado:'ok',cancelado:'bad'},nom={nuevo:'Recibido',alistando:'Alistando',listo:'Lista',entregado:'Entregado',cancelado:'Cancelado'};
   return `<button type="button" class="bit-r" data-act="ver" data-id="${o.id}"><span class="e pila">${(o.items||[]).slice(0,3).map(i=>`<i>${foto(i.k,i.e)}</i>`).join('')}</span><span class="t"><b>${esc(o.ref)} · ${$c(N.totalDe(o))}</b><small>${esc(fdia(o.created).replace(/^(\w)/,c=>c.toUpperCase()))} · ${esc(fh(o.created))}</small></span><span class="s ${cls[o.estado]||''}">${nom[o.estado]||o.estado}</span></button>`;
@@ -1224,6 +1229,7 @@ function cuentaPerfilHtml(){
   const a=N.authEstado?.()||{},email=perfilCorreo(),pendiente=!!a.user&&!a.verificado;
   if(!a.disponible)return `<div class="cuenta-segura perfil-cuenta"><b>📱 Cuenta temporal</b><small>La conexión para iniciar sesión todavía no está disponible. Podés continuar como invitado y hacer el pedido con tus datos de contacto.</small></div>`;
   if(a.verificado)return `<div class="cuenta-segura perfil-cuenta"><b>🔐 Cuenta activa</b><small>${esc(email||'Correo asociado')} · tu historial y tus hojas están asociados a tu cuenta.</small><button type="button" class="btn ghost" data-act="perfil-salir">Cerrar sesión</button></div>`;
+  if(CALMA()&&!pendiente)return `<div class="cuenta-segura perfil-cuenta" id="tlCuentaPerfil"><b>🔐 Iniciar sesión</b><small>Tus pedidos, hojas y premios.</small><label class="g-fila"><span class="g-l">Correo</span><input id="tlPEmail" type="email" autocomplete="email" placeholder="vos@correo.com" value="${esc(email)}"></label><label class="g-fila"><span class="g-l">Contraseña</span><input id="tlPPass" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres"></label><button type="button" class="btn" data-act="perfil-cuenta-entrar">Iniciar sesión</button><button type="button" class="link" data-act="perfil-recuperar">Olvidé mi contraseña</button><details class="ca-fe-crear"${_crearAbierto?' open':''}><summary>¿Primera vez? Crear cuenta</summary><small>Con el correo y la contraseña de arriba.</small><label class="g-fila"><span class="g-l">Nombre</span><input id="tlPNom" autocomplete="name" placeholder="Tu nombre" value="${esc(C.perfil.nombre)}"></label><label class="g-fila"><span class="g-l">Teléfono</span><input id="tlPTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="8888-8888" value="${esc(C.perfil.tel)}"></label><button type="button" class="btn ghost" data-act="perfil-cuenta-crear">Crear cuenta</button></details></div>`;
   return `<div class="cuenta-segura perfil-cuenta" id="tlCuentaPerfil"><b>${pendiente?'📧 Confirmá tu correo':'🔐 Iniciar sesión'}</b><small>${pendiente?'Revisá tu correo para confirmar la cuenta. Después iniciá sesión aquí para mantenerla abierta.':'Iniciá sesión para ver tus hojas, compras, pedidos, consumo, premios y datos. Si todavía no tenés cuenta, podés crearla con estos mismos datos.'}</small><label class="g-fila"><span class="g-l">Nombre <small>para crear cuenta</small></span><input id="tlPNom" autocomplete="name" placeholder="Tu nombre" value="${esc(C.perfil.nombre)}"></label><label class="g-fila"><span class="g-l">Teléfono <small>para crear cuenta</small></span><input id="tlPTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="8888-8888" value="${esc(C.perfil.tel)}"></label><label class="g-fila"><span class="g-l">Correo</span><input id="tlPEmail" type="email" autocomplete="email" placeholder="vos@correo.com" value="${esc(email)}"></label><label class="g-fila"><span class="g-l">Contraseña</span><input id="tlPPass" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres"></label><div class="auth-line"><button type="button" class="btn" data-act="perfil-cuenta-entrar">Iniciar sesión</button><button type="button" class="btn ghost" data-act="perfil-cuenta-crear">Crear cuenta</button></div><button type="button" class="link" data-act="perfil-recuperar">Olvidé mi contraseña</button></div>`;
 }
 function ligarPerfil(){
@@ -1232,8 +1238,13 @@ function ligarPerfil(){
   on('tlPTel',v=>{C.perfil.tel=v;guardar();});
   on('tlPEmail',v=>{C.authEmail=v;C.perfil.correo=v;guardar();});
   on('tlPPass',v=>{C.authPassword=v;});
+  if(CALMA()){ // lo que se abrió se queda abierto aunque la hoja se vuelva a pintar
+    const cr=document.querySelector('.ca-fe-crear');if(cr)cr.addEventListener('toggle',()=>{_crearAbierto=cr.open;});
+    const co=document.querySelector('.ca-fe-consumo');if(co)co.addEventListener('toggle',()=>{_consumoAbierto=co.open;});
+  }
 }
 function hojaAcceso(){
+  if(CALMA())return `${CERRAR}<div class="perfil-acceso"><span class="pf-ico" aria-hidden="true">🔐</span><h2>Iniciar sesión</h2><p>Para comprar no hace falta cuenta.</p>${cuentaPerfilHtml()}</div>`;
   return `${CERRAR}<div class="perfil-acceso"><span class="pf-ico" aria-hidden="true">🔐</span><h2>Iniciar sesión</h2><p>Entrá para ver tus hojas 🍃, compras, pedidos, consumo, premios, pedidos anteriores y tus datos.</p>${cuentaPerfilHtml()}<div class="cuenta-segura invitado-aviso"><b>¿Querés comprar sin cuenta?</b><small>También podés continuar como invitado. En el pedido solo te pediremos el nombre y el teléfono necesarios para atenderte.</small></div></div>`;
 }
 function hojaPerfil(){
@@ -1260,6 +1271,25 @@ function hojaPerfil(){
   const activos=ped.filter(o=>!fin(o)),previos=ped.filter(fin);
   const hoy=new Date(),meses=[...Array(6)].map((_,i)=>{const d=new Date(hoy.getFullYear(),hoy.getMonth()-5+i,1),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return{k,n:d.toLocaleDateString('es-CR',{month:'short'}).replace('.',''),v:c.meses[k]||0};});
   const max=Math.max(1,...meses.map(m=>m.v));
+  // Calma: hojas, pedido en curso, premios y pedidos; el consumo en un renglón que se abre; la cuenta al final
+  if(CALMA())return `${CERRAR}
+  <div class="socio n-${c.nivel.k}"><i class="so-brillo" aria-hidden="true"></i>
+    <div class="so-top"><span class="so-marca">ARAMO<small>socio</small></span><span class="so-nivel">${c.nivel.e} ${c.nivel.n}</span></div>
+    <div class="so-hojas"><b id="tlHojas">${_hojasVis}</b><span>hojas 🍃</span></div>
+    <div class="so-bar"><i style="--a:${c.avance.toFixed(3)}"></i></div>
+     <p class="so-sig">${c.sig?`Te faltan <b>${c.falta} 🍃</b> para ${c.sig.e} ${c.sig.n}`:'¡Llegaste al nivel más alto! 👑'}</p>
+     <div class="so-pie"><span>${esc(perfilNombre())}</span><span>Socio desde ${esc(mesTxt(desde))}</span></div></div>
+  ${L.activa&&L.dobles?'<div class="dobles">🔥 <b>Hojas dobles</b> · cada pedido vale el doble</div>':''}
+  ${c.pendientes?`<p class="en-camino">🍃 +${c.pendientes} hojas en camino · se suman cuando recibás tu pedido</p>`:''}
+  ${activos.length?`<p class="grupo-h">Tu pedido en curso</p><div class="grupo en-curso">${activos.map(filaPedido).join('')}</div>`:''}
+  ${L.activa&&L.premios.length?`<p class="grupo-h">Tus premios <small>1 🍃 por cada ${$c(L.porHoja)}</small></p><div class="premios">${L.premios.map(p=>{const ok=c.saldo>=+p.hojas,usar=C.premio===p.k;return `<div class="prem${ok?' ok':''}${usar?' usar':''}"><span class="pr-e">🎁</span><span class="t"><b>${esc(p.n)}</b><small>${ok?(usar?'✓ Se descuenta en tu próximo pedido':'¡Ya lo podés canjear!'):`Te faltan ${+p.hojas-c.saldo} 🍃`}</small><span class="pr-bar"><i style="--a:${Math.min(1,c.saldo/+p.hojas).toFixed(3)}"></i></span></span><span class="pr-h">${+p.hojas}<small>🍃</small></span>${ok&&!usar?`<button type="button" class="btn" data-act="premio-usar" data-k="${esc(p.k)}">Usar</button>`:''}</div>`;}).join('')}</div>`:''}
+  ${previos.length?`<p class="grupo-h">Pedidos anteriores</p><div class="grupo">${previos.slice(0,20).map(filaPedido).join('')}</div>`:''}
+  <details class="ca-fe-consumo"${_consumoAbierto?' open':''}><summary><b>Tu consumo</b><small>lo comprado y los kilos</small></summary>
+  <div class="stats"><div><b>${$c(c.gastado)}</b><span>Comprado</span></div><div><b>${c.pedidos}</b><span>${c.pedidos===1?'Pedido':'Pedidos'}</span></div><div><b>${c.kilos?kg(c.kilos)+' kg':'—'}</b><span>De frescura</span></div>${c.ahorro?`<div><b>${$c(c.ahorro)}</b><span>Ahorrado</span></div>`:''}</div>
+  <p class="grupo-h">Por mes <small>últimos 6 meses</small></p>
+  <div class="grafico">${meses.map((m,i)=>`<div class="gb${i===5?' hoy':''}"><em>${m.v?$c(m.v).replace('₡',''):''}</em><i style="--h:${(m.v/max).toFixed(3)};--d:${i}"></i><small>${esc(m.n)}</small></div>`).join('')}</div>
+  ${c.top.length?`<p class="grupo-h">Lo que más llevás</p><div class="top">${c.top.slice(0,4).map((t,i)=>`<div class="tp" style="--i:${i}"><span class="tp-f">${foto(t.k,t.e)}</span><b>${esc(t.n)}</b><small>${t.veces} ${t.veces===1?'vez':'veces'}</small></div>`).join('')}</div>`:''}</details>
+  ${cuentaPerfilHtml()}${extras}`;
   return `${CERRAR}
   <div class="socio n-${c.nivel.k}"><i class="so-brillo" aria-hidden="true"></i>
     <div class="so-top"><span class="so-marca">ARAMO<small>socio</small></span><span class="so-nivel">${c.nivel.e} ${c.nivel.n}</span></div>

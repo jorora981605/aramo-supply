@@ -174,11 +174,12 @@ function hojaPromesa(){
   </ol>
   <p class="pm-pie"><a href="condiciones.html" target="_blank" rel="noopener">Condiciones</a></p>`;
 }
-function promosResumen(c){
-  const L=[];
-  if(c.bienvenida.activa)L.push(`<li><span aria-hidden="true">🎁</span><div><b>Primer pedido con regalo</b><p>Envío gratis (si es a domicilio) y ${esc(c.bienvenida.regalo.toLowerCase())}${+c.bienvenida.minimo?`, en pedidos desde ${$c(c.bienvenida.minimo)}`:''}. Con tu cuenta.</p></div></li>`);
-  if(c.raspa.activa)L.push(`<li><span aria-hidden="true">🎟️</span><div><b>Raspadita digital</b><p>Se raspa aquí, en tu teléfono: no lleva papel. Cada pedido entregado desde ${$c(c.raspa.minimo)} trae una. Premios: ${P.PREMIOS.map(p=>p.e+' '+esc(p.corto.toLowerCase())).join(', ')}. El premio se usa solo en el pedido siguiente (${+c.raspa.dias||30} días).</p></div></li>`);
-  return L.length?`<p class="grupo-h">Y además</p><ol class="pm-lista">${L.join('')}</ol>`:'';
+function promosResumen(c,yaArriba){
+  const L=[],calma=document.documentElement.classList.contains('calma');
+  if(c.bienvenida.activa&&!(calma&&yaArriba))L.push(`<li><span aria-hidden="true">🎁</span><div><b>Primer pedido con regalo</b><p>Envío gratis (si es a domicilio) y ${esc(c.bienvenida.regalo.toLowerCase())}${+c.bienvenida.minimo?`, en pedidos desde ${$c(c.bienvenida.minimo)}`:''}. Con tu cuenta.</p></div></li>`);
+  if(c.raspa.activa&&calma)L.push(`<li><span aria-hidden="true">🎟️</span><div><b>Raspadita digital</b><p>Cada pedido entregado desde ${$c(c.raspa.minimo)} trae una. Se raspa aquí: no lleva papel.</p><details class="ca-fe-como"><summary>Ver premios</summary><p>${P.PREMIOS.map(p=>p.e+' '+esc(p.corto.toLowerCase())).join(', ')}. El premio se usa solo en el pedido siguiente (${+c.raspa.dias||30} días).</p></details></div></li>`);
+  else if(c.raspa.activa)L.push(`<li><span aria-hidden="true">🎟️</span><div><b>Raspadita digital</b><p>Se raspa aquí, en tu teléfono: no lleva papel. Cada pedido entregado desde ${$c(c.raspa.minimo)} trae una. Premios: ${P.PREMIOS.map(p=>p.e+' '+esc(p.corto.toLowerCase())).join(', ')}. El premio se usa solo en el pedido siguiente (${+c.raspa.dias||30} días).</p></div></li>`);
+  return L.length?`<p class="grupo-h">${calma?(yaArriba?'También':'Promos'):'Y además'}</p><ol class="pm-lista">${L.join('')}</ol>`:'';
 }
 function hojaPromos(){
   const c=P.cfg(),L=pedidos(),R=raspadas(),rs=P.raspaditas(L,c),rep=P.reposiciones(L),b=c.bienvenida;
@@ -191,8 +192,8 @@ function hojaPromos(){
   const primero=b.activa&&P.primerPedido(L);
   return `<div class="pm-h"><p class="pm-kick">Tus premios</p><h2>Promos ARAMO</h2></div>
   ${primero?`<div class="pm-card regalo quieta"><span class="pm-e" aria-hidden="true">🎁</span><span class="pm-t"><b>Tu primer pedido va con regalo</b><small>Envío gratis + ${esc(b.regalo.toLowerCase())}${+b.minimo?` desde ${$c(b.minimo)}`:''}.${cuenta()?' Ya está listo: se aplica solo.':' Entrá con tu cuenta para que se aplique.'}</small></span></div>${cuenta()?'':'<button type="button" class="btn w" data-act="perfil">Entrar o crear mi cuenta</button>'}`:''}
-  ${filas.length?`<p class="grupo-h">Raspaditas y reposiciones</p><div class="pm-filas">${filas.join('')}</div>`:`<p class="sub" style="margin-top:14px">Todavía no tenés raspaditas. ${c.raspa.activa?`Cada pedido entregado desde ${$c(c.raspa.minimo)} trae una.`:''}</p>`}
-  ${promosResumen(c)}
+  ${filas.length?`<p class="grupo-h">Raspaditas y reposiciones</p><div class="pm-filas">${filas.join('')}</div>`:document.documentElement.classList.contains('calma')&&c.raspa.activa?'':`<p class="sub" style="margin-top:14px">Todavía no tenés raspaditas. ${c.raspa.activa?`Cada pedido entregado desde ${$c(c.raspa.minimo)} trae una.`:''}</p>`}
+  ${promosResumen(c,primero)}
   <button type="button" class="btn ghost w" style="margin-top:14px" data-act="compartir">🤝 Regalale a un vecino su primer envío</button>`;
 }
 function hojaRaspa(H){

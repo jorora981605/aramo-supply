@@ -1041,7 +1041,10 @@ html.calma .pt .pt-c .step-q em.larga{font-size:13px}
 /* 13 · la canasta: un cuadro de línea gruesa por producto; − cantidad + en el centro */
 html.calma{--fe-borde:color-mix(in srgb,var(--ar-tinta) 40%,var(--ar-sup))}
 html.calma .grupo.cesta{display:flex;flex-direction:column;gap:12px;padding:0;border:0;background:none;box-shadow:none;overflow:visible}
-html.calma .grupo.cesta>.linea,html.calma.grande .grupo.cesta>.linea{grid-template-columns:56px minmax(0,1fr) auto;grid-template-areas:"e t pz" "q q q";row-gap:10px;padding:12px;border:2.5px solid var(--fe-borde);border-radius:20px;background:var(--ar-sup);box-shadow:none}
+html.calma .grupo.cesta>.linea,html.calma.grande .grupo.cesta>.linea{grid-template-columns:48px minmax(0,1fr) auto;grid-template-areas:"e t pz" "q q q";column-gap:10px;row-gap:4px;padding:8px 10px;border:2.5px solid var(--fe-borde);border-radius:18px;background:var(--ar-sup);box-shadow:none}
+html.calma .grupo.cesta>.linea .li-e{width:48px;height:48px}
+html.calma .grupo.cesta>.linea .li-n{margin-top:2px;padding-block:1px}
+html.calma .grupo.cesta>.linea .step-q{padding:0}
 html.calma .grupo.cesta>.linea+.linea{border-top:2.5px solid var(--fe-borde)}
 html.calma .grupo.cesta>.linea::before,html.calma .grupo.cesta>.linea::after{content:none}
 html.calma .grupo.cesta>.linea .step-q,html.calma.grande .grupo.cesta>.linea .step-q{justify-self:center}
@@ -1141,3 +1144,42 @@ html.calma :is(.ca-av--invitar,.ca-av--on)>:is(.ca-av-boton,.ca-av-sec){grid-col
 html.calma .cot-in h2{margin:6px 0 4px}
 html.calma .cot-kick{font:600 15px var(--ar-f-ui);letter-spacing:0;text-transform:none;color:var(--ar-tinta-2)}
 @media (max-height:600px){html.calma .mp-estado{padding:14px 16px}html.calma .mp-estado .preg.calma{margin-top:12px}html.calma .mp-datos{margin-top:12px}html.calma .mp-fila,html.calma .mp-filas .mp-detalle>summary{min-height:60px}}
+
+/* =========================================================
+   SIMPLIFICAR · punto 50 del dueño (24 dic 2026): cada dato una vez; lo secundario, en renglones que se abren
+   ========================================================= */
+html.calma .grupo.cesta{gap:8px}
+/* tu canasta: los tres pasos más bajitos, para ver los productos antes */
+html.calma #tlSecBloques{gap:8px}
+html.calma #tlSecBloques .bq{min-height:56px;padding-block:8px}
+html.calma #tlSecBloques .bq-i{width:40px;height:40px}
+/* si el resumen solo dice «Productos ₡X», ya lo dice el total de abajo */
+html.calma .resumen.quieto:has(>div:only-of-type){display:none}
+html.calma .sinpe-info{padding-block:10px}
+/* entrega: «La recogés en Moravia» repetía la tienda ya marcada */
+html.calma .opciones.tiendas~.suc-ok{display:none}
+/* «Ver cómo se calcula», «Ver premios»: un renglón que se abre */
+html.calma .ca-fe-como{margin-top:4px}
+html.calma .ca-fe-como>summary{display:flex;align-items:center;gap:6px;min-height:44px;list-style:none;cursor:pointer;color:var(--ca-fe-verde);font:700 15px/1.2 var(--ar-f-ui)}
+html.calma .ca-fe-como>summary::-webkit-details-marker{display:none}
+html.calma .ca-fe-como>summary::after{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--ca-i-siguiente) center/contain no-repeat;mask:var(--ca-i-siguiente) center/contain no-repeat;transition:transform .2s var(--ca-ease)}
+html.calma .ca-fe-como[open]>summary::after{transform:rotate(90deg)}
+html.calma .ca-fe-como>small{display:block;margin-top:6px}
+/* tus datos: invitado en dos renglones; la casilla de factura sin título repetido */
+html.calma .cuenta-segura.ca-fe-invitado{display:grid;gap:8px}
+/* iniciar sesión: correo y contraseña; crear cuenta se abre aparte */
+html.calma .perfil-cuenta .ca-fe-crear{margin-top:6px;border-top:1px solid var(--ca-linea-2)}
+html.calma .ca-fe-crear>summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;list-style:none;cursor:pointer;color:var(--ca-fe-verde);font:800 16px/1.2 var(--ar-f-ui)}
+html.calma .ca-fe-crear>summary::-webkit-details-marker{display:none}
+html.calma .ca-fe-crear>summary::after{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--ca-i-siguiente) center/contain no-repeat;mask:var(--ca-i-siguiente) center/contain no-repeat}
+html.calma .ca-fe-crear[open]>summary::after{transform:rotate(90deg)}
+html.calma .ca-fe-crear[open]{display:grid;gap:10px}
+/* la cuenta: el consumo en un renglón que se abre */
+html.calma .ca-fe-consumo{margin-top:16px}
+html.calma .ca-fe-consumo>summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 16px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);list-style:none;cursor:pointer}
+html.calma .ca-fe-consumo>summary::-webkit-details-marker{display:none}
+html.calma .ca-fe-consumo>summary b{flex:1;font:var(--ca-t-tarjeta)}
+html.calma .ca-fe-consumo>summary small{font:600 14px/1.25 var(--ar-f-ui);color:var(--ar-tinta-2);text-align:right}
+html.calma .ca-fe-consumo>summary::after{content:"";flex:none;width:18px;height:18px;background:var(--ar-tinta-3);-webkit-mask:var(--ca-i-siguiente) center/contain no-repeat;mask:var(--ca-i-siguiente) center/contain no-repeat}
+html.calma .ca-fe-consumo[open]>summary::after{transform:rotate(90deg)}
+html.calma .ca-fe-consumo[open]>summary{margin-bottom:10px}
