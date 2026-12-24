@@ -1194,7 +1194,7 @@ function pintarEncargo(){
   const draftBox=posDraft?.items?.length?`<div class="mo-pos-link"><b>🧾 Hay una cotización devuelta desde POS</b><small>Revisá los cambios antes de enviarlos al cliente.</small><button type="button" class="mo-btn o w" data-mo="aplicar-pos">Aplicar cotización del POS</button></div>`:'';
   const recBox=o.recibidoCliente?(o.recibidoCliente.ok?`<div class="mo-acc-nota ok"><b>✅ El cliente dice que ya lo recibió</b><br>${esc(fh(o.recibidoCliente.at))} · confirmá la entrega o tocá «No, revisar».</div>`:`<div class="mo-acc-nota mal"><b>⚠️ El cliente dice que NO lo recibió</b><br>${esc(fh(o.recibidoCliente.at))} · escribile o llamalo ya.</div>`):'';
   const sinpeBox=o.pago?.metodo==='sinpe'&&!pagado(o)&&(o.estado==='listo'||(o.estado==='alistando'&&N.definitivo(o)))&&fase!=='confirmacion'
-    ?`${comprobanteHtml(o)}<button type="button" class="mo-btn o w" data-mo="pagado" style="margin-bottom:8px">📲 Confirmar SINPE de ${$c(tot)}${o.pago.estado==='reportado'?' (el cliente dice que pagó)':''}</button>`:'';
+    ?`${comprobanteHtml(o)}<button type="button" class="mo-btn o w" data-mo="pagado" style="margin-bottom:8px">📲 Confirmar SINPE de ${$c(tot)}${o.pago.estado==='reportado'&&!CALMA?' (el cliente dice que pagó)':''}</button>`:'';
   const uc=o.ultimoCambio,hayCambio=!!uc&&['nuevo','alistando'].includes(o.estado)&&(!o.cotizacion||uc.at>o.cotizacion.at);
   const cambioBox=hayCambio?`<div class="mo-cambio" id="moCambio"><b>✏️ ${esc(nom1)} cambió su pedido · ${esc(fh(uc.at))}</b><ul>${(uc.lineas||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul><small>Total ${$c(uc.totalAntes)} → ${$c(uc.total)}${uc.envioAntes!==uc.envio?` · envío del cliente ${$c(uc.envioAntes)} → ${$c(uc.envio)} (es el mismo Uber)`:''}. Pesá solo lo marcado: lo que no cambió guarda su peso.</small></div>`:'';
   const waBtn=txt=>`<button type="button" class="mo-btn w" data-mo="wa">💬 ${txt}</button>`;
@@ -1275,10 +1275,10 @@ function pintarEncargo(){
     const notaCli=o.nota?`<div class="mo-blk pd-nota-cli"><div class="mo-s">📝 ${esc(o.nota)}</div></div>`:'';
     const pre=o.estado==='nuevo'?o.items.map(i=>`${esc(pidio(i))} ${esc(i.n)}`).join(' · '):o.items.slice(0,3).map(i=>esc(i.n)).join(', ')+(n>3?` y ${n-3} más`:'');
     const prod=sec('prod','Productos',`${n} · ${N.esAprox(o)?'~':''}${$c(tot)}`,`${o.items.map((it,i)=>filaProd(it,i,edit)).join('')}${totales}${r<n&&SUST[o.sust]?`<p class="pd-nota">Si algo no hay: ${SUST[o.sust].replace(/^\S+ /,'').toLowerCase()}</p>`:''}`,hayCambio,'pd-prod',pre);
-    const cuando=activo?`<span class="pd-cuando${atrasado(o)?' tarde':''}">${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at))}</span>`:paraCuando(o),filaHora=activo?`<div class="pd-fila"><span>${esc(fdia(o.retiro.at))} a las ${esc(fh(o.retiro.at))}</span><b>${esc(falta(o.retiro.at))}</b></div>`:'';
+    const cuando=activo?`<span class="pd-cuando${atrasado(o)?' tarde':''}">${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at).replace(/ /g,'\u00a0'))}</span>`:paraCuando(o),filaHora=activo?`<div class="pd-fila"><span>${o.retiro.envio?'Sale':'Lo recoge'}</span><b>${esc(falta(o.retiro.at))}</b></div>`:'';
     const env1=o.retiro.envio,uberV=env1?(+env1.costoUber||N.propuestaUber(o)||+env1.uberEst||0):0;
     const entrega=env1?sec('entrega','Envío',`${uberV?'Uber '+$c(uberV)+' · ':''}${cuando}`,filaHora+envioCalma(o,sg.acc),sinUber(o)&&!espera&&activo,'pd-envio')
-      :sec('entrega','Retiro',`${o.retiro.carro?'Al carro · ':''}${cuando}`,`${filaHora}<div class="pd-fila"><span>Tienda</span><b>${esc(sucNom(o.sucursal))}</b></div><div class="pd-fila"><span>${o.retiro.carro?'Al carro':'Lo recoge'}</span><b>${o.retiro.carro?esc(o.retiro.placa||'Sin placa'):'Adentro'}</b></div>`,false,'pd-retiro');
+      :sec('entrega','Retiro',`${o.retiro.carro?'Al carro · ':''}${cuando}`,`${filaHora}<div class="pd-fila"><span>Tienda</span><b>${esc(sucNom(o.sucursal))}</b></div><div class="pd-fila"><span>${o.retiro.carro?'Al carro':'Dónde'}</span><b>${o.retiro.carro?esc(o.retiro.placa||'Sin placa'):'Adentro'}</b></div>`,false,'pd-retiro');
     const pg=pagoCalma(o,P,tot,sinpeBox),pago=sec('pago','Pago',pg.res,pg.html,!!sinpeBox,'pd-pago');
     const fac=o.factura?sec('factura','Factura electrónica','La pidió',`<div class="pd-fila"><span>A nombre de</span><b>${esc(o.factura.nombre||o.cliente.nombre)}</b></div><div class="pd-fila"><span>${esc(facTipo(o.factura))}</span><b>${esc(o.factura.cedula||'pendiente')}</b></div><div class="pd-fila"><span>Correo</span><b>${esc(o.factura.correo||'sin correo')}</b></div>${o.items.some(i=>i.cabys)?'':'<p class="pd-nota">Ningún producto tiene código CABYS todavía: se llena en Vitrina → producto.</p>'}`,false):'';
     const masC=`<details class="mo-mas-d"${M.masD?' open':''}><summary>Más</summary><div class="mo-mas-in">${mas?`<div class="mo-mas-btns">${mas}</div>`:''}${lealtadHtml(o)}${o.cliente.correo?`<div class="pd-fila"><span>Correo</span><b>${esc(o.cliente.correo)}</b></div>`:''}${bitacoraHtml(o).replace(' open>','>')}</div></details>`;
@@ -1553,7 +1553,7 @@ function pagoCalma(o,P,tot,sinpeBox){
   const est=c?['cobrado','g']:o.pago.estado==='verificado'?['pagado','g']:o.pago.estado==='reportado'?['el cliente dice que pagó','o']:['pendiente',''];
   return{res:`${esc(P.n||'')} · <i class="pd-est ${est[1]}">${est[0]}</i>`,html:`${c?f('Se cobró',$c(c.total)+(c.venta?' · '+esc(c.venta):'')):''}
     ${o.pago.conCuanto?f('Paga con',$c(o.pago.conCuanto))+f('Vuelto',$c(Math.max(0,o.pago.conCuanto-tot))):''}${c?.sinpeA?f('SINPE a',esc(c.sinpeA)):''}
-    ${sinpeBox||(o.comprobante?comprobanteHtml(o):'')}${enPOSHtml(o)}`||'<p class="pd-nota">Se cobra al entregar.</p>'};
+    ${sinpeBox||(o.comprobante?comprobanteHtml(o):'')}${enPOSHtml(o)}`.trim()||`<p class="pd-nota">${pagado(o)?'Ya está pagado.':o.pago.metodo==='sinpe'?'Paga cuando confirme el total.':'Se cobra al entregar.'}</p>`};
 }
 // Al volver de Uber, el campo del costo queda listo para escribir lo que se vio
 function volvioDeUber(){
