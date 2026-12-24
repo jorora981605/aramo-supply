@@ -724,11 +724,13 @@ function abrirSurtidoAmbos(){
 // En la compu se abre en otra pestaña (así el Mostrador sigue avisando); en el celular, aquí mismo.
 function esCompu(){return /Windows|Macintosh|Linux/i.test(navigator.userAgent)&&!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);}
 // modo 'celular' = ARAMO POS celular; 'compu' = POS completo. Ambos usan la misma caja.
+// La pestaña del POS puede venir de antes, con otra persona: queda a nombre de quien entró ahora
+function pasarSesion(w){try{const q=sessionStorage.getItem('aramo_quien_sesion');if(q)w.sessionStorage.setItem('aramo_quien_sesion',q);}catch{}return w;}
 function abrirPOS(modo){
   if(LOCAL==='todas'){toast('🧾 Para abrir el POS elegí Moravia o LASR en el selector de local');return;}
   const k=LOCAL||'moravia',cel=modo==='celular',u=(cel?'pos/cobrar.html':'pos/index.html')+'?suc='+encodeURIComponent(k);
   toast('🧾 Abriendo el POS '+(cel?'celular ':'')+'de '+localNom(k)+'…');
-  if(!cel&&esCompu()){const w=window.open(u,'_blank');if(w)return;}
+  if(!cel&&esCompu()){const w=window.open(u,'_blank');if(w){pasarSesion(w);return;}}
   location.href=u;
 }
 // La dirección de La Feria desde el Inicio de una tienda: le PASA la tienda del Inicio (2026-12-14). Antes La Feria
@@ -801,7 +803,7 @@ function irAPedidosPOS(id,modo){
   // Un aparato de «Ambos» no tiene tienda propia (localK() daba Moravia): el pedido se atiende en el POS de SU tienda.
   const po=LOCAL==='todas'&&id?N.get(id)?.sucursal:'',k=po==='moravia'||po==='angeles'?po:localK(),cel=modo?modo==='celular':!esCompu(),u=(cel?'pos/cobrar.html':'pos/index.html')+'?suc='+encodeURIComponent(k)+'#pedidos'+(modo?'~inicio':'')+(id?'='+encodeURIComponent(id):'');
   toast(modo?'🧾 Abriendo los pedidos en el POS '+(cel?'celular':'computadora')+'…':'🧾 Pedidos está dentro del ARAMO POS · abriendo…');
-  if(!cel&&esCompu()){const w=window.open(u,'aramo-pos-'+k);if(w)return;}
+  if(!cel&&esCompu()){const w=window.open(u,'aramo-pos-'+k);if(w){pasarSesion(w);return;}}
   location.href=u;
 }
 function abrirMostrador(id){
@@ -2907,12 +2909,21 @@ montar();
 function porHash(){
   const h=location.hash;
   const enc=h.match(/^#encargo=(.+)$/),ver=h.match(/^#ver=(.+)$/);
+  if(h==='#permiso'){history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>window.CalmaAparato?.revisar?.(true),600);return false;}   // un teléfono nuevo pide permiso (calma-aparato.js)
   if(!enc&&!ver&&h!=='#mostrador')return false;
+  if(trasEntrar(h))return false;
   history.replaceState(null,'',location.pathname+location.search);
   primeraVez=false;document.getElementById('scopePicker')?.classList.remove('open');document.body.classList.remove('scope-picker-open');
   if(enc){const o=N.unpack(enc[1]);if(o?.id){N.importar(o);sinAbrir.delete(o.id);guardarSinAbrir();mostrarEnLista(o.id);toast('🛎️ Pedido '+(CALMA?N.codigo(o.ref):o.ref)+' recibido por WhatsApp · tocalo para abrirlo');return true;}}
   if(ver){mostrarEnLista(ver[1]);return true;}
   if(MODO_POS)cerrarPuerta();abrirMostrador();return true;
+}
+// Un aviso tocado con ARAMO en la pantalla 1: primero se entra (nombre y contraseña) y después sigue derecho a ese pedido
+function trasEntrar(h){
+  if(SOLO_PEDIDOS||!enPantalla1())return false;
+  history.replaceState(null,'',location.pathname+location.search);
+  _trasLocal=()=>{history.replaceState(null,'',location.pathname+location.search+h);arrancar();};
+  return true;
 }
 // A dónde se entra. Un aviso o enlace de pedido se va al POS: mientras abre se ve el Inicio, nunca Inventario.
 function arrancar(){
@@ -2936,10 +2947,15 @@ document.documentElement.classList.remove('arranca');   // ya hay Inicio, pantal
 window.addEventListener('hashchange',porHash);
 $('puFoto')?.remove(); // la foto del arranque ya no hace falta: la portada de verdad está lista
 {const p=window.__puPend;delete window.__puPend;if(['surtido','canasta','pos','mostrador'].includes(p)&&$('puerta')?.classList.contains('open'))ACT[p]();}
-navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data?.tipo==='abrir'&&e.data.id)mostrarEnLista(e.data.id);});
+navigator.serviceWorker?.addEventListener?.('message',e=>{
+  if(e.data?.tipo==='novedad'){N.sincronizar?.(true);return;}   // llegó un aviso y la app está a la vista: se baja ya, sin esperar los 12 s
+  if(e.data?.tipo!=='abrir')return;
+  const id=e.data.id||'';if(trasEntrar(id?'#ver='+id:'#mostrador'))return;
+  if(id)mostrarEnLista(id);else if(MODO_POS)abrirMostrador();else irAPedidosPOS(null);
+});
 insignia();
 if(sinAbrir.size)repetirAlarma();
 setTimeout(sincronizarPOS,3000);setInterval(sincronizarPOS,60000);
 setTimeout(revisarPOS,1200); // una contraseña del POS que quedó guardada mientras la app estaba cerrada
-window.AramoPuerta={usarLocal,abrirPuerta,abrirSurtidoAmbos,abrirMostrador,pintarMostrador,abrirCobro,autoPrecios,R};
+window.AramoPuerta={usarLocal,abrirPuerta,pintarPuerta,abrirSurtidoAmbos,abrirMostrador,pintarMostrador,abrirCobro,autoPrecios,R};
 })();

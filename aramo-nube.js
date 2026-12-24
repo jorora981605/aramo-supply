@@ -85,8 +85,11 @@ function authEstado(){return{user:authUser,session:authSession,email:authUser?.e
 async function refrescarAuth(){
   if(!supa?.auth)return authEstado();
   // getSession() de la librería devuelve {data:{session}}: la persona viene DENTRO de la sesión (antes se leía data.user, que no existe, y la cuenta «se perdía» al recargar)
+  const antes=authUser?.id;
   try{const r=await supa.auth.getSession();authSession=r.data?.session||null;authUser=r.data?.session?.user||r.data?.user||null;}catch{}
-  authPersonal=false;if(authUser){try{const r=await supa.rpc('aramo_es_personal');authPersonal=r.data===true;}catch{}}
+  // la misma cuenta no deja de ser del personal mientras se vuelve a preguntar, ni porque una pregunta falló por la señal
+  if(!authUser||authUser.id!==antes)authPersonal=false;
+  if(authUser){try{const r=await supa.rpc('aramo_es_personal');if(!r.error)authPersonal=r.data===true;}catch{}}
   return authEstado();
 }
 function validarCorreo(email,password){
@@ -135,6 +138,28 @@ async function verificarCodigo(tel,token){
   if(r.error)throw new Error(r.error.message);
   authSession=r.data?.session||null;authUser=r.data?.user||null;authCambio++;
   emit('auth');conectando=null;conectar({ids:[]});return authEstado();
+}
+// ── Teléfonos de la tienda (archivo 6 de la nube, 24 dic 2026) ──
+async function pedirANube(fn,args){
+  if(!supa)await conectar();
+  if(!supa)throw new Error('sin nube');
+  const r=await timeout(supa.rpc(fn,args||{}),9000);
+  if(!r||r.error)throw new Error(r?.error?.message||'la nube no contestó');
+  return r.data;
+}
+// La llave del POS de una tienda: si este aparato ya la tiene, la guarda en la nube (una vez); si no, la recibe. Solo con permiso de personal.
+// Así nadie vuelve a escribir la contraseña del POS. Una llave que la nube no aceptó no se vuelve a mandar (10 seguidas bloquean el POS).
+async function llavePOS(suc){
+  if(!authPersonal||!['moravia','angeles'].includes(suc))return null;
+  const K='pos_clave_'+suc,G='aramo_llave_ok_'+suc,suma=t=>{let h=5381;for(const c of String(t))h=(h*33+c.charCodeAt(0))>>>0;return h+'.'+String(t).length;};
+  const c=read(K,null);
+  if(c){
+    const m=suma(c),g=read(G,null);
+    if(g!==m&&g!=='no:'+m){try{const r=await pedirANube('aramo_pos_llave_guardar',{p_suc:suc,p_clave:c});if(r===true)write(G,m);else if(r===false)write(G,'no:'+m);}catch{}}
+    return c;
+  }
+  try{const k=await pedirANube('aramo_pos_llave',{p_suc:suc});if(typeof k==='string'&&k){write(K,k);write(G,suma(k));return k;}}catch{}
+  return null;
 }
 async function salir(){if(supa?.auth)await supa.auth.signOut();authUser=null;authSession=null;authPersonal=false;emit('auth');}
 // ¿La nube dijo que NO (una regla suya: «ya hiciste 5 pedidos hoy», «ya pagó», cantidad no válida…) o simplemente no hubo
@@ -1026,6 +1051,7 @@ window.AramoNube={
   tienda,guardarTienda,catalogo,recetas,waDe,sinpeDe,sinpeDestinosDe,posEnviar,posVaciar,posRegistradas,avisos,
   pack,unpack,enlace,
   envioCfg,estimarEnvio,propuestaUber,repartirOtraVez,rangoEnvio,repartoEnvio,costoRealUber,puedeCambiar,aplicarCambioCliente,simularCambio,restaurarDeNube,rechazo,get ultimoError(){return ultimoError;},productosDe,ubiSuc,tarifaKmAprendida,distKm,
+  pedirANube,llavePOS,
   nuevoId,nuevoRef,codigo,refLargo,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
   FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},

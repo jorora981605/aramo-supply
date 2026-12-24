@@ -42,15 +42,16 @@ const ESCRIBE=new Set(['productos:crear','productos:actualizar','productos:elimi
   'inventario:ajustar','inventario:entrada','backup:restaurar','backup:ejecutar','fiados:abonar','fiados:anular_pago']);
 
 // ── Quién entró a ARAMO (dueño, 24 dic 2026: «no se debe poner la contraseña de nuevo para entrar a los pos porque ya la pusieron») ──
-// Es la persona del paso «¿Quién entra?» del Inicio (calma-inicio.js), y SOLO si entró a ESTA tienda: con la sesión de la otra tienda,
-// con la de «Las dos» o sin sesión (el POS abierto directo desde su ícono) devuelve null y todo pide el PIN como siempre.
+// Es la persona del paso «¿Quién entra?» del Inicio (calma-inicio.js), y SOLO si entró a ESTA tienda o a «Las dos» (dueño: «con solo que se
+// inicie sesión desde la pantalla 1 ya todo queda registrado hacia ese usuario»). Con la sesión de la otra tienda no vale: pos-entrada.js
+// manda a la pantalla 1 a entrar a esta. Sin sesión (solo en las pruebas) devuelve null y todo pide el PIN.
 // No da permisos: esos salen de los cajeros de la tienda (cajeroDe, en pos-main.js). Autorizar (anular, devolver…) sigue con PIN de administrador.
 const ID_SESION=-1;
 function sesionAramo(){
   if(!document.documentElement.classList.contains('calma'))return null;
   try{
     const q=JSON.parse(sessionStorage.getItem('aramo_quien_sesion')||'null'),n=String(q&&q.nombre||'').replace(/\s+/g,' ').trim().slice(0,40);
-    return n&&SUC&&q.k===SUC?{nombre:n,clave:SUC+'|'+n+'|'+(q.at||'')}:null;
+    return n&&SUC&&(q.k===SUC||q.k==='todas')?{nombre:n,clave:SUC+'|'+n+'|'+(q.at||'')}:null;
   }catch{return null;}
 }
 // la persona como la ve el POS: su cajero si tiene uno con ese nombre; si no, ella misma (id -1)
@@ -724,7 +725,8 @@ async function reemplazarBase(bytes,motivo){
 
 // ── Entrar ──
 function elegirSucursal(){
-  const q=new URLSearchParams(location.search).get('suc');
+  let q=new URLSearchParams(location.search).get('suc');
+  if(!q){try{const s=JSON.parse(sessionStorage.getItem('aramo_quien_sesion')||'null');if(s&&SUCS[s.k])q=s.k;}catch{}}   // sin tienda en la dirección: la de quien entró
   if(q&&SUCS[q]){try{sessionStorage.setItem('pos_suc',q);}catch{}return q;}
   try{const s=sessionStorage.getItem('pos_suc');if(s&&SUCS[s])return s;}catch{}
   const l=LS.get('aramo_local',null);if(l&&SUCS[l])return l;
@@ -733,7 +735,23 @@ function elegirSucursal(){
 function crearSupa(){
   try{return window.supabase?.createClient?window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'aramo-pos-auth'}}):null;}catch{return null;}
 }
+// La llave del POS ya no se escribe: si este aparato tiene permiso de personal, la nube se la da (aramo-nube.js: llavePOS).
+// Devuelve la llave, 'sin' (tiene permiso, pero todavía no está guardada en la nube) o null (sin permiso, sin internet o sin el archivo 6).
+async function llaveDeLaNube(){
+  const N=window.AramoNube;if(!N||!N.llavePOS)return null;
+  const tope=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+  try{await tope(N.conectar(),9000);if(!N.authEstado().personal)return null;return await tope(N.llavePOS(SUC),9000)||'sin';}catch{return null;}
+}
+// Un teléfono nuevo sin permiso: se pide desde ARAMO con un toque (calma-aparato.js) y al darlo se vuelve solo a este POS. «?clave=1» = escribirla a mano.
+async function pedirPermiso(){
+  if(/[?&]clave=1/.test(location.search)||!sesionAramo())return false;
+  try{const r=await rpc('aramo_aparatos_listo',{});if(r!==true)return false;}catch{return false;}
+  location.replace('../APP.html?permiso=1&volver='+(/cobrar\.html/.test(location.pathname)?'celular':'compu')+'&suc='+SUC);
+  return true;
+}
+function guardarLlave(){const N=window.AramoNube;if(N&&N.llavePOS)Promise.resolve(N.conectar()).then(()=>N.llavePOS(SUC)).catch(()=>{});}
 async function arrancar(){
+  if(window.__aramoAEntrar)return;
   montarUI();
   SUC=elegirSucursal();
   if(!SUC)return pintarCapa('elegir');
@@ -750,16 +768,24 @@ async function arrancar(){
     catch(e){if(faltaNube(e))return pintarCapa('falta-nube');r=null;}
     if(r&&r.ok===false){
       if(r.motivo==='sin_local')return pintarCapa('falta-nube');
-      const bloq=r.motivo==='bloqueado';
+      const bloq=r.motivo==='bloqueado',vieja=CLAVE;
       LS.del('pos_clave_'+SUC);CLAVE=null;
+      const k=bloq?null:await llaveDeLaNube();   // la contraseña del POS cambió: la nueva llega sola si otro aparato ya la usó
+      if(k&&k!=='sin'&&k!==vieja){
+        try{const r2=await rpc('pos_entrar',{p_suc:SUC,p_clave:k});if(r2&&r2.ok!==false){CLAVE=k;LS.set('pos_clave_'+SUC,k);try{await abrir(r2,local);}catch(e){console.error(e);pintarCapa('error',e.message||String(e));}return;}}catch{}
+        LS.del('pos_clave_'+SUC);
+      }
       return pedirClave(bloq?'Demasiados intentos: esperá 15 minutos.':'La contraseña cambió: escribila de nuevo.');
     }
   }else if(!CLAVE){
     if(!supa)return pintarCapa('sin-internet');
     try{await rpc('pos_entrar',{p_suc:SUC,p_clave:''});}catch(e){if(faltaNube(e))return pintarCapa('falta-nube');}
-    return pedirClave();
+    const k=await llaveDeLaNube();
+    if(k&&k!=='sin'){try{r=await rpc('pos_entrar',{p_suc:SUC,p_clave:k});}catch{r=null;}
+      if(r&&r.ok!==false){CLAVE=k;LS.set('pos_clave_'+SUC,k);}else{LS.del('pos_clave_'+SUC);r=null;}}
+    if(!CLAVE){if(!k&&await pedirPermiso())return;return pedirClave();}
   }
-  try{await abrir(r,local);}
+  try{await abrir(r,local);if(r)guardarLlave();}
   catch(e){console.error(e);pintarCapa('error',e.message||String(e));}
 }
 async function abrir(r,local){
@@ -833,7 +859,7 @@ async function pedirClave(msg){
     }
     CLAVE=c;LS.set('pos_clave_'+SUC,c);
     pintarCapa('cargando','Abriendo el POS de '+zona(SUC)+'…');
-    try{await abrir(r,await idbGet(SUC));}catch(err){console.error(err);pintarCapa('error',err.message||String(err));}
+    try{await abrir(r,await idbGet(SUC));guardarLlave();}catch(err){console.error(err);pintarCapa('error',err.message||String(err));}
   };
 }
 // Una sola pestaña del POS por local en este dispositivo
@@ -933,7 +959,7 @@ function pintarCapa(tipo,msg){
   const html={
     cargando:`${cab}<div class="pw-spin"></div><p>${esc(msg||'Cargando…')}</p>`,
     elegir:`${cab}<p>¿De cuál local es este POS?</p><div class="pw-sucs">${Object.entries(SUCS).map(([k,s])=>`<a class="pw-btn" href="?suc=${k}">📍 ${esc(s.zona)}<small>Tienda ${esc(s.n)}</small></a>`).join('')}</div>${volver}`,
-    clave:`${cab}<form id="pwClaveF" class="pw-form" autocomplete="off"><label>Contraseña del POS de ${esc(nomSuc(SUC))}<input id="pwClave" type="password" autocomplete="current-password" enterkeyhint="go"></label><button class="pw-btn" type="submit">Entrar</button><p id="pwClaveMsg" class="pw-err">${esc(msg||'')}</p></form><p class="pw-nota">Se pide una sola vez en cada dispositivo. Después entrás con tu PIN de cajero, como siempre.</p>${volver}`,
+    clave:`${cab}<form id="pwClaveF" class="pw-form" autocomplete="off"><label>Contraseña del POS de ${esc(nomSuc(SUC))}<input id="pwClave" type="password" autocomplete="current-password" enterkeyhint="go"></label><button class="pw-btn" type="submit">Entrar</button><p id="pwClaveMsg" class="pw-err">${esc(msg||'')}</p></form><p class="pw-nota">Se escribe una sola vez. Después este aparato entra solo.</p>${volver}`,
     'falta-nube':`${cab}<p><b>Falta preparar la nube del POS.</b></p><p class="pw-nota">En Supabase → SQL Editor, pegá el archivo <b>supabase-pos.sql</b> (con tus contraseñas) y dale Run. Después recargá esta página.</p><button class="pw-btn" onclick="location.reload()">Ya lo hice · Recargar</button>${/Windows/.test(navigator.userAgent)?'<a class="pw-link" href="aramo-pos://abrir">🖥️ Mientras tanto: abrir el POS de Windows</a><br>':''}${volver}`,
     'sin-internet':`${cab}<p><b>Sin internet.</b></p><p class="pw-nota">La primera vez que abrís el POS de un local en este dispositivo necesitás conexión. Después funciona aunque se caiga el internet.</p><button class="pw-btn" onclick="location.reload()">Reintentar</button>${volver}`,
     'otra-pestana':`${cab}<p><b>El POS ya está abierto en otra pestaña de este equipo.</b></p><p class="pw-nota">Para no cobrar dos veces, solo una pestaña puede tener la caja.</p><button class="pw-btn" id="pwAquiIgual">Usar esta pestaña</button>${volver}`,

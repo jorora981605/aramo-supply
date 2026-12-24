@@ -88,6 +88,7 @@ function iniciar(o){
 // Desde el menú principal de ARAMO (o un aviso de pedido nuevo) se llega con #pedidos o #pedidos=<id>: se abre Pedidos de una.
 // Con el POS ya abierto (hashchange) «Atrás» vuelve a ese POS: no se cierra lo que se estaba cobrando.
 function porEnlace(ev){
+  if(window.__aramoAEntrar)return false;   // primero hay que decir quién es (pos-entrada.js); después se vuelve aquí con el mismo enlace
   const m=location.hash.match(/^#pedidos(~inicio)?(?:=(.+))?$/);if(!m)return false;
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
   const id=m[2]?decodeURIComponent(m[2]):null;
@@ -97,6 +98,7 @@ function porEnlace(ev){
   return true;
 }
 window.addEventListener('hashchange',porEnlace);
+try{navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.tipo==='abrir')abrir(e.data.id||null);else if(e.data&&e.data.tipo==='novedad'){const N=window.AramoNube;if(N&&N.sincronizar)N.sincronizar(true);}});}catch(e){}
 porEnlace();   // de una: sin esperar a que el POS cargue
 return{abrir,cerrar,abierto,iniciar,contar,on:f=>{subs.add(f);return()=>subs.delete(f);},get cuenta(){return cuenta;}};
 })();

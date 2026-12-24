@@ -142,7 +142,7 @@
       '<div class="cai-hoy">' +
       '<div class="cai-saludo"><h1>' + esc(D.saludo) + '</h1><p><span>' + esc(D.fecha) + '</span>' +
       '<button type="button" class="cai-nube' + (D.nubeOn ? ' on' : '') + '" data-pu="compartir" data-nube title="Compartir La Feria"' + (D.nubeOn ? ' hidden' : '') + '><i></i>' + (D.nubeOn ? esc(D.nube) : 'Sin conexión') + '</button></p></div>' +
-      urgente + nums + '</div>' +
+      urgente + (window.CalmaAparato ? window.CalmaAparato.tira() : '') + nums + '</div>' +
       '<div class="cai-puertas">' + puertas + '</div>' +
       '</div>';
   }
@@ -877,6 +877,7 @@
     if (window.CalmaNubeP && window.CalmaNubeP.sumar) window.CalmaNubeP.sumar(k, [nombre]);   // y el nombre queda en la lista de esa tienda para todos los teléfonos (22 dic 2026)
     var e = entradas(); e[k] = { at: Date.now(), quien: nombre }; js(K.entradas, e);
     js(K.sesion, { k: k, nombre: nombre, at: e[k].at }, true);
+    try { window.dispatchEvent(new CustomEvent('aramo-entro', { detail: { k: k, nombre: nombre } })); } catch (x) {}   // calma-aparato.js: avisos con la app cerrada, permiso del teléfono y volver al POS
   }
 
   /* ── La contraseña: 4 números, 1234 mientras no se cambie en Ajustes (las del diseño anterior no cuentan) ── */
@@ -1258,6 +1259,7 @@
       '<small>' + esc(nombreTienda(q.k || tiendaDelAparato())) + '</small><small>Entró ' + esc(cuando(q.at)) + '</small></div></div>' +
       '<div class="cae-h-bot"><button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae="cambiar">' + ic('persona', 20) + 'Cambiar de persona</button>' +
       '<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae="salir">' + ic('salir', 20) + 'Salir</button></div>' +
+      (window.CalmaAparato ? window.CalmaAparato.filas() : '') +
       '<h3 class="cae-h-sec">Conexión con la nube</h3>' + filaNube() + '</div>', { clase: 'cae-hoja' });
   }
   // volver a la pantalla 1: tocando la pastilla de la tienda (así es la acción de siempre, «local»)
@@ -1267,6 +1269,7 @@
     if (k !== false) Promise.resolve().then(function () { abrirPaso(k || tiendaDelAparato()); });
   }
   function salir() {
+    if (window.CalmaAparato) window.CalmaAparato.salio();
     try { sessionStorage.removeItem(K.sesion); sessionStorage.removeItem('aramo_local_sesion'); } catch (e) {}
     irAPaso(false);
   }

@@ -1,0 +1,42 @@
+/* ARAMO · «Calma» · calma-aparato.css (24 dic 2026): el teléfono nuevo, el permiso con un toque y los avisos con la app cerrada (calma-aparato.js) */
+html.calma .cap{display:grid;gap:14px;padding:4px 4px 8px}
+html.calma .cap-tx{margin:0;font:var(--ca-t-cuerpo);color:var(--ar-tinta)}
+html.calma .cap-chico{margin:0;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .cap-num{justify-self:center;min-width:168px;padding:18px 28px;border-radius:var(--ca-r-heroe);background:var(--ca-heroe);color:var(--ca-heroe-tinta);box-shadow:var(--ca-s-heroe);font:800 72px/1 var(--ar-f-ui);letter-spacing:.04em;text-align:center;font-variant-numeric:tabular-nums}
+html.calma .cap-esp{display:flex;align-items:center;justify-content:center;gap:10px;margin:0;font:700 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .cap-gira{flex:none;width:18px;height:18px;border-radius:50%;border:3px solid color-mix(in srgb,var(--ar-v700) 22%,transparent);border-top-color:var(--ar-v700);animation:capGira 1s linear infinite}
+@keyframes capGira{to{transform:rotate(360deg)}}
+html.calma .cap-espera{display:grid;justify-items:center;gap:14px;padding:34px 0;font:800 18px/1.3 var(--ar-f-ui)}
+html.calma .cap-espera .cap-gira{width:34px;height:34px}
+html.calma .cap-ok{display:grid;justify-items:center;gap:8px;padding:26px 8px;text-align:center;color:var(--ar-tinta)}
+html.calma .cap-ok .ic{color:var(--ar-v700)}
+html.calma .cap-ok b{font:var(--ca-t-seccion)}
+html.calma .cap-ok span{font:var(--ca-t-cuerpo);color:var(--ar-tinta-2)}
+html.calma .cap-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+html.calma .cap-nums button{min-height:84px;border:0;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:800 34px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums;cursor:pointer}
+html.calma .cap-nums button:active{transform:scale(.97)}
+html.calma .cap-nums button:disabled{opacity:.5}
+html.calma .cap .ui-btn--l{display:flex;align-items:center;justify-content:center;width:100%}
+html.calma .cap-mal{display:flex;align-items:flex-start;gap:8px;margin:0;font:700 16px/1.4 var(--ar-f-ui);color:#b3261e}
+html.calma .cap-mal[hidden]{display:none}
+html.calma .cap-mal .ic{flex:none;margin-top:1px}
+html.calma .cap-otros{display:grid;justify-items:center}
+html.calma .cap-otros button{min-height:44px;padding:6px 12px;border:0;background:none;font:700 15px/1.3 var(--ar-f-ui);color:var(--ar-v700);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+html.calma .cap-pasos{display:grid;gap:12px;margin:0;padding:0 0 0 24px;font:var(--ca-t-cuerpo);color:var(--ar-tinta)}
+html.calma .cap-lista{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+html.calma .cap-lista li{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 12px 10px 16px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .cap-lista li > span{flex:1;min-width:0}
+html.calma .cap-lista b{display:block;font:var(--ca-t-tarjeta);color:var(--ar-tinta);overflow-wrap:anywhere}
+html.calma .cap-lista small{display:block;margin-top:2px;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+/* El renglón del Inicio: igual que los otros, con su segunda línea */
+html.calma .cai .cai-urgente.cap-tira{min-height:54px;padding-top:8px;padding-bottom:8px;text-align:left}
+html.calma .cai .cap-tira b{display:block;font:800 16px/1.2 var(--ar-f-ui)}
+html.calma .cai .cap-tira small{display:block;margin-top:2px;font:600 14px/1.25 var(--ar-f-ui)}
+html.calma .cai .cai-urgente.cap-tira--az{background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta)}
+html.calma .cai .cap-tira--az small{color:var(--ar-tinta-2)}
+html.calma .cai .cap-tira--az .cai-urg-p{background:var(--ar-v600);animation:none}
+html.calma .cai .cap-tira--az > .ic{color:var(--ar-tinta-3)}
+html.calma.cap-yendo body > *{visibility:hidden}
+html.calma[data-theme="dark"] .cap-mal{color:#ff9a90}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"] .cap-mal{color:#ff9a90}}
+@media (prefers-reduced-motion:reduce){html.calma .cap-gira{animation-duration:2.4s}}
