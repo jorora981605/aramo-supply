@@ -1386,9 +1386,9 @@ const pzRaya=(o,i=-1)=>`<div class="pz-raya" aria-hidden="true">${o.items.map((x
 function filaProd(it,i,edit){
   const no=it.estado==='nohay',ok=it.estado==='listo',p=pidio(it),v=pzCant(it),pr=precioIt(it);
   const cant=no?'No hay':ok&&it.enVezDeN?esc(v):ok&&v!==p?`${esc(v)} · pidió ${esc(p)}`:esc(p);
-  const et=it.enVezDeN?` · en lugar de ${esc(it.enVezDeN)}`:it.cambio==='nuevo'?' · lo agregó':it.cambio==='cant'?' · cambió la cantidad':'';
+  const et=it.enVezDeN?` · en lugar de ${esc(it.enVezDeN)}`:'',marca=it.cambio==='nuevo'?'Nuevo':it.cambio==='cant'?'Cambió'+(it.qAntes!=null?' · antes '+esc(qtxt(it.qAntes,it.u)):''):'';
   const T=edit?'button':'div';
-  return `<${T}${edit?' type="button" data-mo="pk-ir"':''} class="pd-it${ok?' ok':no?' no':''}" data-i="${i}"><span class="e">${it.e}</span><span class="t"><b>${esc(it.n)}</b><small>${cant}${et}</small>${it.nota&&!no?`<em>${esc(it.nota)}</em>`:''}</span><span class="v">${no?'₡0':pr>0?$c(qReal(it)*pr):'Falta el precio'}</span><i class="pd-ck" aria-hidden="true"></i></${T}>`;
+  return `<${T}${edit?' type="button" data-mo="pk-ir"':''} class="pd-it${ok?' ok':no?' no':''}" data-i="${i}"><span class="e">${it.e}</span><span class="t"><b>${esc(it.n)}</b><small>${cant}${et}</small>${marca?`<i class="pd-et">${marca}</i>`:''}${it.nota&&!no?`<em>${esc(it.nota)}</em>`:''}</span><span class="v">${no?'₡0':pr>0?$c(qReal(it)*pr):'Falta el precio'}</span><i class="pd-ck" aria-hidden="true"></i></${T}>`;
 }
 // Con qué se puede cambiar lo que no hay: primero lo que se llama parecido, después lo del mismo pasillo; nunca lo agotado ni lo que ya va en el pedido
 function parecidos(o,it,busca=''){
@@ -2288,7 +2288,7 @@ const ACT={
     toast('🧾 Abriendo POS con '+o.ref+'…');abrir(u);
   },
   'aplicar-pos'(){aplicarPOS(M.abierto,true).then(ok=>{if(ok===false)toast('No hay cotización del POS para aplicar');});},
-  aceptar(){N.cambiar(M.abierto,o=>{if(o.estado!=='nuevo')return;o.estado='alistando';o.fase='recibido';o._ev={tipo:'aceptado'};},'tienda','La tienda aceptó el pedido y empezó a pesar').then(o=>{M.tab='alistando';M.vista='pesar';M.pk=pkInicial(o);pintarEncargo();pintarMostrador();toast(CALMA?'Pedido aceptado':'⚖️ A pesar: tocá los números y Siguiente');});},
+  aceptar(){N.cambiar(M.abierto,o=>{if(o.estado!=='nuevo')return;o.estado='alistando';o.fase='recibido';o._ev={tipo:'aceptado'};},'tienda','La tienda aceptó el pedido y empezó a pesar').then(o=>{M.tab='alistando';M.vista='pesar';M.pk=pkInicial(o);pintarEncargo();pintarMostrador();if(!CALMA)toast('⚖️ A pesar: tocá los números y Siguiente');});},
   rechazar(){
     const o=N.get(M.abierto);const m=prompt('¿Por qué no se puede hacer? (se lo decimos al cliente)','No tenemos varios productos hoy');
     if(m===null)return;

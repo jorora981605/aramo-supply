@@ -1379,3 +1379,8 @@ html.calma .mo-sheet .pd-nota-cli,html.calma .mo-sheet.banda .pd-nota-cli{paddin
 html.calma .pd-nota-cli .mo-s{margin:0;color:var(--ar-tinta);font:600 16px/1.4 var(--ar-f-ui)}
 html.calma .mo-pie .mo-gran.suave{background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta)}
 html.calma .mo-pie .mo-gran[data-mo="reavisar"]::after{-webkit-mask-image:var(--ca-i-aviso);mask-image:var(--ca-i-aviso)}
+html.calma .pd-et{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--pe-azul-f) 12%,var(--ar-sup));color:var(--pe-azul-f);font:800 14px/1.3 var(--ar-f-ui);font-style:normal}
+html.calma[data-theme="dark"] .pd-et{color:var(--pe-azul-c)}
+/* recién aceptado: «Avisarle a José» sale arriba y la hoja de pesar se corre para abajo, no queda tapada */
+body:has(#moSheet.open.pz-on) .ca-avi[data-tipo="aceptado"]{top:calc(8px + env(safe-area-inset-top,0px))}
+@media (min-height:620px){body:has(.ca-avi[data-tipo="aceptado"]) #moSheet.open.pz-on{height:calc(100dvh - 90px - env(safe-area-inset-top,0px))}}
