@@ -1647,7 +1647,9 @@ function ciSubirNube(){
   }).catch(e=>console.warn('Cierre: sin copia en la nube',e?.message||e));
 }
 // Qué días ya tienen cierre, hecho en CUALQUIER aparato (solo la fecha, nada de plata): para no decir «falta» de uno que ya se hizo en otro.
-let _ciNubeT=0,_ciNubeVista=false;
+let _ciNubeT=0,_ciNubeVista=false,_ciYa=false;
+// Con muy mala señal la nube puede tardar: a los 12 segundos se avisa igual, con lo que sabe este aparato (cuando la nube conteste, se corrige solo).
+setTimeout(()=>{_ciYa=true;if(!(_ciNubeVista&&window._aramoPedidoListo)){pedidoCambio();xpRefresh();window.dispatchEvent(new CustomEvent('aramo-cierres'));}},12000);
 function ciTraerNube(ya){
   if(!pedidoAlDia()||typeof supa==='undefined'||(!ya&&Date.now()-_ciNubeT<120000))return;
   _ciNubeT=Date.now();
@@ -2876,7 +2878,7 @@ function xpDias(sides=activeOrderSides()){
 }
 // Los cierres que faltan (el pedido se recoge al día siguiente: desde ese día es urgente). Los de más de una semana ya no se pueden hacer.
 function xpCierresPendientes(sides=activeOrderSides()){
-  if(!pedidoAlDia()||!_ciNubeVista||!window._aramoPedidoListo)return[];
+  if(!pedidoAlDia()||!(_ciYa||_ciNubeVista&&window._aramoPedidoListo))return[];
   const hoy=ciHoy(),lim=aramoDiaMas(hoy,-CI_DIAS_ATRAS);
   return xpDias(sides).filter(d=>!d.cerrado&&d.fecha<=hoy&&d.fecha>=lim);
 }
