@@ -295,12 +295,12 @@ function pedirLocal(despues,cancelar){
     ${_locCancelar?'<button type="button" class="ui-btn ui-btn--fantasma ui-btn--l loc6-cancelar" data-loc-cancelar>Cancelar</button>':''}
     <p class="loc6-ver" id="locVer" hidden></p>
   </div>`;
-  el.classList.add('open');document.body.classList.add('pu-lock');
+  el.classList.add('open');document.body.classList.add('pu-lock');ponerTitulo();
   requestAnimationFrame(()=>el.querySelector('.loc-op.ult,.loc-op')?.focus({preventScroll:true}));
   pintarVersion();vigilarVersion();
 }
 function cancelarLocal(){const f=_locCancelar;if(!f)return;_locCancelar=null;_trasLocal=null;M.locPend=null;M.clave='';cerrarLocal();f();}
-function cerrarLocal(){$('loc').classList.remove('open');}
+function cerrarLocal(){$('loc').classList.remove('open');setTimeout(ponerTitulo,0);}
 function entrarLocal(k){
   usarLocal(k);cerrarLocal();buzz(10);
   const sig=_trasLocal;_trasLocal=null;
@@ -2617,7 +2617,11 @@ function vigilar(){
     repetirAlarma();   // en la pantalla 1 queda callada y suena al entrar
   }
   guardarSinAbrir();
-  const n=activos().filter(o=>o.estado==='nuevo'&&paraMi(o)).length;
+  ponerTitulo();
+}
+// El número de pedidos nuevos en la pestaña; en la pantalla 1 no sale (regla del dueño: ahí no hay ningún aviso)
+function ponerTitulo(){
+  const n=enPantalla1()?0:activos().filter(o=>o.estado==='nuevo'&&paraMi(o)).length;
   document.title=(n?`(${n}) `:'')+'ARAMO';
 }
 // ── Avisos de cada movimiento (instante a instante): toast + notificación del sistema, sin sonido ──
