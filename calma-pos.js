@@ -103,7 +103,7 @@
   window.addEventListener('hashchange', function () { h.classList.remove('ca-po-carrito'); });
   function cabecera() {
     var q = TEL.matches && d.querySelector('.pos-search-bar input[placeholder^="Buscar producto o"]');
-    if (q) q.setAttribute('placeholder', 'Buscar o escanear');
+    if (q) q.setAttribute('placeholder', window.innerWidth < 400 ? 'Buscar' : 'Buscar o escanear');   // en el celular angosto no cabe
     var c = d.querySelector('.pos-cart-header');
     if (c && !c.hasAttribute('role')) { c.setAttribute('role', 'button'); c.setAttribute('tabindex', '0'); c.setAttribute('aria-expanded', 'false'); c.setAttribute('aria-label', 'Carrito: tocá para abrir o cerrar la lista'); }
   }
