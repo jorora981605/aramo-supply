@@ -32,6 +32,8 @@ function codigo(r){
   return String(100+h);
 }
 function conCodigo(o){if(!o||!o.ref||o.refNube)return o;const c=codigo(o.ref);return c===o.ref?o:{...o,ref:c,refNube:o.ref};}
+// El número con su fecha («482 del 23 dic»): lo usa la caja del POS, porque el 482 solo vuelve a salir otro día y confundiría dos ventas
+const refLargo=o=>String(o?.refNube||o?.ref||'');
 function sinCodigo(o){if(!o||!o.refNube)return o;const {refNube,...x}=o;x.ref=refNube;return x;}
 const leerStore=()=>{const s=read(LKEY,{});Object.keys(s).forEach(k=>{s[k]=conCodigo(s[k]);});return s;};
 let store=leerStore(),pend=new Set(read(PKEY,[])),pendCambios=new Set(read(CKEY,[])),tiendaLocal=read(TKEY,null),tiendaNube=read(NKEY,null); // la ficha de la nube de la vez anterior: así La Feria abre con los precios, el envío y el SINPE de siempre y no "se acomoda" cuando la nube contesta
@@ -142,12 +144,17 @@ async function salir(){if(supa?.auth)await supa.auth.signOut();authUser=null;aut
 const rechazos=new Map();
 const esRechazo=e=>{const c=String(e?.code||'');return c==='P0001'||(/^2[23]\d{3}$/.test(c)&&c!=='23505');};
 const errNube=r=>{const e=new Error(r.error.message||'La nube no respondió bien');e.code=r.error.code||'';return e;};
+// Si ese número ya estaba tomado hoy, la nube le pone otro: el teléfono del cliente se queda con el mismo que ve la tienda
+async function mismoCodigo(id){
+  const n=await leerUno(id),o=store[id];if(!n?.ref||!o||n.ref===refLargo(o))return;
+  const {refNube,...x}=o;store[id]=conCodigo({...x,ref:n.ref});persist();emit('encargo',id);
+}
 async function subir(o){
   if(modo!=='nube'||!supa){pend.add(o.id);persist();return false;}
   try{
     const r=await timeout(supa.rpc('aramo_guardar_encargo',{p_data:sinCodigo(o)}),9000);
     if(r.error)throw errNube(r);
-    pend.delete(o.id);rechazos.delete(o.id);persist();return true;
+    pend.delete(o.id);rechazos.delete(o.id);persist();if(o.v===1)mismoCodigo(o.id);return true;
   }catch(e){
     if(esRechazo(e)){
       // La tienda nunca lo va a recibir: queda cancelado en el teléfono con el motivo, en vez de «sincronizando» para siempre
@@ -988,7 +995,7 @@ window.AramoNube={
   tienda,guardarTienda,catalogo,recetas,waDe,sinpeDe,sinpeDestinosDe,posEnviar,posVaciar,posRegistradas,avisos,
   pack,unpack,enlace,
   envioCfg,estimarEnvio,propuestaUber,repartirOtraVez,rangoEnvio,repartoEnvio,costoRealUber,puedeCambiar,aplicarCambioCliente,simularCambio,restaurarDeNube,rechazo,get ultimoError(){return ultimoError;},productosDe,ubiSuc,tarifaKmAprendida,distKm,
-  nuevoId,nuevoRef,codigo,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
+  nuevoId,nuevoRef,codigo,refLargo,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
   FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
   authEstado,actualizarCuenta:refrescarAuth,registrarCorreo,entrarCorreo,recuperarCorreo,enviarCodigo,verificarCodigo,salir,direcciones,guardarDireccion,borrarDireccion,

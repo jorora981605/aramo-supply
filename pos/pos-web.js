@@ -972,7 +972,7 @@ function feriaLineasTk(id){
 // cambió de cantidad queda con la cantidad nueva (hay que pesarlo). Lo que se sabe de cada pedido se guarda en su fila de pendientes.
 function feriaSincCambios(id){
   const n=NUBE(),o=n&&n.get(id),t=window.posTiquetes&&window.posTiquetes.leer(id);if(!o||!t)return;
-  const P=feriaPendientes(),p=P.find(x=>x.id===id)||{id,ref:o.ref||'',nombre:t.nombre,t:Date.now(),lineas:[]};
+  const P=feriaPendientes(),p=P.find(x=>x.id===id)||{id,ref:n.refLargo(o),nombre:t.nombre,t:Date.now(),lineas:[]};
   const uc=o.ultimoCambio&&o.ultimoCambio.at||'';
   if(p.visto===undefined||!p.pedQ){p.visto=uc;p.pedQ=Object.fromEntries((o.items||[]).map(it=>[it.k||it.n,+it.q||0]));feriaGuardar([...P.filter(x=>x.id!==id),p]);return;}
   if(!uc||uc===p.visto)return;
@@ -985,7 +985,7 @@ function feriaSincCambios(id){
   }
   p.visto=uc;p.pedQ=Object.fromEntries((o.items||[]).map(it=>[it.k||it.n,+it.q||0]));p.lineas=L;
   feriaGuardar([...P.filter(x=>x.id!==id),p]);
-  window.posTiquetes.montar({id,ref:o.ref||'',nombre:t.nombre,lineas:L});
+  window.posTiquetes.montar({id,ref:NUBE().refLargo(o),nombre:t.nombre,lineas:L});
   aviso('✏️ '+((o.cliente&&o.cliente.nombre)||'El cliente')+' cambió su pedido: '+((o.ultimoCambio.lineas||[]).slice(0,3).join(' · ')||'revisalo'));
 }
 function feriaEstado(id){
@@ -1057,7 +1057,7 @@ async function feriaPonerPrecio(id){
     if(!puesto&&!(l.precio>0)&&l.cantidad>0&&l.nombre===f.n&&l.k===f.k){l.precio=p;puesto=true;}
     return l;});
   const P=feriaPendientes(),q=P.find(x=>x.id===id);if(q){q.lineas=L;feriaGuardar(P);}
-  window.posTiquetes.montar({id,ref:(NUBE().get(id)||{}).ref||'',nombre:t.nombre,lineas:L});
+  window.posTiquetes.montar({id,ref:NUBE().refLargo(NUBE().get(id)),nombre:t.nombre,lineas:L});
   setTimeout(()=>feriaPanel(true),60);
 }
 async function feriaClick(ev){

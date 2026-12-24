@@ -135,7 +135,7 @@ async function registrar(f){
   let ya=null;
   try{
     ya=POS.prepare('SELECT numero FROM ventas WHERE origen_id = ?').get([f.id])
-      ||(d.ref?POS.prepare("SELECT numero FROM ventas WHERE notas = ? AND estado = 'completada' ORDER BY id LIMIT 1").get(['La Feria '+d.ref]):null);
+      ||(d.ref?POS.prepare("SELECT numero FROM ventas WHERE notas = ? AND estado = 'completada' AND fecha >= datetime('now','localtime','-30 days') ORDER BY id DESC LIMIT 1")   /* los números de pedido se repiten con los meses */.get(['La Feria '+d.ref]):null);
   }catch(e){}
   let numero,estado='ya';
   if(ya)numero=ya.numero;
