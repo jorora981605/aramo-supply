@@ -166,7 +166,7 @@
      escuchas y ids), no se recrean; así Guardar y los interruptores siguen siendo los de siempre.
      ───────────────────────────────────────────────────────────────────────────── */
   var TONOS = {};                       // un solo tono (gris) para los íconos de Ajustes: el color queda para tiendas y estados
-  var masAbierto = false;
+  var abiertos = { tienda: false, equipo: false, mas: false };
   function el(tag, cls, html) { var e = d.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function lista(arr) { var l = el('div', 'ui-lista'); arr.forEach(function (x) { if (x) l.appendChild(x); }); return l; }
   function grupo(txt) { var h = el('h3', 'ui-grupo-tit'); h.textContent = txt; return h; }
@@ -199,16 +199,26 @@
     pan.type = 'button'; pan.setAttribute('data-calma', 'pantalla');
     var zona = f.tienda && f.tienda.querySelector('em') ? f.tienda.querySelector('em').textContent : '';
     var sub = el('p', 'cai-aj-sub'); sub.textContent = zona ? 'Este equipo trabaja en ' + zona + '.' : '';
-    // «Más ajustes»: una fila como las demás (ícono, nombre, qué trae y flecha), no un botón aparte
-    var mas = el('button', 'ui-lista-fila cai-mas', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('mas', 22) + '</span><span>Más ajustes<small>Hojas, legales, avanzado y reiniciar pedidos</small></span>' + ic('bajar', 20));
-    mas.type = 'button'; mas.setAttribute('aria-expanded', String(masAbierto)); mas.setAttribute('aria-controls', 'caiMas');
-    var masL = lista([f.programa, sw, f.actualizar, f.legales, f.avanzado, f.prueba, f['reiniciar-ped']]); masL.id = 'caiMas'; masL.classList.add('cai-mas-lista'); masL.hidden = !masAbierto;
-    mas.addEventListener('click', function () {
-      masAbierto = !masAbierto; masL.hidden = !masAbierto; mas.setAttribute('aria-expanded', String(masAbierto));
-      if (masAbierto) setTimeout(function () { try { masL.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
-    });
-    var nodos = [tit, sub, grupo('Este equipo'), lista([window.CalmaCuenta ? window.CalmaCuenta.fila() : null, f.tienda, f.tema, f.avisos, pan, f.clave, window.CalmaEntrada ? window.CalmaEntrada.filaPersonas() : null]), grupo(nomTienda), lista([f.contacto, f.horario, f.pagos, f.envio, f.compartir]),
-      grupo('Pedidos de clientes'), lista([f.vitrina, f.clientes, f.recetario, f.caja]), lista([mas]), masL, ver];   // lo que salió de «Más» de Pedidos (22 dic 2026)
+    // (dueño, 24 dic 2026) la lista era larga: lo de todos los días queda a la vista y lo demás, en tres renglones que se abren
+    function abre(k, ico, titulo, debajo, filas, falta) {
+      var clase = k === 'mas' ? 'cai-mas' : 'cai-abre';
+      var b = el('button', 'ui-lista-fila ' + clase, '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic(ico, 22) + '</span><span>' + esc(titulo) + '<small' + (falta ? ' class="cai-falta"' : '') + '>' + esc(debajo) + '</small></span>' + ic('bajar', 20));
+      b.type = 'button'; b.setAttribute('aria-expanded', String(abiertos[k])); b.setAttribute('aria-controls', 'cai-' + k);
+      var l = lista(filas); l.id = 'cai-' + k; l.classList.add('cai-mas-lista'); l.hidden = !abiertos[k];
+      b.addEventListener('click', function () {
+        abiertos[k] = !abiertos[k]; l.hidden = !abiertos[k]; b.setAttribute('aria-expanded', String(abiertos[k]));
+        if (abiertos[k]) setTimeout(function () { try { l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
+      });
+      return [lista([b]), l];
+    }
+    function dice(k, re) { return !!(f[k] && re.test(f[k].textContent)); }
+    var faltan = [dice('contacto', /Sin número/) && 'WhatsApp', dice('horario', /Sin horario/) && 'horario', dice('pagos', /Sin SINPE/) && 'SINPE'].filter(Boolean);
+    var sinAvisos = dice('avisos', /Bloqueados|Apagados/);
+    var nodos = [tit, sub, grupo('Pedidos de clientes'), lista([f.vitrina, f.clientes, f.recetario, f.caja]), grupo('Lo demás')]
+      .concat(abre('tienda', 'tienda', nomTienda, faltan.length ? 'Falta: ' + faltan.join(', ') : 'WhatsApp, horario, pagos y envío', [f.contacto, f.horario, f.pagos, f.envio, f.compartir], faltan.length))
+      .concat(abre('equipo', 'pantalla', 'Este equipo', sinAvisos ? 'Los avisos de pedidos están apagados' : 'Cuenta, avisos, tema y contraseña', [window.CalmaCuenta ? window.CalmaCuenta.fila() : null, f.tienda, f.tema, f.avisos, pan, f.clave, window.CalmaEntrada ? window.CalmaEntrada.filaPersonas() : null], sinAvisos))
+      .concat(abre('mas', 'mas', 'Más ajustes', 'Hojas, legales, avanzado y reiniciar', [f.programa, sw, f.actualizar, f.legales, f.avanzado, f.prueba, f['reiniciar-ped']]))
+      .concat([ver]);   // lo que salió de «Más» de Pedidos (22 dic 2026)
     a.replaceChildren.apply(a, nodos.filter(Boolean));
     a.setAttribute('data-cai', 'lista');
   }
@@ -238,7 +248,7 @@
     }
     // las cajas de texto crecen con lo que dicen: nunca una última línea cortada a la mitad
     a.querySelectorAll('textarea.ui-campo-in').forEach(function (t) {
-      var crecer = function () { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+      var crecer = function () { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };   // dentro de un renglón cerrado no mide
       t.addEventListener('input', crecer); requestAnimationFrame(crecer); setTimeout(crecer, 120);
     });
     if (!c || c.querySelector('.ui-opciones')) return;
@@ -257,6 +267,96 @@
       cur.appendChild(h);
     });
     c.replaceChildren.apply(c, cards.concat(guardar ? [guardar] : []));
+    ajSimple(c, cards, guardar);
+  }
+
+  // (dueño, 24 dic 2026) primero lo que casi siempre se toca; lo demás, en renglones cerrados. Los campos no cambian de id:
+  // «Guardar» sigue guardando todo lo que está en la hoja, abierto o cerrado.
+  function renglon(titulo, resumen, nodos, abierto, falta) {
+    var dt = el('details', 'cai-card cai-pleg', '<summary><b>' + esc(titulo) + '</b><span' + (falta ? ' class="cai-falta"' : '') + '>' + esc(resumen) + '</span></summary><div class="cai-pleg-in"></div>');
+    var dentro = dt.lastChild; nodos.forEach(function (n) { dentro.appendChild(n); });
+    if (abierto) dt.open = true;
+    dt.addEventListener('toggle', function () { if (dt.open) dt.querySelectorAll('textarea').forEach(function (t) { t.dispatchEvent(new Event('input')); }); });
+    return dt;
+  }
+  function sinTitulo(card) { return [].slice.call(card.children).filter(function (n) { return !n.classList.contains('cai-tit'); }); }
+  function plegarTarjeta(card, titulo, resumen, abierto, falta) {
+    var dt = renglon(titulo, resumen, sinTitulo(card), abierto, falta); card.replaceWith(dt); return dt;
+  }
+  var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'], DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  function diaTxt(iso) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso); if (!m) return iso;
+    var x = new Date(+m[1], +m[2] - 1, +m[3]); return DIAS[x.getDay()] + ' ' + x.getDate() + ' ' + MESES[x.getMonth()] + ' ' + m[1];
+  }
+  function ajSimple(c, cards, guardar) {
+    var card = function (id) { return cards.filter(function (s) { return s.querySelector('#' + id); })[0]; };
+    var v = function (id) { var i = c.querySelector('#' + id); return i ? String(i.value || '').trim() : ''; };
+    var miles = function (n) { return '₡' + (Math.round(+n || 0)).toLocaleString('es-CR'); };
+    if (c.querySelector('#ajTarifa')) {                                 // Envío: la tarifa de Uber y las coordenadas casi nunca se tocan
+      var tar = card('ajTarifa'), rep = card('ajRepMin'), ubi = card('ajLat');
+      var apr = [].slice.call(c.querySelectorAll('.aj6-txt')).filter(function (p) { return /Uber(s)? real/.test(p.textContent); })[0];
+      if (apr && tar) tar.appendChild(apr);
+      if (rep && tar) c.insertBefore(rep, tar);
+      if (tar) plegarTarjeta(tar, 'Tarifa de Uber', miles(v('ajTarifa')) + ' + ' + miles(v('ajKm')) + ' por km', false);
+      if (ubi) {
+        var h = ubi.querySelector('.cai-tit'), aprox = /aproximadas/i.test(ubi.textContent);
+        plegarTarjeta(ubi, h ? h.textContent : 'Ubicación', aprox ? 'aproximada' : 'exacta', false, aprox);
+      }
+    }
+    var fer = c.querySelector('#ajFeriados'), esp = c.querySelector('#ajEspecial');
+    var dias = card('ajFeriados');
+    if (fer && esp && dias) {                             // Horario: los días especiales se escogen en un calendario
+      var lf = fer.closest('label'), le = esp.closest('label'), leido = el('p', 'aj6-txt cai-fechas');
+      var lineas = function () { return esp.value.split('\n').filter(function (x) { return x.trim(); }); };
+      var fechas = function () { return fer.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+      var resumen = function () {
+        var nf = fechas().length, ne = lineas().length;
+        return nf || ne ? [nf ? nf + (nf === 1 ? ' feriado' : ' feriados') : '', ne ? ne + (ne === 1 ? ' horario distinto' : ' horarios distintos') : ''].filter(Boolean).join(' · ') : 'ninguno';
+      };
+      var plegado = null;
+      var decir = function () {                        // lo escrito, dicho como se habla
+        var F = fechas(), E = lineas().map(function (x) { var p = x.split('|'); return diaTxt(p[0].trim()) + ' ' + String(p[1] || '').trim(); });
+        leido.textContent = [F.length ? 'Cerrado: ' + F.map(diaTxt).join(' · ') : 'Sin feriados.', E.length ? 'Horario distinto: ' + E.join(' · ') : ''].filter(Boolean).join('. ');
+        if (plegado) plegado.querySelector('summary span').textContent = resumen();
+      };
+      var masF = el('label', 'ui-campo cai-nuevo', '<span class="ui-campo-et">Agregar un feriado</span><input class="ui-campo-in" id="caiFeriado" type="date">');
+      masF.querySelector('input').addEventListener('change', function (e) {
+        var d1 = e.target.value; if (!d1) return; var F = fechas(); if (F.indexOf(d1) < 0) F.push(d1); fer.value = F.sort().join(', '); e.target.value = ''; decir();
+      });
+      var masE = el('div', 'cai-especial', '<span class="ui-campo-et">Agregar un horario de un día</span><input class="ui-campo-in" id="caiEspDia" type="date" aria-label="Día">' +
+        '<div class="aj6-dos"><label class="ui-campo"><span class="ui-campo-et">Abre</span><input class="ui-campo-in" id="caiEspAbre" type="time"></label><label class="ui-campo"><span class="ui-campo-et">Cierra</span><input class="ui-campo-in" id="caiEspCierra" type="time"></label></div>' +
+        '<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cai="esp-add">Agregar ese día</button><span class="ui-campo-ayuda">Sin horas, ese día queda cerrado.</span>');
+      masE.querySelector('[data-cai="esp-add"]').addEventListener('click', function () {
+        var d1 = masE.querySelector('#caiEspDia').value, ab = masE.querySelector('#caiEspAbre').value, ci = masE.querySelector('#caiEspCierra').value;
+        if (!d1) { masE.querySelector('#caiEspDia').focus(); return; }
+        var L = lineas().filter(function (x) { return x.split('|')[0].trim() !== d1; });
+        L.push(d1 + ' | ' + (ab && ci ? ab + '-' + ci : 'cerrado')); esp.value = L.sort().join('\n');
+        masE.querySelectorAll('input').forEach(function (i) { i.value = ''; }); esp.dispatchEvent(new Event('input'));
+      });
+      var mano = el('details', 'cai-mano', '<summary>Ver o corregir a mano</summary>'); mano.appendChild(lf); mano.appendChild(le);
+      mano.addEventListener('toggle', function () { if (mano.open) esp.dispatchEvent(new Event('input')); });
+      fer.addEventListener('input', decir); esp.addEventListener('input', decir); decir();
+      [leido, masF, masE, mano].forEach(function (n) { dias.appendChild(n); });
+      plegado = plegarTarjeta(dias, 'Días especiales', resumen(), false);
+    }
+    if (c.querySelector('#ajLink') && card('ajLink')) plegarTarjeta(card('ajLink'), 'Pago con tarjeta', v('ajLink') ? 'con link' : 'no se usa', !!v('ajLink'));
+    if (c.querySelector('#ajPriv')) {                                   // Legales: un renglón por texto
+      var sec = card('ajPriv'), filas = ['ajPriv', 'ajCond', 'ajFaq'].map(function (id) {
+        var t = c.querySelector('#' + id); if (!t) return null;
+        var lab = t.closest('label'), et = lab.querySelector('.ui-campo-et'), tit = et.textContent, n = t.value.split('\n').filter(function (x) { return x.trim(); }).length;
+        et.classList.add('cai-oculto');
+        return renglon(tit, !t.value.trim() ? 'sin escribir' : id === 'ajFaq' ? n + (n === 1 ? ' pregunta' : ' preguntas') : 'escrito', [lab], false, !t.value.trim());
+      }).filter(Boolean);
+      if (sec) { filas.forEach(function (x) { c.insertBefore(x, sec); }); sec.remove(); }
+    }
+    if (c.querySelector('#ajNombre') && c.querySelector('#ajPushKey')) { // Avanzado: el nombre a la vista
+      var base1 = card('ajNombre'), dos = c.querySelector('#ajShareTitle') && c.querySelector('#ajShareTitle').closest('.aj6-dos'),
+        img = c.querySelector('#ajShareImage').closest('label'), push = c.querySelector('#ajPushKey').closest('label');
+      var h1 = base1.querySelector('.cai-tit'); if (h1) h1.textContent = 'Nombre';
+      var comp = renglon('Al compartir el enlace', 'título, frase e imagen', [dos, img].filter(Boolean), false);
+      var av = renglon('Avisos con la app cerrada', v('ajPushKey') ? 'clave puesta' : 'sin clave', [push], false);
+      c.insertBefore(comp, guardar); c.insertBefore(av, guardar);
+    }
   }
 
   // Programa de hojas y Compartir La Feria: son de la hoja vieja (.mo-*). Se les da la barra «‹ Ajustes»,

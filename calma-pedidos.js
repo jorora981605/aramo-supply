@@ -144,7 +144,7 @@
     }
 
     // ── 5 · la acción principal, fija al pie ──
-    var PRIMARIOS = ['cobrar-ok', 'pk-listo', 'prod-ok', 'rec-ok', 'lealtad-ok', 'aj-ok', 'personal-entrar', 'pp-aj-guardar'];
+    var PRIMARIOS = ['cobrar-ok', 'pk-listo', 'prod-ok', 'rec-ok', 'lealtad-ok', 'aj-ok', 'personal-entrar', 'cl-wa'];   // («Guardar promos» se queda dentro de su renglón)
     function aQuieto(b) { b.className = 'mo-q'; b.removeAttribute('style'); return b; }
     function fijar() {
       if (sh.querySelector('.mo-banda') || sh.querySelector('.ca-fijo')) return;
@@ -171,6 +171,10 @@
         for (var i = 0; i < PRIMARIOS.length && !pie; i++) {
           var b = sh.querySelector('[data-mo="' + PRIMARIOS[i] + '"]'); if (!b) continue;
           pie = d.createElement('div'); pie.className = 'ca-fijo'; b.removeAttribute('style'); pie.appendChild(b);
+          if (PRIMARIOS[i] === 'cobrar-ok') {         // «Entregar ahora al cliente» va pegado al botón, siempre a la vista
+            var sw = sh.querySelector('#moEntregar'), sl = sw && sw.closest('label');
+            if (sl) pie.insertBefore(sl, b);
+          }
           if (PRIMARIOS[i] === 'pk-listo') {          // «Ver pedido» e «Imprimir lista» quedan como enlaces debajo
             var q2 = d.createElement('div'); q2.className = 'ca-fijo-q';
             var vv = sh.querySelector('[data-mo="pk-volver"]'); if (vv) q2.appendChild(aQuieto(vv));
