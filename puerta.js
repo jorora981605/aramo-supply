@@ -305,6 +305,7 @@ function entrarLocal(k){
   usarLocal(k);cerrarLocal();buzz(10);
   const sig=_trasLocal;_trasLocal=null;
   if(sig)sig();else if(k==='todas')abrirSurtidoAmbos();else abrirPuerta();
+  avisarAntes(true);   // al entrar, siempre: lo que quedó de un día anterior
   toast(`${k==='moravia'?'🏠':k==='angeles'?'📍':'🧺'} ${k==='todas'?'Ambos · Moravia y Los Ángeles':sucNom(k)}`);
 }
 function pintarClave(k,mal){
@@ -426,7 +427,10 @@ if(typeof window.setPrice==='function'){const _sp=window.setPrice;window.setPric
 
 // ══════════════ Encargos ══════════════
 const activos=()=>N.lista().filter(o=>!o.archivado&&!['entregado','cancelado'].includes(o.estado));
-const cerradosHoy=()=>N.lista().filter(o=>!o.archivado&&['entregado','cancelado'].includes(o.estado)&&esHoy(o.updated));
+// Cuándo se cerró: la hora en que se entregó o se canceló. «updated» cambia con cualquier toque (el cliente califica, se corrige algo) y
+// uno entregado ayer volvía a salir en «Entregados hoy».
+const cerradoEl=o=>(o.estado==='entregado'?o.entregado:o.rechazo?.at)||(o.log||[]).find(l=>l.s===o.estado||(o.estado==='cancelado'&&['rechazado','cancelado-cliente','cot-no'].includes(l.tipo)))?.t||o.updated;
+const cerradosHoy=()=>N.lista().filter(o=>!o.archivado&&['entregado','cancelado'].includes(o.estado)&&esHoy(cerradoEl(o)));
 function avance(o){const it=o.items||[],r=it.filter(x=>x.estado==='listo'||x.estado==='nohay').length;return{r,n:it.length};}
 // El Uber se pacta ANTES de pagar: con envío, la cotización no sale sin el costo real que la tienda ve en la app de Uber.
 const sinUber=o=>!!o?.retiro?.envio&&!(+o.retiro.envio.costoUber>0);
@@ -454,7 +458,9 @@ const nombres=o=>(o.items||[]).map(i=>i.n).join(', ');
 const M={tab:null,masD:false,suc:R.suc,abierto:null,pin:'',vista:null,vq:'',vcat:'todos',edit:null,rec:null,cobro:null,staffEmail:'',staffPass:''};
 let primeraVez=true;
 const sinAbrir=new Set(LS.get('aramo_sin_abrir',[]));
-function guardarSinAbrir(){LS.set('aramo_sin_abrir',[...sinAbrir]);N.avisos.insignia(sinAbrir.size);}
+function guardarSinAbrir(){LS.set('aramo_sin_abrir',[...sinAbrir]);insignia();}
+// el numerito del ícono: los que nadie ha abierto + los de un día anterior sin hacer
+function insignia(){N.avisos.insignia(new Set([...sinAbrir,...N.antesDe(R.suc).map(o=>o.id)]).size);}
 
 // ══════════════ Montaje ══════════════
 function montar(){
@@ -539,6 +545,7 @@ function datosPuerta(){
   const h=new Date().getHours();
   const sr=surtidoResumen();
   const a=activos().filter(paraMi),nuevos=a.filter(o=>o.estado==='nuevo').length,alist=a.filter(o=>o.estado==='alistando').length,listos=a.filter(o=>o.estado==='listo').length;
+  const antes=LOCAL?N.antesDe(R.suc):[];   // de un día anterior sin hacer: máxima urgencia
   const cob=N.lista().filter(o=>o.cobro&&esHoy(o.cobro.fecha)&&paraMi(o)),total=cob.reduce((t,o)=>t+(+o.cobro.total||0),0);
   const fd=new Date().toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'});
   const pasos=[['🏪','Proveedores',sr.provs||'—'],['🚚','Inventario',sr.prods?sr.prods+' prod.':'—'],['🏷️','Vitrina',N.catalogo().filter(p=>!p.oculto).length+' prod.'],['🧺','La Feria',a.length+' en curso'],['🛎️','Pedidos',listos+' listos'],['🧾','Caja',cob.length?$c(total):'₡0 hoy']];
@@ -552,7 +559,7 @@ function datosPuerta(){
     ahora:ahoraMostrador(a),
     s:{prods:sr.prods,provs:sr.provs,txt:sr.prods?`🧺 ${sr.prods} producto${sr.prods===1?'':'s'} · ${sr.provs} proveedor${sr.provs===1?'':'es'}`:'Pedido de hoy vacío',
        chip:sr.prods?`${sr.prods} productos · ${sr.provs} prov.`:'Pedido de hoy vacío',alerta:sr.sinEnviar?`${sr.sinEnviar} sin enviar`:''},
-    t:{activos:a.length,nuevos,txt:a.length?`🛎️ ${a.length} pedido${a.length>1?'s':''} en curso`:'Lista para recibir pedidos',
+    t:{activos:a.length,nuevos,antes:antes.length,antesTit:N.antesTit(antes),antesTxt:antes.length===1?N.deAntes(antes[0]).txt:'',nuevosHoy:a.filter(o=>o.estado==='nuevo'&&!N.deAntes(o)).length,txt:a.length?`🛎️ ${a.length} pedido${a.length>1?'s':''} en curso`:'Lista para recibir pedidos',
        chip:a.length?`${a.length} en curso · ${listos} listos`:'Lista para recibir pedidos',alerta:nuevos?`${nuevos} nuevo${nuevos>1?'s':''}`:'',
        mo:`📡 ${receptorNom()} · `+(a.length?`${nuevos} nuevo${nuevos===1?'':'s'} · ${alist} alistando · ${listos} por entregar`:'recibir, alistar, cobrar y entregar')},
     p:{txt:'☁️ POS de '+localNom(LOCAL||'moravia')+' en la nube',chip:'POS de '+localNom(LOCAL||'moravia'),alerta:''},
@@ -571,7 +578,7 @@ function datosInicio(sr,a,c){
   // La franja de avisos sale solo si están apagados y no la cerraron hoy.
   const pedirAvisos=N.avisos.soportado()&&N.avisos.permiso()!=='granted'&&LS.get('aramo_avisos_franja','')!==hoyTxt();
   // Los últimos 3 pedidos (los nuevos primero), para la compu.
-  const est={nuevo:o=>`hace ${Math.max(1,-minsA(o.created||o.updated))} min`,alistando:()=>'alistando',listo:()=>'listo',entregado:o=>'entregado '+fh(o.updated),cancelado:()=>'cancelado'};
+  const est={nuevo:o=>`hace ${Math.max(1,-minsA(o.created||o.updated))} min`,alistando:()=>'alistando',listo:()=>'listo',entregado:o=>'entregado '+fh(cerradoEl(o)),cancelado:()=>'cancelado'};
   const ultimos=[...a.slice().sort((x,y)=>(y.estado==='nuevo')-(x.estado==='nuevo')||Date.parse(y.created||0)-Date.parse(x.created||0)),...cerradosHoy().filter(paraMi).sort((x,y)=>Date.parse(y.updated||0)-Date.parse(x.updated||0))].slice(0,3);
   return{
     tienda6:`<button type="button" class="ui-tienda ui-tienda--filtro ui-tienda--${k}" data-pu="local" aria-label="Tienda: ${esc(zona)}. Tocá para cambiar">${esc(zona)}${ICO('bajar',16)}</button>`,
@@ -685,7 +692,7 @@ function cerrarSolo(){
 function avisarPOS(){
   if(!SOLO_PEDIDOS||window.parent===window)return;
   try{const L=N.lista().filter(o=>o.sucursal===localK()&&!o.borrado);
-    window.parent.postMessage({tipo:'aramo-pedidos-estado',nuevos:L.filter(o=>o.estado==='nuevo').length,alistando:L.filter(o=>o.estado==='alistando').length,listos:L.filter(o=>o.estado==='listo').length},location.origin);}catch{}
+    window.parent.postMessage({tipo:'aramo-pedidos-estado',nuevos:L.filter(o=>o.estado==='nuevo').length,alistando:L.filter(o=>o.estado==='alistando').length,listos:L.filter(o=>o.estado==='listo').length,antes:N.antesDe(localK()).length},location.origin);}catch{}
 }
 function abrirPuerta(){
   if(SOLO_PEDIDOS){abrirMostrador();return;}   // dentro del POS no hay menú: siempre Pedidos
@@ -826,7 +833,7 @@ const FILAS=[['nuevo','Nuevos'],['alistando','Alistando'],['listo','Listos']];
 const nProd=n=>`${n} producto${n===1?'':'s'}`;
 const entregaTxt=o=>o.retiro.envio?'Uber':o.retiro.carro?'Al carro':'Recoge';
 const cuandoTxt=o=>(esHoy(o.retiro.at)?'':fdia(o.retiro.at)+' ')+fh(o.retiro.at);
-const cuandoDe=o=>o.estado==='entregado'?'Entregado '+fh(o.updated):o.estado==='cancelado'?'Cancelado':`${cuandoTxt(o)} · ${falta(o.retiro.at)}`;
+const cuandoDe=o=>o.estado==='entregado'?'Entregado '+fh(cerradoEl(o)):o.estado==='cancelado'?'Cancelado':`${cuandoTxt(o)} · ${falta(o.retiro.at)}`;
 const atrasado=o=>minsA(o.retiro.at)<0&&!['entregado','cancelado'].includes(o.estado);
 // Lo que falta o está mal (lo único que va en rojo)
 function faltas(o){
@@ -911,6 +918,7 @@ function pintarMostrador(){limpiarTiquetesPOS();
   const A=filtrar(activos()),H=filtrar(cerradosHoy());
   const grupos={nuevo:A.filter(o=>o.estado==='nuevo'),alistando:A.filter(o=>o.estado==='alistando'),listo:A.filter(o=>o.estado==='listo'),hecho:H};
   Object.values(grupos).forEach(L=>L.sort((a,b)=>Date.parse(a.retiro.at)-Date.parse(b.retiro.at)));
+  const antes=CALMA?N.antesDe(M.suc):[];   // los de un día anterior sin hacer van SIEMPRE de primeros, en su grupo rojo
   const ur=masUrgente(grupos);
   // La franja de pedido nuevo se calla si «Lo que urge» ya muestra ese mismo pedido (ahí está su botón)
   const sin=[...sinAbrir].map(id=>N.get(id)).filter(o=>o&&o.estado==='nuevo'&&paraMi(o));
@@ -925,12 +933,13 @@ function pintarMostrador(){limpiarTiquetesPOS();
   if(M.tab&&grupos[M.tab]){
     const L=grupos[M.tab],vacio={nuevo:'Sin pedidos nuevos.',alistando:'Nada alistándose ahora.',listo:'Nada esperando entrega.',hecho:'Todavía no se ha entregado nada hoy.'}[M.tab];
     $('moAhora').innerHTML='';
-    $('moLista').innerHTML=(M.tab==='hecho'&&!CALMA?'<h3 class="mo-lista-h">Entregados hoy</h3>':'')+(L.length?L.map(tarjeta).join(''):`<div class="mo-vacio">${vacio}${M.tab==='nuevo'&&!CALMA?'<br><button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>':''}</div>`);
+    const La=antes.filter(o=>o.estado===M.tab),Lh=La.length?L.filter(o=>!La.includes(o)):L;
+    $('moLista').innerHTML=(M.tab==='hecho'&&!CALMA?'<h3 class="mo-lista-h">Entregados hoy</h3>':'')+(L.length?grupoAntes(La)+(La.length&&Lh.length?'<h3 class="pe-aldia-h">Al día</h3>':'')+Lh.map(tarjeta).join(''):`<div class="mo-vacio">${vacio}${M.tab==='nuevo'&&!CALMA?'<br><button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>':''}</div>`);
   }else{
     $('moLista').innerHTML='';
-    $('moAhora').innerHTML=ur?(CALMA?'':urgeHtml(ur)):`<div class="mo-calma"><b class="ok">✓</b><strong>Todo al día</strong><small>No hay pedidos esperando.</small>${CALMA?'':'<button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>'}</div>`;
+    $('moAhora').innerHTML=ur?(CALMA?grupoAntes(antes):urgeHtml(ur)):`<div class="mo-calma"><b class="ok">✓</b><strong>Todo al día</strong><small>No hay pedidos esperando.</small>${CALMA?'':'<button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>'}</div>`;
   }
-  const falt=[...new Map(A.concat(H).flatMap(o=>(o.items||[]).filter(i=>i.estado==='nohay').map(i=>[i.k,i]))).values()];
+  const falt=[...new Map(A.filter(o=>esHoy(o.updated)).concat(H).flatMap(o=>(o.items||[]).filter(i=>i.estado==='nohay').map(i=>[i.k,i]))).values()];
   $('moFaltan').innerHTML=falt.length?`<div class="mo-faltan"><h4>🚚 No hubo hoy: pedirlo en Inventario</h4><div>${falt.map(i=>`<button type="button" class="mo-chip" data-mo="surtir" data-n="${esc(i.n)}">${i.e} ${esc(i.n)}</button>`).join('')}</div></div>`:'';
   window.PedidosPromos?.pintar?.();   // franja «algo llegó feo» (pedidos-promos.js)
   pintarCaja();
@@ -938,17 +947,23 @@ function pintarMostrador(){limpiarTiquetesPOS();
 // El total ya se le mandó al cliente: cuándo fue la última vez que se le avisó y si ya van 10 minutos sin que conteste
 const avisadoEl=o=>[o.cotizacion?.at,o.reaviso?.at].filter(Boolean).sort().pop()||o.updated;
 const sinRespuesta=o=>-minsA(avisadoEl(o))>=10;
+// «De ayer sin hacer · Máxima urgencia»: nunca se esconden ni se archivan solos; se van cuando se entregan o se cancelan
+function grupoAntes(L){
+  if(!L.length)return '';
+  const t=N.antesTit(L);
+  return `<section class="pe-antes" aria-label="Pedidos ${esc(t)} sin hacer, máxima urgencia"><h3 class="pe-antes-h"><span>${esc(t.charAt(0).toUpperCase()+t.slice(1))} sin hacer</span><em>Máxima urgencia</em></h3>${L.map(tarjeta).join('')}</section>`;
+}
 function tarjeta(o){
   const s=suc(o.sucursal),{n}=avance(o),fase=N.faseDe?.(o)||'enviado',F=faltas(o);
   const arrastrable=!['entregado','cancelado'].includes(o.estado);
   const espera=fase==='confirmacion'&&['alistando','listo'].includes(o.estado);
   if(CALMA){
     // (dueño, 24 dic 2026) de un vistazo: quién, cuánto, para cuándo y si hay algo que hacer. El número nunca se parte.
-    const hecho=['entregado','cancelado'].includes(o.estado),tarde=atrasado(o),ha=espera&&sinRespuesta(o);
-    return `<button type="button" class="mo-card lc${hecho?' hecha':''}${urgente(o)?' urg':''}${sinAbrir.has(o.id)||camSin.has(o.id)?' nuevo-flash':''}${M.marca?.id===o.id&&Date.now()<M.marca.hasta?' marcado':''}" data-mo="abrir" data-id="${o.id}" ${arrastrable?'draggable="true"':''}><span class="mo-card-i">
-      <span class="lc-top"><b class="nom">${esc(o.cliente.nombre)}${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}</b><span class="mo-card-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span></span>
-      <small class="lc-cuando${tarde?' tarde':''}">${esc(cuandoDe(o))}</small>
-      <small class="lc-meta"><span>Pedido ${esc(o.ref)}</span> · <span>${entregaTxt(o)}</span> · <span>${nProd(n)}</span>${M.suc==='todas'?` · <span>${esc(s?.zona||'')}</span>`:''}${espera&&!ha?' · <span>Esperando al cliente</span>':''}</small>
+    const hecho=['entregado','cancelado'].includes(o.estado),tarde=atrasado(o),ha=espera&&sinRespuesta(o),an=N.deAntes(o);
+    return `<button type="button" class="mo-card lc${hecho?' hecha':''}${an?' antes':urgente(o)?' urg':''}${sinAbrir.has(o.id)||camSin.has(o.id)?' nuevo-flash':''}${M.marca?.id===o.id&&Date.now()<M.marca.hasta?' marcado':''}" data-mo="abrir" data-id="${o.id}" ${arrastrable?'draggable="true"':''}><span class="mo-card-i">
+      <span class="lc-top"><b class="nom">${esc(o.cliente.nombre)}${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)&&!an?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}</b><span class="mo-card-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span></span>
+      ${an?`<small class="lc-antes">${esc(an.txt)}</small>${an.para?`<small class="lc-cuando${an.tarde?' tarde':''}">${esc(an.para)}</small>`:''}`:`<small class="lc-cuando${tarde?' tarde':''}">${esc(cuandoDe(o))}</small>`}
+      <small class="lc-meta">${an?`<span>${{nuevo:'Sin aceptar',alistando:'Alistando',listo:'Listo, sin entregar'}[o.estado]}</span> · `:''}<span>Pedido ${esc(o.ref)}</span> · <span>${entregaTxt(o)}</span>${an?'':` · <span>${nProd(n)}</span>`}${M.suc==='todas'?` · <span>${esc(s?.zona||'')}</span>`:''}${espera&&!ha?' · <span>Esperando al cliente</span>':''}</small>
       ${ha?`<span class="mo-faltas"><i class="mo-falta">No ha contestado · ${esc(falta(avisadoEl(o)).replace('hace ',''))}</i></span>`:''}${enCelular(o)?'<small class="lc-meta">📱 Se está cobrando en el POS celular</small>':''}
       ${F.length?`<span class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</span>`:''}
     </span></button>`;
@@ -1539,7 +1554,7 @@ document.addEventListener('keydown',e=>{
 const envioFijo=o=>!!(o.confirmacion?.at||o.comprobante||o.cobro||['reportado','verificado'].includes(o.pago?.estado)||N.faseDe?.(o)==='confirmacion');
 const anotadoAqui=o=>!!(o.anotado||o.marketing?.source==='tienda');
 const enviadoHtml=o=>`<p class="pd-enviado">🕒 <span>${anotadoAqui(o)?'Anotado en la tienda':'Lo envió'} <b>${esc(fdia(o.created))} a las ${esc(fh(o.created))}</b> · ${esc(falta(o.created))}</span></p>`;
-const paraCuando=o=>`<span class="pd-cuando${atrasado(o)?' tarde':''}">${o.estado==='entregado'?'Entregado '+esc(fh(o.updated)):o.estado==='cancelado'?'':`${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at))} · ${esc(falta(o.retiro.at))}`}</span>`;
+const paraCuando=o=>`<span class="pd-cuando${atrasado(o)?' tarde':''}">${o.estado==='entregado'?'Entregado '+(esHoy(cerradoEl(o))?'':esc(fdia(cerradoEl(o)))+' ')+esc(fh(cerradoEl(o))):o.estado==='cancelado'?'':`${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at))} · ${esc(falta(o.retiro.at))}`}</span>`;
 // El mapita: unas pocas imágenes que el teléfono guarda (el mapa de antes se volvía a bajar entero con cada cambio de la hoja)
 function mapaMini(la,ln){
   const z=15,n=2**z,r=la*Math.PI/180,x=(ln+180)/360*n,y=(1-Math.asinh(Math.tan(r))/Math.PI)/2*n,an=Math.min(innerWidth,680)/512,al=.34;let h='';
@@ -2737,8 +2752,43 @@ function repetirAlarma(){
     campana(true);buzz([200,100,200]);
   },25000);
 }
+// ── Lo de un día anterior sin hacer avisa SIEMPRE (dueño, 24 dic 2026) ──
+// Al entrar, apenas aparece uno y cada 10 minutos mientras siga sin atenderse: campana, vibración y notificación del aparato (si la campana
+// del Inicio está prendida). En la pantalla 1 no sale nada. Cada tienda por aparte: nunca se juntan las dos en un mismo aviso.
+// La hora del último aviso se guarda en el aparato, así el Inicio y los Pedidos del POS no suenan los dos a la vez.
+// No se avisa hasta que la nube contestó (o 9 segundos sin internet): uno que otro teléfono ya entregó no tiene que alarmar a nadie.
+const ANTES_CADA=10*60e3;let _antesListo=false,_antesYa=false;
+function avisarAntes(ya){
+  if(!LOCAL||enPantalla1())return;
+  if(!_antesListo){_antesYa=_antesYa||!!ya;return;}
+  let sono=false;
+  (R.suc==='todas'?['moravia','angeles']:[R.suc]).forEach(k=>{
+    const L=N.antesDe(k),c='aramo_antes_aviso_'+k,u=LS.get(c,null)||{},ids=L.map(o=>o.id);
+    if(!L.length||(!ya&&ids.every(i=>(u.ids||[]).includes(i))&&Math.abs(Date.now()-(+u.t||0))<ANTES_CADA))return;
+    LS.set(c,{t:Date.now(),ids});
+    const n=L.length,tit=`${n===1?'1 pedido':n+' pedidos'} ${N.antesTit(L)} sin hacer`;
+    if(!sono){sono=true;campana(true);buzz([200,100,200,100,400]);}
+    if(R.sonido)N.avisos.mostrar(`🚨 Máxima urgencia · ${tit}`,`${sucNom(k)}: ${L.slice(0,3).map(o=>{const a=N.deAntes(o);return o.cliente.nombre+' ('+a.txt.charAt(0).toLowerCase()+a.txt.slice(1)+')';}).join(' · ')}${n>3?' y '+(n-3)+' más':''}`,{tag:'antes-'+k,fijo:true,url:new URL(n===1?'APP.html#ver='+ids[0]:'APP.html#mostrador',location.href).href});
+    // en el Inicio y en Pedidos ya se ve la tarjeta roja; en Inventario se dice arriba, con su botón
+    if(!$('puerta')?.classList.contains('open')&&!$('mostrador')?.classList.contains('open'))AramoUI.aviso(`Máxima urgencia: ${tit} · ${suc(k)?.zona||''}`,{id:'moToast',arriba:true,tipo:'error',ms:12000,textoDeshacer:'Verlos',deshacer:()=>irAPedidosPOS(ids[0])});
+  });
+}
+// ── La app abierta de un día para otro ── lo de «hoy» se vuelve a hacer solo al pasar la medianoche y al volver a la app
+let _diaVisto=hoyTxt();
+function alDia(volvio){
+  const otro=hoyTxt()!==_diaVisto;
+  if(otro||volvio){
+    if(otro){_diaVisto=hoyTxt();try{window.dispatchEvent(new CustomEvent('aramo-dia-nuevo'));}catch{}}
+    pintarPuerta();pintarMostrador();insignia();ponerTitulo();
+    if(otro&&M.vista==='caja'&&$('moSheet')?.classList.contains('open'))repintar(pintarCajaHoy);
+  }
+  if(volvio)setTimeout(avisarAntes,4000);else avisarAntes();   // al volver, primero se baja lo que cambió mientras tanto
+}
+setInterval(alDia,30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')alDia(true);});
+window.addEventListener('pageshow',e=>{if(e.persisted)alDia(true);});
 function vigilar(){
-  let nuevos=0,traspasos=0;
+  let nuevos=0,traspasos=0,viejos=0;
   sinAbrir.forEach(id=>{if(!N.get(id))sinAbrir.delete(id);}); // borrados al reiniciar en otro equipo
   N.lista().forEach(o=>{
     const k=o.estado+'|'+(o.pago?.estado||'')+'|'+o.sucursal,antes=vistos.get(o.id);vistos.set(o.id,k);
@@ -2747,6 +2797,8 @@ function vigilar(){
     const [eA,,sA]=(antes||'').split('|');
     // un pedido que otra tienda le pasó a esta también suena como pedido nuevo
     const llegoTraspaso=!!antes&&sA!==o.sucursal&&o.estado==='nuevo'&&paraMi(o)&&R.suc!=='todas';
+    // uno de un día anterior que este aparato no conocía: lo dice avisarAntes (máxima urgencia), no un «Pedido nuevo» como si fuera de ahora
+    if(!antes&&o.estado==='nuevo'&&paraMi(o)&&N.deAntes(o)){viejos++;sinAbrir.add(o.id);return;}
     if((!antes&&o.estado==='nuevo'&&paraMi(o))||llegoTraspaso){
       nuevos++;if(llegoTraspaso)traspasos++;sinAbrir.add(o.id);
       if(R.sonido&&!enPantalla1())N.avisos.mostrar(`${llegoTraspaso?'🔀 Pedido pasado a tu tienda':'🛎️ Pedido nuevo'} · ${o.ref}`,`${o.cliente.nombre} · ${o.items.length} productos · ${sucNom(o.sucursal)} · ${o.retiro.envio?'envío':'recoge'} ${fh(o.retiro.at)}`,{tag:'nuevo-'+o.id,fijo:true,url:new URL('APP.html#ver='+o.id,location.href).href});
@@ -2760,7 +2812,7 @@ function vigilar(){
       campana(true);buzz([120,60,120,60,240]);
     }
     repetirAlarma();   // en la pantalla 1 queda callada y suena al entrar
-  }
+  }else if(viejos)repetirAlarma();
   guardarSinAbrir();
   ponerTitulo();
 }
@@ -2831,7 +2883,7 @@ function vigilarLogs(){
   });
 }
 N.on(tipo=>{
-  if(tipo==='encargo'){vigilar();vigilarLogs();vigilarCliente();revisarPOS();}
+  if(tipo==='encargo'){vigilar();vigilarLogs();vigilarCliente();revisarPOS();avisarAntes();}
   if(tipo==='tienda'){clearTimeout(_vitT);_vitT=setTimeout(()=>{if(['vitrina','recetario'].includes(M.vista)&&$('moSheet').classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input,#moSheet textarea'))repintar(M.vista==='vitrina'?pintarVitrina:pintarRecetario);},350);}
   pintarPuerta();pintarMostrador();
   if((M.vista==='encargo'||M.vista==='pesar')&&$('moSheet').classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input'))repintar(pintarEncargo);
@@ -2862,7 +2914,7 @@ function arrancar(){
   if(!(ido&&MODO_POS)){if(MODO_POS)abrirMostrador();else if(LOCAL==='todas')abrirSurtidoAmbos();else abrirPuerta();}
   if(!SOLO_PEDIDOS)document.documentElement.classList.remove('solo-ped');
 }
-N.conectar();
+Promise.race([Promise.resolve(N.conectar()).catch(()=>{}),new Promise(r=>setTimeout(r,9000))]).then(()=>{_antesListo=true;const ya=_antesYa;_antesYa=false;avisarAntes(ya);});
 document.getElementById('scopePicker')?.classList.remove('open');document.body.classList.remove('scope-picker-open');
 primeraVez=false;
 if(LOCAL){ // ya se eligió (y se validó) en esta sesión, por ejemplo al volver del Taller
@@ -2879,7 +2931,7 @@ window.addEventListener('hashchange',porHash);
 $('puFoto')?.remove(); // la foto del arranque ya no hace falta: la portada de verdad está lista
 {const p=window.__puPend;delete window.__puPend;if(['surtido','canasta','pos','mostrador'].includes(p)&&$('puerta')?.classList.contains('open'))ACT[p]();}
 navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data?.tipo==='abrir'&&e.data.id)mostrarEnLista(e.data.id);});
-N.avisos.insignia(sinAbrir.size);
+insignia();
 if(sinAbrir.size)repetirAlarma();
 setTimeout(sincronizarPOS,3000);setInterval(sincronizarPOS,60000);
 setTimeout(revisarPOS,1200); // una contraseña del POS que quedó guardada mientras la app estaba cerrada

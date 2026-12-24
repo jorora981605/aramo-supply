@@ -92,13 +92,18 @@
     var cajaTxt = caja.total || '₡0';
 
     /* Los pedidos de clientes se atienden dentro de cada ARAMO POS (su «Pedidos»): aquí solo una ficha chica en esas dos tarjetas */
-    var ficha = nuevos > 0 ? '<span class="cai-ficha">' + plural(nuevos, 'pedido nuevo', 'pedidos nuevos') + '</span>' : '';
-    var avisoNuevos = nuevos > 0 ? ' · ' + plural(nuevos, 'pedido nuevo', 'pedidos nuevos') : '';
+    var antes = +t.antes || 0, nuevosHoy = t.nuevosHoy == null ? nuevos : +t.nuevosHoy || 0;   // los de un día anterior van aparte, en la tarjeta roja
+    var ficha = nuevosHoy > 0 ? '<span class="cai-ficha">' + plural(nuevosHoy, 'pedido nuevo', 'pedidos nuevos') + '</span>' : '';
+    var avisoNuevos = nuevosHoy > 0 ? ' · ' + plural(nuevosHoy, 'pedido nuevo', 'pedidos nuevos') : '';
 
     /* La emergencia: pedidos NUEVOS de clientes sin atender en la tienda de este aparato. Una tarjeta muy delgada (un renglón), solo cuando hay;
        es lo que hacía el botón «Atender» de la pieza verde (data-pu="mostrador"). Sin pedidos nuevos no sale nada (ni hueco). */
-    var urgente = nuevos > 0 ? '<button type="button" class="cai-urgente" data-pu="mostrador" data-cai="urgente" aria-label="' + plural(nuevos, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '. Tocá para atenderlos">' +
-      '<i class="cai-urg-p" aria-hidden="true"></i><span>' + plural(nuevos, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '</span>' + ic('siguiente', 18) + '</button>' : '';
+    /* (dueño, 24 dic 2026) los de un DÍA ANTERIOR sin hacer van primero, en rojo y con «Máxima urgencia»; los nuevos de hoy siguen en su renglón. */
+    var antesTxt = antes > 0 ? plural(antes, 'pedido', 'pedidos') + ' ' + (t.antesTit || 'de otros días') + ' sin hacer' : '';
+    var urgente = (antes > 0 ? '<button type="button" class="cai-urgente cai-antes" data-pu="mostrador" data-cai="antes" aria-label="Máxima urgencia: ' + esc(antesTxt) + '. Tocá para atenderlos">' +
+      '<i class="cai-urg-p" aria-hidden="true"></i><span><b>' + esc(antesTxt) + '</b><small>Máxima urgencia' + (t.antesTxt ? ' · ' + esc(t.antesTxt.charAt(0).toLowerCase() + t.antesTxt.slice(1)) : '') + '</small></span>' + ic('siguiente', 18) + '</button>' : '') +
+      (nuevosHoy > 0 ? '<button type="button" class="cai-urgente" data-pu="mostrador" data-cai="urgente" aria-label="' + plural(nuevosHoy, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '. Tocá para atenderlos">' +
+      '<i class="cai-urg-p" aria-hidden="true"></i><span>' + plural(nuevosHoy, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '</span>' + ic('siguiente', 18) + '</button>' : '');
 
     /* Las puertas */
     var dInv = '<span class="cai-dato"><strong>' + (prods ? plural(prods, 'producto', 'productos') : 'Pedido vacío') + '</strong>' +
@@ -1048,6 +1053,7 @@
     return true;
   }
   if (!observarLoc()) d.addEventListener('DOMContentLoaded', observarLoc);
+  addEventListener('aramo-dia-nuevo', repintar);   // pasó la medianoche con la pantalla 1 abierta: «hoy» ya es «ayer» (puerta.js)
 
   /* ── El paso «¿Quién entra?» ── */
   function nubeP() { return window.CalmaNubeP && window.CalmaNubeP.activa() ? window.CalmaNubeP : null; }

@@ -672,6 +672,13 @@ html.calma .cai .cai-urg-p{flex:none;width:10px;height:10px;border-radius:50%;ba
 html.calma[data-theme="dark"] .cai .cai-urgente,html.calma[data-theme="dark"] .cai .cai-urgente > .ic{color:var(--ar-o300)}
 html.calma[data-theme="dark"] .cai .cai-urgente{background:color-mix(in srgb,var(--ar-o600) 24%,var(--ar-sup))}
 html.calma body:has(#loc.open) .cai-urgente{display:none}   /* en la pantalla 1 no sale nada de pedidos */
+/* (dueño, 24 dic 2026) los de un día anterior sin hacer: rojo entero, antes que los nuevos de hoy */
+html.calma .cai .cai-urgente.cai-antes{min-height:56px;padding:8px 12px 8px 14px;background:#b3261e;box-shadow:0 6px 16px -8px rgba(179,38,30,.7);color:#fff}
+html.calma .cai .cai-urgente.cai-antes b{display:block;font:800 16px/1.2 var(--ar-f-ui)}
+html.calma .cai .cai-urgente.cai-antes small{display:block;margin-top:2px;font:600 14px/1.25 var(--ar-f-ui);color:#fff}
+html.calma .cai .cai-urgente.cai-antes > .ic{color:#fff}
+html.calma .cai .cai-antes .cai-urg-p{background:#fff;animation-name:caUrgPulsoB}
+@keyframes caUrgPulsoB{0%{box-shadow:0 0 0 0 rgba(255,255,255,.6)}70%,100%{box-shadow:0 0 0 8px transparent}}
 @media (prefers-color-scheme:dark){html.calma[data-theme="auto"] .cai .cai-urgente,html.calma[data-theme="auto"] .cai .cai-urgente > .ic{color:var(--ar-o300)}html.calma[data-theme="auto"] .cai .cai-urgente{background:color-mix(in srgb,var(--ar-o600) 24%,var(--ar-sup))}}
 @media (prefers-reduced-motion:reduce){html.calma .cai .cai-urg-p{animation:none}}
 html.liviano.calma .cai .cai-urg-p{animation:none}

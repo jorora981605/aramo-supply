@@ -1496,3 +1496,15 @@ html.grande.calma .mo-sheet:has(.mo-metodos) .mo-kick{display:none}
 html.grande.calma .mo-sheet:has(.mo-metodos) .mo-ticket + .mo-kick + .mo-metodos{margin-top:8px}
 html.grande.calma .mo-sheet:has(.mo-metodos) .mo-metodos button{min-height:56px;gap:3px;padding:6px 4px}
 html.grande.calma .mo-sheet:has(.mo-metodos) .ca-fijo .mo-sw{min-height:44px}
+
+/* ═══════════════ TODO AL DÍA · los de un día anterior sin hacer (dueño, 24 dic 2026): de primeros, en rojo, «Máxima urgencia» ═══════════════ */
+html.calma .pe-antes{display:flex;flex-direction:column;gap:8px;margin:0;padding:10px;border-radius:var(--ca-r-tarjeta);background:var(--ar-peligro-suave);box-shadow:inset 0 0 0 2px var(--ar-peligro)}
+html.calma .pe-antes-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 4px;margin:2px 4px;color:var(--ar-peligro-tinta);font:800 17px/1.25 var(--ar-f-ui)}
+html.calma .pe-antes-h em{padding:5px 10px;border-radius:999px;background:#b3261e;color:#fff;font:800 14px/1.2 var(--ar-f-ui);font-style:normal;white-space:nowrap}
+html.calma .pe-antes .mo-card.lc{margin:0;padding:11px 14px;box-shadow:var(--ca-s-1)}
+html.calma .pe-antes .lc-top .mo-card-t{font-size:20px}
+html.calma .pe-antes .mo-card.marcado{box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--pe-azul-f)}
+html.calma .mo-card small.lc-antes{display:block;margin-top:2px;color:var(--ar-peligro-tinta);font:800 16px/1.35 var(--ar-f-ui)}
+html.calma .mo-card.antes small.lc-cuando{margin-top:1px;font:600 15px/1.4 var(--ar-f-ui)}
+html.calma .mo-card.antes small.lc-cuando.tarde{color:var(--ar-peligro-tinta)}
+html.calma .pe-aldia-h{margin:8px 4px 0;color:var(--ar-tinta-2);font:800 16px/1.3 var(--ar-f-ui)}
