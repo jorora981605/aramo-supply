@@ -2857,8 +2857,8 @@ const xpEnvioDeHoy=at=>pedidoDiaDeHora(at)===pedidoDiaDeHora(Date.now())||at>=(w
 function xpEnvioDe(datos,sides){let best=null;Object.entries(datos).forEach(([prov,p])=>sides.forEach(side=>{const at=+p.notes['__sentAt_'+side]||0;if(at>0&&(!best||at>best.at))best={at,side,prov};}));return best;}
 // Los pedidos de los últimos días, del más nuevo al más viejo: {dia, fecha del cierre, provs, items, cerrado, medias, visible, vivo}
 let _xpDias={gen:-1,t:0,k:'',l:[]};
-function xpDias(){
-  const sides=activeOrderSides(),k=sides.join();
+function xpDias(sides=activeOrderSides()){
+  const k=sides.join();
   if(_xpDias.gen===_pedGen&&_xpDias.k===k&&Date.now()-_xpDias.t<4000)return _xpDias.l;
   const hoy=pedidoDiaDeHora(Date.now()),idx=ciCopias(),otros=ciOtros(),st=CI.st||ciLeer(),l=[],dias=new Set();
   for(let n=1;n<=CI_DIAS_ATRAS;n++)dias.add(aramoDiaMas(hoy,-n));
@@ -2875,10 +2875,10 @@ function xpDias(){
   _xpDias={gen:_pedGen,t:Date.now(),k,l};return l;
 }
 // Los cierres que faltan (el pedido se recoge al día siguiente: desde ese día es urgente). Los de más de una semana ya no se pueden hacer.
-function xpCierresPendientes(){
+function xpCierresPendientes(sides=activeOrderSides()){
   if(!pedidoAlDia()||!_ciNubeVista||!window._aramoPedidoListo)return[];
   const hoy=ciHoy(),lim=aramoDiaMas(hoy,-CI_DIAS_ATRAS);
-  return xpDias().filter(d=>!d.cerrado&&d.fecha<=hoy&&d.fecha>=lim);
+  return xpDias(sides).filter(d=>!d.cerrado&&d.fecha<=hoy&&d.fecha>=lim);
 }
 function xpAlertaCierre(chica){
   const l=xpCierresPendientes();if(!l.length)return'';
@@ -2949,7 +2949,8 @@ function xpIrAlCierre(fecha){
   _irCierre=fecha;setTimeout(()=>{_irCierre='';},120000);
   openScopePicker();document.querySelector('#scopePicker [data-order-scope="both"]')?.click();
 }
-window.XPDia={pendientes:xpCierresPendientes,alerta:xpAlertaCierre,ver:xpVerDia,irAlCierre:xpIrAlCierre,corto:f=>ciDiaCorto(f),dias:xpDias,cambio:xpCambioDeDia,cierres:ciOpciones};
+// Para la ventana y el Inicio: el de ayer desde el mediodía (en la mañana todavía se está comprando); uno más viejo, siempre.
+window.XPDia={urgentes:sides=>xpCierresPendientes(sides).filter(d=>d.fecha<ciHoy()||new Date().getHours()>=12),pendientes:xpCierresPendientes,alerta:xpAlertaCierre,ver:xpVerDia,irAlCierre:xpIrAlCierre,corto:f=>ciDiaCorto(f),dias:xpDias,cambio:xpCambioDeDia,cierres:ciOpciones};
 function xpArchiveSide(side,fecha=aramoLocalDate(),unique=false,solo=''){
   _pedCrudo++;try{return _xpArchiveSide(side,fecha,unique,solo);}finally{_pedCrudo--;}
 }

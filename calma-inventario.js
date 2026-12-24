@@ -945,7 +945,7 @@
     var hoy = Calma.dia.fecha(), antes = null;
     try { antes = localStorage.getItem(K); } catch (e) {}
     if (antes === hoy) return;
-    var L = X.pendientes().filter(function (d) { return d.fecha < hoy || new Date().getHours() >= 12; });
+    var L = X.urgentes();
     if (!L.length) return;
     try { localStorage.setItem(K, hoy); } catch (e) {}
     var h = AramoUI.hoja({ titulo: L.length === 1 ? 'Urgente: falta hacer un cierre' : 'Urgente: faltan ' + L.length + ' cierres', clase: 'ca-urge-h', foco: 'titulo' });
