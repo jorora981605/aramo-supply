@@ -854,9 +854,8 @@ ipcMain.handle('caja:cerrar', (_, id, d) => {
 ipcMain.handle('caja:descuentoMax', () => {
   const caja = prepare(`SELECT usuario FROM cajas WHERE estado = 'abierta' LIMIT 1`).get();
   if (!caja) return 100;
-  const cajero = prepare(`SELECT rol, desc_max_pct FROM cajeros WHERE nombre = ? AND estado = 'activo'`).get([caja.usuario]);
-  if (!cajero) return 100;
-  if (cajero.rol === 'administrador') return 100;
+  const cajero = cajeroDe(caja.usuario);   // web: un nombre que no es cajero ya no queda sin tope de descuento
+  if (!cajero || cajero.rol === 'administrador') return 100;
   return cajero.desc_max_pct ?? 10;
 });
 
@@ -1485,12 +1484,24 @@ ipcMain.handle('cajeros:verificarPin', (_, id, pin) => {
   return pinHash(pin, c.pin_salt) === c.pin_hash;
 });
 
+// Qué puede hacer quien tiene este nombre (web, 2026-12-24: a vender se entra con el nombre con que se entró a ARAMO).
+//  · hay un cajero activo con ese nombre (sin fijarse en tildes ni mayúsculas): el suyo;
+//  · no lo hay y la tienda tiene UN solo cajero: los permisos de ese, a nombre de la persona;
+//  · no lo hay y hay varios: permisos de cajero corriente. Nunca de administrador: antes un nombre desconocido quedaba con TODO.
+const nombreIgual = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+function cajeroDe(nombre) {
+  const activos = prepare(`SELECT id, nombre, rol, desc_max_pct, permisos, color FROM cajeros WHERE estado = 'activo' ORDER BY rol DESC, nombre`).all();
+  const con = r => ({ ...r, permisos: parsePermisos(r.permisos, r.rol) });
+  const suyo = activos.find(r => r.nombre === nombre) || activos.find(r => nombreIgual(r.nombre) === nombreIgual(nombre));
+  if (suyo) return con(suyo);
+  if (!activos.length) return null;   // tienda sin ningún cajero: como siempre (si no, nadie podría crear uno)
+  if (activos.length === 1) return { ...con(activos[0]), id: null, nombre: String(nombre || ''), prestado: activos[0].nombre };
+  return { id: null, nombre: String(nombre || ''), rol: 'cajero', desc_max_pct: 10, permisos: defaultPermisos('cajero'), color: '', prestado: '' };
+}
+
 // Buscar cajero activo por nombre
 ipcMain.handle('cajeros:porNombre', (_, nombre) => {
-  const row = prepare(`SELECT id, nombre, rol, desc_max_pct, permisos
-                       FROM cajeros WHERE nombre = ? AND estado = 'activo' LIMIT 1`).get([nombre]);
-  if (!row) return null;
-  return { ...row, permisos: parsePermisos(row.permisos, row.rol) };
+  return String(nombre || '').trim() ? cajeroDe(nombre) : null;
 });
 
 // Verificar PIN de cualquier administrador activo
@@ -1600,5 +1611,6 @@ ipcMain.handle('tiquete:guardar', (_, texto, numero) => {
     prepare,
     pinHash,
     transaction,
+    cajeroDe,
   };
 };

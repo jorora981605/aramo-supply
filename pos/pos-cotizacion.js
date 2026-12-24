@@ -124,5 +124,26 @@ function waTexto(o,cambios){
   const lista=L.length?'\n\nQué cambió:\n'+L.map(c=>'• '+cambioTxt(c,col)).join('\n'):'';
   return `¡Hola${nom?' '+nom:''}! 👋\n🧾 Ya pesamos tu pedido ${o.ref||''}. El total nuevo es *${col(tot)}*${env}.${lista}\n\nRevisalo y confirmalo en La Feria${link?' 👉 '+link:''}`;
 }
-return{acordado,diferencias,sinPrecio,estado,necesitaUber,mandar,confirmarTienda,confirmado,totalCon,waTexto,cambioTxt,qTxt};
+// Al cobrar su cuenta, el pedido queda cerrado IGUAL desde los dos POS (dueño, 24 dic 2026: «que cumplan exactamente y reporten los
+// mismos resultados»): cobrado con la forma de pago, con cuánto pagó y el vuelto de verdad; cada producto con lo que se pesó; entregado si
+// lo recogen en la tienda, o listo si va con envío. Antes la compu solo anotaba la venta y el pedido se quedaba «sin entregar».
+// c = {metodo, total, recibido, vuelto, efectivo, tarjeta, sinpe, venta, vendedor}
+function cerrar(x,lineas,c){
+  const {A,par}=emparejar(x,lineas);
+  if(par.size)(x.items||[]).forEach((it,i)=>{
+    if(it.estado==='nohay')return;
+    const l=par.get(A[i]);
+    if(l){it.qr=l.q;it.pr=l.p;it.estado='listo';}else it.estado='nohay'; // lo que se quitó de la cuenta no había
+  });
+  const fecha=new Date().toISOString();
+  x.cobro={metodo:c.metodo,total:c.total,recibido:+c.recibido||0,vuelto:+c.vuelto||0,fecha,venta:c.venta||null,sucursal:x.sucursal,porPOS:true,
+    ...(c.metodo==='mixto'?{pagos:{efectivo:+c.efectivo||0,tarjeta:+c.tarjeta||0,sinpe:+c.sinpe||0}}:{})};
+  if(c.venta)x.posVenta={numero:c.venta,total:c.total,metodo:c.metodo,at:fecha};
+  x.pago=x.pago||{};x.pago.estado='verificado';x.totalFinal=c.total;delete x.enCaja;
+  if(x.retiro&&x.retiro.envio){if(x.estado!=='entregado')x.estado='listo';if(!x.fase||x.fase==='enviado')x.fase='recibido';}   // cobrado sin haberlo aceptado antes: la tienda ya lo tiene
+  else{x.estado='entregado';x.fase='entregado';x.entregado=fecha;}
+  x._ev={tipo:'pos-venta',monto:c.total,metodo:c.metodo,numero:c.venta||'',q:c.vendedor||''};
+  return x;
+}
+return{cerrar,acordado,diferencias,sinPrecio,estado,necesitaUber,mandar,confirmarTienda,confirmado,totalCon,waTexto,cambioTxt,qTxt};
 })();

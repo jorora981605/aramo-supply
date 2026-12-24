@@ -41,12 +41,57 @@ const ESCRIBE=new Set(['productos:crear','productos:actualizar','productos:elimi
   'config:guardar','facturas:crear','facturas:actualizar_estado','cajeros:crear','cajeros:actualizar','cajeros:eliminar','cajeros:guardarPermisos',
   'inventario:ajustar','inventario:entrada','backup:restaurar','backup:ejecutar','fiados:abonar','fiados:anular_pago']);
 
+// ── Quién entró a ARAMO (dueño, 24 dic 2026: «no se debe poner la contraseña de nuevo para entrar a los pos porque ya la pusieron») ──
+// Es la persona del paso «¿Quién entra?» del Inicio (calma-inicio.js), y SOLO si entró a ESTA tienda: con la sesión de la otra tienda,
+// con la de «Las dos» o sin sesión (el POS abierto directo desde su ícono) devuelve null y todo pide el PIN como siempre.
+// No da permisos: esos salen de los cajeros de la tienda (cajeroDe, en pos-main.js). Autorizar (anular, devolver…) sigue con PIN de administrador.
+const ID_SESION=-1;
+function sesionAramo(){
+  if(!document.documentElement.classList.contains('calma'))return null;
+  try{
+    const q=JSON.parse(sessionStorage.getItem('aramo_quien_sesion')||'null'),n=String(q&&q.nombre||'').replace(/\s+/g,' ').trim().slice(0,40);
+    return n&&SUC&&q.k===SUC?{nombre:n,clave:SUC+'|'+n+'|'+(q.at||'')}:null;
+  }catch{return null;}
+}
+// la persona como la ve el POS: su cajero si tiene uno con ese nombre; si no, ella misma (id -1)
+function personaPos(){
+  const q=sesionAramo();if(!q||!POS||!POS.cajeroDe)return null;
+  let c=null;try{c=POS.cajeroDe(q.nombre);}catch{}
+  return {rol:'cajero',permisos:{},...(c||{}),id:c&&c.id!=null?c.id:ID_SESION,nombre:c&&c.nombre||q.nombre,color:c&&c.color||'#156334',sesion:q.clave};
+}
+
+// ── Al día (dueño, 24 dic 2026: «toda la app debe funcionar así, al día») ──
+// Una caja que quedó abierta de otro día es urgente: se avisa en los dos POS, pero NUNCA se cierra sola (la plata la cuenta una persona).
+function cajaVieja(){
+  if(!POS)return null;
+  try{
+    const c=POS.prepare(`SELECT id,usuario,fecha_apertura FROM cajas WHERE estado='abierta' ORDER BY id DESC LIMIT 1`).get(),f=String(c&&c.fecha_apertura||'').slice(0,10),h=posFechaISO();
+    if(!f||f>=h)return null;
+    const [a,m,x]=f.split('-').map(Number),dias=Math.round((new Date(...h.split('-').map((n,i)=>i===1?n-1:+n))-new Date(a,m-1,x))/864e5);
+    return{id:c.id,usuario:c.usuario||'',fecha:f,dias,txt:(dias===1?'ayer, ':'el ')+new Date(a,m-1,x).toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'}).replace(',','')};
+  }catch(e){return null;}
+}
+// Con el POS abierto toda la noche, a medianoche cambia el día solo (ventas de hoy, promociones que valen hoy y el aviso de la caja)
+let diaVisto=posFechaISO();
+function vigilarDia(){
+  const h=posFechaISO();if(h===diaVisto)return;
+  diaVisto=h;try{window.dispatchEvent(new CustomEvent('pos-dia-nuevo',{detail:h}));}catch(e){}
+  try{window.posRecargarProductos&&window.posRecargarProductos();}catch(e){}
+}
+setInterval(vigilarDia,5000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')vigilarDia();});
+
 // ── Puente para las pantallas del POS (window.db llama aquí, como el preload de Windows) ──
 window.POSWEB={
   async invoke(c,...a){
     await listo;
     if(muerto)throw new Error('Este POS se abrió en otra pestaña.');
-    if(c==='ventas:crear')await feriaPuedeCobrar(a[0]);
+    if(c==='ventas:crear'&&a[0]){a=[feriaSoltar(a[0]),...a.slice(1)];await feriaPuedeCobrar(a[0]);a=[feriaVenta(a[0]),...a.slice(1)];}
+    // la venta (y el pago de un fiado) queda a nombre de quien entró, también en el POS computadora: así llega al Control igual que del celular
+    // (lo que se cobró en Pedidos y solo se anota aquí, con origen_id, no: eso no lo cobró esta persona)
+    if((c==='ventas:crear'&&a[0]&&!a[0].vendedor&&!a[0].origen_id)||(c==='fiados:abonar'&&a[0]&&!a[0].usuario)){
+      const p=personaPos();if(p)a=[{...a[0],[c==='ventas:crear'?'vendedor':'usuario']:p.nombre},...a.slice(1)];
+    }
     if(soloLectura&&ESCRIBE.has(c)&&COLA.lista&&!NO_COLA.has(c)){
       const res=await colaEncargar(c,a);
       return res;
@@ -69,6 +114,9 @@ window.POSWEB={
   salir:()=>salirYa(),   // «Inicio» de la barra de Pedidos (pos-pedidos.js)
   on(c,cb){(ESCUCHAS[c]=ESCUCHAS[c]||[]).push(cb);},
   off(c){delete ESCUCHAS[c];},
+  sesion:()=>sesionAramo(),
+  persona:()=>personaPos(),
+  cajaVieja:()=>cajaVieja(),
   estado:()=>({SUC,version,sucio,dueno,soloLectura,offline,info,DISP,NOMBRE,compartida:COLA.lista&&!dueno,cola:COLA.lista}),
   compartida:()=>COLA.lista&&!dueno,
   refrescar:()=>latido(),
@@ -324,8 +372,8 @@ function posResumenDia(fecha){
       FROM ventas v LEFT JOIN cajas c ON c.id=v.caja_id WHERE DATE(v.fecha)=? ORDER BY v.fecha,v.id`).all([fecha]);
   }catch(e){return null;}
   const ventas=rows.map(v=>{
-    const split=(Number(v.pago_efectivo)||0)+(Number(v.pago_tarjeta)||0)+(Number(v.pago_sinpe)||0)>0;
-    return {id:+v.id||0,numero:String(v.numero||''),fecha:v.fecha,total:+v.total||0,estado:String(v.estado||''),metodo:String(v.metodo_pago||''),efectivo:split?(+v.pago_efectivo||0):v.metodo_pago==='efectivo'?(+v.total||0):0,tarjeta:split?(+v.pago_tarjeta||0):v.metodo_pago==='tarjeta'?(+v.total||0):0,sinpe:split?(+v.pago_sinpe||0):v.metodo_pago==='sinpe'?(+v.total||0):0,cajero:String(v.cajero||''),anuladoPor:String(v.anulado_por||''),anuladoFecha:String(v.anulado_fecha||''),anuladoMotivo:String(v.anulado_motivo||'')};
+    const p=window.PosDia.partir(v);   // la misma cuenta del cierre: el efectivo sin el vuelto (pago_efectivo lo trae adentro)
+    return {id:+v.id||0,numero:String(v.numero||''),fecha:v.fecha,total:+v.total||0,estado:String(v.estado||''),metodo:String(v.metodo_pago||''),efectivo:p.efectivo,tarjeta:p.tarjeta,sinpe:p.sinpe,cajero:String(v.cajero||''),anuladoPor:String(v.anulado_por||''),anuladoFecha:String(v.anulado_fecha||''),anuladoMotivo:String(v.anulado_motivo||'')};
   });
   const completadas=ventas.filter(v=>v.estado==='completada');
   // Bodega se calcula desde los productos vendidos, no se vuelve a digitar
@@ -585,6 +633,18 @@ window.POSWEB.colaProcesar=()=>colaProcesar();
 // ── Lo que en Windows usaba disco, impresora y ventanas ──
 function fechaNombre(iso){const d=new Date(iso||Date.now()),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;}
 function sobreescribir(){
+  // quien ya entró a ARAMO sale de primero en la lista y no vuelve a poner su clave; los demás siguen con su PIN
+  const listar=HANDLERS['cajeros:listar'],verificar=HANDLERS['cajeros:verificarPin'];
+  HANDLERS['cajeros:listar']=(...a)=>{const L=listar(...a),p=personaPos();return p?[p,...L.filter(c=>c.id!==p.id)]:L;};
+  // Una promoción con fechas vale solo esos días, también en el POS computadora (el celular ya lo hacía: la compu cobraba con las vencidas).
+  // En la pantalla «Promociones» se ven todas como están.
+  const promos=HANDLERS['promociones:listar'];
+  HANDLERS['promociones:listar']=(...a)=>{
+    const L=promos(...a);if(/^#\/promociones/.test(location.hash))return L;
+    const h=posFechaISO(),dia=x=>String(x||'').slice(0,10);
+    return L.map(p=>p.activo&&((dia(p.fecha_inicio)&&dia(p.fecha_inicio)>h)||(dia(p.fecha_fin)&&dia(p.fecha_fin)<h))?{...p,activo:0}:p);
+  };
+  HANDLERS['cajeros:verificarPin']=(ev,id,pin)=>{const p=personaPos();return p&&String(p.id)===String(id)?true:id===ID_SESION?false:verificar(ev,id,pin);};
   HANDLERS['app:abrir_datos']=()=>{aviso('En la web, los datos de este POS están en la nube de ARAMO (local '+zona(SUC)+').');return true;};
   HANDLERS['backup:seleccionar_carpeta']=async()=>{aviso('En la web los respaldos ya se guardan solos en la nube.');return null;};
   HANDLERS['backup:listar']=async()=>{
@@ -931,6 +991,36 @@ function feriaLineas(d){
       unidad:pr?pr.unidad:(it.u==='kg'?'kg':'unidad'),tasa:pr?+pr.tasa_impuesto||0:0,cabys:(pr&&pr.cabys_codigo)||it.cabys||''};
   });
 }
+// El envío y el premio de hojas del pedido también van en el tiquete (24 dic 2026): antes la compu cobraba solo los productos y le
+// quedaba distinto al celular, a Pedidos y a lo que ve el cliente. El premio se guarda como descuento de la venta, igual que en el celular.
+const FE='__envio',FPR='__premio',PREMIO='Premio de hojas',feriaExtra=k=>k===FE||k===FPR;
+const feriaCostoEnvio=o=>Math.round(+(o&&o.retiro&&o.retiro.envio&&o.retiro.envio.costo)||0);
+const feriaValorPremio=o=>Math.round(+(o&&o.premio&&o.premio.valor)||0);
+const feriaLineaEnvio=c=>({k:FE,pid:null,nombre:'Envío',precio:c,cantidad:1,unidad:'unidad',tasa:0,cabys:''});
+const feriaLineaPremio=v=>({k:FPR,pid:null,nombre:PREMIO,precio:-v,cantidad:1,unidad:'unidad',tasa:0,cabys:''});
+function feriaCuenta(d){
+  const L=feriaLineas(d),e=feriaCostoEnvio(d),v=feriaValorPremio(d);
+  if(e>0)L.push(feriaLineaEnvio(e));if(v>0)L.push(feriaLineaPremio(v));
+  return L;
+}
+const feriaDe=datos=>{const m=/^La Feria (\S+)/.exec(String(datos&&datos.notas||'')),n=NUBE();return m&&!datos.origen_id&&n&&window.posTiquetes?(n.lista()||[]).find(x=>x&&x.ref===n.codigo(m[1])&&window.posTiquetes.tiene(x.id))||null:null;};
+// Al cobrar un pedido, su tiquete queda vacío pero sigue diciendo de quién era: la venta del siguiente cliente en ese tiquete salía
+// como «ese pedido ya se cobró» y no se guardaba. Lo que ya se cobró aquí se suelta: la que sigue es una venta corriente.
+function feriaSoltar(v){
+  const m=/^La Feria (.+)$/.exec(String(v.notas||''));
+  return m&&!v.origen_id&&[...FP.hechos.values()].includes(m[1])?{...v,notas:''}:v;
+}
+function feriaVenta(v){
+  if(!/^La Feria /.test(String(v.notas||''))||v.origen_id)return v;
+  const o=feriaDe(v),tel=String(o&&o.cliente&&o.cliente.tel||'').replace(/\D/g,'').slice(-8),r={...v};
+  if(!r.cliente_tel&&tel.length===8)r.cliente_tel=tel;
+  const P=(r.items||[]).filter(i=>!i.producto_id&&i.nombre===PREMIO&&+i.precio_unitario<0);
+  if(P.length){
+    const quita=P.reduce((t,i)=>t-(+i.subtotal||0),0),bruto=P.reduce((t,i)=>t-i.precio_unitario*(+i.cantidad||0),0);
+    r.items=r.items.filter(i=>!P.includes(i));r.subtotal=(+r.subtotal||0)+bruto;r.descuento_total=Math.max(0,r.subtotal-(+r.total||0));r.desc_global_monto=(+r.desc_global_monto||0)+quita;
+  }
+  return r;
+}
 function feriaMontarPendientes(){
   if(!window.posTiquetes)return 0;let n=0;
   feriaPendientes().forEach(p=>{if(!window.posTiquetes.tiene(p.id)){window.posTiquetes.montar({id:p.id,ref:p.ref,nombre:p.nombre,lineas:p.lineas});n++;}});
@@ -943,9 +1033,9 @@ function montarPedidoWeb(){
     if(!window.posTiquetes){setTimeout(listo,++vueltas<80?250:1000);return;} // espera a que el cajero abra su turno, aunque tarde
     const n=feriaMontarPendientes();setTimeout(()=>feriaPanelIniciar(),400);
     if(id&&d&&d.id===id){
-      window.posTiquetes.montar({id,ref:d.ref||'',nombre:'🧺 '+((d.cliente&&d.cliente.nombre)||'Cliente'),lineas:feriaLineas(d)});
+      window.posTiquetes.montar({id,ref:d.ref||'',nombre:'🧺 '+((d.cliente&&d.cliente.nombre)||'Cliente'),lineas:feriaCuenta(d)});
       const oN=NUBE()&&NUBE().get(id);
-      feriaGuardar([...feriaPendientes().filter(x=>x.id!==id),{id,ref:d.ref||'',nombre:'🧺 '+((d.cliente&&d.cliente.nombre)||'Cliente'),t:Date.now(),lineas:feriaLineas(d),
+      feriaGuardar([...feriaPendientes().filter(x=>x.id!==id),{id,ref:d.ref||'',nombre:'🧺 '+((d.cliente&&d.cliente.nombre)||'Cliente'),t:Date.now(),lineas:feriaCuenta(d),
         visto:oN&&oN.ultimoCambio&&oN.ultimoCambio.at||'',pedQ:Object.fromEntries(((oN&&oN.items)||d.items||[]).map(it=>[it.k||it.n,+it.q||0]))}]);
       feriaPanelIniciar(id);
     }else if(n)aviso('🧺 '+(n===1?'Hay 1 pedido de La Feria listo':'Hay '+n+' pedidos de La Feria listos')+' para cobrar: elegí su tiquete y tocá F12.');
@@ -958,26 +1048,34 @@ function montarPedidoWeb(){
 // Si el tiquete cambió (peso, precio, productos), primero se le manda el total nuevo al cliente; F12 no lo cobra hasta que
 // el cliente lo confirma en La Feria o la tienda marca «Ya me dijo que sí». Es la misma regla del POS celular (pos-cotizacion.js).
 const NUBE=()=>window.AramoNube||null,COTZ=()=>window.PosCotizacion||null;
-const FP={ids:[],firma:'',chico:false,conectado:false,t:0,ocupado:false};
+const FP={hechos:new Map(),ids:[],firma:'',chico:false,conectado:false,t:0,ocupado:false};
 function feriaIds(){
   const s=new Set(FP.ids);const enc=new URLSearchParams(location.search).get('encargo');if(enc)s.add(enc);
   feriaPendientes().forEach(p=>s.add(p.id));
-  return [...s].filter(id=>window.posTiquetes&&window.posTiquetes.tiene(id));
+  return [...s].filter(id=>!FP.hechos.has(id)&&window.posTiquetes&&window.posTiquetes.tiene(id));
 }
 function feriaLineasTk(id){
   const t=window.posTiquetes&&window.posTiquetes.leer(id);
-  return t?(t.cart||[]).map(c=>({k:c.feriaK||'',n:c.nombre,q:+c.cantidad||0,p:+c.precio_cobrado||0,u:c.unidad==='kg'?'kg':'unid',pid:c.productoId||null})):null;
+  return t?(t.cart||[]).filter(c=>!feriaExtra(c.feriaK)).map(c=>({k:c.feriaK||'',n:c.nombre,q:+c.cantidad||0,p:+c.precio_cobrado||0,u:c.unidad==='kg'?'kg':'unid',pid:c.productoId||null})):null;
 }
 // Si el cliente cambia su pedido en La Feria mientras su tiquete está aquí: lo nuevo entra al tiquete, lo que quitó sale y lo que
 // cambió de cantidad queda con la cantidad nueva (hay que pesarlo). Lo que se sabe de cada pedido se guarda en su fila de pendientes.
 function feriaSincCambios(id){
   const n=NUBE(),o=n&&n.get(id),t=window.posTiquetes&&window.posTiquetes.leer(id);if(!o||!t)return;
   const P=feriaPendientes(),p=P.find(x=>x.id===id)||{id,ref:n.refLargo(o),nombre:t.nombre,t:Date.now(),lineas:[]};
-  const uc=o.ultimoCambio&&o.ultimoCambio.at||'';
+  const uc=o.ultimoCambio&&o.ultimoCambio.at||'',env=feriaCostoEnvio(o),le=(t.cart||[]).find(c=>c.feriaK===FE);
+  const comoLinea=c=>({k:c.feriaK||'',pid:c.productoId||null,nombre:c.nombre,precio:+c.precio_cobrado||0,cantidad:+c.cantidad||0,unidad:c.unidad==='kg'?'kg':'unidad',tasa:+c.tasa_impuesto||0,cabys:c.cabys_codigo||''});
+  // el costo del envío puede llegar o cambiar después: el tiquete lleva siempre el del pedido, como en el celular. El premio se pone una vez (se puede quitar, pero no repetir).
+  const prem=feriaValorPremio(o),lp=(t.cart||[]).find(c=>c.feriaK===FPR),ponPremio=prem>0&&!lp&&!p.premio,malPremio=!!lp&&Math.round(lp.precio_cobrado*lp.cantidad)!==-prem;
+  if((t.cart||[]).length&&(ponPremio||malPremio||env>0&&!(le&&Math.round(le.precio_cobrado*le.cantidad)===env))){
+    const L=(t.cart||[]).filter(c=>!feriaExtra(c.feriaK)).map(comoLinea);
+    if(env>0)L.push(feriaLineaEnvio(env));if(prem>0&&(lp||ponPremio))L.push(feriaLineaPremio(prem));
+    if(prem>0)p.premio=1;p.lineas=L;feriaGuardar([...P.filter(x=>x.id!==id),p]);window.posTiquetes.montar({id,ref:n.refLargo(o),nombre:t.nombre,lineas:L});return;
+  }
   if(p.visto===undefined||!p.pedQ){p.visto=uc;p.pedQ=Object.fromEntries((o.items||[]).map(it=>[it.k||it.n,+it.q||0]));feriaGuardar([...P.filter(x=>x.id!==id),p]);return;}
   if(!uc||uc===p.visto)return;
   const claves=new Set((o.items||[]).map(it=>it.k||it.n));
-  let L=(t.cart||[]).filter(c=>!c.feriaK||claves.has(c.feriaK)).map(c=>({k:c.feriaK||'',pid:c.productoId||null,nombre:c.nombre,precio:+c.precio_cobrado||0,cantidad:+c.cantidad||0,unidad:c.unidad==='kg'?'kg':'unidad',tasa:+c.tasa_impuesto||0,cabys:c.cabys_codigo||''}));
+  let L=(t.cart||[]).filter(c=>!c.feriaK||feriaExtra(c.feriaK)||claves.has(c.feriaK)).map(comoLinea);
   for(const it of o.items||[]){
     const k=it.k||it.n,l=L.find(x=>x.k===k);
     if(!l){if(it.estado!=='nohay')L.push(...feriaLineas({items:[{...it,qr:null}]}));continue;}
@@ -1003,15 +1101,17 @@ function feriaPanelIniciar(id){
 }
 function feriaPanel(forzar){
   const ids=feriaIds();let box=document.getElementById('pwFeria');
-  if(!ids.length){if(box)box.remove();FP.firma='';return;}
+  if(!ids.length){if(box)box.remove();FP.firma='';FP.pide='';return;}
   const E=ids.map(feriaEstado);
-  const firma=JSON.stringify([FP.chico,E.map(e=>[e.id,e.st,e.o&&e.o.updated,e.o&&e.o.v,e.L&&e.L.map(l=>[l.k,l.q,l.p])])]);
+  // Con la ventana de cobrar abierta el cuadro se esconde (tapaba el botón «COBRAR» en una pantalla de 1366×768); solo se queda si a ESE pedido le falta algo (FP.pide)
+  if(FP.pide&&(!document.querySelector('.pm-overlay')||!E.some(e=>e.id===FP.pide&&/^(precio|mandar|esperando|cobrado)$/.test(e.st))))FP.pide='';
+  const firma=JSON.stringify([FP.chico,FP.pide||'',E.map(e=>[e.id,e.st,e.o&&e.o.updated,e.o&&e.o.v,e.L&&e.L.map(l=>[l.k,l.q,l.p])])]);
   if(!forzar&&box&&firma===FP.firma)return;
   if(!forzar&&box&&box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return; // no le borra lo que está escribiendo
   FP.firma=firma;
   if(!box){box=document.createElement('aside');box.id='pwFeria';box.setAttribute('role','region');box.setAttribute('aria-label','Pedidos de La Feria');document.body.appendChild(box);box.addEventListener('click',feriaClick);
     box.addEventListener('input',ev=>{const i=ev.target.closest('[data-fr-uber]');if(i)(FP.uber=FP.uber||{})[i.dataset.frUber]=i.value;});}   // lo que corrigió no se pierde si el cuadro se vuelve a pintar
-  box.className='pw-feria'+(FP.chico?' chico':'');
+  box.className='pw-feria'+(FP.chico?' chico':'')+(FP.pide?' pide':'');
   const falta=E.some(e=>e.st==='precio')?' · falta un precio':E.some(e=>e.st==='mandar')?' · falta mandar el total':E.some(e=>e.st==='esperando')?' · esperando al cliente':'';
   if(FP.chico){box.innerHTML=`<button type="button" class="pw-feria-pill" data-fr="abrir">🧺 ${ids.length===1?'1 pedido':ids.length+' pedidos'} de La Feria${falta}</button>`;return;}
   box.innerHTML=`<div class="pw-feria-cab"><b>🧺 Pedidos de La Feria en este POS</b><button type="button" data-fr="chico" aria-label="Achicar este cuadro">–</button></div>`
@@ -1096,7 +1196,7 @@ async function feriaPuedeCobrar(datos){
   const o=(n.lista()||[]).find(x=>x&&x.ref===n.codigo(m[1])&&window.posTiquetes.tiene(x.id));if(!o)return;
   await n.refrescarPedido(o.id).catch(()=>null);
   const e=feriaEstado(o.id),uno=String(o.cliente&&o.cliente.nombre||'el cliente').trim().split(' ')[0];
-  if(e.st==='precio'||e.st==='mandar'||e.st==='esperando'||e.st==='cobrado'){FP.chico=false;feriaPanelIniciar(o.id);feriaPanel(true);}
+  if(e.st==='precio'||e.st==='mandar'||e.st==='esperando'||e.st==='cobrado'){FP.chico=false;FP.pide=o.id;feriaPanelIniciar(o.id);feriaPanel(true);}
   if(e.st==='precio')throw new Error('falta el precio de '+C.sinPrecio(e.L).n+'. Ponelo en el cuadro «Pedidos de La Feria» y seguí.');
   if(e.st==='mandar')throw new Error('cambió el pedido de '+uno+'. Primero mandale el total nuevo (en el cuadro «Pedidos de La Feria»): se cobra cuando lo confirme.');
   if(e.st==='esperando')throw new Error(uno+' todavía no confirmó el total nuevo. Esperá su confirmación o tocá «Ya me dijo que sí».');
@@ -1104,21 +1204,22 @@ async function feriaPuedeCobrar(datos){
 }
 // La venta de un pedido de La Feria: el Mostrador la ve y el tiquete deja de estar pendiente.
 window.posVentaHecha=(t,v,se)=>{
-  if(!t||!t.encargo)return;
+  if(!t||!t.encargo||FP.hechos.has(t.encargo))return;
+  FP.hechos.set(t.encargo,String(t.ref||''));
   const cli=sinCanasta(t.nombre);
   LS.set('aramo_pos_venta_'+t.encargo,{numero:(v&&v.numero)||'',total:+se.total||0,metodo:se.metodo_pago||'',sinpe:+se.pago_sinpe||0,efectivo:+se.pago_efectivo||0,tarjeta:+se.pago_tarjeta||0,at:new Date().toISOString(),cliente:cli});
   feriaGuardar(feriaPendientes().filter(x=>x.id!==t.encargo));
   aviso('🧺 Venta '+((v&&v.numero)||'')+' de '+cli+' registrada · La Feria');
-  const n=NUBE();
-  if(n&&n.get(t.encargo)){
-    const num=(v&&v.numero)||'',tot=+se.total||0,met=se.metodo_pago||'';
-    const mx=met==='mixto'?((+se.pago_sinpe>=+se.pago_efectivo&&+se.pago_sinpe>=+se.pago_tarjeta)?'sinpe':(+se.pago_tarjeta>+se.pago_efectivo?'tarjeta':'efectivo')):(met||'efectivo');
+  const n=NUBE(),C=COTZ();
+  if(n&&C&&n.get(t.encargo)){
+    const num=(v&&v.numero)||'',tot=+se.total||0,met=se.metodo_pago||'efectivo',p=window.PosDia.partir(se);
+    const L=(t.cart||[]).filter(c=>!feriaExtra(c.feriaK)).map(c=>({k:c.feriaK||'',n:c.nombre,q:+c.cantidad||0,p:+c.precio_cobrado||0}));
     n.cambiar(t.encargo,x=>{
-      if(x.posVenta&&x.posVenta.numero===num)return;
-      x.posVenta={numero:num,total:tot,metodo:met,at:new Date().toISOString()};
-      if(!x.cobro)x.cobro={metodo:mx,total:tot,recibido:tot,vuelto:0,fecha:new Date().toISOString(),venta:'POS '+num,sucursal:x.sucursal,porPOS:1};
-      x._ev={tipo:'pos-venta',monto:tot,metodo:mx,numero:num};
-    },'tienda','Venta #'+num+' registrada en el ARAMO POS computadora').catch(e=>console.warn('[feria] marcar cobrado',e));
+      // Pedidos (en la otra pestaña) puede haber anotado ya esta misma venta sin los detalles: se completa. Un cobro de otra venta no se toca.
+      const corto=s=>String(s||'').replace(/^.*-/,'');
+      if(x.cobro&&!(x.cobro.porPOS&&corto(x.cobro.venta)===corto(num)))return;
+      C.cerrar(x,L,{metodo:met,total:tot,recibido:se.monto_recibido,vuelto:se.cambio,efectivo:p.efectivo,tarjeta:p.tarjeta,sinpe:p.sinpe,venta:num,vendedor:v&&v.vendedor||''});
+    },'tienda','Cobrado ₡'+Math.round(tot).toLocaleString('es-CR')+' ('+({efectivo:'Efectivo',sinpe:'SINPE',tarjeta:'Tarjeta',fiado:'Fiado',mixto:'En dos partes'}[met]||met)+')'+(num?' · '+num:'')+' · ARAMO POS computadora').catch(e=>console.warn('[feria] marcar cobrado',e));
   }
   setTimeout(()=>feriaPanel(true),300);
 };

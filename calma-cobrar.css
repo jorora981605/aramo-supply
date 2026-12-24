@@ -607,7 +607,7 @@ html.calma[data-theme="dark"] .cb-arriba .cb-pedidos-bar.hay b{color:#0b1220}
 html.calma #cbCuentas:not(.cb-cuentas--dias){margin:0}
 
 /* =========================================================
-   BARRA DE ABAJO · orden del dueño, 22 dic 2026: «Atrás · Inicio · Pedidos · Más», con la misma cara que la de Pedidos
+   BARRA DE ABAJO · orden del dueño, 22 dic 2026 («Inicio · Pedidos · Más»; «Atrás» se quitó el 24 dic), con la misma cara que la de Pedidos
    (calma-pedidos.css, .mo-barra). Va de última en la columna de la venta: el total y la lista quedan encima, nada se tapa.
    ========================================================= */
 html.calma .cb-vista[data-v="venta"] .cb-barra{grid-template-columns:1fr auto 1fr}   /* sin los 3 puntos arriba, la tienda sigue al centro */
@@ -617,7 +617,7 @@ html.calma .cb-bb{position:relative;flex:1 1 0;display:flex;flex-direction:colum
   border:0;border-radius:18px;background:transparent;color:var(--ar-tinta-2);font:700 13px/1.15 var(--ar-f-ui);text-align:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color var(--ar-m2)}
 html.calma .cb-bb > i{display:grid;place-items:center;flex:none;width:56px;height:32px;border-radius:999px}
 html.calma .cb-bb > i::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-html.calma .cb-bb.i-atras{--i:var(--ca-i-atras)}html.calma .cb-bb.i-salir{--i:var(--ca-i-inicio)}html.calma .cb-bb.i-pedidos{--i:var(--ca-i-canasta)}html.calma .cb-bb.i-mas{--i:var(--ca-i-menu)}
+html.calma .cb-bb.i-salir{--i:var(--ca-i-inicio)}html.calma .cb-bb.i-pedidos{--i:var(--ca-i-canasta)}html.calma .cb-bb.i-mas{--i:var(--ca-i-menu)}
 html.calma .cb-bb:active{transform:scale(.95)}
 html.calma .cb-bb > b{position:absolute;top:1px;left:calc(50% + 8px);display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;
   background:var(--ca-co-azul);color:#fff;box-shadow:0 0 0 2px var(--ar-sup);font:800 13px/1 var(--ar-f-ui)}
@@ -680,3 +680,19 @@ html.calma .ca-co-det>summary::after{content:"";flex:none;width:18px;height:18px
 html.calma .ca-co-det[open]>summary::after{transform:rotate(90deg)}
 html.calma .ca-co-det>.cb-detalle{padding:0 16px 8px}
 html.calma .ca-nw{white-space:nowrap}
+
+/* =========================================================
+   AL DÍA · puntos 55 y 57 del dueño (24 dic 2026)
+   ========================================================= */
+/* una caja de otro día sin cerrar: urgente */
+html.calma .cb-alerta.cb-urgente{background:var(--ar-peligro);color:#fff}
+html.calma .cb-alerta.cb-urgente b,html.calma .cb-alerta.cb-urgente small{color:inherit}
+html.calma .cb-alerta.cb-urgente .cb-alerta-b{background:#fff;color:#8f1f10}
+html.calma[data-theme="dark"] .cb-alerta.cb-urgente{color:#0b1220}
+html.calma[data-theme="dark"] .cb-alerta.cb-urgente .cb-alerta-b{color:#8f1f10}
+/* abrir la caja a nombre de otra persona */
+html.calma .cb-otra{min-height:44px;margin-left:4px;padding:0 14px;border:0;border-radius:999px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 14px/1 var(--ar-f-ui);cursor:pointer}
+html.calma .cb-vista[data-v="abrir"] .cb-visor-s{align-items:center;flex-wrap:wrap}
+/* la barra con tres: cada uno en su tercio */
+html.calma .cb-nav{justify-content:space-around}
+html.calma .cb-bb{flex:1 1 33.33%}

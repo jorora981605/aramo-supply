@@ -130,6 +130,8 @@
 /* en la compu va sobre los productos, sin tapar el carrito ni el total; el aviso negro sube para no taparle los botones */
 @media (min-width:1100px){.pw-feria{left:232px;width:min(660px,calc(100vw - 232px - 430px))}}
 body:has(.pw-feria:not(.chico)) .pw-toast{bottom:auto;top:18px}
+/* con una ventana abierta (cobrar, ventas del día…) el cuadro no la tapa: solo sale si al pedido que se está cobrando le falta algo */
+body:has(.pm-overlay,.modal-overlay) .pw-feria:not(.pide){display:none}
 /* «Pedidos» dentro del POS (pos-pedidos.js): Pedidos de La Feria encima del POS, y su botón */
 .pp-capa{position:fixed;inset:0;z-index:2147483200;background:#f6f4ef}
 .pp-capa[hidden]{display:none}
