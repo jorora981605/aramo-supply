@@ -56,7 +56,8 @@ function contar(){
   const N=window.AramoNube;if(!N||typeof N.lista!=='function')return;
   let L=[];try{L=N.lista()||[];}catch(e){}
   const s=suc(),hoy=Date.now()-3*864e5;
-  L=L.filter(o=>o&&o.sucursal===s&&!o.prueba&&(Date.parse(o.created||0)||0)>hoy);
+  const antes=typeof N.antesDe==='function'?N.antesDe(s):[];   // uno de un día anterior sin hacer nunca se deja de contar (dueño, 24 dic 2026)
+  L=L.filter(o=>o&&o.sucursal===s&&!o.prueba&&((Date.parse(o.created||0)||0)>hoy||antes.includes(o)));
   cuenta={nuevos:L.filter(o=>o.estado==='nuevo').length,alistando:L.filter(o=>o.estado==='alistando').length,listos:L.filter(o=>o.estado==='listo'&&!o.cobro).length};
   pintar();
 }

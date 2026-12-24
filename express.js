@@ -1651,12 +1651,12 @@ let _ciNubeT=0,_ciNubeVista=false;
 function ciTraerNube(ya){
   if(!pedidoAlDia()||typeof supa==='undefined'||(!ya&&Date.now()-_ciNubeT<120000))return;
   _ciNubeT=Date.now();
-  const listo=()=>{if(!_ciNubeVista){_ciNubeVista=true;pedidoCambio();xpRefresh();}};
+  const listo=()=>{if(!_ciNubeVista){_ciNubeVista=true;pedidoCambio();xpRefresh();avisa();}},avisa=()=>window.dispatchEvent(new CustomEvent('aramo-cierres'));   // el Inicio también lo muestra
   setTimeout(listo,5000);   // sin internet también se avisa, con lo que sabe este aparato
   Promise.resolve().then(()=>supa.from('aramo_cierres_compras').select('id,fecha,pedido:datos->>pedido').gte('fecha',aramoDiaMas(ciHoy(),-CI_DIAS_ATRAS-2)).limit(100)).then(r=>{
     if(r&&!r.error&&Array.isArray(r.data)){
       const l=r.data.map(x=>({id:x.id,fecha:x.fecha,pedido:x.pedido||''}));
-      if(JSON.stringify(l)!==JSON.stringify(LS.get('aramo_cierres_nube',[])||[])){LS.set('aramo_cierres_nube',l);pedidoCambio();if(_ciNubeVista)xpRefresh();}
+      if(JSON.stringify(l)!==JSON.stringify(LS.get('aramo_cierres_nube',[])||[])){LS.set('aramo_cierres_nube',l);pedidoCambio();if(_ciNubeVista){xpRefresh();avisa();}}
     }
     listo();
   }).catch(listo);
@@ -3025,7 +3025,7 @@ function xpDailyRollover(){
 window.xpDailyRollover=xpDailyRollover;
 // Con la app abierta de un día para otro: las pantallas pasan solas al día nuevo (solo se vuelve a dibujar; no se escribe nada).
 let _diaVisto=pedidoDiaDeHora(Date.now())+aramoLocalDate();
-function xpCambioDeDia(){const d=pedidoDiaDeHora(Date.now())+aramoLocalDate();if(d===_diaVisto)return;_diaVisto=d;_pedVer=null;pedidoCambio();ciTraerNube(true);xpRefresh();}
+function xpCambioDeDia(){const d=pedidoDiaDeHora(Date.now())+aramoLocalDate();if(d===_diaVisto)return;_diaVisto=d;_pedVer=null;pedidoCambio();ciTraerNube(true);xpRefresh();window.dispatchEvent(new CustomEvent('aramo-cierres'));}
 window.xpDailyReady=()=>{window._aramoPedidoListo=true;xpDailyRollover();ciTraerNube(true);};
 setInterval(()=>{xpDailyRollover();xpCambioDeDia();if(document.visibilityState==='visible')ciTraerNube();},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){xpDailyRollover();xpCambioDeDia();ciTraerNube();}});

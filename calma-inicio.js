@@ -100,8 +100,12 @@
        es lo que hacía el botón «Atender» de la pieza verde (data-pu="mostrador"). Sin pedidos nuevos no sale nada (ni hueco). */
     /* (dueño, 24 dic 2026) los de un DÍA ANTERIOR sin hacer van primero, en rojo y con «Máxima urgencia»; los nuevos de hoy siguen en su renglón. */
     var antesTxt = antes > 0 ? plural(antes, 'pedido', 'pedidos') + ' ' + (t.antesTit || 'de otros días') + ' sin hacer' : '';
+    /* El cierre de compras que quedó sin hacer: también rojo. Lleva directo a ese cierre (pide la contraseña de «Las dos», como siempre). */
+    var cs = s.cierres || [], cierreRojo = cs.length ? '<button type="button" class="cai-urgente cai-antes cai-cierre" data-pu="cierre-urgente" data-cai="cierre" data-fecha="' + esc(cs[cs.length - 1].fecha) + '">' +
+      '<i class="cai-urg-p" aria-hidden="true"></i><span><b>' + (cs.length === 1 ? 'Falta el cierre de compras' : 'Faltan ' + cs.length + ' cierres de compras') + '</b><small>Urgente · pedido del ' + esc(cs[cs.length - 1].txt) + '</small></span>' + ic('siguiente', 18) + '</button>' : '';
     var urgente = (antes > 0 ? '<button type="button" class="cai-urgente cai-antes" data-pu="mostrador" data-cai="antes" aria-label="Máxima urgencia: ' + esc(antesTxt) + '. Tocá para atenderlos">' +
       '<i class="cai-urg-p" aria-hidden="true"></i><span><b>' + esc(antesTxt) + '</b><small>Máxima urgencia' + (t.antesTxt ? ' · ' + esc(t.antesTxt.charAt(0).toLowerCase() + t.antesTxt.slice(1)) : '') + '</small></span>' + ic('siguiente', 18) + '</button>' : '') +
+      cierreRojo +
       (nuevosHoy > 0 ? '<button type="button" class="cai-urgente" data-pu="mostrador" data-cai="urgente" aria-label="' + plural(nuevosHoy, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '. Tocá para atenderlos">' +
       '<i class="cai-urg-p" aria-hidden="true"></i><span>' + plural(nuevosHoy, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '</span>' + ic('siguiente', 18) + '</button>' : '');
 

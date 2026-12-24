@@ -542,6 +542,11 @@ function bitacoraHoy(){
   ev.sort((a,b)=>b.t-a.t);
   return ev.slice(0,7).map(e=>`<div class="po5-ev"><span>${fh(e.t)}</span><span>${esc(e.txt)}</span></div>`).join('')||'<div class="po5-ev"><span>—</span><span>Todavía no hay movimientos hoy.</span></div>';
 }
+// El cierre de compras que falta de un día anterior (dueño, 24 dic 2026): alerta en el Inicio; lo cuenta Inventario (express.js, XPDia)
+function cierresUrgentes(){
+  try{return LOCAL&&CALMA&&window.XPDia?XPDia.urgentes(LOCAL==='todas'?['moravia','angeles']:[LOCAL]).map(d=>({fecha:d.fecha,txt:XPDia.corto(d.dia)})):[];}catch{return[];}
+}
+window.addEventListener('aramo-cierres',()=>{if($('puerta')?.classList.contains('open'))pintarPuerta();});
 function datosPuerta(){
   const h=new Date().getHours();
   const sr=surtidoResumen();
@@ -559,7 +564,7 @@ function datosPuerta(){
     alarma:'', // en la portada, los pedidos nuevos se ven en la barra naranja del Mostrador
     ahora:ahoraMostrador(a),
     s:{prods:sr.prods,provs:sr.provs,txt:sr.prods?`🧺 ${sr.prods} producto${sr.prods===1?'':'s'} · ${sr.provs} proveedor${sr.provs===1?'':'es'}`:'Pedido de hoy vacío',
-       chip:sr.prods?`${sr.prods} productos · ${sr.provs} prov.`:'Pedido de hoy vacío',alerta:sr.sinEnviar?`${sr.sinEnviar} sin enviar`:''},
+       chip:sr.prods?`${sr.prods} productos · ${sr.provs} prov.`:'Pedido de hoy vacío',alerta:sr.sinEnviar?`${sr.sinEnviar} sin enviar`:'',cierres:cierresUrgentes()},
     t:{activos:a.length,nuevos,antes:antes.length,antesTit:N.antesTit(antes),antesTxt:antes.length===1?N.deAntes(antes[0]).txt:'',nuevosHoy:a.filter(o=>o.estado==='nuevo'&&!N.deAntes(o)).length,txt:a.length?`🛎️ ${a.length} pedido${a.length>1?'s':''} en curso`:'Lista para recibir pedidos',
        chip:a.length?`${a.length} en curso · ${listos} listos`:'Lista para recibir pedidos',alerta:nuevos?`${nuevos} nuevo${nuevos>1?'s':''}`:'',
        mo:`📡 ${receptorNom()} · `+(a.length?`${nuevos} nuevo${nuevos===1?'':'s'} · ${alist} alistando · ${listos} por entregar`:'recibir, alistar, cobrar y entregar')},
@@ -2283,7 +2288,7 @@ function pedidoPrueba(){
 
 // ══════════════ Acciones ══════════════
 const ACT={
-  surtido(el){entrar('surtido',el);},canasta(el){entrar('canasta',el);},mostrador(el){entrar('mostrador',el);},pos(el){entrar('pos',el);},'pos-compu'(el){entrar('pos-compu',el);},'pos-celular'(el){entrar('pos-celular',el);},
+  surtido(el){entrar('surtido',el);},'cierre-urgente'(el){const f=el?.dataset?.fecha;entrar('surtido',el);if(f)setTimeout(()=>XPDia.irAlCierre(f),60);},canasta(el){entrar('canasta',el);},mostrador(el){entrar('mostrador',el);},pos(el){entrar('pos',el);},'pos-compu'(el){entrar('pos-compu',el);},'pos-celular'(el){entrar('pos-celular',el);},
   puerta(){if(SOLO_PEDIDOS){cerrarSolo();return;}volverAlMenu();},
   // Control: la app de cierres del dueño, por tienda (control.html)
   control(){buzz(12);location.href='control.html?suc=angeles';}, // por ahora el Control es solo de Los Ángeles (LASR)
