@@ -33,7 +33,7 @@
   var RE = new RegExp('(' + Object.keys(EMO).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')[\\uFE0E\\uFE0F]?', 'g');
   // Sitios donde el ícono ya lo dibuja el CSS (o donde el texto es contenido): no se tocan
   var SALTAR = '.mo-herr button > b,.mo-top .bk b,.mo-x,.mo-ck,.mo-calma .ok,.mo-drop b,.pp-banda-e,.pp-banda i,.mo-alarma .e,.mo-activar > span:first-child,' +
-    '.mo-hit b,.mo-av,.mo-comp-img,pre,textarea,input,select,script,style,.pe-ico,.mo-pad button,.pk-pad button,.mo-pin';
+    '.mo-hit b,.pd-it > .e,.pz-prod > .e,.pz-cual > .e,.pz-op > .e,.mo-av,.mo-comp-img,pre,textarea,input,select,script,style,.pe-ico,.mo-pad button,.pk-pad button,.mo-pin';
   function aIcono(n) { var i = d.createElement('i'); i.className = 'pe-ico'; i.setAttribute('aria-hidden', 'true'); i.style.setProperty('--i', 'var(--ca-i-' + n + ')'); return i; }
   function tocarTexto(t) {
     if (!t.nodeValue || !RE.test(t.nodeValue)) { RE.lastIndex = 0; return; }
@@ -329,7 +329,7 @@
     }
     function mandados() {
       // 1 · la hoja del pedido: la nota está debajo del total, dentro del bloque de productos
-      sh.querySelectorAll('.mo-blk > .mo-tot + .mo-s').forEach(function (nota) {
+      sh.querySelectorAll('.mo-blk > .mo-tot + .mo-s, .pd-nota-cli > .mo-s').forEach(function (nota) {
         if (nota.textContent.indexOf('[Mandados') < 0 && !/\[Mandados/.test(piezas(nota).map(function (p) { return p.s; }).join(''))) return;
         var blk = nota.parentNode, card = sacarMandados(nota, true);
         if (card) poner(card, blk);
@@ -690,8 +690,7 @@
       });
       var sh = $('moSheet'), banda = sh && sh.querySelector('.mo-banda small'), cuerpoH = sh && sh.querySelector('.mo-cuerpo');
       if (banda && cuerpoH && !cuerpoH.querySelector('.ca-an-nota')) {
-        var r = /A-[A-Z0-9]{5}/.exec(banda.textContent || ''), o2 = null;
-        if (r) { try { o2 = N.lista().filter(function (x) { return x.ref === r[0]; })[0]; } catch (e) {} }
+        var o2 = null; try { o2 = N.get(sh.dataset.id); } catch (e) {}
         if (anotado(o2)) {
           var a = o2.anotado || {}, partes = [a.por || '', a.via === 'llamada' ? 'por llamada' : a.via === 'whatsapp' ? 'por WhatsApp' : '', a.at ? new Date(a.at).toLocaleTimeString('es-CR', { hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean);
           var nota = d.createElement('div'); nota.className = 'ca-an-nota ca-t-verde';
@@ -741,7 +740,7 @@
   if (!window.Calma) return;
   var d = document, $ = function (id) { return d.getElementById(id); }, MSG = function () { return window.CalmaPedidosMensajes; };
   var esc = Calma.esc, ico = function (n, t) { return Calma.icono(n, { t: t || 22 }); };
-  var TIPO_DE = { aceptado: 'aceptado', 'cot-enviada': 'cotizacion', uber: 'camino', rechazado: 'cancelado' };   // lo que dice la bitácora → qué mensaje
+  var TIPO_DE = { aceptado: 'aceptado', 'cot-enviada': 'cotizacion', 'cot-reaviso': 'cotizacion', uber: 'camino', rechazado: 'cancelado' };   // lo que dice la bitácora → qué mensaje
   var LS = 'aramo_calma_avisos', DURA = 14000;
 
   function leer() { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } }
@@ -797,9 +796,8 @@
 
     /* ── en la hoja del pedido: volver a avisar ── */
     function ordenDeLaHoja() {
-      var sh = $('moSheet'), b = sh && sh.querySelector('.mo-banda small'); if (!b) return null;
-      var r = /A-[A-Z0-9]{5}/.exec(b.textContent || ''); if (!r) return null;
-      try { return N.lista().filter(function (x) { return x.ref === r[0]; })[0] || null; } catch (e) { return null; }
+      var sh = $('moSheet'); if (!sh || !sh.dataset.id || !sh.querySelector('.mo-banda')) return null;
+      try { return N.get(sh.dataset.id) || null; } catch (e) { return null; }
     }
     function botones() {
       var sh = $('moSheet'); if (!sh) return;

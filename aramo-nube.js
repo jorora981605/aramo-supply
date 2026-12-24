@@ -20,7 +20,21 @@ const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const now=()=>new Date().toISOString();
 
-let store=read(LKEY,{}),pend=new Set(read(PKEY,[])),pendCambios=new Set(read(CKEY,[])),tiendaLocal=read(TKEY,null),tiendaNube=read(NKEY,null); // la ficha de la nube de la vez anterior: así La Feria abre con los precios, el envío y el SINPE de siempre y no "se acomoda" cuando la nube contesta
+// ── El código del pedido (dueño, 23 dic 2026: «algo tan simple, no quiero A-WNCYQ») ──
+// En toda la app el pedido se llama con 3 números: «482» (3 y no 4, para que nadie lo confunda con el código de retiro).
+// En la nube se guarda «482 del 23 dic»: así no se repite aunque el 482 vuelva a salir otro día (la nube cambia los repetidos).
+// Un pedido viejo (A-WNCYQ) también se ve con 3 números, siempre los mismos en todos los aparatos.
+// o.ref = lo que se ve; o.refNube = lo que está en la nube y con lo que se vuelve a subir.
+function codigo(r){
+  const s=String(r||'').trim(),m=/^(\d{3})(?!\d)/.exec(s);if(m)return m[1];
+  if(!/^A-[A-Z0-9]{4,5}$/i.test(s))return s;
+  let h=7;for(const c of s.slice(2).toUpperCase())h=(h*31+c.charCodeAt(0))%900;
+  return String(100+h);
+}
+function conCodigo(o){if(!o||!o.ref||o.refNube)return o;const c=codigo(o.ref);return c===o.ref?o:{...o,ref:c,refNube:o.ref};}
+function sinCodigo(o){if(!o||!o.refNube)return o;const {refNube,...x}=o;x.ref=refNube;return x;}
+const leerStore=()=>{const s=read(LKEY,{});Object.keys(s).forEach(k=>{s[k]=conCodigo(s[k]);});return s;};
+let store=leerStore(),pend=new Set(read(PKEY,[])),pendCambios=new Set(read(CKEY,[])),tiendaLocal=read(TKEY,null),tiendaNube=read(NKEY,null); // la ficha de la nube de la vez anterior: así La Feria abre con los precios, el envío y el SINPE de siempre y no "se acomoda" cuando la nube contesta
 let supa=null,modo='local',motivo='conectando…',solo=null,canal=null,reintento=0,conectando=null;
 const envios=new Map();
 let authUser=null,authSession=null,authHook=false,authCambio=0,authPersonal=false;
@@ -36,7 +50,7 @@ function isNewer(a,b){if(!b)return true;if((a.v||0)!==(b.v||0))return (a.v||0)>(
 function take(o,quiet){
   if(!o?.id||o.id===TIENDA_ID)return false;
   if(!isNewer(o,store[o.id]))return false;
-  store[o.id]=o;
+  store[o.id]=conCodigo(o);
   if(!quiet){persist();emit('encargo',o.id);}
   return true;
 }
@@ -53,7 +67,7 @@ if(bc)bc.onmessage=e=>{
   if(m.t==='tienda'){tiendaLocal=m.d;write(TKEY,tiendaLocal);emit('tienda');}
 };
 else window.addEventListener('storage',e=>{
-  if(e.key===LKEY){store=read(LKEY,{});emit('encargo');}
+  if(e.key===LKEY){store=leerStore();emit('encargo');}
   if(e.key===TKEY){tiendaLocal=read(TKEY,null);emit('tienda');}
 });
 function avisar(o){try{bc&&bc.postMessage({t:'encargo',o});}catch{}}
@@ -131,7 +145,7 @@ const errNube=r=>{const e=new Error(r.error.message||'La nube no respondió bien
 async function subir(o){
   if(modo!=='nube'||!supa){pend.add(o.id);persist();return false;}
   try{
-    const r=await timeout(supa.rpc('aramo_guardar_encargo',{p_data:o}),9000);
+    const r=await timeout(supa.rpc('aramo_guardar_encargo',{p_data:sinCodigo(o)}),9000);
     if(r.error)throw errNube(r);
     pend.delete(o.id);rechazos.delete(o.id);persist();return true;
   }catch(e){
@@ -147,7 +161,7 @@ async function subir(o){
 async function subirCambio(o){
   if(modo!=='nube'||!supa){pend.add(o.id);pendCambios.add(o.id);persist();return false;}
   try{
-    const r=await timeout(supa.rpc('aramo_cambiar_encargo',{p_id:o.id,p_data:o}),9000);
+    const r=await timeout(supa.rpc('aramo_cambiar_encargo',{p_id:o.id,p_data:sinCodigo(o)}),9000);
     if(r.error)throw errNube(r);
     pend.delete(o.id);pendCambios.delete(o.id);rechazos.delete(o.id);persist();return true;
   }catch(e){
@@ -161,7 +175,7 @@ const rechazo=id=>rechazos.get(id)||'';
 let ultimoError='';
 async function restaurarDeNube(id){
   pend.delete(id);pendCambios.delete(id);rechazos.delete(id);persist();
-  const o=await leerUno(id);if(o){store[id]=o;persist();emit('encargo',id);}
+  const o=await leerUno(id);if(o){store[id]=conCodigo(o);persist();emit('encargo',id);}
   return store[id]||null;
 }
 async function leerUno(id){
@@ -180,7 +194,7 @@ async function leerUno(id){
 }
 async function refrescarPedido(id){
   const o=await leerUno(id);
-  if(o){take(o);emit('encargo',id);return o;}
+  if(o){take(o);emit('encargo',id);return conCodigo(o);}
   return store[id]||null;
 }
 // La ficha de la tienda que llegó de la nube se guarda en este teléfono (cuando cambia de verdad)
@@ -273,11 +287,16 @@ async function sincronizar(forzar){
   }catch{}
 }
 setInterval(()=>sincronizar(),12000);
+// El cliente que espera algo de la tienda (que lo reciba, que le mande el total) se entera casi al instante, no cada 12 segundos
+setInterval(()=>{
+  if(authPersonal||modo!=='nube'||document.visibilityState!=='visible')return;
+  if(Object.values(store).some(o=>!o.borrado&&!o.comprobante&&(!solo||solo.has(o.id))&&(o.estado==='nuevo'||(o.estado==='alistando'&&['recibido','confirmacion'].includes(faseDe(o))))))sincronizar(true);
+},5000);
 
 // ── Encargos ──
 function crear(o){
   const t=now();
-  o={...o,fase:o.fase||'enviado',v:1,created:o.created||t,updated:t,log:[...(o.log||[]),{t,s:o.fase||'enviado',by:'cliente',m:'Pedido enviado'}]};
+  o={...conCodigo(o),fase:o.fase||'enviado',v:1,created:o.created||t,updated:t,log:[...(o.log||[]),{t,s:o.fase||'enviado',by:'cliente',m:'Pedido enviado'}]};
   take(o);avisar(o);
   const envio=subir(o);envios.set(o.id,envio);envio.finally(()=>envios.delete(o.id));
   if(solo)solo.add(o.id);
@@ -655,11 +674,14 @@ function unpack(s){
 function enlace(pagina,clave,o){return new URL(pagina,location.href).href.split('#')[0]+'#'+clave+'='+pack(o);}
 
 // ── Utilidades compartidas ──
-const ALFA='ACDEFGHJKMNPQRTUVWXY3479';
 const rnd=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return [...a];};
 function nuevoId(){return 'e'+Date.now().toString(36)+rnd(2).map(x=>x.toString(36)).join('').slice(0,8);}
-// 5 letras: 7,9 millones de números posibles (con 4 se repetían a los ~680 pedidos). La nube igual revisa que no se repita.
-function nuevoRef(){return 'A-'+rnd(5).map(x=>ALFA[x%ALFA.length]).join('');}
+// «482 del 23 dic» (en la app se ve «482», ver codigo()). No repite ninguno de los que este aparato ya conoce.
+function nuevoRef(){
+  const usados=new Set(Object.values(store).map(o=>o.ref)),d=new Date().toLocaleDateString('es-CR',{day:'numeric',month:'short',timeZone:'America/Costa_Rica'}).replace(/\./g,'').replace(/-/g,' ');
+  let n='';for(let i=0;i<60;i++){n=String(100+rnd(1)[0]%900);if(!usados.has(n))break;}
+  return n+' del '+d;
+}
 function nuevoPin(){return rnd(4).map(x=>x%10).join('');}
 const _nfCR=new Intl.NumberFormat('es-CR');   // uno solo (antes uno por monto)
 function colones(n){return '₡'+_nfCR.format(Math.round(+n||0)).replace(/[\s  ,]/g,'.');}
@@ -724,7 +746,7 @@ async function historial(){
     for(let desde=0;desde<50000;desde+=1000){
       const r=await timeout(supa.from(TABLE).select('id,data').neq('id',TIENDA_ID).range(desde,desde+999),15000);
       if(r.error)throw new Error(r.error.message);
-      (r.data||[]).forEach(x=>{if(x.data?.id)m.set(x.data.id,x.data);});
+      (r.data||[]).forEach(x=>{if(x.data?.id)m.set(x.data.id,conCodigo(x.data));});
       if(!r.data||r.data.length<1000)break;
     }
   }
@@ -919,7 +941,7 @@ function cambiosDe(o){
   const out=[];
   (o?.items||[]).forEach(it=>{
     const a=q0De(it),b=qtyItem(it),pa=p0De(it),pb=it.pr!=null&&it.pr!==''?+it.pr:+it.p||0,nohay=it.estado==='nohay';
-    if(nohay||Math.abs(a-b)>1e-9||Math.abs(pa-pb)>.5)out.push({k:it.k,n:it.n,e:it.e,u:it.u,antes:a,ahora:b,pAntes:pa,pAhora:pb,nohay,pide:it.pide||null});
+    if(nohay||Math.abs(a-b)>1e-9||Math.abs(pa-pb)>.5)out.push({k:it.k,n:it.n,e:it.e,u:it.u,antes:a,ahora:b,pAntes:pa,pAhora:pb,nohay,pide:it.pide||null,nuevo:!!it.nuevo&&!(a>0),enVezDeN:it.enVezDeN||''});
   });
   return out;
 }
@@ -966,7 +988,7 @@ window.AramoNube={
   tienda,guardarTienda,catalogo,recetas,waDe,sinpeDe,sinpeDestinosDe,posEnviar,posVaciar,posRegistradas,avisos,
   pack,unpack,enlace,
   envioCfg,estimarEnvio,propuestaUber,repartirOtraVez,rangoEnvio,repartoEnvio,costoRealUber,puedeCambiar,aplicarCambioCliente,simularCambio,restaurarDeNube,rechazo,get ultimoError(){return ultimoError;},productosDe,ubiSuc,tarifaKmAprendida,distKm,
-  nuevoId,nuevoRef,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
+  nuevoId,nuevoRef,codigo,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
   FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
   authEstado,actualizarCuenta:refrescarAuth,registrarCorreo,entrarCorreo,recuperarCorreo,enviarCodigo,verificarCodigo,salir,direcciones,guardarDireccion,borrarDireccion,

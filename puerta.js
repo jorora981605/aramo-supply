@@ -59,7 +59,7 @@ function minsA(iso){return Math.round((Date.parse(iso)-Date.now())/6e4);}
 function falta(iso){
   const m=minsA(iso);
   if(Math.abs(m)<1)return 'ahora';
-  const a=Math.abs(m),t=a<60?a+' min':Math.floor(a/60)+' h'+(a%60?' '+(a%60)+' min':'');
+  const a=Math.abs(m),t=a<60?a+' min':a>=2880?Math.round(a/1440)+' días':Math.floor(a/60)+' h'+(a%60?' '+(a%60)+' min':'');
   return m>0?'en '+t:'hace '+t;
 }
 const mapaUrl=u=>'https://www.google.com/maps/search/?api=1&query='+u.lat+','+u.lng;
@@ -434,6 +434,7 @@ const sinUber=o=>!!o?.retiro?.envio&&!(+o.retiro.envio.costoUber>0);
 function pedirUber(o){
   const ya=N.propuestaUber(o)>0;
   toast(ya?'🛵 Revisá el costo del Uber: aceptalo o corregilo':'🛵 Antes de mandar la cotización poné el costo del Uber (mirá el precio en la app de Uber)');
+  M.sec={...(M.sec?.id===o.id?M.sec:{}),id:o.id,entrega:true};
   if(M.abierto===o.id&&$('moSheet')?.classList.contains('open')){M.vista='encargo';repintar(pintarEncargo);}
   setTimeout(()=>{const i=$('moUberReal');if(i){i.scrollIntoView({block:'center',behavior:'smooth'});if(!ya)i.focus({preventScroll:true});}},120);   // ya puesto: que no suba el teclado
 }
@@ -934,6 +935,9 @@ function pintarMostrador(){limpiarTiquetesPOS();
   window.PedidosPromos?.pintar?.();   // franja «algo llegó feo» (pedidos-promos.js)
   pintarCaja();
 }
+// El total ya se le mandó al cliente: cuándo fue la última vez que se le avisó y si ya van 10 minutos sin que conteste
+const avisadoEl=o=>[o.cotizacion?.at,o.reaviso?.at].filter(Boolean).sort().pop()||o.updated;
+const sinRespuesta=o=>-minsA(avisadoEl(o))>=10;
 function tarjeta(o){
   const s=suc(o.sucursal),{n}=avance(o),fase=N.faseDe?.(o)||'enviado',F=faltas(o);
   const arrastrable=!['entregado','cancelado'].includes(o.estado);
@@ -941,8 +945,8 @@ function tarjeta(o){
   return `<button type="button" class="mo-card${urgente(o)?' urg':''}${sinAbrir.has(o.id)||camSin.has(o.id)?' nuevo-flash':''}${M.marca?.id===o.id&&Date.now()<M.marca.hasta?' marcado':''}" data-mo="abrir" data-id="${o.id}" ${arrastrable?'draggable="true"':''}>
     <span class="mo-card-i"><b class="nom">${esc(o.cliente.nombre)}${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}</b>
       <small>${nProd(n)} · ${entregaTxt(o)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</small>
-      <small class="${atrasado(o)?'tarde':''}">${esc(cuandoDe(o))} · ${esc(o.ref)}</small>
-      ${espera?'<small>Esperando al cliente</small>':''}${enCelular(o)?'<small>📱 Se está cobrando en el POS celular</small>':''}
+      <small class="${atrasado(o)?'tarde':''}">${esc(cuandoDe(o))} · Pedido ${esc(o.ref)}</small>
+      ${espera?(sinRespuesta(o)?`<span class="mo-faltas"><i class="mo-falta">No ha contestado · ${esc(falta(avisadoEl(o)).replace('hace ',''))}</i></span>`:'<small>Esperando al cliente</small>'):''}${enCelular(o)?'<small>📱 Se está cobrando en el POS celular</small>':''}
       ${F.length?`<span class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</span>`:''}
     </span><span class="mo-card-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span>
   </button>`;
@@ -1007,7 +1011,8 @@ const enCelular=o=>!!(o&&o.enCaja&&!o.cobro&&!['entregado','cancelado'].includes
 
 // ══════════════ Hojas ══════════════
 function abrirHoja(html){
-  if(M.vista!=='pesar')$('moSheet').classList.remove('ancho');
+  if(M.vista!=='pesar')$('moSheet').classList.remove('ancho','pz-on');
+  $('moSheet').dataset.id=M.abierto||'';
   $('moSheet').classList.remove('banda','b-nuevo','b-alistando','b-listo','b-entregado','b-cancelado');
   $('moSheet').innerHTML='<div class="mo-grip"></div><button type="button" class="mo-x" data-mo="cerrar" aria-label="Cerrar">✕</button>'+html;
   $('moSheet').classList.add('open');$('moBg').classList.add('open');
@@ -1020,7 +1025,7 @@ function repintar(fn){const y=$('moSheet').scrollTop;fn();$('moSheet').scrollTop
 
 // ── Encargo: mesa de trabajo con peso real ──
 function abrirEncargo(id){
-  M.abierto=id;M.vista='encargo';M.pin='';M.masD=false;
+  M.abierto=id;M.vista='encargo';M.pin='';M.masD=false;M.sec=null;
   if(sinAbrir.delete(id))guardarSinAbrir();
   if(camSin.delete(id))guardarCamSin();
   $('moSheet').scrollTop=0;pintarEncargo();$('moSheet').scrollTop=0;pintarMostrador();pintarPuerta();   // cada pedido se abre desde arriba
@@ -1047,7 +1052,7 @@ function pesoHtml(it,i,edit){
   const alerta=kgU&&pesado&&pct>.15?`<span class="mo-dif alerta">⚠️ revisá: ${dif>0?'pesó bastante más':'pesó bastante menos'} de lo pedido</span>`:'';
   const cls=it.estado==='listo'?'ok':it.estado==='nohay'?'no':'';
   const sub=it.estado==='nohay'?0:q*pr;
-  return `<div class="mo-it ${cls}">
+  return `<div class="mo-it ${cls}" data-i="${i}">
     <span class="e">${it.e}</span>
     <span class="t"><strong>${esc(it.n)}${it.cambio==='nuevo'?' <em class="mo-et n">nuevo</em>':it.cambio==='cant'?` <em class="mo-et n">cambió${it.qAntes!=null?' · antes '+esc(qtxt(it.qAntes,it.u)):''}</em>`:''}</strong><small>Pidió ${esc(pidio(it))} · <button type="button" class="mo-precio" data-mo="precio-it" data-i="${i}" ${edit?'':'disabled'}>${+pr>0?$c(pr)+(kgU?'/kg':' c/u'):'⚠️ Poné el precio'}</button>${it.mad?' · '+esc(MAD[it.mad]||''):''}${it.nota?' · 📝 '+esc(it.nota):''}</small>${difTxt}${alerta}</span>
     ${edit?`<span class="mo-peso"><label><small>${kgU?'Pesó (kg)':'Cantidad'}</small><input type="number" inputmode="decimal" step="${kgU?'0.005':'1'}" min="0" value="${esc(pesado?q:'')}" placeholder="${esc(fq(it.q))}" data-mo-q="${i}" aria-label="${kgU?'Peso real':'Cantidad real'} de ${esc(it.n)}"></label><b>${it.estado==='nohay'?'—':$c(sub)}</b></span><button type="button" class="mo-ck${it.estado==='listo'?' on':''}" data-mo="it-ok" data-i="${i}" aria-label="Listo">✓</button><button type="button" class="mo-ck no${it.estado==='nohay'?' on':''}" data-mo="it-no" data-i="${i}" aria-label="No hay">✕</button>`
@@ -1247,21 +1252,43 @@ function pintarEncargo(){
   </div></details>`;
   const etq=o.estado==='nuevo'?'Nuevo':fase==='confirmacion'&&['alistando','listo'].includes(o.estado)?'Esperando al cliente':o.estado==='alistando'?(fase==='recibido'?'Pesando ':'Alistando ')+r+'/'+n:verd[0];
   // Las tarjetas de la hoja. En el diseño nuevo: Cliente primero y nada repetido (envioCalma, pagoCalma)
-  const totales=`${Math.abs(dif)>=5&&o.estado!=='nuevo'?`<div class="mo-tot m"><span>Ajuste por peso real (vs. ${$c(est)} aprox.)</span><span>${dif>0?'+':'−'}${$c(Math.abs(dif))}</span></div>`:''}
+  const antes=N.totalAntesDe(o),totales=`${CALMA?(o.estado!=='nuevo'&&Math.abs(antes-tot)>=5?`<div class="mo-tot m"><span>Cuando lo pidió eran</span><span>${$c(antes)}</span></div>`:''):Math.abs(dif)>=5&&o.estado!=='nuevo'?`<div class="mo-tot m"><span>Ajuste por peso real (vs. ${$c(est)} aprox.)</span><span>${dif>0?'+':'−'}${$c(Math.abs(dif))}</span></div>`:''}
       ${o.retiro.envio&&+o.retiro.envio.costo?`<div class="mo-tot m"><span>🛵 Envío Uber · parte del cliente</span><span>${$c(o.retiro.envio.costo)}</span></div>`:''}
       ${o.premio?`<div class="mo-tot m o"><span>🎁 Premio con hojas (${+o.premio.hojas} 🍃)</span><span>−${$c(o.premio.valor)}</span></div>`:''}
-      <div class="mo-tot"><span>${N.esAprox(o)?'Total aproximado':'Total exacto'}</span><b>${$c(tot)}</b></div>${o.nota?`<div class="mo-s" style="margin-top:8px">📝 ${esc(o.nota)}</div>`:''}`;
+      <div class="mo-tot"><span>${N.esAprox(o)?'Total aproximado':CALMA?'Total':'Total exacto'}</span><b>${$c(tot)}</b></div>${o.nota&&!CALMA?`<div class="mo-s" style="margin-top:8px">📝 ${esc(o.nota)}</div>`:''}`;
   const telA=`<a class="mo-btn mo-tel" href="tel:${numWA(o.cliente.tel)?'+'+numWA(o.cliente.tel):esc(telDig(o.cliente.tel))}" aria-label="Llamar a ${esc(nom1)}">📞 ${esc(verNum(o.cliente.tel))}</a>`;
   if(CALMA){
-    const prod=`<div class="mo-blk pd-prod"><h4>Productos<span class="mo-pill${r>=n?' g':''}">${r}/${n} revisado${n===1?'':'s'}</span></h4><p class="pd-nota">Si algo no hay: ${SUST[o.sust]||''}</p>${o.items.map((it,i)=>pesoHtml(it,i,edit)).join('')}${totales}</div>`;
-    const cli=`<div class="mo-blk pd-cli"><h4>Cliente${o.cliente.correo?`<span class="pd-correo">${esc(o.cliente.correo)}</span>`:''}</h4><div class="mo-row">${telA}<button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬 WhatsApp</button></div>${lealtadHtml(o)}</div>`;
-    const entrega=o.retiro.envio?envioCalma(o,sg.acc):`<div class="mo-blk pd-retiro"><h4>Retiro${paraCuando(o)}</h4><div class="pd-fila"><span>${esc(sucNom(o.sucursal))}</span><b>${o.retiro.carro?'🚗 Al carro'+(o.retiro.placa?': '+esc(o.retiro.placa):''):'🚶 Adentro'}</b></div></div>`;
-    const pago=pagoCalma(o,P,tot,sinpeBox);
-    abrirHoja(`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)} · ${esc(o.ref)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>${nProd(n)} · ${entregaTxt(o)} · ${esc(s?.zona||'')}</p>${enviadoHtml(o)}</div><div class="mo-cuerpo">
-      ${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
-      ${cambioBox}${enCel?'':draftBox}${o.estado==='nuevo'?'':notas}${window.PedidosPromos?.aviso?.(o)||''}
-      ${cli}${o.estado==='nuevo'?notas:''}${sinpeBox?pago:''}${prod}${entrega}${sinpeBox?'':pago}${masD}
+    // (dueño, 23 dic 2026) «muchísimo más simple, no todo encima»: arriba qué está pasando; lo demás, un renglón por tema que se abre al tocarlo.
+    const abierta=(k,def)=>M.sec?.id===o.id&&M.sec[k]!=null?M.sec[k]:!!def;
+    const sec=(k,tit,res,html,def,cls='',pre='')=>`<details class="mo-blk pd-sec ${cls}" data-sec="${k}"${abierta(k,def)?' open':''}><summary><b>${tit}</b><span>${res}</span>${pre?`<small>${pre}</small>`:''}</summary><div class="pd-sec-in">${html}</div></details>`;
+    const espera=fase==='confirmacion'&&['alistando','listo'].includes(o.estado),tarde=espera&&sinRespuesta(o),confirmo=o.estado==='alistando'&&fase==='alistando';
+    let sigue='';
+    if(espera){
+      sigue=`<div class="mo-blk pd-sigue espera${tarde?' tarde':''}"><small>${tarde?'Todavía no contesta':'Esperando a '+esc(nom1)}</small><b>${$c(tot)}</b><p>Le mandaste el total ${esc(falta(o.cotizacion?.at||o.updated))}${o.reaviso?.at?`. Le volviste a avisar ${esc(falta(o.reaviso.at))}`:''}.${numWA(o.cliente.tel)?' En WhatsApp el mensaje ya va escrito.':''}</p></div>`;
+      pie=`<button type="button" class="mo-gran${tarde?'':' suave'}" data-mo="reavisar">Volver a avisarle</button>`;
+      qs=quiet('confirmar-tienda','Ya me dijo que sí')+quiet('cerrar','Cerrar');
+      mas='<button type="button" class="mo-btn w" data-mo="corregir-cot">↩︎ Corregir y volver a pesar</button>';notas='';
+    }else if(confirmo&&!N.porConfirmar?.(o)){sigue=`<div class="mo-blk pd-sigue ok"><small>${esc(nom1)} dijo que sí</small><b>${$c(tot)}</b><p>Terminá de alistar y avisale que está listo.</p></div>`;notas='';}
+    else if(o.estado==='alistando'&&fase==='recibido')sigue=`<div class="mo-blk pd-sigue"><small>Revisados</small><b>${r} de ${n}</b>${pzRaya(o)}</div>`;
+    if(o.estado==='alistando'&&fase==='recibido')qs=quiet('cerrar','Cerrar');
+    const llamar=`<div class="pd-llamar">${telA}<button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬 WhatsApp</button></div>`;
+    const notaCli=o.nota?`<div class="mo-blk pd-nota-cli"><div class="mo-s">📝 ${esc(o.nota)}</div></div>`:'';
+    const pre=o.estado==='nuevo'?o.items.map(i=>`${esc(pidio(i))} ${esc(i.n)}`).join(' · '):o.items.slice(0,3).map(i=>esc(i.n)).join(', ')+(n>3?` y ${n-3} más`:'');
+    const prod=sec('prod','Productos',`${n} · ${N.esAprox(o)?'~':''}${$c(tot)}`,`${o.items.map((it,i)=>filaProd(it,i,edit)).join('')}${totales}${r<n&&SUST[o.sust]?`<p class="pd-nota">Si algo no hay: ${SUST[o.sust].replace(/^\S+ /,'').toLowerCase()}</p>`:''}`,hayCambio,'pd-prod',pre);
+    const cuando=activo?`<span class="pd-cuando${atrasado(o)?' tarde':''}">${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at))}</span>`:paraCuando(o),filaHora=activo?`<div class="pd-fila"><span>${esc(fdia(o.retiro.at))} a las ${esc(fh(o.retiro.at))}</span><b>${esc(falta(o.retiro.at))}</b></div>`:'';
+    const env1=o.retiro.envio,uberV=env1?(+env1.costoUber||N.propuestaUber(o)||+env1.uberEst||0):0;
+    const entrega=env1?sec('entrega','Envío',`${uberV?'Uber '+$c(uberV)+' · ':''}${cuando}`,filaHora+envioCalma(o,sg.acc),sinUber(o)&&!espera&&activo,'pd-envio')
+      :sec('entrega','Retiro',`${o.retiro.carro?'Al carro · ':''}${cuando}`,`${filaHora}<div class="pd-fila"><span>Tienda</span><b>${esc(sucNom(o.sucursal))}</b></div><div class="pd-fila"><span>${o.retiro.carro?'Al carro':'Lo recoge'}</span><b>${o.retiro.carro?esc(o.retiro.placa||'Sin placa'):'Adentro'}</b></div>`,false,'pd-retiro');
+    const pg=pagoCalma(o,P,tot,sinpeBox),pago=sec('pago','Pago',pg.res,pg.html,!!sinpeBox,'pd-pago');
+    const fac=o.factura?sec('factura','Factura electrónica','La pidió',`<div class="pd-fila"><span>A nombre de</span><b>${esc(o.factura.nombre||o.cliente.nombre)}</b></div><div class="pd-fila"><span>${esc(facTipo(o.factura))}</span><b>${esc(o.factura.cedula||'pendiente')}</b></div><div class="pd-fila"><span>Correo</span><b>${esc(o.factura.correo||'sin correo')}</b></div>${o.items.some(i=>i.cabys)?'':'<p class="pd-nota">Ningún producto tiene código CABYS todavía: se llena en Vitrina → producto.</p>'}`,false):'';
+    const masC=`<details class="mo-mas-d"${M.masD?' open':''}><summary>Más</summary><div class="mo-mas-in">${mas?`<div class="mo-mas-btns">${mas}</div>`:''}${lealtadHtml(o)}${o.cliente.correo?`<div class="pd-fila"><span>Correo</span><b>${esc(o.cliente.correo)}</b></div>`:''}${bitacoraHtml(o).replace(' open>','>')}</div></details>`;
+    abrirHoja(`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>Pedido ${esc(o.ref)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</p>${enviadoHtml(o)}</div><div class="mo-cuerpo">
+      ${llamar}${sigue}${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
+      ${cambioBox}${enCel?'':draftBox}${notas}${notaCli}${window.PedidosPromos?.aviso?.(o)||''}
+      ${sinpeBox?pago:''}${prod}${entrega}${sinpeBox?'':pago}${fac}${masC}
     </div><div class="mo-pie" style="--c:${COLBOTON[o.estado]||COLBOTON.cancelado}">${pie}<div class="mo-pie-q">${qs}</div></div>`);
+    // lo que la persona abre o cierra se respeta aunque la hoja se vuelva a pintar
+    $('moSheet').querySelectorAll('.pd-sec > summary').forEach(x=>x.addEventListener('click',()=>{const dt=x.parentNode;M.sec={...(M.sec?.id===o.id?M.sec:{}),id:o.id,[dt.dataset.sec]:!dt.open};}));
     const ci=$('moUberReal'),env0=o.retiro.envio;
     if(ci){
       ci.addEventListener('input',()=>{M.uberTxt={id:o.id,v:ci.value};if(envioFijo(o)||!$('pdU'))return;   // mientras se escribe ya se ve cuánto paga cada uno
@@ -1291,7 +1318,7 @@ ${totales}</div>
     N.cambiar(o.id,x=>{const it=x.items[i];it.qr=v;if(v===0)it.estado='nohay';else if(v!=null&&it.estado!=='nohay')it.estado='listo';},'tienda').then(()=>{repintar(pintarEncargo);pintarMostrador();});
   }));
   $('moSheet').querySelectorAll('[data-mo-sub]').forEach(inp=>inp.addEventListener('change',()=>{const i=+inp.dataset.moSub;N.cambiar(o.id,x=>{x.items[i].sub=inp.value.trim();},'tienda');}));
-  if(edit)$('moSheet').querySelectorAll('.mo-it.no').forEach((row,i)=>row.insertAdjacentHTML('beforeend',`<button type="button" class="mo-btn o" data-mo="sub-prop" data-i="${i}">🔁 Proponer cambio</button>`));
+  if(edit)$('moSheet').querySelectorAll('.mo-it.no').forEach(row=>row.insertAdjacentHTML('beforeend',`<button type="button" class="mo-btn o" data-mo="sub-prop" data-i="${row.dataset.i}">🔁 Proponer cambio</button>`));   // el número del producto, no el de la fila tachada
 }
 // ══════════════ ⚖️ Pesar en caja ══════════════
 // Pantalla tipo POS: el pedido montado, un renglón por producto y un teclado
@@ -1313,7 +1340,8 @@ function borrarBorr(id,k){
   if(BORR[id]&&!Object.keys(BORR[id]).length)delete BORR[id];
   LS.set('aramo_borradores',BORR);
 }
-function pkInicial(o){const b=BORR[o.id]?.pk;return b&&b.i<o.items.length?{i:b.i,buf:b.buf||''}:{i:primerPendiente(o),buf:''};}
+function pkInicial(o){const b=BORR[o.id]?.pk;if(CALMA){const r=avance(o),i=b&&b.buf&&b.i<o.items.length?b.i:primerPendiente(o);return{i,k:o.items[i]?.k,buf:b?.buf&&b.i===i?b.buf:'',modo:r.n&&r.r===r.n&&!b?.buf?'lista':'',hechos:{}};}
+  return b&&b.i<o.items.length?{i:b.i,buf:b.buf||''}:{i:primerPendiente(o),buf:''};}
 function primerPendiente(o){const i=(o?.items||[]).findIndex(x=>x.estado!=='listo'&&x.estado!=='nohay');return i<0?0:i;}
 // La fila que se está pesando se sigue por su PRODUCTO, no por su posición: si el cliente cambiaba el pedido mientras se pesaba,
 // las posiciones se corrían y el peso escrito caía en otro producto.
@@ -1321,6 +1349,7 @@ function pkSync(o){const P=M.pk;if(!P||!o||!o.items?.length)return P;
   if(P.k){const i=o.items.findIndex(x=>x.k===P.k);if(i>=0)P.i=i;else{P.i=primerPendiente(o);P.buf='';}}
   if(!(P.i>=0&&P.i<o.items.length))P.i=primerPendiente(o);P.k=o.items[P.i]?.k;return P;}
 function pintarPesar(o){
+  if(CALMA)return pintarPesarCalma(o);
   pkSync(o);
   const P=M.pk||{i:0,buf:''},it=o.items[P.i]||o.items[0],{r,n}=avance(o),tot=N.totalDe(o),kgU=it.u==='kg';
   const valor=P.buf!==''?P.buf:(it.qr!=null&&it.qr!==''?String(+it.qr):'');
@@ -1344,6 +1373,99 @@ function pintarPesar(o){
     </div>`);
   $('moSheet').querySelector('.pk-fila.on')?.scrollIntoView({block:'nearest'});
 }
+// ══════════════ Pesar en el diseño nuevo (dueño, 23 dic 2026): «que vaya producto por producto, muchísimo más simple» ══════════════
+// UN producto en la pantalla, con el teclado completo a la vista. M.pk.modo: '' pesar · 'nohay' · 'cambio' (escoger otro) · 'lista' (todo el pedido).
+// M.pk.hechos: lo que se acaba de marcar se ve al instante; la nube va por detrás.
+const pzHecho=x=>x.estado==='listo'||x.estado==='nohay';
+const pzCant=x=>x.u==='kg'?kg(qReal(x))+' kg':qtxt(qReal(x),x.u);
+const pzMedida=u=>u==='kg'?'el kilo':!u||u==='unid'?'cada uno':'por '+u;
+function pzO(o){const H=M.pk?.hechos;if(!o||!H||!Object.keys(H).length)return o;return{...o,items:o.items.map(x=>H[x.k]?{...x,...H[x.k]}:x)};}
+function pzIr(i,modo=''){const o=N.get(M.abierto);M.pk={i,k:o?.items[i]?.k,buf:'',modo,hechos:M.pk?.hechos||{},ult:M.pk?.ult};}
+const pzRaya=(o,i=-1)=>`<div class="pz-raya" aria-hidden="true">${o.items.map((x,j)=>`<i class="${x.estado==='nohay'?'no':x.estado==='listo'?'ok':''}${j===i?' on':''}"></i>`).join('')}</div>`;
+// Un renglón de producto en la hoja del pedido: se lee de un vistazo; tocarlo lo abre para pesarlo
+function filaProd(it,i,edit){
+  const no=it.estado==='nohay',ok=it.estado==='listo',p=pidio(it),v=pzCant(it),pr=precioIt(it);
+  const cant=no?'No hay':ok&&it.enVezDeN?esc(v):ok&&v!==p?`${esc(v)} · pidió ${esc(p)}`:esc(p);
+  const et=it.enVezDeN?` · en lugar de ${esc(it.enVezDeN)}`:it.cambio==='nuevo'?' · lo agregó':it.cambio==='cant'?' · cambió la cantidad':'';
+  const T=edit?'button':'div';
+  return `<${T}${edit?' type="button" data-mo="pk-ir"':''} class="pd-it${ok?' ok':no?' no':''}" data-i="${i}"><span class="e">${it.e}</span><span class="t"><b>${esc(it.n)}</b><small>${cant}${et}</small>${it.nota&&!no?`<em>${esc(it.nota)}</em>`:''}</span><span class="v">${no?'₡0':pr>0?$c(qReal(it)*pr):'Falta el precio'}</span><i class="pd-ck" aria-hidden="true"></i></${T}>`;
+}
+// Con qué se puede cambiar lo que no hay: primero lo que se llama parecido, después lo del mismo pasillo; nunca lo agotado ni lo que ya va en el pedido
+function parecidos(o,it,busca=''){
+  const C=N.catalogo(o.sucursal),va=new Set(o.items.filter(x=>x.enVezDe!==it.k).map(x=>x.k));
+  const S=C.filter(p=>!va.has(p.k)&&!p.agotado&&!p.oculto&&+p.p>0),t=nrm(busca);
+  if(t)return S.filter(p=>nrm(p.n).includes(t)).sort((a,b)=>nrm(b.n).startsWith(t)-nrm(a.n).startsWith(t)).slice(0,12);
+  const raiz=w=>w.replace(/s$/,''),pas=C.find(p=>p.k===it.k)?.c,pal=raiz(nrm(it.n).split(' ')[0]);
+  const pts=p=>(nrm(p.n).split(' ').some(w=>raiz(w)===pal)?6:0)+(pas&&p.c===pas?2:0)+(p.u===it.u?1:0);
+  return S.map(p=>[pts(p),p]).filter(x=>x[0]>=2).sort((a,b)=>b[0]-a[0]).slice(0,6).map(x=>x[1]);
+}
+function pzOpciones(o,it,busca){
+  const L=parecidos(o,it,busca);
+  return L.length?L.map(p=>`<button type="button" class="pz-op" data-mo="pk-pone" data-k="${esc(p.k)}"><span class="e">${p.e||''}</span><b>${esc(p.n)}</b><small>${$c(p.p)} ${esc(pzMedida(p.u))}</small></button>`).join(''):`<p class="pz-nada">${busca?'No hay ninguno con ese nombre.':'Escribí el nombre del producto.'}</p>`;
+}
+function pintarPesarCalma(o0){
+  const o=pzO(o0),P=pkSync(o)||(pzIr(primerPendiente(o0)),M.pk),it=o.items[P.i],{r,n}=avance(o),kgU=it.u==='kg',nom1=esc(o.cliente.nombre.split(' ')[0]);
+  const foco=document.activeElement?.id==='pzBusca',falta=n-r;
+  let cen='',pie='',tit=`${nom1} · Pedido ${esc(o.ref)}`,sub=`Producto ${P.i+1} de ${n}`;
+  if(P.modo==='lista'){
+    tit=falta?`Falta${falta>1?'n':''} ${falta} de ${n}`:'Ya está todo';sub=`${nom1} · Pedido ${esc(o.ref)}`;
+    const nota=o.nota?`<div class="pk-pie">📝 ${esc(o.nota)}</div>`:'';
+    cen=`<div class="pz-lista">${o.items.map((x,i)=>`<button type="button" class="pk-fila pz-fila${x.estado==='listo'?' ok':x.estado==='nohay'?' no':''}" data-mo="pk-fila" data-i="${i}"><i class="pd-ck" aria-hidden="true"></i><span class="t"><b>${esc(x.n)}</b><small>${x.estado==='nohay'?'No hay':x.estado==='listo'?esc(pzCant(x)):'Falta · pidió '+esc(pidio(x))}${x.enVezDeN?' · en lugar de '+esc(x.enVezDeN):''}</small></span><span class="v">${x.estado==='nohay'?'₡0':pzHecho(x)?precioIt(x)>0?$c(qReal(x)*precioIt(x)):'Falta el precio':''}</span></button>`).join('')}${nota}</div>`;
+    pie=falta?`<button type="button" class="pz-si" data-mo="pk-seguir">Seguir pesando</button><div class="ca-fijo-q"><button type="button" class="mo-q" data-mo="pk-listo">Lo que falta va como lo pidió</button></div>`
+      :`<div class="pz-total"><span>${o.retiro?.envio&&+o.retiro.envio.costo?'Total con envío':'Total'}</span><b>${$c(N.totalDe(o))}</b></div><button type="button" class="pz-si" data-mo="pk-listo">${sinUber(o)?'Seguir con el Uber':'Mandarle el total a '+nom1}</button><div class="ca-fijo-q pz-imp"><button type="button" class="mo-q" data-mo="imprimir">Imprimir la lista</button></div>`;
+  }else if(P.modo==='nohay'){
+    const quiere={avisar:'que le avisen',similar:'algo parecido',quitar:'que se lo quiten'}[o.sust],q=o.sust==='quitar';
+    tit='No hay '+esc(it.n.toLowerCase());sub=quiere?`${nom1} pidió ${quiere}`:`${nom1} · Pedido ${esc(o.ref)}`;
+    cen=`<div class="pz-cual"><span class="e">${it.e}</span><b>${esc(it.n)}</b><small>Pidió ${esc(pidio(it))}</small></div>`;
+    const A='<button type="button" class="'+(q?'pz-otro':'pz-si')+'" data-mo="pk-cambio">Cambiarlo por otro</button>',B='<button type="button" class="'+(q?'pz-si':'pz-otro')+'" data-mo="pk-quitar">Quitarlo del pedido</button>';
+    pie=(q?B+A:A+B)+'<div class="ca-fijo-q"><button type="button" class="mo-q" data-mo="pk-sihay">Sí hay, volver</button></div>';
+  }else if(P.modo==='cambio'){
+    tit='En lugar de '+esc(it.n.toLowerCase());sub='Tocá el que le vas a poner';
+    cen=`<label class="pz-busca">${ICO('buscar',22)}<input id="pzBusca" type="search" placeholder="Buscar otro producto" autocomplete="off" value="${esc(P.busca||'')}" aria-label="Buscar otro producto"></label><div class="pz-ops" id="pzOps">${pzOpciones(o,it,P.busca)}</div>`;
+  }else{
+    const ya=it.estado==='listo'&&it.qr!=null&&it.qr!=='',txt=P.buf!==''?P.buf:ya?String(+it.qr):'',num=txt===''?null:+txt,vale=num==null?+it.q:num,pr=precioIt(it);
+    const pzTxt=v=>kgU?kg(v)+' kg':qtxt(v,it.u),ult=o.items.find(x=>x.k===P.ult&&x.k!==it.k&&pzHecho(x));
+    const tira=ult?`<button type="button" class="pz-hecho${ult.estado==='nohay'?' no':''}" data-mo="pk-fila" data-i="${o.items.indexOf(ult)}"><i class="pd-ck" aria-hidden="true"></i><span><b>${esc(ult.n)}</b> · ${ult.estado==='nohay'?'no hay':esc(pzCant(ult))}</span><em>Corregir</em></button>`
+      :o.nota&&!/\[Mandados/.test(o.nota)?`<p class="pz-nota">${ICO('nota',18)}<span>${esc(o.nota)}</span></p>`:'';
+    cen=`${tira}<div class="pz-prod${ya?' ok':''}"><span class="e">${it.e}</span><span class="t"><h3>${esc(it.n)}</h3><p>${it.enVezDeN?`En lugar de ${esc(it.enVezDeN)} · `:'Pidió '}<b>${esc(pidio(it))}</b></p><button type="button" class="pz-precio${pr>0?'':' falta'}" data-mo="precio-it" data-i="${P.i}">${pr>0?`${$c(pr)} ${esc(pzMedida(it.u))}`:'Poné el precio'}</button></span></div>
+      ${it.nota||it.mad?`<p class="pz-nota">${ICO('nota',18)}<span>${esc([MAD[it.mad]||'',it.nota].filter(Boolean).join(' · '))}</span></p>`:''}
+      ${kgU||P.teclas?`<div class="pz-num${txt===''?' vacio':''}"><b>${esc((txt===''?fq(it.q):txt).replace('.',','))}</b><span>${kgU?'kg':esc(it.u&&it.u!=='unid'?it.u:'unid.')}</span><em>${pr>0?$c(vale*pr):''}</em></div>
+      <div class="pk-pad pz-pad">${['7','8','9','4','5','6','1','2','3',kgU?'.':'','0','⌫'].map(k=>k?`<button type="button" data-mo="pk" data-k="${k}"${k==='⌫'?' aria-label="Borrar"':''}>${k==='.'?',':k}</button>`:'<span></span>').join('')}</div>`
+      :`<div class="pz-pasos"><button type="button" data-mo="pk-menos" aria-label="Uno menos">${ICO('menos',28)}</button><div class="pz-num"><b>${esc(fq(vale))}</b><em>${pr>0?$c(vale*pr):''}</em></div><button type="button" data-mo="pk-mas" aria-label="Uno más">${ICO('mas',28)}</button></div><button type="button" class="mo-q pz-esc" data-mo="pk-teclas">Escribir la cantidad</button>`}`;
+    pie=`<div class="pz-dos"><button type="button" class="pz-otro" data-mo="pk-nohay">No hay</button><button type="button" class="pz-si" data-mo="pk-sig">${ICO('ok',24)}<span>Listo · ${esc(pzTxt(vale))}</span></button></div>`;
+  }
+  $('moSheet').classList.add('ancho','pz-on');
+  abrirHoja(`<div class="pz-cab"><button type="button" class="pz-x" data-mo="pk-atras" aria-label="Volver">${ICO('atras',26)}</button><div><b>${tit}</b><small>${sub}</small></div>${P.modo?'':`<button type="button" class="pz-ver" data-mo="pk-lista">Ver todo</button>`}</div>
+    ${pzRaya(o,P.modo==='lista'?-1:P.i)}<div class="pz-cen ${P.modo?'m-'+P.modo:'m-uno'}">${cen}</div>${pie?`<div class="ca-fijo pz-pie">${pie}</div>`:''}`);
+  const b=$('pzBusca');
+  if(b){b.addEventListener('input',()=>{M.pk.busca=b.value;$('pzOps').innerHTML=pzOpciones(o,it,b.value);});if(foco){b.focus();b.setSelectionRange(b.value.length,b.value.length);}}
+}
+// Marca el producto que está en la pantalla y pasa solo al siguiente que falta
+function pzGuardar(v){
+  const o=pzO(N.get(M.abierto)),P=pkSync(o),i=P?.i,it=o?.items[i];if(!it)return;
+  const id=o.id,k=it.k,h={qr:v,estado:v===0?'nohay':'listo'};
+  P.hechos={...(P.hechos||{}),[k]:h};P.ult=k;
+  const q=pzO(N.get(id)).items,f=x=>!pzHecho(x),sig=q.findIndex((x,j)=>j>i&&f(x)),otro=sig>=0?sig:q.findIndex(f);
+  if(otro>=0)pzIr(otro);else pzIr(i,'lista');
+  buzz(8);repintar(pintarEncargo);
+  N.cambiar(id,x=>{const t=x.items.find(y=>y.k===k);if(!t)return;t.qr=v;t.estado=h.estado;delete t.subPropuesta;if(v>0)x.items=x.items.filter(y=>y.enVezDe!==k);},'tienda').then(()=>{   // si al final sí había, el cambio que se puso sobra
+    if(M.abierto===id&&M.pk?.hechos?.[k]===h)delete M.pk.hechos[k];
+    if(M.abierto===id&&M.vista==='pesar'&&document.activeElement?.id!=='pzBusca')repintar(pintarEncargo);
+    pintarMostrador();
+  });
+}
+function pzPaso(d){const o=pzO(N.get(M.abierto)),P=pkSync(o),it=o?.items[P?.i];if(!it)return;
+  const v=(P.buf!==''?+P.buf:it.estado==='listo'?qReal(it):+it.q)+d;if(v<=0){P.modo='nohay';P.buf='';}else P.buf=String(v);buzz(8);repintar(pintarEncargo);}
+async function pzPoner(k){   // cambia lo que no hay por otro producto: queda en su lugar, a la par, y se pesa de una vez
+  const o=N.get(M.abierto),P=pkSync(o),it=o?.items[P?.i],p=N.catalogo(o?.sucursal).find(x=>x.k===k);if(!it||!p||P.poniendo)return;
+  P.poniendo=true;const id=o.id,k0=it.k;buzz(8);
+  const x=await N.cambiar(id,x=>{const t=x.items.find(y=>y.k===k0);if(!t)return;t.qr=0;t.estado='nohay';delete t.subPropuesta;
+    x.items=x.items.filter(y=>y.enVezDe!==k0&&y.k!==p.k);
+    x.items.splice(x.items.indexOf(t)+1,0,{k:p.k,n:p.n,e:p.e||'',u:p.u,q:p.u===t.u?+t.q:1,p:+p.p,s:p.s,q0:0,p0:+p.p,mad:'',nota:'',estado:'',nuevo:1,enVezDe:k0,enVezDeN:t.n});},'tienda',`No hay ${it.n}: se cambia por ${p.n}`);
+  if(!x||M.abierto!==id||M.vista!=='pesar')return;
+  if(M.pk.hechos)delete M.pk.hechos[k0];
+  const i=x.items.findIndex(y=>y.k===p.k);document.activeElement?.blur?.();pzIr(i<0?primerPendiente(x):i);repintar(pintarEncargo);pintarMostrador();
+}
 function teclaPeso(k){
   const P=M.pk;if(!P)return;
   if(k==='⌫')P.buf=P.buf.slice(0,-1);
@@ -1352,6 +1474,12 @@ function teclaPeso(k){
   repintar(pintarEncargo);
 }
 function confirmarPeso(forzar){
+  if(CALMA){
+    const o=pzO(N.get(M.abierto)),P=pkSync(o),it=o?.items[P?.i];if(!it)return;
+    const v=forzar!=null?forzar:P.buf!==''?+P.buf:it.estado==='listo'?qReal(it):+it.q;
+    if(forzar==null&&v===0){P.modo='nohay';P.buf='';return repintar(pintarEncargo);}   // escribió 0: es que no hay
+    return pzGuardar(v>=0?v:+it.q);
+  }
   const o=N.get(M.abierto),P=pkSync(o);if(!o||!P)return;
   const i=P.i,it=o.items[i],k=it?.k;if(!it)return;
   let v=forzar!=null?forzar:(P.buf!==''?+P.buf.replace(',','.'):(it.qr!=null&&it.qr!==''?+it.qr:+it.q));
@@ -1363,25 +1491,25 @@ function confirmarPeso(forzar){
   N.cambiar(o.id,x=>{const t=x.items.find(y=>y.k===k);if(!t)return;t.qr=v;t.estado=v===0?'nohay':'listo';},'tienda').then(()=>{repintar(pintarEncargo);pintarMostrador();});
 }
 function terminarPesaje(){
-  const o=N.get(M.abierto);if(!o||frenaPrecio(o))return;
+  const o=CALMA?pzO(N.get(M.abierto)):N.get(M.abierto),H={...(M.pk?.hechos||{})};if(!o||frenaPrecio(o))return;
   const faltan=o.items.filter(x=>x.estado!=='listo'&&x.estado!=='nohay').length;
   if(faltan&&!confirm(`Faltan ${faltan} producto${faltan>1?'s':''}: se marcan como lo pidió el cliente. ¿Seguimos?`))return;
   borrarBorr(o.id,'pk');
   const sinU=sinUber(o);
-  N.cambiar(o.id,x=>{x.items.forEach(t=>{if(t.estado!=='listo'&&t.estado!=='nohay'){t.estado='listo';if(t.qr==null||t.qr==='')t.qr=t.q;}});if(!sinUber(x))sellarCotizacion(x);},'tienda',sinU?'Pesado en caja · falta el costo del Uber para mandar la cotización':'Pesado en caja · cotización enviada al cliente · esperando su confirmación').then(x=>{
+  N.cambiar(o.id,x=>{x.items.forEach(t=>{if(H[t.k])Object.assign(t,H[t.k]);if(t.estado!=='listo'&&t.estado!=='nohay'){t.estado='listo';if(t.qr==null||t.qr==='')t.qr=t.q;}});if(!sinUber(x))sellarCotizacion(x);},'tienda',sinU?'Pesado en caja · falta el costo del Uber para mandar la cotización':'Pesado en caja · cotización enviada al cliente · esperando su confirmación').then(x=>{
     if(!x)return;
     M.tab='alistando';M.vista='encargo';pintarEncargo();pintarMostrador();
     if(sinU){pedirUber(x);return;}
-    toast('🧾 '+x.ref+' · cotización '+$c(N.totalDe(x))+' enviada a '+x.cliente.nombre.split(' ')[0]+' · esperando su confirmación');
+    toast(CALMA?`Total mandado a ${x.cliente.nombre.split(' ')[0]}: ${$c(N.totalDe(x))}`:'🧾 '+x.ref+' · cotización '+$c(N.totalDe(x))+' enviada a '+x.cliente.nombre.split(' ')[0]+' · esperando su confirmación');
   });
 }
 document.addEventListener('keydown',e=>{
-  if(M.vista!=='pesar'||!$('moSheet')?.classList.contains('open')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(M.vista!=='pesar'||!$('moSheet')?.classList.contains('open')||e.ctrlKey||e.metaKey||e.altKey||M.pk?.modo||e.target?.matches?.('input,textarea'))return;
   if(/^[0-9]$/.test(e.key)){e.preventDefault();teclaPeso(e.key);}
   else if(e.key==='.'||e.key===','){e.preventDefault();teclaPeso('.');}
   else if(e.key==='Backspace'){e.preventDefault();teclaPeso('⌫');}
   else if(e.key==='Enter'){e.preventDefault();confirmarPeso();}
-  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const o=N.get(M.abierto);M.pk={i:Math.max(0,Math.min(o.items.length-1,M.pk.i+(e.key==='ArrowDown'?1:-1))),buf:''};repintar(pintarEncargo);}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const o=N.get(M.abierto);pzIr(Math.max(0,Math.min(o.items.length-1,M.pk.i+(e.key==='ArrowDown'?1:-1))));repintar(pintarEncargo);}
 });
 // ══════════════ La hoja del pedido en el diseño nuevo (dueño, 22 dic 2026) ══════════════
 // Orden: quién es y a qué hora lo envió · Cliente · Productos · Envío · Pago. Nada sale dos veces: la hora de entrega va en
@@ -1415,19 +1543,17 @@ function envioCalma(o,pie){
     :`<div class="mo-uber-paso pd-costo"><b>Poné el costo del Uber ANTES de mandar la cotización</b>${caja(estU?'Estimado '+estU:'Ej.: 3500',escrito,'Guardar')}</div>`;
   const H=(N.envioCfg().historial||[]).filter(h=>(!h.s||h.s===o.sucursal)&&+h.costo>0).slice(-6).reverse(),km=v=>String(+(+v).toFixed(1)).replace('.',',')+' km';
   const hist=H.length?`<details class="pd-hist"><summary>Historial de Uber<small>${H.length===1?'1 viaje':'últimos '+H.length}</small></summary>${H.map(h=>`<div class="pd-fila"><span>${esc(fdia(h.t))} · ${km(h.km)}</span><b>${$c(h.costo)}</b></div>`).join('')}</details>`:prop?'<p class="pd-nota">Si lo corregís, el cálculo aprende para los próximos.</p>':'<p class="pd-nota">Queda en el historial y mejora el estimado.</p>';
-  return `<div class="mo-blk pd-envio"><h4>🛵 Envío con Uber${paraCuando(o)}</h4>
-    <div class="pd-dir"><span>${e.senas?esc(e.senas):'Ubicación que mandó el cliente'}${+e.km>0?`<small>A ${km(e.km)} de la tienda</small>`:''}</span>${gps?`<a class="mo-btn" href="${mapaUrl(e)}" target="_blank" rel="noopener" aria-label="Ver en el mapa" title="Ver en el mapa">🗺️</a>`:''}<button type="button" class="mo-btn" data-mo="copiar" data-v="${esc((gps?mapaUrl(e):'')+(e.senas?' · '+e.senas:''))}" aria-label="Copiar la dirección" title="Copiar la dirección">📋</button></div>
+  return `<div class="pd-dir"><span>${e.senas?esc(e.senas):'Ubicación que mandó el cliente'}${+e.km>0?`<small>A ${km(e.km)} de la tienda</small>`:''}</span>${gps?`<a class="mo-btn" href="${mapaUrl(e)}" target="_blank" rel="noopener" aria-label="Ver en el mapa" title="Ver en el mapa">🗺️</a>`:''}<button type="button" class="mo-btn" data-mo="copiar" data-v="${esc((gps?mapaUrl(e):'')+(e.senas?' · '+e.senas:''))}" aria-label="Copiar la dirección" title="Copiar la dirección">📋</button></div>
     ${mapa}${ver}${pedir}${tres}<p class="pd-nota">${regla}${e.rango&&!fijo&&!real?` El cliente vio de ${$c(e.rango.min)} a ${$c(e.rango.max)}.`:''}</p>
     ${costo}${hist}
-    ${ub.exacta?'':'<button type="button" class="mo-btn w pd-chico" data-mo="tienda-gps" data-k="'+esc(o.sucursal)+'">📍 <span>Guardar dónde está la tienda<small>Tocalo estando en la tienda, una sola vez</small></span></button>'}</div>`;
+    ${ub.exacta?'':'<button type="button" class="mo-btn w pd-chico" data-mo="tienda-gps" data-k="'+esc(o.sucursal)+'">📍 <span>Guardar dónde está la tienda<small>Tocalo estando en la tienda, una sola vez</small></span></button>'}`;
 }
 function pagoCalma(o,P,tot,sinpeBox){
   const f=(a,b)=>`<div class="pd-fila"><span>${a}</span><b>${b}</b></div>`,c=o.cobro;
-  const est=c?['🧾 cobrado','g']:o.pago.estado==='verificado'?['✓ pagado','g']:o.pago.estado==='reportado'?['el cliente dice que pagó','o']:['pendiente',''];
-  return `<div class="mo-blk pd-pago"><h4>Pago<span class="mo-pill ${est[1]}">${est[0]}</span></h4>
-    ${f('Forma de pago',`${P.e||''} ${esc(P.n||'')}`)}${c?f('Se cobró',$c(c.total)+(c.venta?' · '+esc(c.venta):'')):''}
+  const est=c?['cobrado','g']:o.pago.estado==='verificado'?['pagado','g']:o.pago.estado==='reportado'?['el cliente dice que pagó','o']:['pendiente',''];
+  return{res:`${esc(P.n||'')} · <i class="pd-est ${est[1]}">${est[0]}</i>`,html:`${c?f('Se cobró',$c(c.total)+(c.venta?' · '+esc(c.venta):'')):''}
     ${o.pago.conCuanto?f('Paga con',$c(o.pago.conCuanto))+f('Vuelto',$c(Math.max(0,o.pago.conCuanto-tot))):''}${c?.sinpeA?f('SINPE a',esc(c.sinpeA)):''}
-    ${sinpeBox||(o.comprobante?comprobanteHtml(o):'')}${enPOSHtml(o)}</div>`;
+    ${sinpeBox||(o.comprobante?comprobanteHtml(o):'')}${enPOSHtml(o)}`||'<p class="pd-nota">Se cobra al entregar.</p>'};
 }
 // Al volver de Uber, el campo del costo queda listo para escribir lo que se vio
 function volvioDeUber(){
@@ -2029,11 +2155,22 @@ const ACT={
     });
   },
   pesar(){M.vista='pesar';M.pk=pkInicial(N.get(M.abierto));pintarEncargo();},
-  'pk-fila'(el){M.pk={i:+el.dataset.i,buf:''};repintar(pintarEncargo);},
+  'pk-fila'(el){pzIr(+el.dataset.i);repintar(pintarEncargo);},
+  'pk-ir'(el){M.vista='pesar';M.pk={i:+el.dataset.i,buf:'',modo:'',hechos:{}};pintarEncargo();},   // desde la hoja: tocar un producto lo abre para pesarlo
   pk(el){teclaPeso(el.dataset.k);},
   'pk-sig'(){confirmarPeso();},
   'pk-igual'(){pkSync(N.get(M.abierto));const it=N.get(M.abierto).items[M.pk.i];M.pk.buf=String(it.q);confirmarPeso();},
-  'pk-nohay'(){confirmarPeso(0);},
+  'pk-nohay'(){if(!CALMA)return confirmarPeso(0);M.pk.modo='nohay';M.pk.buf='';repintar(pintarEncargo);},
+  'pk-quitar'(){confirmarPeso(0);},
+  'pk-sihay'(){pzIr(M.pk.i);repintar(pintarEncargo);},
+  'pk-cambio'(){M.pk.modo='cambio';M.pk.busca='';repintar(pintarEncargo);},
+  'pk-pone'(el){pzPoner(el.dataset.k);},
+  'pk-menos'(){pzPaso(-1);},
+  'pk-mas'(){pzPaso(1);},
+  'pk-teclas'(){M.pk.teclas=true;repintar(pintarEncargo);},
+  'pk-lista'(){M.pk.modo='lista';repintar(pintarEncargo);},
+  'pk-seguir'(){const o=pzO(N.get(M.abierto));pzIr(primerPendiente(o));repintar(pintarEncargo);},
+  'pk-atras'(){const m=M.pk?.modo;if(m==='cambio')M.pk.modo='nohay';else if(m==='nohay')pzIr(M.pk.i);else return ACT['pk-volver']();repintar(pintarEncargo);},
   'pk-listo'(){terminarPesaje();},
   'pk-volver'(){M.vista='encargo';pintarEncargo();},
   tab(el){M.tab=M.tab===el.dataset.k?null:el.dataset.k;pintarMostrador();},
@@ -2151,7 +2288,7 @@ const ACT={
     toast('🧾 Abriendo POS con '+o.ref+'…');abrir(u);
   },
   'aplicar-pos'(){aplicarPOS(M.abierto,true).then(ok=>{if(ok===false)toast('No hay cotización del POS para aplicar');});},
-  aceptar(){N.cambiar(M.abierto,o=>{if(o.estado!=='nuevo')return;o.estado='alistando';o.fase='recibido';o._ev={tipo:'aceptado'};},'tienda','La tienda aceptó el pedido y empezó a pesar').then(o=>{M.tab='alistando';M.vista='pesar';M.pk=pkInicial(o);pintarEncargo();pintarMostrador();toast('⚖️ A pesar: tocá los números y Siguiente');});},
+  aceptar(){N.cambiar(M.abierto,o=>{if(o.estado!=='nuevo')return;o.estado='alistando';o.fase='recibido';o._ev={tipo:'aceptado'};},'tienda','La tienda aceptó el pedido y empezó a pesar').then(o=>{M.tab='alistando';M.vista='pesar';M.pk=pkInicial(o);pintarEncargo();pintarMostrador();toast(CALMA?'Pedido aceptado':'⚖️ A pesar: tocá los números y Siguiente');});},
   rechazar(){
     const o=N.get(M.abierto);const m=prompt('¿Por qué no se puede hacer? (se lo decimos al cliente)','No tenemos varios productos hoy');
     if(m===null)return;
@@ -2180,6 +2317,19 @@ const ACT={
     if(!confirm(`¿${o.cliente.nombre} ya aceptó la cotización de ${$c(N.totalDe(o))} por llamada o WhatsApp?`))return;
     N.cambiar(o.id,x=>{x.fase='alistando';x.confirmacion={at:new Date().toISOString(),por:'tienda',total:N.totalDe(x),quien:quienAtiende()};x._ev={tipo:'cot-ok-tienda',monto:N.totalDe(x)};},'tienda','Confirmó la cotización por el cliente (llamada o WhatsApp)').then(()=>{pintarEncargo();pintarMostrador();toast('✅ Cotización confirmada por el cliente (anotado)');});
   },
+  // Volver a avisarle: el aviso del teléfono sale cuando el pedido PASA a «esperando al cliente», así que se saca un instante y se vuelve a poner.
+  async reavisar(){
+    const id=M.abierto,o=N.get(id);if(!o||N.faseDe?.(o)!=='confirmacion'||M.reav===id)return;
+    M.reav=id;const nom=o.cliente.nombre.split(' ')[0];
+    try{
+      await N.cambiar(id,x=>{if(N.faseDe(x)==='confirmacion'&&!x.confirmacion)x.fase='recibido';},'tienda');
+      const x=await N.cambiar(id,x=>{if(x.estado!=='alistando'||x.fase!=='recibido'||!x.cotizacion||x.confirmacion)return;
+        x.fase='confirmacion';x.reaviso={at:new Date().toISOString(),n:(+x.reaviso?.n||0)+1};x._ev={tipo:'cot-reaviso',monto:N.totalDe(x)};},'tienda','Se le volvió a avisar al cliente');
+      toast(x?.confirmacion?.at?nom+' ya dijo que sí':'Se le volvió a avisar a '+nom);
+    }finally{M.reav=null;}
+    if(M.abierto===id&&M.vista==='encargo')repintar(pintarEncargo);
+    pintarMostrador();
+  },
   'corregir-cot'(){N.cambiar(M.abierto,o=>{o.estado='alistando';o.fase='recibido';delete o.confirmacion;},'tienda','Volvió a pesar: se corrige la cotización').then(()=>{M.tab='alistando';pintarEncargo();pintarMostrador();});},
   'marcar-listo'(){
     if(frenaPrecio(N.get(M.abierto)))return;
@@ -2191,7 +2341,7 @@ const ACT={
   },
   'it-ok'(el){const i=+el.dataset.i;N.cambiar(M.abierto,o=>{const it=o.items[i];it.estado=it.estado==='listo'?'':'listo';if(it.estado==='listo'&&(it.qr==null||it.qr===''))it.qr=it.q;},'tienda').then(()=>{buzz(8);repintar(pintarEncargo);pintarMostrador();});},
   'it-no'(el){const i=+el.dataset.i;N.cambiar(M.abierto,o=>{const it=o.items[i];it.estado=it.estado==='nohay'?'':'nohay';},'tienda').then(()=>{buzz(8);repintar(pintarEncargo);pintarMostrador();});},
-  'sub-prop'(el){const o=N.get(M.abierto),i=+el.dataset.i;if(!o||o.sust!=='avisar')return toast('El cliente eligió otra opción para los faltantes');const it=o.items[i],nombre=prompt('¿Qué producto proponés en lugar de '+it.n+'?',N.catalogo().find(p=>p.k!==it.k&&!p.agotado)?.n||'');if(!nombre?.trim())return;const p=N.catalogo().find(x=>nrm(x.n)===nrm(nombre))||N.catalogo().find(x=>nrm(x.n).includes(nrm(nombre)));if(!p)return toast('No encontré ese producto en la vitrina');const precio=+prompt('Precio por '+(p.u==='kg'?'kg':'unidad'),String(p.p||0));if(!(precio>=0))return;N.cambiar(o.id,x=>{x.items[i].subPropuesta={k:p.k,n:p.n,e:p.e,u:p.u,q:x.items[i].q,p:precio};x.items[i].estado='nohay';},'tienda','Se propuso sustitución para '+it.n).then(()=>{repintar(pintarEncargo);pintarMostrador();toast('🔁 Propuesta enviada al cliente');});},
+  'sub-prop'(el){const o=N.get(M.abierto),i=+el.dataset.i;if(!o||o.sust!=='avisar')return toast('El cliente eligió otra opción para los faltantes');const it=o.items[i],nombre=prompt('¿Qué producto proponés en lugar de '+it.n+'?',parecidos(o,it)[0]?.n||'');if(!nombre?.trim())return;const C=N.catalogo(o.sucursal),p=C.find(x=>nrm(x.n)===nrm(nombre))||C.find(x=>nrm(x.n).includes(nrm(nombre)));if(!p)return toast('No encontré ese producto en la vitrina');const precio=+prompt('Precio por '+(p.u==='kg'?'kg':'unidad'),String(p.p||0));if(!(precio>=0))return;N.cambiar(o.id,x=>{x.items[i].subPropuesta={k:p.k,n:p.n,e:p.e,u:p.u,q:x.items[i].q,p:precio};x.items[i].estado='nohay';},'tienda','Se propuso sustitución para '+it.n).then(()=>{repintar(pintarEncargo);pintarMostrador();toast('🔁 Propuesta enviada al cliente');});},
   'todo-ok'(){N.cambiar(M.abierto,o=>{o.items.forEach(it=>{if(it.estado!=='nohay'){it.estado='listo';if(it.qr==null||it.qr==='')it.qr=it.q;}});},'tienda').then(()=>{repintar(pintarEncargo);pintarMostrador();});},
   'todo-y-listo'(){
     const o0=N.get(M.abierto);if(frenaPrecio(o0))return;if(sinUber(o0)){pedirUber(o0);return;}
@@ -2403,7 +2553,7 @@ async function escanear(o){
       if(!_stream)return;
       try{const c=await det.detect(v);const raw=c[0]?.rawValue||'';
         if(raw){const m=raw.match(/^ARAMO:([^:]+):(\d{4})$/);
-          if(m&&m[1]===o.ref&&m[2]===o.pin){codigoOk(o,'Entregado con QR');return;}
+          if(m&&N.codigo(m[1])===o.ref&&m[2]===o.pin){codigoOk(o,'Entregado con QR');return;}
           toast('Ese QR no es de '+o.ref);}
       }catch{}
       _scan=setTimeout(loop,350);
@@ -2538,7 +2688,8 @@ N.on(tipo=>{
   if((M.vista==='encargo'||M.vista==='pesar')&&$('moSheet').classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input'))repintar(pintarEncargo);
   if(tipo==='encargo'&&['clientes','cliente'].includes(M.vista)&&$('moSheet').classList.contains('open')&&!document.activeElement?.matches?.('#moSheet input'))repintar(M.vista==='clientes'?pintarClientes:pintarCliente);
 });
-setInterval(()=>{if($('mostrador')?.classList.contains('open')&&!$('moSheet').classList.contains('open'))pintarMostrador();},30000);
+setInterval(()=>{if($('mostrador')?.classList.contains('open')&&!$('moSheet').classList.contains('open'))pintarMostrador();
+  else if(CALMA&&M.vista==='encargo'&&$('moSheet')?.querySelector('.pd-sigue.espera')&&!document.activeElement?.matches?.('#moSheet input'))repintar(pintarEncargo);},30000);   // «hace 12 min» no se queda pegado
 // Lo que necesita pedidos-promos.js de Pedidos (avisos «llegó feo», regalos de cada pedido y ajustes de promos)
 window.PuertaApp={abrirHoja,cerrarHoja,toast,pintarMostrador,suc:()=>M.suc,
   hojaAbierta:()=>$('moSheet')?.classList.contains('open')?M.vista:null,marcarHoja:k=>{M.vista=k;M.abierto=null;},

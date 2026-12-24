@@ -1093,7 +1093,7 @@ async function feriaClick(ev){
 async function feriaPuedeCobrar(datos){
   const m=/^La Feria (\S+)/.exec(String(datos&&datos.notas||''));if(!m||datos.origen_id)return;
   const n=NUBE(),C=COTZ();if(!n||!C||!window.posTiquetes)return;
-  const o=(n.lista()||[]).find(x=>x&&x.ref===m[1]&&window.posTiquetes.tiene(x.id));if(!o)return;
+  const o=(n.lista()||[]).find(x=>x&&x.ref===n.codigo(m[1])&&window.posTiquetes.tiene(x.id));if(!o)return;
   await n.refrescarPedido(o.id).catch(()=>null);
   const e=feriaEstado(o.id),uno=String(o.cliente&&o.cliente.nombre||'el cliente').trim().split(' ')[0];
   if(e.st==='precio'||e.st==='mandar'||e.st==='esperando'||e.st==='cobrado'){FP.chico=false;feriaPanelIniciar(o.id);feriaPanel(true);}
