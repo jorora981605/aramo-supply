@@ -1270,7 +1270,7 @@ function pintarEncargo(){
       mas='<button type="button" class="mo-btn w" data-mo="corregir-cot">↩︎ Corregir y volver a pesar</button>';notas='';
     }else if(confirmo&&!N.porConfirmar?.(o)){sigue=`<div class="mo-blk pd-sigue ok"><small>${esc(nom1)} dijo que sí</small><b>${$c(tot)}</b><p>Terminá de alistar y avisale que está listo.</p></div>`;notas='';}
     else if(o.estado==='alistando'&&fase==='recibido')sigue=`<div class="mo-blk pd-sigue"><small>Revisados</small><b>${r} de ${n}</b>${pzRaya(o)}</div>`;
-    if(o.estado==='alistando'&&fase==='recibido')qs=quiet('cerrar','Cerrar');
+    if(o.estado==='alistando'&&fase==='recibido'){qs=quiet('cerrar','Cerrar');if(r<n)mas='<button type="button" class="mo-btn w" data-mo="todo-y-listo">Todo va como lo pidió: mandar el total</button>'+mas;}
     const llamar=`<div class="pd-llamar">${telA}<button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬 WhatsApp</button></div>`;
     const notaCli=o.nota?`<div class="mo-blk pd-nota-cli"><div class="mo-s">📝 ${esc(o.nota)}</div></div>`:'';
     const pre=o.estado==='nuevo'?o.items.map(i=>`${esc(pidio(i))} ${esc(i.n)}`).join(' · '):o.items.slice(0,3).map(i=>esc(i.n)).join(', ')+(n>3?` y ${n-3} más`:'');
