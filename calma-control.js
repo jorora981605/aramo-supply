@@ -310,7 +310,7 @@
     // lo vendido y la ganancia de la semana ya están arriba: los cuadros no los repiten
     if (h && h.classList.contains('ca-cx-parcial')) {
       var v = q(pag, '.cx-cuadro[data-v="ingresos"]'), sm = q(v, '.cx-num small');
-      if (sm) { v.classList.add('ca-cx-repite'); sm.textContent = sm.textContent.replace(/^vendido [^·]*?(?=\s*·|$)/, 'Ver cómo se vendió'); }
+      if (sm) { v.classList.add('ca-cx-repite'); sm.textContent = sm.textContent.replace(/^vendido [^·]*?(?=\s*·|$)/, 'Ver el detalle'); }
     }
     var ci = q(pag, '.cx-cuadro[data-v="admin"]'); if (ci && g) ci.classList.add('ca-cx-repite');
     var fi = q(pag, '.cx-cuadro[data-v="finanzas"] .cx-num b'); if (fi) centimos(fi);
@@ -324,7 +324,10 @@
     if (cj) {
       var tot = qa(cj, '.cb-sem-f.total').filter(function (f) { return /Debe haber/.test(f.textContent); })[0];
       var v = tot ? q(tot, 'b').textContent.trim() : '';
-      pliegue(pag, cj, [cj], 'La cuenta del cajón', v && v !== '—' ? 'Debe haber ' + v : '', 'dia');
+      var det = pliegue(pag, cj, [cj], 'La cuenta del cajón', v && v !== '—' ? 'Debe haber ' + v : '', 'dia');
+      // los fiados cobrados en efectivo se ven sin abrir: no son venta de hoy
+      var fia = qa(cj, '.cb-sem-f').filter(function (f) { return /Fiados que pagaron/.test(f.textContent); })[0];
+      if (det && fia) { var x = d.createElement('div'); x.className = 'ca-cx-extra'; x.innerHTML = '<span></span><b></b>'; x.firstChild.textContent = q(fia, 'span').textContent; x.lastChild.textContent = q(fia, 'b').textContent; pag.insertBefore(x, det.nextSibling); }
     }
     qa(pag, '.cx-turno').forEach(function (t, i) {
       var cu = q(t, ':scope > .cx-cuenta'); if (!cu) return;
@@ -343,7 +346,8 @@
     });
     plegarSeccion(pag, /^Sobres de la semana/, 'Sobres de la semana', 'sobres');
     var expl = qa(pag, ':scope > .cx-nota,:scope > .cx-regla,:scope > .ca-cx-pl .ca-cx-pl-c > .cx-nota');
-    pliegue(pag, null, expl, 'Cómo funciona la caja', '', 'como', 'ca-cx-pl-como');
+    var regla = expl.some(function (n) { return n.matches('.cx-regla') && /La caja no se toca/.test(n.textContent); });
+    pliegue(pag, null, expl, regla ? 'La caja no se toca' : 'Cómo funciona la caja', regla ? 'Por qué' : '', 'como', 'ca-cx-pl-como');
   }
 
   /* ---------- Ventas: primero cómo se vendió; lo demás debajo ---------- */
@@ -365,7 +369,7 @@
     var resp = q(pag, ':scope > .cv-resp'); if (resp) resp.classList.add('ca-cx-rep');
     var juntas = q(pag, ':scope > .cv-juntas'); if (juntas) juntas.classList.add('ca-cx-rep');
     var pag2 = seccion(pag, /^Pagaron fiados/);
-    if (pag2) { var nota = pag2.nodos.filter(function (n) { return n.matches('.cx-nota'); })[0]; if (nota) nota.classList.add('ca-cx-rep'); }
+    if (pag2) { var nota = pag2.nodos.filter(function (n) { return n.matches('.cx-nota'); })[0]; if (nota) nota.textContent = 'Fiados de otros días: no es venta nueva.'; }
   }
 
   /* ---------- Compras: primero a quién se le compró ---------- */
@@ -419,7 +423,8 @@
 
   /* ---------- Cada colón del día ---------- */
   function resultado(pag) {
-    explicar(pag, qa(pag, '.cx-res-f small').concat(qa(pag, '.cz-fin-sub'), qa(pag, '.cz-lugar-t small'), notas(pag, /suman|No es la ganancia/)));
+    var lug = qa(pag, '.cz-lugar-t small').filter(function (s) { return /^(Es lo que debe haber|El banco deposita)/.test(s.textContent.trim()); });
+    explicar(pag, qa(pag, '.cx-res-f small').concat(qa(pag, '.cz-fin-sub'), lug, notas(pag, /suman|No es la ganancia/)));
   }
   /* ---------- Ganancia de la semana ---------- */
   function ganancia(pag) {
@@ -427,7 +432,9 @@
   }
   /* ---------- Cierre y reparto ---------- */
   function cierre(pag) {
-    var L = qa(pag, '.cx-paso small').concat(qa(pag, '.cx-socio-det'), qa(pag, '.cz-estado small'), notas(pag, /suman|Nada cambió|Es un texto corto/));
+    // los pasos con montos se quedan a la vista; las frases que solo explican, no
+    var L = qa(pag, '.cx-paso small').filter(function (s) { return !/₡/.test(s.textContent); }).concat(qa(pag, '.cx-socio-det'),
+      qa(pag, '.cz-estado small').filter(function (s) { return /^Cada día se cierra solo/.test(s.textContent.trim()); }), notas(pag, /suman|Nada cambió|Es un texto corto/));
     qa(pag, '.cx-ahorro small').forEach(function (s) { L.push(s); });
     qa(pag, ':scope > .cx-h2').forEach(function (h) {
       var s = q(h, 'span');

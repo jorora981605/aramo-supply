@@ -471,7 +471,7 @@ function vPagar(){
   return u.barra()+`<div class="cx-cab">
     <p class="cx-sobre">Lo que se debe</p><h1 class="cx-tit">Por pagar</h1>
     <p class="cx-cifra cx-t-com">${col(t)}</p>
-    <p class="cx-cab-pie">Compras que ya llegaron y todavía no se han pagado. Cada una contó como compra el día que llegó; pagarla solo mueve plata, no cambia la ganancia.</p></div>
+    <p class="cx-cab-pie">${window.Calma?'Ya llegaron y falta pagarlas. Pagar no cambia la ganancia.':'Compras que ya llegaron y todavía no se han pagado. Cada una contó como compra el día que llegó; pagarla solo mueve plata, no cambia la ganancia.'}</p></div>
   ${L.length?`<div class="cx-lista">${L.map(tarj).join('')}</div>`:u.vacio('Nada por pagar. Cuando recibás una entrega y escojás «Se debe», aparece aquí hasta que se pague.')}
   ${pagadas.length?`<h2 class="cx-h2">Ya pagadas <span>${pagadas.length}</span></h2><div class="cx-lista">${pagadas.map(e=>`<article class="cx-renglon"><button type="button" class="cx-renglon-b" data-cx="cm-ent" data-id="${esc(e.id)}"><span class="cx-ico" aria-hidden="true">${ic('listo',20)}</span><span class="cx-renglon-t"><b>${esc(e.prov)}</b><small>Llegó ${esc(u.diaCorto(e.f))}</small></span><span class="cx-renglon-m"><span class="cx-marca bien">Pagada</span><b>${fmt(e.total)}</b></span></button></article>`).join('')}</div>`:''}
   `;
