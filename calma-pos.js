@@ -11,6 +11,8 @@
 //   5) textos: números con basura de decimales (19.000000000000004) a 3 decimales y días/meses en inglés → español (solo lo que se ve).
 //   6) pantallas simples (punto 50 del dueño): primero lo que se vino a ver, lo demás en renglones que se abren. Nada se mueve ni se borra
 //      del programa: se agregan cuadros y botones propios (.ca-po-…) y atributos data-ca-… que el CSS usa para ordenar o esconder.
+//   7) quien ya entró a ARAMO en esta tienda no vuelve a poner su clave para abrir el turno (punto 55), y una caja que quedó abierta de
+//      otro día sale como urgente (punto 57). La persona la dice pos-web.js (POSWEB.persona); sin sesión se pide el PIN como siempre.
 (function () {
   'use strict';
   var d = document, h = d.documentElement;
@@ -564,6 +566,63 @@
     $$('span', md).forEach(function (s) { if (!s.children.length && /^Descuentos dados:/.test(s.textContent)) pon(s, 'data-ca-orig', cifra(s.textContent) ? false : ''); });
   }
 
+  /* ---- Abrir el turno: a nombre de quien ya entró a ARAMO, sin volver a pedirle la clave ----
+     El programa solo abre el turno con un usuario marcado y 4 números: aquí se marca su tarjeta (sale de primera) y se llenan solos; pos-web.js
+     sabe que es la persona de la sesión. Con «Es otra persona» se ve la lista de siempre, y los demás ponen su PIN. */
+  var otra = false;
+  function llenar(i, v) {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, v);
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function turno() {
+    var c = $('.apertura-card');
+    if (!c) { otra = false; pon(h, 'data-ca-turno', false); return; }
+    var p = null; try { p = window.POSWEB.persona(); } catch (e) {}
+    var mia = p && $$('.cajero-card', c)[0];
+    if (!mia || de(mia.children[1]) !== p.nombre) { pon(h, 'data-ca-turno', false); return; }   // sin sesión de esta tienda, o la lista todavía no llega
+    var sel = mia.classList.contains('sel'), bloque = mia.parentNode.parentNode, r = $('.ca-po-turno', bloque);
+    if (!otra && !sel) { pon(h, 'data-ca-turno', 'sesion'); mia.click(); repasar(); return; }
+    var pin = sel && $('input[type=password]', bloque);
+    if (pin && pin.value.length < 4) llenar(pin, '0000');
+    pon(h, 'data-ca-turno', otra ? (sel ? 'lista-mia' : false) : 'sesion');
+    if (!r) {
+      r = hacer('div', 'ca-po-turno');
+      r.innerHTML = '<i>' + window.Calma.icono('persona', { t: 24 }) + '</i><span><small>Turno de</small><b></b></span><button type="button">Es otra persona</button>';
+      r.lastChild.addEventListener('click', function () { otra = true; turno(); });
+      bloque.appendChild(r);
+      setTimeout(function () { var m = $('.apertura-card .monto-input'); if (m && !otra) m.focus(); }, 160);
+    }
+    escribe(r.querySelector('b'), p.nombre);
+    r.lastChild.hidden = $$('.cajero-card', c).length < 2;
+  }
+
+  /* ---- Una caja que quedó abierta de otro día: urgente (nunca se cierra sola) ---- */
+  var AVISO = '<b>Urgente: falta cerrar la caja</b>';
+  function vieja() {
+    var c = null; try { c = window.POSWEB.cajaVieja(); } catch (e) {}
+    var enTurno = $$('.modal .modal-title').filter(function (x) { return /Turno Activo Encontrado/.test(x.textContent); })[0];
+    var cuerpo = enTurno && $('.modal-body', enTurno.closest('.modal'));
+    pon(h, 'data-ca-vieja', c ? (cuerpo ? 'turno' : 'banda') : false);
+    if (c && cuerpo && !$('.ca-po-urge', cuerpo)) {
+      var a = hacer('div', 'ca-po-urge'); a.setAttribute('role', 'alert');
+      a.innerHTML = '<i>' + window.Calma.icono('alerta', { t: 24 }) + '</i><span>' + AVISO + '<small>Se abrió ' + esc(c.txt) + '. Contá la plata, cerrala y abrí la de hoy.</small></span>';
+      cuerpo.insertBefore(a, cuerpo.firstChild);
+    }
+    var main = $('.app-main'), b = $('.ca-po-banda');
+    if (!main) return;
+    if (!b) {
+      if (!c) return;
+      b = hacer('div', 'ca-po-urge ca-po-banda'); b.setAttribute('role', 'alert');
+      b.innerHTML = '<i>' + window.Calma.icono('alerta', { t: 24 }) + '</i><span>' + AVISO + '<small></small></span><button type="button">Ir a cerrarla</button>';
+      b.lastChild.addEventListener('click', function () { location.hash = '#/caja'; });
+      main.insertBefore(b, main.firstChild);
+    }
+    b.hidden = !c;                                                     // al cerrarla, el aviso se esconde solo
+    if (c) escribe(b.querySelector('small'), 'Se abrió ' + c.txt + '.');
+    b.lastChild.hidden = /^#\/caja/.test(location.hash);
+  }
+  window.addEventListener('pos-dia-nuevo', function () { vieja(); });
+
   var PAGINAS = [['Caja', 'caja', caja], ['Inventario', 'inventario', inventario], ['Reportes', 'reportes', reportes], ['Promociones', 'promos'],
     ['Configuración', 'config', config], ['Facturación', 'factura', factura]];
   function simplificar() {
@@ -576,7 +635,7 @@
     }
     var pc = $('.app-main .page-container');
     if (pc && /Cajeros/.test(de($('h1', pc)))) cajeros(pc);
-    cierre(); ventanas(); historial();
+    cierre(); ventanas(); historial(); turno(); vieja();
     var rows = $$('table[data-ca-t] tbody tr');
     for (var j = 0; j < rows.length; j++) if (TEL.matches && rows[j].children.length > 2) { if (!rows[j].hasAttribute('tabindex')) rows[j].setAttribute('tabindex', '0'); }
   }
