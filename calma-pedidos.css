@@ -1387,3 +1387,92 @@ html.calma[data-theme="dark"] .pd-et{color:var(--pe-azul-c)}
 /* recién aceptado: «Avisarle a José» sale arriba y la hoja de pesar se corre para abajo, no queda tapada */
 body:has(#moSheet.open.pz-on) .ca-avi[data-tipo="aceptado"]{top:calc(8px + env(safe-area-inset-top,0px))}
 @media (min-height:620px){body:has(.ca-avi[data-tipo="aceptado"]) #moSheet.open.pz-on{height:calc(100dvh - 90px - env(safe-area-inset-top,0px))}}
+
+/* ═══════════════ v156 · «simplificalas»: de un vistazo (dueño, 24 dic 2026) ═══════════════ */
+
+/* Listas de pedidos: quién y cuánto arriba · para cuándo · número, entrega y productos */
+html.calma .mo-card.lc{display:block;min-height:0;padding:14px 16px;text-align:left}
+html.calma .mo-card.lc .mo-card-i{display:flex;flex-direction:column;align-items:stretch;width:100%}
+html.calma .mo-card .lc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+html.calma .mo-card .lc-top .nom{flex:1;min-width:0;font:800 18px/1.3 var(--ar-f-ui)}
+html.calma .mo-card .lc-top .mo-card-t{flex:none;font-size:22px;line-height:1.1;white-space:nowrap}
+html.calma .mo-card small.lc-cuando{display:block;margin-top:4px;color:var(--ar-tinta);font:700 16px/1.35 var(--ar-f-ui)}
+html.calma .mo-card small.lc-cuando.tarde{color:var(--ar-peligro-tinta)}
+html.calma .mo-card small.lc-meta{display:block;margin-top:2px;font:600 14px/1.45 var(--ar-f-ui)}
+html.calma .mo-card small.lc-meta span{white-space:nowrap}
+html.calma .mo-card.urg .mo-card-i > small.lc-meta:nth-of-type(2){display:block;width:auto;margin-top:2px;padding:0;border-radius:0;background:none;color:var(--ar-tinta-2);font:600 14px/1.45 var(--ar-f-ui)}
+html.calma .mo-card.urg small.lc-cuando{width:fit-content;max-width:100%;margin:6px 0 2px;padding:5px 12px;border-radius:999px;background:var(--ar-peligro-suave);color:var(--ar-peligro-tinta)}
+html.calma .mo-card.urg small.lc-cuando.tarde{background:var(--ar-peligro);color:#fff}
+html.calma .mo-card.lc.hecha{padding:12px 16px}
+html.calma .mo-card.hecha .lc-top .nom{font-size:17px}
+html.calma .mo-card.hecha .lc-top .mo-card-t{font-size:19px}
+html.calma .mo-card.hecha small.lc-cuando{margin-top:2px;color:var(--ar-tinta-2);font:600 14px/1.45 var(--ar-f-ui)}
+
+/* Renglones cerrados: título a la izquierda, resumen a la derecha */
+html.calma .mo-sheet .lp-pleg{margin-top:10px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta)}
+html.calma .mo-sheet .lp-pleg > summary,html.calma .mo-sheet .lp-sola{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) 16px;align-items:center;gap:10px;min-height:56px;padding:8px 14px;list-style:none;cursor:pointer}
+html.calma .mo-sheet .lp-sola{cursor:default}
+html.calma .mo-sheet .lp-pleg > summary::-webkit-details-marker{display:none}
+html.calma .mo-sheet .lp-pleg > summary > b,html.calma .mo-sheet .lp-sola > b{font:800 16px/1.3 var(--ar-f-ui);text-align:left}
+html.calma .mo-sheet .lp-pleg > summary > span,html.calma .mo-sheet .lp-sola > span{min-width:0;color:var(--ar-tinta-2);font:600 14px/1.3 var(--ar-f-ui);text-align:right}
+html.calma .mo-sheet .lp-pleg > summary::after{content:"";justify-self:center;width:9px;height:9px;border-right:2px solid var(--ar-tinta-2);border-bottom:2px solid var(--ar-tinta-2);transform:translateY(-2px) rotate(45deg)}
+html.calma .mo-sheet .lp-pleg[open] > summary::after{transform:translateY(2px) rotate(225deg)}
+html.calma .mo-sheet .lp-pleg-in{padding:0 14px 14px}
+html.calma .mo-sheet .lp-pleg-in > .mo-field:first-child{margin-top:0}
+html.calma .mo-sheet .lp-grupo{margin-top:12px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .mo-sheet .lp-grupo > .lp-pleg{margin:0;border-radius:0;background:none;box-shadow:none}
+html.calma .mo-sheet .lp-grupo > .lp-pleg + .lp-pleg{border-top:1px solid var(--ca-linea)}
+html.calma .mo-sheet .lp-pleg-in .lp-pleg,html.calma .mo-sheet .mo-blk .lp-pleg{background:var(--ar-sup-2);box-shadow:none}
+html.calma .mo-sheet .lp-cifra strong{color:var(--ar-tinta);font:800 20px/1 var(--ar-f-ui);font-variant-numeric:tabular-nums}
+html.calma .mo-sheet .lp-nota{margin:0 0 10px;color:var(--ar-tinta-2);font:500 14px/1.45 var(--ar-f-ui)}
+html.calma .mo-sheet .lp-nota.lp-cero{margin:12px 4px 0}
+html.calma .lp-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+html.calma .lp-dos .mo-btn{margin:0}
+html.calma .lp-resumen{margin-bottom:4px;color:var(--ar-tinta-2);font:600 16px/1.45 var(--ar-f-ui)}
+html.calma .lp-resumen b{color:var(--ar-tinta);font-weight:800}
+html.calma .mo-sheet .lv-nuevo{width:100%;margin-top:10px}
+
+/* Cobrar: los billetes en un renglón y «Entregar ahora» pegado al botón */
+html.calma .mo-sheet .mo-chips:has([data-mo="recibido"]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+html.calma .mo-sheet .mo-chips .mo-chip[data-mo="recibido"]{justify-content:center;min-width:0;padding:0;font-size:13.5px;white-space:nowrap}
+html.calma .ca-fijo .mo-sw{min-height:48px;margin:0;padding:0 4px;font-size:15px}
+html.calma .mo-sheet .lp-cod{margin-top:12px}
+
+/* Precios: nombre y precio; automático, visible y agotado salen al abrir el producto */
+html.calma .mo-vi.lv{display:grid;grid-template-columns:40px minmax(0,1fr) 92px 44px;align-items:center;gap:8px;padding:9px 0}
+html.calma .mo-vi.lv .e{width:40px;height:44px;border-radius:12px;font-size:23px}
+html.calma .mo-vi.lv button.t{min-width:0;min-height:44px}
+html.calma .mo-vi.lv .t strong{font:800 16px/1.25 var(--ar-f-ui)}
+html.calma .mo-vi.lv button.t small{font-size:13px}
+html.calma .mo-vi.lv input[type=number]{width:100%;min-width:0;min-height:48px;padding:0 10px;font-size:18px}
+html.calma .mo-vi.lv .lv-mas{display:grid;place-items:center;width:44px;height:48px;padding:0;border:0;border-radius:14px;background:var(--ar-sup-2);color:var(--ar-tinta-2)}
+html.calma .mo-vi.lv .lv-mas i{width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-2px) rotate(45deg)}
+html.calma .mo-vi.lv.abierta .lv-mas i{transform:translateY(2px) rotate(225deg)}
+html.calma .mo-vi.lv .lv-acc{display:none;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+html.calma .mo-vi.lv.abierta .lv-acc{display:grid}
+html.calma .mo-vi.lv .lv-acc p{grid-column:1/-1;margin:0;color:var(--ar-tinta-2);font:500 14px/1.4 var(--ar-f-ui)}
+html.calma .mo-vi.lv .lv-acc .tg{flex-direction:row;gap:6px;width:auto;min-width:0;height:44px;padding:0 4px}
+html.calma .mo-vi.lv .lv-acc .tg .pe-ico{width:20px;height:20px}
+html.calma .mo-vi.lv .tg.lv-baja{grid-column:1/-1;flex-direction:row;gap:6px;width:100%;height:44px;font:700 14px/1.2 var(--ar-f-ui)}
+html.calma .mo-vi.lv .tg.lv-baja::after{content:none}
+html.calma .lv-et{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font:700 12px/1.5 var(--ar-f-ui);font-style:normal;white-space:nowrap}
+html.calma .lv-et.ag{background:var(--ar-peligro-suave);color:var(--ar-peligro-tinta)}
+html.calma .lv-et.au{background:color-mix(in srgb,var(--pe-azul-f) 12%,var(--ar-sup));color:var(--pe-azul-f)}
+html.calma[data-theme="dark"] .lv-et.au{color:var(--pe-azul-c)}
+
+/* Recetario, clientes, promos, compartir */
+html.calma .mo-sheet .lp-oculto > summary > b{opacity:.55}
+html.calma .mo-sheet .mo-cli small span{white-space:nowrap}
+html.calma .mo-sheet .lp-volver{margin:0 0 10px}
+html.calma .lp-ahora .mo-cobrable{margin-top:8px}
+html.calma .mo-sheet .lp-premio .mo-prem{border-bottom:0;padding:0}
+html.calma .mo-sheet .lp-promos .pp-aj{margin:0;padding:0;box-shadow:none;background:none}
+html.calma .mo-sheet .lp-promos .pp-aj h4{display:none}
+html.calma .pp-que summary{display:flex;align-items:center;min-height:44px;color:var(--ar-tinta-2);font:700 14px/1.3 var(--ar-f-ui);cursor:pointer}
+html.calma .lp-ofertas > .mo-s:first-of-type{margin-bottom:0}
+
+/* «Llegó feo»: una respuesta principal */
+html.calma .pp-rec-h small{font-size:14px}
+html.calma .pp-sin{font-size:13px}
+html.calma .pp-otra > summary{justify-content:center;font-size:14px}
+html.calma .pp-otra > .mo-btn{margin:8px 0 0}

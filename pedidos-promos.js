@@ -15,6 +15,10 @@ const A=()=>window.PuertaApp||null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $c=n=>N.colones(n);
+// Diseño nuevo: el pedido se llama con 3 números también en lo que quedó guardado con el código viejo (dueño, 23 dic 2026)
+const CALMA=document.documentElement.classList.contains('calma');
+const num=r=>CALMA&&r?N.codigo(r):r||'';
+const cortos=t=>CALMA&&t?String(t).replace(/\bA-[A-Z0-9]{4,5}\b/g,x=>N.codigo(x)):t;
 const TZ={timeZone:'America/Costa_Rica'};
 const cuando=v=>{const d=new Date(v);return d.toLocaleDateString('es-CR',{weekday:'short',day:'numeric',month:'short',...TZ})+' '+d.toLocaleTimeString('es-CR',{hour:'numeric',minute:'2-digit',...TZ});};
 const qtxt=(q,u)=>{const n=+q||0;const t=Number.isInteger(n)?String(n):n.toFixed(2).replace(/0+$/,'').replace('.',',');return t+' '+(u==='kg'?'kg':u==='unid'?(n===1?'unidad':'unidades'):String(u||''));};
@@ -53,6 +57,7 @@ const suma=ev=>(ev.items||[]).reduce((t,i)=>t+(+i.m||0),0);
 function tarjetaAviso(ev){
   const o=N.get(ev.id),m=suma(ev),id=esc(ev.id),s=(N.tienda().sucursales||[]).find(x=>x.k===(o?.sucursal||ev.suc));
   const cambio=!!(o?.reclamo&&ev.cambio);
+  if(CALMA)return avisoCalma(ev,o,m,id,s,cambio);
   return `<div class="pp-rec" id="ppRec-${id}">
     <div class="pp-rec-h"><b>${esc(ev.nom||o?.cliente?.nombre||'Cliente')}</b><small>Pedido ${esc(ev.ref||o?.ref||'')}${s?' · '+esc(s.zona||s.n):''} · avisó ${esc(cuando(ev.at))}</small></div>
     ${cambio?`<p class="pp-cambio">Ya le habías dicho «${o.reclamo.estado==='reponer'?'se repone':o.reclamo.estado}». Ahora pide que le devuelvan la plata.</p>`:''}
@@ -71,14 +76,37 @@ function tarjetaAviso(ev){
       <details class="pp-no"><summary>No corresponde</summary><label class="mo-field">¿Por qué? (lo ve el cliente)<input id="ppMotivo-${id}" maxlength="120" placeholder="Ej.: en la foto se ve bien"></label><button type="button" class="mo-btn w" data-mo="pp-res" data-id="${id}" data-v="rechazado">Responder «no corresponde»</button></details>
     </div></div>`;
 }
+// (dueño, 24 dic 2026) un botón principal según lo que pidió el cliente; las otras respuestas, en un renglón cerrado
+function avisoCalma(ev,o,m,id,s,cambio){
+  const plata=ev.quiere==='plata';
+  const monto=t=>`<label class="mo-field">${t}<input id="ppMonto-${id}" type="number" inputmode="numeric" min="0" step="5" value="${m}"></label>`;
+  return `<div class="pp-rec" id="ppRec-${id}">
+    <div class="pp-rec-h"><b>${esc(ev.nom||o?.cliente?.nombre||'Cliente')}</b><small>Pedido ${esc(num(ev.ref||o?.ref))}${s?' · '+esc(s.zona||s.n):''} · avisó ${esc(cuando(ev.at))}</small></div>
+    <p class="pp-quiere ${plata?'plata':''}">${plata?'💸 Quiere que le devuelvan la plata':'🔁 Quiere que se lo repongan en su próximo pedido'}</p>
+    ${cambio?`<p class="pp-cambio">Ya le habías dicho «${o.reclamo.estado==='reponer'?'se repone':o.reclamo.estado}». Ahora pide la plata.</p>`:''}
+    <ul class="pp-items">${(ev.items||[]).map(i=>`<li><span>${esc(i.e||'•')} ${esc(qtxt(i.q,i.u))} · ${esc(i.n)}</span><b>${$c(+i.m||0)}</b></li>`).join('')}</ul>
+    ${ev.nota?`<p class="pp-nota">📝 ${esc(ev.nota)}</p>`:''}
+    ${ev.foto?`<div class="pp-foto" data-path="${esc(ev.foto)}">Cargando la foto…</div>`:'<p class="pp-sin">Sin foto</p>'}
+    <div class="pp-acc">
+      ${plata?`<button type="button" class="mo-btn p w" data-mo="pp-res" data-id="${id}" data-v="devuelto">💸 Ya le devolví <span data-pp-monto="${id}">${$c(m)}</span> por SINPE</button>`
+        :`<button type="button" class="mo-btn p w" data-mo="pp-res" data-id="${id}" data-v="reponer">✅ Sí, se repone gratis</button>`}
+      <button type="button" class="mo-btn w" data-mo="pp-wa" data-id="${id}">💬 Escribirle por WhatsApp</button>
+      <details class="pp-no pp-otra"><summary>Otra respuesta u otra cantidad</summary>
+        ${plata?monto('Cuánto le devolviste (₡)')+`<button type="button" class="mo-btn w" data-mo="pp-res" data-id="${id}" data-v="reponer">🔁 Mejor se lo repongo en su próximo pedido</button>`
+          :monto('Devolverle la plata (₡)')+`<button type="button" class="mo-btn w" data-mo="pp-res" data-id="${id}" data-v="devuelto">💸 Le devolví la plata por SINPE</button>`}
+        <label class="mo-field">No corresponde: ¿por qué? (lo ve el cliente)<input id="ppMotivo-${id}" maxlength="120" placeholder="Ej.: en la foto se ve bien"></label><button type="button" class="mo-btn w" data-mo="pp-res" data-id="${id}" data-v="rechazado">Responder «no corresponde»</button></details>
+    </div></div>`;
+}
+// Si cambia la cantidad, el botón principal la dice
+document.addEventListener('input',e=>{const i=e.target;if(!CALMA||!i?.id?.startsWith('ppMonto-'))return;const b=document.querySelector(`[data-pp-monto="${CSS.escape(i.id.slice(8))}"]`);if(b)b.textContent=$c(Math.max(0,Math.round(+i.value||0)));});
 const ESTADO_TXT={reponer:'🔁 Se repone en su próximo pedido',devuelto:'💸 Se le devolvió la plata',rechazado:'✕ No corresponde'};
 function pintarHoja(){
   const a=A();if(!a)return;
   const L=pendientes(),R=resueltos();
   a.abrirHoja(`<p class="mo-kick">Garantía ARAMO</p><div class="mo-h">😟 Avisos de «llegó feo»</div>
-    <div class="mo-s">Lo que el cliente dice que llegó mal. La promesa: se le repone gratis en su próximo pedido; si no lo quiere, se le devuelve la plata.</div>
+    <div class="mo-s">${CALMA?'Se repone gratis en su próximo pedido, o se le devuelve la plata.':'Lo que el cliente dice que llegó mal. La promesa: se le repone gratis en su próximo pedido; si no lo quiere, se le devuelve la plata.'}</div>
     ${L.length?L.map(tarjetaAviso).join(''):'<div class="mo-blk"><div class="mo-s">✓ No hay avisos por responder.</div></div>'}
-    ${R.length?`<details class="pp-hechos"><summary>Respondidos esta semana (${R.length})</summary>${R.map(o=>`<div class="pp-hecho"><b>${esc(o.cliente?.nombre||'')} · ${esc(o.ref)}</b><small>${esc(ESTADO_TXT[o.reclamo.estado]||o.reclamo.estado)}${o.reclamo.estado==='devuelto'?' · '+$c(+o.reclamo.monto||0):''} · ${esc(cuando(o.reclamo.at))}</small></div>`).join('')}</details>`:''}`);
+    ${R.length?`<details class="pp-hechos"><summary>Respondidos esta semana (${R.length})</summary>${R.map(o=>`<div class="pp-hecho"><b>${esc(o.cliente?.nombre||'')} · ${esc(num(o.ref))}</b><small>${esc(ESTADO_TXT[o.reclamo.estado]||o.reclamo.estado)}${o.reclamo.estado==='devuelto'?' · '+$c(+o.reclamo.monto||0):''} · ${esc(cuando(o.reclamo.at))}</small></div>`).join('')}</details>`:''}`);
   a.marcarHoja?.('pp-reclamos');
   cargarFotos();
 }
@@ -106,7 +134,7 @@ function escribir(id){
   const ev=lista.filter(x=>x.id===id).pop(),o=N.get(id);
   const tel=ev?.tel||o?.cliente?.tel||'';if(!tel){A()?.toast?.('No tiene número');return;}
   const nom=String(ev?.nom||o?.cliente?.nombre||'').split(' ')[0];
-  const txt=`Hola ${nom}, te escribimos de ARAMO por tu aviso del pedido ${ev?.ref||o?.ref||''}. Disculpá lo que llegó mal. `;
+  const txt=`Hola ${nom}, te escribimos de ARAMO por tu aviso del pedido ${num(ev?.ref||o?.ref)}. Disculpá lo que llegó mal. `;
   if(window.AramoWA){window.AramoWA.mandar({tel,nombre:nom,id:o?.id,texto:txt});return;}   // primero se ve el número
   const url=N.wa(tel,txt);const w=window.open(url,'_blank','noopener');if(!w)location.href=url;
 }
@@ -124,7 +152,7 @@ function comprobar(o){
   }
   return P.verificar(o,todosPara(o));
 }
-const pill=v=>v==null?'':v.ok===true?`<span class="pp-ok">✓ ${v.p?.k==='bienvenida'?'Es su primer pedido con este número':'Comprobado'}</span>`:v.ok===false?`<span class="pp-mal">⚠️ ${esc(v.motivo)}: no lo apliqués</span>`:`<span class="pp-duda">? ${esc(v.motivo)}</span>`;
+const pill=v=>v==null?'':v.ok===true?`<span class="pp-ok">✓ ${v.p?.k==='bienvenida'?'Es su primer pedido con este número':'Comprobado'}</span>`:v.ok===false?`<span class="pp-mal">⚠️ ${esc(cortos(v.motivo))}: no lo apliqués</span>`:`<span class="pp-duda">? ${esc(cortos(v.motivo))}</span>`;
 function aviso(o){
   if(!o)return '';
   const reg=P.regalosDe(o),env=o.retiro?.envio,hd=P.hojasDobles(o),out=[];
@@ -134,7 +162,7 @@ function aviso(o){
     const vEnv=env?.gratis==='bienvenida'?V.find(x=>x.p.k==='bienvenida'):env?.gratis==='raspa'?V.find(x=>x.p.k==='raspa'):null;
     const fin=['entregado','cancelado'].includes(o.estado);
     out.push(`<div class="pp-regalos${fin?' fin':''}"><h4>🎁 ${fin?'Llevó de regalo':'Meté en la bolsa, de regalo'}</h4>
-      ${reg.length?`<ul>${reg.map(g=>`<li><span class="pp-r-e" aria-hidden="true">${esc(g.e)}</span><span><b>${g.q&&g.u?esc(qtxt(g.q,g.u))+' · ':''}${esc(g.n)}</b><small>${esc(g.por)}</small>${pill(vDe(g))}</span></li>`).join('')}</ul>`:''}
+      ${reg.length?`<ul>${reg.map(g=>`<li><span class="pp-r-e" aria-hidden="true">${esc(g.e)}</span><span><b>${g.q&&g.u?esc(qtxt(g.q,g.u))+' · ':''}${esc(g.n)}</b><small>${esc(cortos(g.por))}</small>${pill(vDe(g))}</span></li>`).join('')}</ul>`:''}
       ${env?.gratis?`<p class="pp-r-l">🛵 <b>Envío gratis</b> (${env.gratis==='bienvenida'?'primer pedido':'raspadita'}): el cliente paga ₡0 de envío, todo el Uber lo pone ARAMO. ${pill(vEnv)}</p>`:''}
       ${hd?`<p class="pp-r-l">🍃 <b>Hojas dobles</b> (raspadita): se ponen solas al entregar. ${pill(V.find(x=>x.p.k==='raspa'))}</p>`:''}
     </div>`);
@@ -160,7 +188,8 @@ function ajustes(){
     <label class="pp-sw"><input type="checkbox" id="ppAjRaspa"${c.raspa.activa?' checked':''}><span>Raspadita en cada pedido entregado</span></label>
     <label class="mo-field">Raspadita en pedidos desde (₡)<input id="ppAjRaspaMin" type="number" inputmode="numeric" min="0" step="500" value="${+c.raspa.minimo||0}"></label>
     <label class="pp-sw"><input type="checkbox" id="ppAjGar"${c.garantia.activa?' checked':''}><span>«¿Llegó feo? Te lo reponemos» (avisar hasta ${+c.garantia.horas||48} h después)</span></label>
-    <div class="mo-s">De cada 100 raspaditas: ${P.PREMIOS.map(p=>`${p.e} ${esc(p.corto.toLowerCase())} ${p.peso}`).join(' · ')}.</div>
+    ${CALMA?`<details class="pp-que"><summary>Ver qué sale en la raspadita</summary><div class="mo-s">De cada 100: ${P.PREMIOS.map(p=>`${p.e} ${esc(p.corto.toLowerCase())} ${p.peso}`).join(' · ')}.</div></details>`
+      :`<div class="mo-s">De cada 100 raspaditas: ${P.PREMIOS.map(p=>`${p.e} ${esc(p.corto.toLowerCase())} ${p.peso}`).join(' · ')}.</div>`}
     <button type="button" class="mo-btn p w" data-mo="pp-aj-guardar" style="margin-top:10px">Guardar promos</button></div>`;
 }
 function guardarAjustes(){
