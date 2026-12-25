@@ -50,6 +50,11 @@
 .fin-alert-warn{background:#fff7e9;color:#774e19;border:1px solid #f1d69b}
 .fin-alert-ok{border:1px solid #bfe4ce}
 .fin-actions .fin-muted{flex:1;min-width:220px}
+.fin-alert small{display:block;margin-top:3px}
+/* de dónde sale la ganancia: la misma del Cierre */
+.fin-cuenta{display:flex;align-items:center;justify-content:space-between;gap:4px 14px;flex-wrap:wrap;margin:-4px 0 14px;padding:0 4px}
+.fin-cuenta p{margin:0;flex:1 1 240px;font-size:14px;color:var(--ar-tinta-2,#5e6d63)}
+.fin-prod{margin:0 0 10px}
 .fin-muted,.fin-count{font-size:11px;color:var(--ar-tinta-3,#758279)}
 .fin-mov-list{display:flex;flex-direction:column;gap:1px;border-top:1px solid var(--ar-borde,#edf0ed)}
 .fin-mov{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:9px 2px;border-bottom:1px solid var(--ar-borde,#edf0ed)}

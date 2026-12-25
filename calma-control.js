@@ -121,7 +121,7 @@
     if (!lb) return null;
     var a = new Date(ini + 'T12:00:00'), b = new Date(fin + 'T12:00:00');
     var rango = a.getDate() + ' al ' + b.getDate() + ' de ' + b.toLocaleDateString('es-CR', { month: 'long' });
-    return { n: clWeekNumber(ini), rango: rango, terminada: terminada, lb: lb, tienda: typeof TIENDA_NOMBRE === 'string' ? TIENDA_NOMBRE : 'Los Ángeles' };
+    return { n: clWeekNumber(ini), rango: rango, terminada: terminada, lb: lb, deudas: Cierres.conDeudas ? Cierres.conDeudas(ini, dias) : null, tienda: typeof TIENDA_NOMBRE === 'string' ? TIENDA_NOMBRE : 'Los Ángeles' };
   }
   function textoResumen(r) {
     var lb = r.lb, L = [];
@@ -132,6 +132,7 @@
     L.push('*Quedó* ' + mon(lb.quedo));
     if (!lb.cuadra) L.push('Ojo: hay ' + mon(Math.abs(lb.sinExplicar)).replace('−', '') + ' sin explicar.');
     if (lb.partes) { L.push(''); L.push('*Cómo se reparte*'); L.push('• Jefes ' + mon(lb.partes.jefes)); L.push('• Roger ' + mon(lb.partes.roger)); L.push('• Joseph ' + mon(lb.partes.joseph)); }
+    if (lb.partes && r.deudas) { L.push('Con lo que se deben entre ellos, a cada uno le toca:'); var F = r.deudas.final; L.push('• Jefes ' + mon(F.jefes)); L.push('• Roger ' + mon(F.roger)); L.push('• Joseph ' + mon(F.joseph)); }
     return L.join('\n');
   }
   function abrirResumen() {
@@ -143,6 +144,7 @@
       '<div class="ca-cx-rs">' + fila('Entró', mon(lb.entroTotal), 'mas') + fila('Salió', mon(lb.seFueTotal), 'menos') + fila('Quedó', mon(lb.quedo), 'fin') + '</div>' +
       (lb.cuadra ? '<p class="ca-cx-rs-ok">' + Calma.icono('ok', { t: 20 }) + '<span>Cuadra: no falta ni un colón</span></p>' : '<p class="ca-cx-rs-ok mal">' + Calma.icono('alerta', { t: 20 }) + '<span>Hay ' + E(mon(Math.abs(lb.sinExplicar)).replace('−', '')) + ' sin explicar</span></p>') +
       (lb.partes ? '<h3 class="ca-cx-rs-h">Cómo se reparte</h3><div class="ca-cx-rs">' + fila('Jefes', mon(lb.partes.jefes)) + fila('Roger', mon(lb.partes.roger)) + fila('Joseph', mon(lb.partes.joseph)) + '</div>' : '') +
+      (lb.partes && r.deudas ? '<h3 class="ca-cx-rs-h">Con lo que se deben, a cada uno le toca</h3><div class="ca-cx-rs">' + fila('Jefes', mon(r.deudas.final.jefes)) + fila('Roger', mon(r.deudas.final.roger)) + fila('Joseph', mon(r.deudas.final.joseph)) + '</div>' : '') +
       '<div class="ca-cx-rs-b"><button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-ca-rs="wa">' + Calma.icono('mensaje', { t: 22 }) + ' Mandar por WhatsApp</button>' +
       '<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-ca-rs="copiar">' + Calma.icono('copiar', { t: 22 }) + ' Copiar el texto</button></div>' +
       '<p class="ca-hoja-pie">Son los mismos números del Cierre. No lleva la plata del viaje.</p>';
@@ -210,15 +212,8 @@
   function finanzas(pag) {
     var kb = q(pag, '.fin-kpi.bad'), ff = diaElegido();
     if (kb && ff && !cerrado(ff)) kb.classList.add('ca-parcial');
-    // el aviso decía «550000 colones» siendo céntimos: ₡5 500
-    qa(pag, '.fin-alert li, .fin-alert span, .fin-alert p').forEach(function (el) {
-      var m = /Diferencia de caja:\s*(-?\d+)\s*colones/.exec(el.textContent);
-      if (m && el.children.length === 0) el.textContent = el.textContent.replace(m[0], 'Diferencia de caja: ' + mon(Number(m[1]) / 100));
-    });
-    // palabras de todos los días
-    var PAL = { 'Ventas / ingresos': 'Ventas', 'Salidas reconocidas': 'Lo que salió', 'Resultado central': 'Ganancia antes del ahorro', 'Efectivo neto': 'Efectivo que queda' };
+    // las palabras (Entró, Se fue, Ganancia) ya vienen iguales a las del Cierre desde control-finanzas.js
     qa(pag, ':scope > .fin-kpis .fin-kpi').forEach(function (k) {
-      var s = q(k, ':scope > span'); if (s && PAL[s.textContent]) s.textContent = PAL[s.textContent];
       var sm = q(k, 'small'); if (sm) sm.classList.add('ca-cx-rep');
     });
     var cab = q(pag, ':scope > .fin-head');

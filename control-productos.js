@@ -449,7 +449,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
       ${ab&&c?`<div class="cp-porque">
         <p>La ganancia de la semana (Inicio) resta lo que se <b>compró</b>. Aquí solo se resta lo que <b>costó lo que se vendió</b>. La diferencia es lo que quedó en la tienda.</p>
         <div class="cx-res-f"><span>Ganancia de la semana</span><b>${col(c.ganancia)}</b></div>
-        <div class="cx-res-f"><span>Ganancia de los productos</span><b>${col(c.productos)}</b></div>
+        <div class="cx-res-f"><span>${R.faltaCosto.length?'Lo que dejaron todos los productos<small>Con los que todavía no tienen costo</small>':'Ganancia de los productos'}</span><b>${col(c.productos)}</b></div>
         <div class="cx-res-f"><span>Vendido fuera del detalle<small>Ventas que no llegaron por producto</small></span><b>${col(c.ventasFuera)}</b></div>
         ${c.bodega||c.sobrante?`<div class="cx-res-f"><span>Bodega y caja de más</span><b>${col(c.bodega+c.sobrante)}</b></div>`:''}
         ${c.gastosFuera?`<div class="cx-res-f"><span>Gastos de los días sin detalle</span><b>${col(-c.gastosFuera)}</b></div>`:''}
@@ -535,7 +535,7 @@ data.factores=data.factores&&typeof data.factores==='object'?data.factores:{};
     else{
       const x=cuatroDe(c.venta,c.costoVend,c.desecho,c.gastoTotal),pct=c.venta>0?Math.round(c.ganancia/c.venta*100):0;
       const caja=(t,v,cl)=>`<div class="cp2-kpi${cl?' '+cl:''}"><small>${t}</small><b>${col(v)}</b></div>`;
-      html=`<div class="cp2-hoja-res"><p class="cp2-hoja-gan${c.ganancia<0?' neg':''}"><small>Ganancia de la semana</small><b>${col(c.ganancia)}</b><span>${pct} % de lo vendido${r.mezcla?' · vendido en varias unidades':` · ${cantTxt(c.q,c.u)} vendidos`}</span></p>
+      html=`<div class="cp2-hoja-res"><p class="cp2-hoja-gan${c.ganancia<0?' neg':''}"><small>Lo que dejó esta semana</small><b>${col(c.ganancia)}</b><span>${pct} % de lo vendido${r.mezcla?' · vendido en varias unidades':` · ${cantTxt(c.q,c.u)} vendidos`}</span></p>
           <div class="cp2-kpis cuatro">${caja('Vendido',c.venta)}${caja('Costó',c.costoVend)}${caja('Se botó',c.desecho,c.desecho?'ojo':'')}${caja('Gastos',c.gastoTotal)}</div>
           ${apilada(x,true)}</div>`+filasDe(c.por1000,1000,`De cada ${col(1000)} que se vendieron`,`Así se reparte cada ${col(1000)} que entraron por ${esc(r.n)}.`)
         +(c.porUnidad?filasDe(c.porUnidad,c.precio,`De cada ${esc(unSing(c.u))} a ${col(c.precio)}`,`El precio promedio al que se vendió ${esc(r.n)} esta semana.`):'')

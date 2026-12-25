@@ -361,6 +361,9 @@ html.calma .cx .fin-status.mal{background:color-mix(in srgb,var(--ar-peligro) 10
 html.calma .cx .fin-alert{margin:12px 0;padding:12px 14px;border-radius:var(--ca-r-dentro);font:var(--ca-t-apoyo)}
 html.calma .cx .fin-alert-warn{border:0;background:var(--ar-ambar50);color:var(--ar-ambar700)}
 html.calma .cx .fin-alert-ok{border:0}
+html.calma .cx .fin-cuenta{margin:0 0 12px;padding:0 6px}
+html.calma .cx .fin-cuenta p{font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
+html.calma .cx .fin-prod{margin:0 0 12px;font:var(--ca-t-apoyo);color:var(--ar-tinta-2)}
 html.calma .cx .fin-mov,html.calma .cx .fin-audit-row{padding:12px 2px;border-bottom-color:var(--ca-linea)}
 html.calma .cx .fin-mov-list,html.calma .cx .fin-audit{border-top-color:var(--ca-linea)}
 html.calma .cx .fin-mov b,html.calma .cx .fin-audit-row b{font:var(--ca-t-fuerte)}
