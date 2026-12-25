@@ -492,11 +492,11 @@ function montar(){
       </div></div>
       <aside class="mo-caja" id="moCaja" aria-label="Caja"></aside></div></div>`;
   document.body.appendChild(mo);
-  // Barra de abajo (dueño, 22 dic 2026), como la de Inventario: Atrás · Inicio · POS · Más. Solo cuando Pedidos va dentro del POS.
+  // Barra de abajo, como la de Inventario. Solo cuando Pedidos va dentro del POS.
+  // (dueño, 24 dic 2026) sin «Atrás» ni flecha: Inicio · POS · Más, y el POS dice cuál es.
   if(SOLO_PEDIDOS&&CALMA)mo.insertAdjacentHTML('beforeend',`<nav class="mo-barra" id="moBarra" data-ui-abajo aria-label="Pedidos">
-    <button type="button" class="mo-bb i-atras" data-mo="atras"><i aria-hidden="true"></i><span id="moAtrasT">Atrás</span></button>
     <button type="button" class="mo-bb i-inicio" data-mo="ir-inicio"><i aria-hidden="true"></i><span>Inicio</span></button>
-    <button type="button" class="mo-bb i-pos" data-mo="ir-pos"><i aria-hidden="true"></i><span>POS</span></button>
+    <button type="button" class="mo-bb i-pos" data-mo="ir-pos"><i aria-hidden="true"></i><span>POS ${cualPOS()}</span></button>
     <button type="button" class="mo-bb i-mas" data-mo="mas-hoja"><i aria-hidden="true"></i><span>Más</span></button></nav>`);
   const extraTools=$('moMas');if(extraTools)extraTools.insertAdjacentHTML('beforeend','<button type="button" data-mo="promos"><b>✨</b>Promos y ofertas</button><button type="button" data-mo="analitica"><b>📊</b>Métricas</button><button type="button" data-mo="personal"><b>🔐</b>Cuenta de personal</button>');
 
@@ -688,6 +688,8 @@ function escalarMinis(){
 }
 const enMarco=()=>{try{return !!window.parent&&window.parent!==window;}catch{return false;}};
 const alPOS=tipo=>window.parent.postMessage({tipo},location.origin);
+// En cuál ARAMO POS está abierto Pedidos: el celular o el de la computadora
+function cualPOS(){let u='';try{if(enMarco())u=window.parent.location.pathname;}catch{}return(u?/cobrar/.test(u):!esCompu())?'celular':'computadora';}
 function cerrarSolo(){
   try{if(enMarco()){alPOS('aramo-pedidos-cerrar');return;}}catch{}
   const v=QS.get('volver')||'';
@@ -921,7 +923,6 @@ function pintarMostrador(){limpiarTiquetesPOS();
   // Adentro de Nuevos, Alistando, Listos o Entregados (diseño nuevo) la pantalla lleva ese nombre y no repite la fila de estados
   const TIT={nuevo:'Nuevos',alistando:'Alistando',listo:'Listos',hecho:'Entregados hoy'},enTab=CALMA&&TIT[M.tab]||'',moEl=$('mostrador');
   if((moEl.dataset.tab||'')!==(enTab?M.tab:'')){if(enTab)moEl.dataset.tab=M.tab;else delete moEl.dataset.tab;moEl.scrollTop=0;}
-  const at=$('moAtrasT');if(at)at.textContent=enTab?'Pedidos':'Atrás';
   const lg=$('moLugar');if(lg)lg.textContent=(enTab||'Pedidos')+' · '+(R.suc==='todas'?'Ambas tiendas':(suc(R.suc)?.zona||suc(R.suc)?.n||''));
   const A=filtrar(activos()),H=filtrar(cerradosHoy());
   const grupos={nuevo:A.filter(o=>o.estado==='nuevo'),alistando:A.filter(o=>o.estado==='alistando'),listo:A.filter(o=>o.estado==='listo'),hecho:H};
@@ -942,7 +943,7 @@ function pintarMostrador(){limpiarTiquetesPOS();
     const L=grupos[M.tab],vacio={nuevo:'Sin pedidos nuevos.',alistando:'Nada alistándose ahora.',listo:'Nada esperando entrega.',hecho:'Todavía no se ha entregado nada hoy.'}[M.tab];
     $('moAhora').innerHTML='';
     const La=antes.filter(o=>o.estado===M.tab),Lh=La.length?L.filter(o=>!La.includes(o)):L;
-    $('moLista').innerHTML=(M.tab==='hecho'&&!CALMA?'<h3 class="mo-lista-h">Entregados hoy</h3>':'')+(L.length?grupoAntes(La)+(La.length&&Lh.length?'<h3 class="pe-aldia-h">Al día</h3>':'')+Lh.map(tarjeta).join(''):`<div class="mo-vacio">${vacio}${M.tab==='nuevo'&&!CALMA?'<br><button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>':''}</div>`);
+    $('moLista').innerHTML=(CALMA?'<button type="button" class="pe-todos" data-mo="ver-todos">Ver todos los pedidos</button>':'')+(M.tab==='hecho'&&!CALMA?'<h3 class="mo-lista-h">Entregados hoy</h3>':'')+(L.length?grupoAntes(La)+(La.length&&Lh.length?'<h3 class="pe-aldia-h">Al día</h3>':'')+Lh.map(tarjeta).join(''):`<div class="mo-vacio">${vacio}${M.tab==='nuevo'&&!CALMA?'<br><button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>':''}</div>`);
   }else{
     $('moLista').innerHTML='';
     $('moAhora').innerHTML=ur?(CALMA?grupoAntes(antes):urgeHtml(ur)):`<div class="mo-calma"><b class="ok">✓</b><strong>Todo al día</strong><small>No hay pedidos esperando.</small>${CALMA?'':'<button type="button" class="mo-link" data-mo="prueba">Probar con un pedido de prueba</button>'}</div>`;
@@ -961,6 +962,14 @@ function grupoAntes(L){
   const t=N.antesTit(L);
   return `<section class="pe-antes" aria-label="Pedidos ${esc(t)} sin hacer, máxima urgencia"><h3 class="pe-antes-h"><span>${esc(t.charAt(0).toUpperCase()+t.slice(1))} sin hacer</span><em>Máxima urgencia</em></h3>${L.map(tarjeta).join('')}</section>`;
 }
+// (dueño, 24 dic 2026) el pedido de otro día va desglosado, cada dato con su nombre: «Cliente: …», «Quién lo recibió: …»
+const recibioTxt=o=>{const r=N.recibioDe(o);return r?r.por||'No quedó anotado':'Nadie todavía';};
+function desglose(o,an,espera,et){
+  const f=(k,v,c)=>v?`<span class="lc-f${c?' '+c:''}"><i>${k}:</i><b>${v}</b></span>`:'';
+  return f('Cliente',esc(o.cliente.nombre)+et,'cli')+f('Quién lo recibió',esc(recibioTxt(o)),o.estado==='nuevo'?'rojo':'')+f('Lo pidió',esc(an.pidio))+f(an.es+' para',esc(an.paraD),an.tarde?'rojo':'')
+    +f('Entrega',o.retiro.envio?'Envío a la casa':o.retiro.carro?'Lo recoge, al carro':'Lo recoge')
+    +f('Cómo va',espera?'Esperando al cliente':{nuevo:'Sin aceptar',alistando:'Alistando',listo:'Listo, sin entregar'}[o.estado])+(M.suc==='todas'?f('Tienda',esc(suc(o.sucursal)?.zona||'')):'');
+}
 function tarjeta(o){
   const s=suc(o.sucursal),{n}=avance(o),fase=N.faseDe?.(o)||'enviado',F=faltas(o);
   const arrastrable=!['entregado','cancelado'].includes(o.estado);
@@ -968,10 +977,11 @@ function tarjeta(o){
   if(CALMA){
     // (dueño, 24 dic 2026) de un vistazo: quién, cuánto, para cuándo y si hay algo que hacer. El número nunca se parte.
     const hecho=['entregado','cancelado'].includes(o.estado),tarde=atrasado(o),ha=espera&&sinRespuesta(o),an=N.deAntes(o);
+    const et=`${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)&&!an?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}`;
     return `<button type="button" class="mo-card lc${hecho?' hecha':''}${an?' antes':urgente(o)?' urg':''}${sinAbrir.has(o.id)||camSin.has(o.id)?' nuevo-flash':''}${M.marca?.id===o.id&&Date.now()<M.marca.hasta?' marcado':''}" data-mo="abrir" data-id="${o.id}" ${arrastrable?'draggable="true"':''}><span class="mo-card-i">
-      <span class="lc-top"><b class="nom">${esc(o.cliente.nombre)}${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)&&!an?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}</b><span class="mo-card-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span></span>
-      ${an?`<small class="lc-antes">${esc(an.txt)}</small>${an.para?`<small class="lc-cuando${an.tarde?' tarde':''}">${esc(an.para)}</small>`:''}`:`<small class="lc-cuando${tarde?' tarde':''}">${esc(cuandoDe(o))}</small>`}
-      <small class="lc-meta">${an?`<span>${{nuevo:'Sin aceptar',alistando:'Alistando',listo:'Listo, sin entregar'}[o.estado]}</span> · `:''}<span>Pedido ${esc(o.ref)}</span> · <span>${entregaTxt(o)}</span>${an?'':` · <span>${nProd(n)}</span>`}${M.suc==='todas'?` · <span>${esc(s?.zona||'')}</span>`:''}${espera&&!ha?' · <span>Esperando al cliente</span>':''}</small>
+      <span class="lc-top"><b class="nom">${an?'Pedido '+esc(o.ref):esc(o.cliente.nombre)+et}</b><span class="mo-card-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span></span>
+      ${an?desglose(o,an,espera,et):`<small class="lc-cuando${tarde?' tarde':''}">${esc(cuandoDe(o))}</small>
+      <small class="lc-meta"><span>Pedido ${esc(o.ref)}</span> · <span>${entregaTxt(o)}</span> · <span>${nProd(n)}</span>${M.suc==='todas'?` · <span>${esc(s?.zona||'')}</span>`:''}${espera&&!ha?' · <span>Esperando al cliente</span>':''}</small>`}
       ${ha?`<span class="mo-faltas"><i class="mo-falta">No ha contestado · ${esc(falta(avisadoEl(o)).replace('hace ',''))}</i></span>`:''}${enCelular(o)?'<small class="lc-meta">📱 Se está cobrando en el POS celular</small>':''}
       ${F.length?`<span class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</span>`:''}
     </span></button>`;
@@ -1307,11 +1317,13 @@ function pintarEncargo(){
     let sigue='';
     if(espera){
       sigue=`<div class="mo-blk pd-sigue espera${tarde?' tarde':''}"><small>${tarde?'Todavía no contesta':'Esperando a '+esc(nom1)}</small><b>${$c(tot)}</b><p>Le mandaste el total ${esc(falta(o.cotizacion?.at||o.updated))}${o.reaviso?.at?`. Le volviste a avisar ${esc(falta(o.reaviso.at))}`:''}.${numWA(o.cliente.tel)?' En WhatsApp el mensaje ya va escrito.':''}</p></div>`;
-      pie=`<button type="button" class="mo-gran${tarde?'':' suave'}" data-mo="reavisar">Volver a avisarle</button>`;
-      qs=quiet('confirmar-tienda','Ya me dijo que sí')+quiet('cerrar','Cerrar');
+      // (dueño, 24 dic 2026) «Ya me dijo que sí» muchísimo más grande; volver a avisarle queda de segundo
+      pie=`<button type="button" class="mo-gran pd-si" data-mo="confirmar-tienda">Ya me dijo que sí</button><button type="button" class="mo-gran suave" data-mo="reavisar">Volver a avisarle</button>`;
+      qs=quiet('cerrar','Cerrar');
       mas='<button type="button" class="mo-btn w" data-mo="corregir-cot">↩︎ Corregir y volver a pesar</button>';notas='';
     }else if(confirmo&&!N.porConfirmar?.(o)){sigue=`<div class="mo-blk pd-sigue ok"><small>${esc(nom1)} dijo que sí</small><b>${$c(tot)}</b><p>Terminá de alistar y avisale que está listo.</p></div>`;notas='';}
     else if(o.estado==='alistando'&&fase==='recibido')sigue=`<div class="mo-blk pd-sigue"><small>Revisados</small><b>${r} de ${n}</b>${pzRaya(o)}</div>`;
+    if(!enCel&&fase==='alistando'&&o.confirmacion?.por==='tienda'&&['alistando','listo'].includes(o.estado)&&!cobrado(o)&&-minsA(o.confirmacion.at)<30)qs=quiet('aun-no-dijo','Me equivoqué: todavía no dijo que sí')+qs;
     if(!enCel&&o.estado==='alistando'&&fase==='recibido'){qs=quiet('cerrar','Cerrar');if(r<n)mas='<button type="button" class="mo-btn w" data-mo="todo-y-listo">Todo va como lo pidió: mandar el total</button>'+mas;}
     const llamar=`<div class="pd-llamar">${telA}<button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬 WhatsApp</button></div>`;
     const notaCli=o.nota?`<div class="mo-blk pd-nota-cli"><div class="mo-s">📝 ${esc(o.nota)}</div></div>`:'';
@@ -1324,7 +1336,7 @@ function pintarEncargo(){
     const pg=pagoCalma(o,P,tot,sinpeBox),pago=sec('pago','Pago',pg.res,pg.html,!!sinpeBox,'pd-pago');
     const fac=o.factura?sec('factura','Factura electrónica','La pidió',`<div class="pd-fila"><span>A nombre de</span><b>${esc(o.factura.nombre||o.cliente.nombre)}</b></div><div class="pd-fila"><span>${esc(facTipo(o.factura))}</span><b>${esc(o.factura.cedula||'pendiente')}</b></div><div class="pd-fila"><span>Correo</span><b>${esc(o.factura.correo||'sin correo')}</b></div>${o.items.some(i=>i.cabys)?'':'<p class="pd-nota">Ningún producto tiene código CABYS todavía: se llena en Vitrina → producto.</p>'}`,false):'';
     const masC=`<details class="mo-mas-d"${M.masD?' open':''}><summary>Más</summary><div class="mo-mas-in">${mas?`<div class="mo-mas-btns">${mas}</div>`:''}${lealtadHtml(o)}${o.cliente.correo?`<div class="pd-fila"><span>Correo</span><b>${esc(o.cliente.correo)}</b></div>`:''}${bitacoraHtml(o).replace(' open>','>')}</div></details>`;
-    abrirHoja(`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>Pedido ${esc(o.ref)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</p>${enviadoHtml(o)}</div><div class="mo-cuerpo">
+    abrirHoja(`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>Pedido ${esc(o.ref)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</p>${enviadoHtml(o)}${o.estado==='nuevo'||!N.recibioDe(o)?'':`<p class="pd-recibio">Lo recibió <b>${esc(recibioTxt(o))}</b></p>`}</div><div class="mo-cuerpo">
       ${llamar}${sigue}${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
       ${cambioBox}${enCel?'':draftBox}${notas}${notaCli}${window.PedidosPromos?.aviso?.(o)||''}
       ${sinpeBox?pago:''}${prod}${entrega}${sinpeBox?'':pago}${fac}${masC}
@@ -1673,16 +1685,16 @@ function pintarCobro(o){
   const c=M.cobro,tot=N.totalDe(o),vuelto=c.metodo==='efectivo'?Math.max(0,(+c.recibido||0)-tot):0;
   const billetes=[...new Set([tot,...[1000,2000,5000,10000,20000].map(b=>Math.ceil(tot/b)*b)])].filter(v=>v>=tot).sort((a,b)=>a-b).slice(0,5);
   const lineas=o.items.filter(i=>i.estado!=='nohay').map(i=>`<div class="l"><span>${i.e} ${esc(i.n)} · ${esc(i.u==='kg'?kg(qReal(i))+' kg':qtxt(qReal(i),i.u))} × ${$c(precioIt(i))}</span><span>${$c(qReal(i)*precioIt(i))}</span></div>`).join('');
-  // (dueño, 24 dic 2026) el código es de vez en cuando: en un renglón cerrado. «Entregar ahora» va pegado al botón (calma-pedidos.js)
-  const codigo=!c.desdePin&&!o.retiro.envio?`<label class="mo-field">Código del cliente (opcional, para entregar)<input type="text" inputmode="numeric" maxlength="4" id="moCodigo" value="${esc(c.codigo)}" placeholder="4 números"></label>`:'';
-  abrirHoja(`<p class="mo-kick">Caja${c.desdePin?' · paso 2 de 2':''}${POS?' · ARAMO POS':''}</p><div class="mo-h">Cobrar ${esc(o.ref)}</div><div class="mo-s">${esc(o.cliente.nombre)} · ${esc(sucNom(o.sucursal))}</div>
+  // (dueño, 24 dic 2026) en el diseño nuevo no se pide el código del cliente. «Entregar ahora» va pegado al botón (calma-pedidos.js)
+  const codigo=!CALMA&&!c.desdePin&&!o.retiro.envio?`<label class="mo-field">Código del cliente (opcional, para entregar)<input type="text" inputmode="numeric" maxlength="4" id="moCodigo" value="${esc(c.codigo)}" placeholder="4 números"></label>`:'';
+  abrirHoja(`<p class="mo-kick">Caja${c.desdePin&&!CALMA?' · paso 2 de 2':''}${POS?' · ARAMO POS':''}</p><div class="mo-h">Cobrar ${esc(o.ref)}</div><div class="mo-s">${esc(o.cliente.nombre)} · ${esc(sucNom(o.sucursal))}</div>
     <div class="mo-ticket">${lineas}${o.retiro.envio&&+o.retiro.envio.costo?`<div class="l"><span>🛵 Envío Uber</span><span>${$c(o.retiro.envio.costo)}</span></div>`:''}${o.premio?`<div class="l"><span>🎁 Premio con hojas (${+o.premio.hojas} 🍃)</span><span>−${$c(o.premio.valor)}</span></div>`:''}<hr><div class="l t"><span>TOTAL EXACTO</span><span>${$c(tot)}</span></div></div>
     <div class="mo-kick" style="margin-top:14px">¿Cómo paga?</div>
     <div class="mo-metodos c4">${[['efectivo','💵','Efectivo'],['tarjeta','💳','Tarjeta'],['sinpe','📲','SINPE'],['mixto','🔀','Mixto']].map(([k,e,n])=>`<button type="button" class="${c.metodo===k?'on':''}" data-mo="metodo" data-k="${k}"><b>${e}</b>${n}</button>`).join('')}</div>
     ${c.metodo==='efectivo'?`<label class="mo-field">Recibido<input type="number" inputmode="numeric" id="moRecibido" min="0" step="50" value="${+c.recibido||''}" placeholder="${tot}"></label><div class="mo-chips" style="flex-wrap:wrap">${billetes.map(v=>`<button type="button" class="mo-chip${+c.recibido===v?' on':''}" data-mo="recibido" data-v="${v}">${v===tot?'Exacto':$c(v)}</button>`).join('')}</div><div class="mo-vuelto">Vuelto <b id="moVuelto">${$c(vuelto)}</b></div>`:''}
     ${c.metodo==='sinpe'?`<div class="mo-s" style="margin-top:8px">${o.pago.estado==='reportado'?'El cliente avisó que pagó. ':''}Revisá que te entró ${$c(tot)} con la descripción <b>${esc(o.ref)}</b>.</div>${sdHtml(o,c)}`:''}
     ${c.metodo==='mixto'?mixtoHtml(o,c,tot):''}
-    ${CALMA&&codigo?pleg('cod','Código del cliente',c.codigo?esc(c.codigo):'no hace falta',codigo,!!c.codigo,'lp-cod'):codigo}
+    ${codigo}
     <label class="mo-sw">Entregar ahora al cliente<input type="checkbox" id="moEntregar" ${c.entregar?'checked':''}></label>
     <button type="button" class="mo-btn p w big" style="margin-top:12px" data-mo="cobrar-ok">🧾 Cobrar ${$c(tot)}${c.metodo==='efectivo'&&vuelto?` · vuelto ${$c(vuelto)}`:''}</button>
     ${POS?'<div class="mo-s" style="margin-top:8px">🔌 Queda registrada como venta en ARAMO POS, con los nombres y el peso real.</div>':''}`);
@@ -1763,7 +1775,7 @@ function pintarTiquete(o){
   abrirHoja(`<p class="mo-kick">Tiquete${c.venta?' · '+esc(c.venta):''}</p><div class="mo-h">✅ ${esc(o.ref)} cobrado</div><div class="mo-s">${esc(o.cliente.nombre)} · ${PM(c.metodo).e||''} ${esc(PM(c.metodo).n||'')}${c.sinpeA?' · a '+esc(c.sinpeA):''}${o.estado==='entregado'?' · entregado':''}</div>${enPOSHtml(o)}
     <pre class="mo-tiq">${esc(tiqueteTexto(o))}</pre>
     <div class="mo-btns"><button type="button" class="mo-btn" data-mo="imprimir-tiq">🖨️ Imprimir</button><button type="button" class="mo-btn" data-mo="wa-tiq">💬 Enviar al cliente</button></div>
-    ${o.estado!=='entregado'?`<button type="button" class="mo-btn p w" style="margin-top:8px" data-mo="entregar">🛍️ Entregar con código</button>`:''}
+    ${o.estado!=='entregado'?`<button type="button" class="mo-btn p w" style="margin-top:8px" data-mo="entregar">🛍️ ${CALMA?'Entregar a '+esc(o.cliente.nombre.split(' ')[0]):'Entregar con código'}</button>`:''}
     <button type="button" class="mo-btn w" style="margin-top:8px" data-mo="cerrar">Listo</button>`);
 }
 function imprimir(html,titulo){
@@ -2504,8 +2516,13 @@ const ACT={
   'cerrar-comp'(){$('moLight')?.classList.remove('open');},
   'confirmar-tienda'(){
     const o=N.get(M.abierto);if(!o||N.faseDe?.(o)!=='confirmacion')return;
-    if(!confirm(`¿${o.cliente.nombre} ya aceptó la cotización de ${$c(N.totalDe(o))} por llamada o WhatsApp?`))return;
-    N.cambiar(o.id,x=>{x.fase='alistando';x.confirmacion={at:new Date().toISOString(),por:'tienda',total:N.totalDe(x),quien:quienAtiende()};x._ev={tipo:'cot-ok-tienda',monto:N.totalDe(x)};},'tienda','Confirmó la cotización por el cliente (llamada o WhatsApp)').then(()=>{pintarEncargo();pintarMostrador();toast('✅ Cotización confirmada por el cliente (anotado)');});
+    // Un toque y ya (dueño, 24 dic 2026): si fue por error, ahí mismo sale «Me equivoqué»
+    if(CALMA){if(M.siendo)return;M.siendo=true;}else if(!confirm(`¿${o.cliente.nombre} ya aceptó la cotización de ${$c(N.totalDe(o))} por llamada o WhatsApp?`))return;
+    N.cambiar(o.id,x=>{if(N.faseDe(x)!=='confirmacion')return;x.fase='alistando';x.confirmacion={at:new Date().toISOString(),por:'tienda',total:N.totalDe(x),quien:quienAtiende()};x._ev={tipo:'cot-ok-tienda',monto:N.totalDe(x)};},'tienda','Confirmó la cotización por el cliente (llamada o WhatsApp)').then(()=>{pintarEncargo();pintarMostrador();toast(CALMA?`Anotado: ${o.cliente.nombre.split(' ')[0]} dijo que sí a ${$c(N.totalDe(o))}`:'✅ Cotización confirmada por el cliente (anotado)');}).finally(()=>{M.siendo=false;});
+  },
+  'aun-no-dijo'(){
+    const o=N.get(M.abierto);if(!o||o.confirmacion?.por!=='tienda'||cobrado(o)||M.siendo)return;M.siendo=true;
+    N.cambiar(o.id,x=>{if(x.confirmacion?.por!=='tienda'||x.cobro||!['alistando','listo'].includes(x.estado))return;delete x.confirmacion;x.fase='confirmacion';x._ev={tipo:'cot-ok-quitada'};},'tienda','Se había marcado por error: el cliente todavía no dijo que sí').then(()=>{pintarEncargo();pintarMostrador();toast('Listo: sigue esperando al cliente');}).finally(()=>{M.siendo=false;});
   },
   // Volver a avisarle: el aviso del teléfono sale cuando el pedido PASA a «esperando al cliente», así que se saca un instante y se vuelve a poner.
   async reavisar(){
@@ -2564,7 +2581,10 @@ const ACT={
     if(esCompu())abrir(u);else location.href=u;
   },
   'soltar-celular'(){N.cambiar(M.abierto,x=>{delete x.enCaja;},'tienda','El pedido volvió a Pedidos (ya no se cobra en el POS celular)').then(()=>{pintarEncargo();pintarMostrador();toast('↩︎ El pedido volvió a Pedidos');});},
-  entregar(){M.vista='pin';M.pin='';pintarEncargo();},
+  entregar(){
+    if(CALMA){const o=N.get(M.abierto);if(o)codigoOk(o,'Entregado en la tienda');return;}   // (dueño, 24 dic 2026) sin código: «atrasa mucho»
+    M.vista='pin';M.pin='';pintarEncargo();
+  },
   pin(el){
     const o=N.get(M.abierto),k=el.dataset.k;
     if(k==='⌫')M.pin=M.pin.slice(0,-1);
@@ -2717,7 +2737,7 @@ const ACT={
       texto:`🧺 ¡Ya podés pedir en ${T().nombre||'ARAMO'} desde el celular! Entrá a La Feria, armá tu canasta de frutas y verduras y la recogés lista o te llega a casa 👉 ${linkTaller()}`});
   },
   // ── La barra de abajo de Pedidos ──
-  atras(){if(M.tab){M.tab=null;pintarMostrador();return;}if(enMarco())alPOS('aramo-pedidos-atras');else cerrarSolo();},   // desde Nuevos, Alistando o Listos se vuelve a Pedidos, no al POS
+  'ver-todos'(){M.tab=null;pintarMostrador();},   // desde Nuevos, Alistando, Listos o Entregados se vuelve a Pedidos
   'ir-pos'(){cerrarSolo();},
   'ir-inicio'(){if(enMarco())alPOS('aramo-pedidos-inicio');else location.href='APP.html';},
   'mas-hoja'(){M.vista='mas-hoja';pintarMasHoja();},
@@ -2725,10 +2745,11 @@ const ACT={
 function codigoOk(o,como){
   pararCamara();
   if(cobrado(o))entregar(o,como);
-  else{abrirCobro(o.id,{entregar:true,desdePin:true});toast('✓ Código correcto · ahora cobrá');}
+  else{abrirCobro(o.id,{entregar:true,desdePin:true});if(!CALMA)toast('✓ Código correcto · ahora cobrá');}
 }
 async function entregar(o,como){
-  await N.cambiar(o.id,x=>{x.estado='entregado';x.fase='entregado';x.entregado=new Date().toISOString();if(x.pago.estado==='reportado')x.pago.estado='verificado';x._ev={tipo:'entregado',monto:N.totalDe(x),metodo:PM(x.cobro?.metodo||x.pago?.metodo).n||''};},'tienda',como);
+  if(M.entregando===o.id)return;M.entregando=o.id;
+  try{await N.cambiar(o.id,x=>{if(x.estado==='entregado')return;x.estado='entregado';x.fase='entregado';x.entregado=new Date().toISOString();if(x.pago.estado==='reportado')x.pago.estado='verificado';x._ev={tipo:'entregado',monto:N.totalDe(x),metodo:PM(x.cobro?.metodo||x.pago?.metodo).n||''};},'tienda',como);}finally{M.entregando=null;}
   pararCamara();buzz([40,40,80]);
   toast(`🛍️ ${o.ref} entregado`);
   M.vista='encargo';pintarEncargo();pintarMostrador();pintarPuerta();

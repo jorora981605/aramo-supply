@@ -1466,8 +1466,8 @@ const ACC={
     const nom=esc(String(nombreTk(t)).split(' ')[0]),tel=t.tel||(o.cliente&&o.cliente.tel)||'';
     const r=await abrirHoja(`<h2 class="cb-hoja-t">${op&&op.mandado?'Listo: le llegó a '+nom:'Esperando que '+nom+' confirme'}</h2>
       <p class="cb-hoja-s">El total nuevo es <b>${col(N.totalDe(o))}</b>. Apenas lo confirme en La Feria, aquí se puede cobrar.</p>
-      <div class="cb-hoja-bot">${tel?`<button type="button" class="cb-segundo cb-wa" data-h="wa"><span>Avisarle por WhatsApp</span></button>`:''}
-      <button type="button" class="cb-segundo" data-h="si"><span>Ya me dijo que sí · cobrar</span></button>
+      <div class="cb-hoja-bot">${CALMA?'<button type="button" class="cb-segundo cb-dijo-si" data-h="si"><span>Ya me dijo que sí</span></button>':''}${tel?`<button type="button" class="cb-segundo cb-wa" data-h="wa"><span>Avisarle por WhatsApp</span></button>`:''}
+      ${CALMA?'':'<button type="button" class="cb-segundo" data-h="si"><span>Ya me dijo que sí · cobrar</span></button>'}
       <button type="button" class="cb-segundo" data-h="no"><span>Seguir pesando</span></button></div>`,{
       click(a){if(a==='wa'||a==='si'||a==='no')cerrarHoja(a);}});
     if(r==='wa'){await mandarWA({tel,texto:()=>COT.waTexto(N.get(o.id)||o)});return cotEstado(t)==='esperando'?ACC['cot-espera'](op):undefined;}

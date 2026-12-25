@@ -704,3 +704,6 @@ html.calma .cb-fila-w .ca-nh{position:absolute;right:12px;top:50%;transform:tran
 html.calma .cb-fila-w .ca-nh:active{transform:translateY(-50%) scale(.96)}
 html.calma .cb-fila-w.no .cb-plato,html.calma .cb-fila-w.no .cb-fila-t b{opacity:.5}
 html.calma .cb-nohay{font-style:normal;font-weight:800;color:var(--ar-rojo700)}
+
+/* (dueño, 24 dic 2026) «Ya me dijo que sí», muchísimo más grande: igual que en Pedidos */
+html.calma .cb-segundo.cb-dijo-si{min-height:96px;background:#1f7a45;color:#fff;font:800 27px/1.1 var(--ar-f-ui);box-shadow:var(--ca-s-1)}

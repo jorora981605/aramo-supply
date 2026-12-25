@@ -342,6 +342,16 @@ function crear(o){
 }
 async function esperarEnvio(id){const p=envios.get(id);if(p)await p;return modo==='nube'&&!pend.has(id);}
 function estadoEnvio(id){return pend.has(id)?'pendiente':'enviado';}
+// La persona que entró en la pantalla 1 de este aparato ('' si nadie)
+function personaAqui(){try{return String(JSON.parse(sessionStorage.getItem('aramo_quien_sesion')||'null')?.nombre||'').replace(/\s+/g,' ').trim();}catch{return '';}}
+// Quién recibió (aceptó) el pedido en la tienda: {por:'Ana', at}. por '' = no quedó anotado; null = nadie lo ha aceptado
+function recibioDe(o){
+  if(!o||o.estado==='nuevo')return null;
+  const L=o.log||[],l=L.find(x=>x.tipo==='aceptado')||L.find(x=>x.by!=='cliente'&&['recibido','alistando','confirmacion','listo','entregado'].includes(x.s));
+  if(!o.acepto&&!l)return o.estado==='cancelado'?null:{por:'',at:''};
+  const n=String(o.acepto?.por||l?.q||'').split(' · ')[0].trim();
+  return{por:/^(Pedidos|Mostrador|Tienda)\b/.test(n)?'':n,at:o.acepto?.at||l?.t||''};
+}
 async function cambiar(id,fn,quien,nota){
   const fresco=await leerUno(id);
   if(fresco)take(fresco,true);
@@ -356,9 +366,10 @@ async function cambiar(id,fn,quien,nota){
   // fn puede dejar o._ev={tipo,monto,metodo,q}: queda en la bitácora con la hora y quién lo hizo.
   const ev=o._ev;delete o._ev;
   o.v=(cur.v||0)+1;o.updated=now();
+  if(antes==='nuevo'&&(quien||'tienda')==='tienda'&&['alistando','listo','entregado'].includes(o.estado)&&!o.acepto)o.acepto={at:o.updated,por:personaAqui()||(quienFn?quienFn():'')};
   if(nota||ev||o.estado!==antes||o.fase!==(cur.fase||'')){
     const l={t:o.updated,s:o.fase||o.estado,by:quien||'tienda',m:nota||'',dev:DEV};
-    const q=(ev&&ev.q)||((quien||'tienda')==='tienda'&&quienFn?quienFn():'');
+    const q=(ev&&ev.q)||((quien||'tienda')==='tienda'?(quienFn?quienFn():personaAqui()):'');
     if(q)l.q=q;
     if(ev)Object.keys(ev).forEach(k=>{if(k!=='q'&&ev[k]!=null&&ev[k]!=='')l[k]=ev[k];});
     (o.log=o.log||[]).push(l);
@@ -1115,15 +1126,17 @@ function _diaTxt(ms,ahora){
   const n=Math.round((_iniDia(ms)-_iniDia(ahora))/864e5);
   return n===0?'hoy':n===-1?'ayer':n===1?'mañana':'el '+new Date(ms).toLocaleDateString('es-CR',Math.abs(n)<7?{weekday:'long',day:'numeric'}:{day:'numeric',month:'long'}).replace(',','');
 }
+// «hoy a las 9:05 a. m.» · «anoche a las 11:30 p. m.» · «ayer a las 6:00 p. m.» · «el lunes 21 a las…»
+function cuandoFue(t,ms){const ahora=ms||Date.now(),ini=_iniDia(ahora);return(_iniDia(t)===_iniDia(ini-1)&&new Date(t).getHours()>=(window.Calma?.dia?.CORTE||19)?'anoche':_diaTxt(t,ahora))+' a las '+_hora(t);}
 // null si va al día; si no: {dia (AAAA-MM-DD del que quedó), nuevo (sin aceptar), t, txt («Entró anoche a las 11:30 p. m.»), para («Es para hoy a las 7:20 a. m.»), tarde}
 function deAntes(o,ms){
   if(!o||o.borrado||o.archivado||o.prueba||!['nuevo','alistando','listo'].includes(o.estado))return null;
   const ahora=ms||Date.now(),ini=_iniDia(ahora),entro=Date.parse(o.created||o.log?.[0]?.t||0)||0,para=Date.parse(o.retiro?.at||0)||0;
   const nuevo=o.estado==='nuevo'&&entro>0&&entro<ini,tarde=para>0&&para<ini;
   if(!nuevo&&!tarde)return null;
-  const t=nuevo?entro:para,noche=nuevo&&_iniDia(t)===_iniDia(ini-1)&&new Date(t).getHours()>=(window.Calma?.dia?.CORTE||19);
-  const paraTxt=para?(para<ahora?'Era':'Es')+' para '+_diaTxt(para,ahora)+' a las '+_hora(para):'';
-  return{dia:_fechaD(t),nuevo,t,tarde:para>0&&para<ahora,txt:nuevo?'Entró '+(noche?'anoche':_diaTxt(t,ahora))+' a las '+_hora(t):paraTxt,para:nuevo?paraTxt:''};
+  const t=nuevo?entro:para;
+  const es=para<ahora?'Era':'Es',paraD=para?_diaTxt(para,ahora)+' a las '+_hora(para):'',paraTxt=para?es+' para '+paraD:'';
+  return{dia:_fechaD(t),nuevo,t,tarde:para>0&&para<ahora,txt:nuevo?'Entró '+cuandoFue(t,ahora):paraTxt,para:nuevo?paraTxt:'',es,paraD,pidio:entro?cuandoFue(entro,ahora):''};
 }
 // Los de una tienda ('todas' = las dos), el que más lleva esperando primero
 function antesDe(suc,ms){return Object.values(store).map(o=>({o,a:deAntes(o,ms)})).filter(x=>x.a&&(!suc||suc==='todas'||x.o.sucursal===suc)).sort((x,y)=>x.a.t-y.a.t).map(x=>x.o);}
@@ -1146,7 +1159,7 @@ window.AramoNube={
   pedirANube,llavePOS,
   nuevoId,nuevoRef,codigo,refLargo,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
-  FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
+  recibioDe,cuandoFue,FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
   authEstado,actualizarCuenta:refrescarAuth,registrarCorreo,entrarCorreo,recuperarCorreo,enviarCodigo,verificarCodigo,salir,direcciones,guardarDireccion,borrarDireccion,
   deAntes,antesDe,antesTit,
   registrarEvento,metricas,enviarReclamo,reclamos,pedidosDeTel,guardarSuscripcion,cupoHorario,subirComprobante,comprobanteUrl,subirFoto,

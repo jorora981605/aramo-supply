@@ -1580,3 +1580,6 @@ html.calma .pw-pin-c input:focus{border-color:var(--ar-v500)}
 html.calma .pw-pin-c > div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 html.calma .pw-pin-c button{min-height:52px;border:0;border-radius:16px;background:var(--ar-sup-2);color:var(--ar-tinta);font:700 16px/1 var(--ar-f-ui);cursor:pointer}
 html.calma .pw-pin-c button[type=submit]{background:var(--ar-v600);color:#fff}
+
+/* (dueño, 24 dic 2026) «Ya me dijo que sí», muchísimo más grande: igual que en Pedidos */
+html.calma .pw-feria-p[data-fr="si"]{min-height:84px;padding:0 34px;font-size:26px}

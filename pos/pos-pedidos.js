@@ -9,11 +9,12 @@
      el número sale de los pedidos que ya conoce este aparato (aramo-nube.js).
    · PosPedidos.abrir(id) abre Pedidos directo en ese pedido (#ver=<id>).
    · (22 dic 2026) Con #pedidos, Pedidos se abre YA, antes de que el POS termine de cargar: no se asoma ni el POS ni Inventario.
-     «#pedidos~inicio» = se llegó desde el Inicio: «Atrás» de la barra de abajo devuelve al Inicio; si se abrió desde el POS, al POS. */
+     «#pedidos~inicio» = se llegó desde el Inicio.
+   · (24 dic 2026) la barra de abajo de Pedidos es Inicio · POS · Más, sin «Atrás». */
 window.PosPedidos=(function(){
 'use strict';
 const D=document;
-let capa=null,marco=null,boton=null,cargado=false,desdeInicio=false,cuenta={nuevos:0,alistando:0,listos:0};
+let capa=null,marco=null,boton=null,cargado=false,cuenta={nuevos:0,alistando:0,listos:0};
 const subs=new Set();
 const suc=()=>{try{const s=window.POSWEB&&window.POSWEB.estado().SUC;if(s)return s;}catch(e){}return new URLSearchParams(location.search).get('suc')||'';};
 const url=id=>'../APP.html?solo=pedidos&suc='+encodeURIComponent(suc())+(id?'#ver='+encodeURIComponent(id):'');
@@ -31,9 +32,9 @@ function alInicio(){
   try{if(window.POSWEB&&window.POSWEB.salir){window.POSWEB.salir();setTimeout(()=>espera('Abriendo Pedidos…'),20000);return;}}catch(e){}
   location.href='../APP.html';
 }
-function abrir(id,inicio){
+function abrir(id){
   if(!suc())return false;
-  armar();desdeInicio=!!inicio;
+  armar();
   if(!cargado||id){marco.src=url(id);cargado=true;}   // la primera vez, o directo en un pedido
   capa.hidden=false;D.documentElement.classList.add('pp-abierto');
   pintar();return true;
@@ -45,7 +46,6 @@ window.addEventListener('message',e=>{
   if(!marco||e.source!==marco.contentWindow)return;
   if(e.data.tipo==='aramo-pedidos-cerrar')cerrar();
   else if(e.data.tipo==='aramo-pedidos-inicio')alInicio();
-  else if(e.data.tipo==='aramo-pedidos-atras'){if(desdeInicio)alInicio();else cerrar();}
   else if(e.data.tipo==='aramo-pedidos-estado'){cuenta={nuevos:+e.data.nuevos||0,alistando:+e.data.alistando||0,listos:+e.data.listos||0};pintar();}
 });
 D.addEventListener('keydown',e=>{if(e.key==='Escape'&&abierto())cerrar();});
@@ -86,13 +86,12 @@ function iniciar(o){
   porEnlace();
 }
 // Desde el menú principal de ARAMO (o un aviso de pedido nuevo) se llega con #pedidos o #pedidos=<id>: se abre Pedidos de una.
-// Con el POS ya abierto (hashchange) «Atrás» vuelve a ese POS: no se cierra lo que se estaba cobrando.
-function porEnlace(ev){
+function porEnlace(){
   if(window.__aramoAEntrar)return false;   // primero hay que decir quién es (pos-entrada.js); después se vuelve aquí con el mismo enlace
   const m=location.hash.match(/^#pedidos(~inicio)?(?:=(.+))?$/);if(!m)return false;
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
-  const id=m[2]?decodeURIComponent(m[2]):null;
-  const ir=()=>{if(!abrir(id,!!m[1]&&!ev))setTimeout(ir,400);};
+  const id=m[2]?decodeURIComponent(m[2]):null;   // m[1] = «~inicio»
+  const ir=()=>{if(!abrir(id))setTimeout(ir,400);};
   if(D.body)ir();
   else{const o=new MutationObserver(()=>{if(D.body){o.disconnect();ir();}});o.observe(D.documentElement,{childList:true});}   // apenas existe la página, antes de que se vea el POS
   return true;

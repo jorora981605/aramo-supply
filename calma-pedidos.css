@@ -1077,7 +1077,7 @@ html.calma .ca-avi-b-t small{display:block;margin-top:2px;font:500 14px/1.25 var
 
 /* =========================================================
    PEDIDOS DENTRO DEL POS · orden del dueño, 22 dic 2026
-   Abajo, la barra «Atrás · Inicio · POS · Más» con la misma cara que la de Inventario (calma-inventario.css, .nav-bottom);
+   Abajo, la barra «Inicio · POS · Más» (sin «Atrás» desde el 24 dic) con la misma cara que la de Inventario (calma-inventario.css, .nav-bottom);
    al entrar a Nuevos, Alistando, Listos o Entregados se ve solo «Entregados hoy» y las tarjetas.
    ========================================================= */
 html.calma body.solo-pedidos .mo-in{padding-bottom:calc(76px + 32px + env(safe-area-inset-bottom,0px))}
@@ -1087,7 +1087,7 @@ html.calma .mo-bb{position:relative;flex:1 1 0;display:flex;flex-direction:colum
   border:0;border-radius:18px;background:transparent;color:var(--ar-tinta-2);font:700 13px/1.15 var(--ar-f-ui);text-align:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color var(--ar-m2)}
 html.calma .mo-bb > i{display:grid;place-items:center;flex:none;width:56px;height:32px;border-radius:999px}
 html.calma .mo-bb > i::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-html.calma .mo-bb.i-atras{--i:var(--ca-i-atras)}html.calma .mo-bb.i-inicio{--i:var(--ca-i-inicio)}html.calma .mo-bb.i-pos{--i:var(--ca-i-caja)}html.calma .mo-bb.i-mas{--i:var(--ca-i-menu)}
+html.calma .mo-bb.i-inicio{--i:var(--ca-i-inicio)}html.calma .mo-bb.i-pos{--i:var(--ca-i-caja)}html.calma .mo-bb.i-mas{--i:var(--ca-i-menu)}
 html.calma .mo-bb:active{transform:scale(.95)}
 @media (min-width:800px){
   html.calma .mo-barra{width:min(640px,100%);padding:0 10px env(safe-area-inset-bottom,0px);border-radius:26px 26px 0 0}
@@ -1437,7 +1437,6 @@ html.calma .mo-sheet .lv-nuevo{width:100%;margin-top:10px}
 html.calma .mo-sheet .mo-chips:has([data-mo="recibido"]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 html.calma .mo-sheet .mo-chips .mo-chip[data-mo="recibido"]{justify-content:center;min-width:0;padding:0;font-size:13.5px;white-space:nowrap}
 html.calma .ca-fijo .mo-sw{min-height:48px;margin:0;padding:0 4px;font-size:15px}
-html.calma .mo-sheet .lp-cod{margin-top:12px}
 
 /* Precios: nombre y precio; automático, visible y agotado salen al abrir el producto */
 html.calma .mo-vi.lv{display:grid;grid-template-columns:44px minmax(0,1fr) 92px 44px;align-items:center;gap:8px;padding:9px 0}
@@ -1505,9 +1504,14 @@ html.calma .pe-antes-h em{padding:5px 10px;border-radius:999px;background:#b3261
 html.calma .pe-antes .mo-card.lc{margin:0;padding:11px 14px;box-shadow:var(--ca-s-1)}
 html.calma .pe-antes .lc-top .mo-card-t{font-size:20px}
 html.calma .pe-antes .mo-card.marcado{box-shadow:var(--ca-s-1),inset 0 0 0 2px var(--pe-azul-f)}
-html.calma .mo-card small.lc-antes{display:block;margin-top:2px;color:var(--ar-peligro-tinta);font:800 16px/1.35 var(--ar-f-ui)}
-html.calma .mo-card.antes small.lc-cuando{margin-top:1px;font:600 15px/1.4 var(--ar-f-ui)}
-html.calma .mo-card.antes small.lc-cuando.tarde{color:var(--ar-peligro-tinta)}
+/* desglosado: cada dato con su nombre al lado */
+html.calma .mo-card.antes .lc-top{align-items:center;padding-bottom:8px;margin-bottom:4px;box-shadow:inset 0 -1px 0 var(--ca-linea)}
+html.calma .mo-card.antes .lc-top .nom{font:800 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .lc-f{display:grid;grid-template-columns:122px minmax(0,1fr);gap:0 10px;align-items:baseline;padding:3px 0}
+html.calma .lc-f > i{color:var(--ar-tinta-2);font:600 15px/1.35 var(--ar-f-ui);font-style:normal}
+html.calma .lc-f > b{min-width:0;color:var(--ar-tinta);font:800 16px/1.35 var(--ar-f-ui);overflow-wrap:break-word;text-wrap:balance}
+html.calma .lc-f.cli > b{font-size:19px;line-height:1.25}
+html.calma .lc-f.rojo > b{color:var(--ar-peligro-tinta)}
 html.calma .pe-aldia-h{margin:8px 4px 0;color:var(--ar-tinta-2);font:800 16px/1.3 var(--ar-f-ui)}
 
 /* ── «No hay» (24 dic 2026) ── Precios: «Precio | No hay»; al pesar: lo que pasa al tocar «No hay» */
@@ -1520,3 +1524,16 @@ html.calma .mo-vi.lv.lv-n .ca-nh{min-width:78px}
 html.calma .mo-vi.lv.lv-n small{color:var(--ar-peligro-tinta);font-weight:700}
 html.calma .mo-vi.lv.lv-n.no .e,html.calma .mo-vi.lv.lv-n.no strong{opacity:.5}
 html.calma .pz-cual .pz-nh{margin:10px auto 0;max-width:300px;color:var(--ar-tinta-2);font:600 14.5px/1.4 var(--ar-f-ui);text-align:center;text-wrap:balance}
+
+/* =========================================================
+   24 dic 2026 (v159): «Ya me dijo que sí» enorme, volver a la lista sin flecha, quién lo recibió
+   ========================================================= */
+html.calma .mo-pie .mo-gran.pd-si{min-height:96px;font-size:27px;line-height:1.1;background:var(--ar-v700);color:#fff}
+html.calma[data-theme="dark"] .mo-pie .mo-gran.pd-si{background:#1f7a45}
+html.calma .mo-pie .mo-gran.pd-si::after{width:32px;height:32px;-webkit-mask-image:var(--ca-i-ok);mask-image:var(--ca-i-ok)}
+html.calma .mo-pie .mo-gran.pd-si + .mo-gran{min-height:56px;margin-top:10px;font-size:17px}
+html.calma .pe-todos{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin:0 0 12px;padding:0 18px;border:0;border-radius:18px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 16px/1.2 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .pe-todos:active{background:var(--ar-sup-2)}
+html.calma .pd-recibio{margin:6px 0 0;color:var(--ar-tinta-2);font:600 15px/1.35 var(--ar-f-ui)}
+html.calma .pd-recibio b{color:var(--ar-tinta);font-weight:800}
+html.calma .mo-cuerpo > .mo-faltas{margin-top:12px}
