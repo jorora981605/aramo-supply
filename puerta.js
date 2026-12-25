@@ -1816,7 +1816,7 @@ function pintarVitrina(){
         <button type="button" class="tg${p.oculto?'':' on'}" data-mo="vis" data-k="${p.k}" aria-label="Mostrar">${p.oculto?'🙈':'👁'}</button>
         <button type="button" class="tg ag${p.agotado?' on':''}" data-mo="ago" data-k="${p.k}" aria-label="Agotado">🚫</button></div>`;}).join('')||'<div class="mo-vacio">Nada con ese nombre.</div>'}</div>`);
   const qi=$('moVitQ');qi.addEventListener('input',()=>{M.vq=qi.value;const pos=qi.selectionStart;repintar(pintarVitrina);const n=$('moVitQ');n.focus();n.setSelectionRange(pos,pos);});
-  const mg=$('moMargen');mg.addEventListener('change',()=>{const m=Math.max(40,+mg.value||0);mg.value=m;N.guardarTienda({margen:m});autoPrecios();toast('🤖 Margen '+m+'% guardado');});
+  const mg=$('moMargen');if(mg)mg.addEventListener('change',()=>{const m=Math.max(40,+mg.value||0);mg.value=m;N.guardarTienda({margen:m});autoPrecios();toast('🤖 Margen '+m+'% guardado');});
   $('moSheet').querySelectorAll('[data-mo-pr]').forEach(i=>i.addEventListener('change',()=>{
     const k=i.dataset.moPr,v=Math.max(0,Math.round(+i.value||0));
     // Solo el precio de ESTA tienda (una tienda no toca a la otra); en 0 se quita y vuelve al precio de siempre

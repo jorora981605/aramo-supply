@@ -995,7 +995,7 @@
       if (r) r.remove();
       r = document.createElement('div'); r.className = 'ca-in-nh'; r.setAttribute('data-f', firma); r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'No hay en');
       r.innerHTML = '<span>No hay en</span>' + ts.map(function (t) { return '<button type="button" class="ca-nh ca-in-nh-t" data-nh-t="' + t + '"></button>'; }).join('');
-      r.setAttribute('data-n', nom); tit.parentNode.insertBefore(r, tit.nextSibling);
+      var ex = tit.nextElementSibling; r.setAttribute('data-n', nom); tit.parentNode.insertBefore(r, (ex || tit).nextSibling);   // después de la explicación, que en este diseño va escondida
     }
     [].forEach.call(r.querySelectorAll('[data-nh-t]'), function (b) { var t = b.getAttribute('data-nh-t'); vestir(b, nh().es(t, { n: nom }), NOMBRE[t]); });
   }

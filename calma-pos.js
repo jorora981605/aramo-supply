@@ -705,7 +705,7 @@
   var d = document, SEL = '.product-card,.sdrop-item,.bm-tr', TIENDA = { moravia: 'Moravia', angeles: 'Los Ángeles' };
   function api() { return window.POSWEB && window.POSWEB.noHay; }
   function nombre(el) {
-    var n = el.querySelector('.prod-name') || el.querySelector('.bm-td-nombre') || el.querySelector('div > div > span');
+    var n = el.querySelector('.prod-name') || el.querySelector('.bm-td-nombre') || el.querySelector(':scope > div > div > span');
     if (!n) return '';
     if (n.className === 'bm-td-nombre') return n.firstChild ? String(n.firstChild.nodeValue || '').trim() : '';
     return n.textContent.trim();
@@ -721,8 +721,8 @@
     if (b.firstChild.textContent !== t) b.firstChild.textContent = t;
     if (b.classList.contains('si') !== no) b.classList.toggle('si', no);
     var al = nombre(el) + (no ? ': sí hay' : ': no hay'); if (b.getAttribute('aria-label') !== al) b.setAttribute('aria-label', al);
-    if (el.classList.contains('product-card')) { pon(el.querySelector('.prod-stock'), 'data-ca-nada', !no && sinCuenta(el.querySelector('.prod-stock').textContent)); if (el.title && no) el.title = 'No hay'; }
-    else if (el.classList.contains('sdrop-item')) { var s = el.querySelector('div > div:nth-child(2) > span:first-child'); pon(s, 'data-ca-nada', no || (s && sinCuenta(s.textContent))); }
+    if (el.classList.contains('product-card')) { pon(el.querySelector('.prod-stock'), 'data-ca-nada', no || sinCuenta(el.querySelector('.prod-stock').textContent)); if (el.title && no) el.title = 'No hay'; }
+    else if (el.classList.contains('sdrop-item')) { var s = el.querySelector(':scope > div > div:nth-child(2) > span:first-child'); pon(s, 'data-ca-nada', no || (s && sinCuenta(s.textContent))); }
     else { var td = el.lastElementChild; pon(td, 'data-ca-nada', no || sinCuenta([].map.call(td.childNodes, function (n) { return n.nodeType === 3 ? n.nodeValue : ''; }).join(''))); }
   }
   function marcar(nom, no) { var A = api(), p = A && A.buscar(nom); if (p) A.marcar(p, no); }

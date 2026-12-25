@@ -443,7 +443,7 @@ function catalogo(sucursal){
 // Un cambio se ve de una en este aparato, queda anotado en NHKEY y se sube encima de la ficha FRESCA de la nube (así no pisa lo de otro
 // aparato). Sin internet o sin la cuenta del personal espera ahí hasta 24 horas y sube solo.
 const nhLeer=()=>{const o=read(NHKEY,{}),lim=Date.now()-864e5;Object.keys(o).forEach(x=>{if(!(o[x]&&o[x].at>lim))delete o[x];});return o;};
-let nhPend=nhLeer(),nhV=0,nhCache={},nhCola=Promise.resolve(true);
+let nhPend=nhLeer(),nhUlt={},nhV=0,nhCache={},nhCola=Promise.resolve(true);
 const fichaDe=()=>tiendaLocal&&(!tiendaNube||ts(tiendaLocal)>=ts(tiendaNube))?tiendaLocal:tiendaNube;
 // La clave de un producto: la de La Feria. x = {k} de La Feria o de un pedido, o {id,n} del POS (catalogo_id y nombre) o de Inventario (solo n).
 // Un producto que agregó la tienda en La Feria se guarda con sus dos claves, para que el POS lo reconozca por el nombre.
@@ -465,7 +465,7 @@ function nhPoner(t){if((t.sucursales||[]).length){t.sucursales=t.sucursales.map(
 // Marcar («No hay») o quitar la marca («Sí hay»): sale en la pantalla de una; la promesa dice si ya quedó en la nube (true) o si espera (false)
 function nhMarcar(suc,x,no){
   const ks=nhClaves(x);if(!suc||!ks.length)return Promise.resolve(false);
-  ks.forEach(k=>{nhPend[suc+'|'+k]={no:no?1:0,at:Date.now()};});nhGuardar();
+  ks.forEach(k=>{nhPend[suc+'|'+k]={no:no?1:0,at:nhUlt[suc+'|'+k]=Math.max(Date.now(),(nhUlt[suc+'|'+k]||0)+1)};});nhGuardar();
   return nhSubir();
 }
 function nhGuardar(){nhV++;write(NHKEY,nhPend);try{bc&&bc.postMessage({t:'nohay'});}catch{}emit('tienda');}
@@ -482,7 +482,18 @@ async function nhSubirYa(){
   tiendaLocal=d;write(TKEY,d);guardarNube(d);
   van.forEach(([c,p])=>{if(nhPend[c]&&nhPend[c].at===p.at)delete nhPend[c];});
   nhV++;write(NHKEY,nhPend);try{bc&&bc.postMessage({t:'tienda',d});bc&&bc.postMessage({t:'nohay'});}catch{}
-  emit('tienda');return true;
+  emit('tienda');nhRepasar(van,ts(d),0);return true;
+}
+// Si dos aparatos marcan en el mismo segundo, el segundo sube encima sin haber visto lo del primero: al ratito se mira, y si lo de este
+// aparato se perdió así, se vuelve a poner. (Si alguien lo cambió después a propósito, o aquí mismo se deshizo, se respeta.)
+function nhRepasar(van,mia,n){
+  setTimeout(async()=>{
+    if(!(await leerFicha()))return;
+    const f=fichaDe(),dif=ts(f)-mia;if(dif>0){emit('tienda');}
+    if(dif===0||Math.abs(dif)>3000||n>3)return;
+    let falta=false;van.forEach(([c,p])=>{if(nhUlt[c]!==p.at||nhPend[c])return;const i=c.indexOf('|'),esta=nhLista(c.slice(0,i)).has(c.slice(i+1));if(esta!==!!p.no){nhPend[c]=p;falta=true;}});
+    if(falta){nhGuardar();nhSubir();}
+  },1500+Math.random()*1500);
 }
 // La ficha de la tienda, leída ahora de la nube. true = se leyó (haya cambiado o no)
 async function leerFicha(){
