@@ -1047,7 +1047,7 @@ ipcMain.handle('ventas:cajeros', () =>
   `).all().map(r => r.usuario)
 );
 
-ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId) => {
+ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId, aut) => {   // aut.autorizo: el administrador que puso su PIN (lo pide pos-web.js)
   return transaction(() => {
     const item = prepare('SELECT * FROM venta_items WHERE id = ? AND venta_id = ?').get([itemId, ventaId]);
     if (!item) return { ok: false, error: 'Artículo no encontrado' };
@@ -1067,7 +1067,7 @@ ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId) => {
         stock_anterior: stockAnterior,
         stock_nuevo:    stockAnterior + item.cantidad,
         motivo:         `Devolución ítem venta ${ventaInfo?.numero || ventaId}`,
-        usuario:        '',
+        usuario:        (aut && aut.autorizo) || '',
       });
     }
 

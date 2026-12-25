@@ -1677,3 +1677,9 @@ html.calma .pd-seguir small{display:block;margin-top:8px;font:500 14px/1.35 var(
 html.calma .ca-urge-h .ui-hoja-tit{color:var(--ar-peligro-tinta)}
 html.calma .ca-urge-h .ca-urge{margin:0;border:0;padding:0;background:none}
 html.calma .ca-urge-h .ca-urge header{display:none}
+
+/* ── «No hay» en un producto (24 dic 2026) ── un renglón arriba en su ventana; a la par de la tienda al pedirlo */
+html.calma .ca-in-nh{display:flex;align-items:center;gap:8px;margin:0 0 14px}
+html.calma .ca-in-nh > span{flex:1;min-width:0;color:var(--ar-tinta-2);font:700 15px/1.2 var(--ar-f-ui)}
+html.calma .ca-in-nh-t[aria-pressed="true"]{border-color:transparent;background:var(--ar-rojo600);color:#fff}
+html.calma .xs-side-top .ca-nh{margin-left:auto}

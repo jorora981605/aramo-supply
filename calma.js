@@ -164,7 +164,38 @@
     deAntes: function (t, ms) { return +t > 0 && +t < inicioDe(ms); }      // ¿entró antes de las 12 de la noche de hoy? (incluye lo de anoche)
   };
 
+  // ── Aviso chiquito con un botón («Deshacer», «Sí hay»…) ── En las páginas de la app es el de siempre (AramoUI); los POS no lo traen: aquí va el mismo.
+  var zonaAv = null, tAv = 0;
+  function avisar(texto, o) {
+    o = o || {};
+    if (window.AramoUI && window.AramoUI.aviso) return window.AramoUI.aviso(texto, { tipo: 'ok', icono: false, ms: o.ms || 7000, deshacer: o.fn || null, textoDeshacer: o.txt });
+    if (!zonaAv) { zonaAv = d.createElement('div'); zonaAv.className = 'ca-avi'; zonaAv.setAttribute('role', 'status'); zonaAv.setAttribute('aria-live', 'polite'); d.body.appendChild(zonaAv); }
+    clearTimeout(tAv); zonaAv.innerHTML = '';
+    var a = d.createElement('div'), s = d.createElement('span'); a.className = 'ca-avi-c' + (o.mal ? ' mal' : ''); s.textContent = texto; a.appendChild(s);
+    var yo = { cerrar: function () { if (a.parentNode) a.parentNode.removeChild(a); } };
+    if (o.fn) { var b = d.createElement('button'); b.type = 'button'; b.textContent = o.txt || 'Deshacer'; b.addEventListener('click', function (ev) { ev.stopPropagation(); yo.cerrar(); o.fn(); }); a.appendChild(b); }
+    zonaAv.appendChild(a); tAv = setTimeout(yo.cerrar, o.ms || 7000);
+    return yo;
+  }
+
+  // ── «No hay» / «Sí hay» de un toque (dueño, 24 dic 2026) ── La lista es una por tienda y vive en aramo-nube.js (AramoNube.noHay).
+  // suc: 'moravia' | 'angeles' · x: {k} de La Feria, o {id,n} del POS o Inventario · no: true = no hay. Siempre dice la tienda y deja deshacer.
+  var TIENDA = { moravia: 'Moravia', angeles: 'Los Ángeles' };
+  function noHay(suc, x, no, o) {
+    var N = window.AramoNube; o = o || {};
+    if (!N || !N.noHay || !TIENDA[suc]) return null;
+    var antes = N.noHay.es(suc, x), que = (x.n || 'Ese producto') + (no ? ': no hay en ' : ': sí hay en ') + TIENDA[suc];
+    var p = N.noHay.marcar(suc, x, no);
+    avisar(que, { fn: antes === !!no ? null : function () { N.noHay.marcar(suc, x, antes); if (o.alDeshacer) o.alDeshacer(); } });
+    if (p && p.then) p.then(function (subio) {
+      var y = subio ? '' : N.noHay.espera(); if (!y) return;
+      setTimeout(function () { avisar(que + (y === 'internet' ? '. Sin internet: a los demás les llega al volver' : '. Solo en este aparato: falta entrar con la cuenta del personal'), { ms: 6000, mal: true }); }, 1500);
+    });
+    return p;
+  }
+
   window.Calma = {
+    avisar: avisar, noHay: noHay,
     activa: true, icono: icono, iconos: iconos, esc: esc,
     dia: dia,
     hoja: hoja, cerrar: cerrar, pantalla: pantalla,

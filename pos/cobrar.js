@@ -328,6 +328,14 @@ function pintarCuentas(){
   el.innerHTML=S.tk.map(t=>{const T=totalDe(t),on=t.id===S.act;return `<button type="button" class="cb-cta${on?' on':''}" data-a="cta" data-id="${t.id}">${t.pedido?ic('canasta',16):''}<b>${esc(nombreTk(t))}</b>${T.n&&!(CALMA&&on)?`<span>${col(T.total)}</span>`:''}${on?ic('editar',14):''}</button>`;}).join('')+
     (S.tk.length<6?`<button type="button" class="cb-cta mas" data-a="cta-nueva"${CALMA?' aria-label="Añadir factura"':''}>${ic('mas',16)}<span>${CALMA?'Factura':'Añadir factura'}</span></button>`:'');
 }
+// Un producto encontrado: tocarlo lo vende; «No hay» lo bloquea en esta tienda (los dos POS, La Feria y Pedidos) y «Sí hay» lo devuelve. Un toque cada uno.
+const NH=()=>window.POSWEB&&window.POSWEB.noHay||null;
+const noHay=p=>{const H=NH();return !!(H&&p&&H.es(p));};
+function filaProd(p){
+  const no=noHay(p),f=`<button type="button" class="cb-fila" data-a="prod" data-id="${p.id}">${plato(p,'ch')}<span class="cb-fila-t"><b>${esc(p.nombre)}</b><small>${no?'<em class="cb-nohay">No hay</em>':precioTxt(p)}</small></span>${CALMA?'':`<span class="cb-fila-go">${ic('siguiente',20)}</span>`}</button>`;
+  return CALMA&&NH()?`<div class="cb-fila-w${no?' no':''}">${f}<button type="button" class="ca-nh${no?' si':''}" data-a="nohay" data-id="${p.id}" aria-label="${esc(p.nombre)}: ${no?'sí hay':'no hay'}">${no?'Sí hay':'No hay'}</button></div>`:f;
+}
+window.addEventListener('pos-nohay',()=>{if(vista()==='venta'&&hojaEl.hidden&&S.q)pintarRes();});
 function pintarRes(){
   const el=D.getElementById('cbRes');if(!el)return;
   const cuerpo=D.getElementById('cbCuerpo');
@@ -338,7 +346,7 @@ function pintarRes(){
   const x=D.querySelector('.cb-busca-x');if(x)x.hidden=!S.q;
   if(S.q.trim()){
     const r=buscar(S.q);
-    el.innerHTML=(r.length?`<div class="cb-filas">${r.map(p=>`<button type="button" class="cb-fila" data-a="prod" data-id="${p.id}">${plato(p,'ch')}<span class="cb-fila-t"><b>${esc(p.nombre)}</b><small>${precioTxt(p)}</small></span><span class="cb-fila-go">${ic('siguiente',20)}</span></button>`).join('')}</div>`
+    el.innerHTML=(r.length?`<div class="cb-filas">${r.map(filaProd).join('')}</div>`
       :`<p class="cb-vacio">No encontré «${esc(S.q.trim())}».</p>`)+
       `<button type="button" class="cb-suelto" data-a="suelto">${ic('mas',18)}<span>Cobrar «${esc(S.q.trim())}» como producto suelto</span></button>`;
     return;
@@ -711,7 +719,12 @@ async function listoCant(){
   // el buscador queda listo para el producto que sigue (el teclado vuelve solo)
   if(!editando&&!porVoz&&vista()==='venta'){const i=D.getElementById('cbQ');if(i)i.focus();}
 }
-function elegir(p){if(!p)return;abrirCant(p,null);}
+function elegir(p){
+  if(!p)return;
+  // la misma regla del POS computadora: lo que está en «No hay» no se vende, y ahí mismo «Sí hay» lo devuelve y sigue con la venta
+  if(noHay(p)){vib([30,40,30]);window.Calma.avisar(`${p.nombre}: no hay en ${SUCS[S.suc]||'esta tienda'}`,{txt:'Sí hay',fn(){NH().marcar(p,false);elegir(p);}});return;}
+  abrirCant(p,null);
+}
 async function productoSuelto(){
   const n0=S.q.trim();
   const n=await pedirTexto({titulo:'Producto suelto',sub:'Algo que no está en la lista. ¿Cómo se llama?',valor:n0,pista:'Ej. Bolsa de hielo',ok:'Seguir'});
@@ -957,6 +970,7 @@ async function ponerCliente(o){
   const r=await p;
   if(!r)return;t.n=r.n;t.tel=r.tel;guardar();
 }
+window.posPedirPin=pedirPin;   // el cuadro del PIN de este teléfono, para lo que autoriza el puente (devolver)
 function pedirAdmin(titulo,sub){return pedirPin({titulo,sub:sub||'PIN de administrador',verificar:async pin=>{const r=await window.db.cajeros.verificarAdmin(pin);return r&&r.ok?r:null;}});}
 function puede(permiso){const c=S.cajero;return !!c&&(c.rol==='administrador'||!!(c.permisos&&c.permisos[permiso]));}
 function errorCaja(e){if(/Solo lectura|otra pesta/i.test(String(e&&e.message))){leerEstado();pedirCaja();return true;}return false;}
@@ -1252,8 +1266,8 @@ async function verVenta(id){
   if(r==='devolver'){
     const it=await preguntar({titulo:'¿Cuál producto devuelve?',texto:'Vuelve al inventario y se rebaja de la factura.',lista:true,opciones:quedan.map(i=>({n:`${cantTxt(i.cantidad,i.unidad)} ${i.nombre} · ${col(i.subtotal)}`,v:i}))});
     if(!it)return;
-    if(!puede('anular_ventas')){const a=await pedirAdmin('Devolver '+it.nombre,'PIN de administrador para autorizar la devolución.');if(!a)return;}
-    try{const x=await window.db.ventas.devolverItem(v.id,it.id);if(!x||!x.ok)throw new Error('dev');window.POSWEB.subir();aviso(`Devuelto: ${it.nombre}. Hay que regresarle ${col(it.subtotal)}.`,5200);await refrescarListas();}
+    // el PIN de administrador lo pide siempre el puente (pos-web.js: autorizarDevolucion), igual que en el POS computadora
+    try{const x=await window.db.ventas.devolverItem(v.id,it.id);if(x&&x.cancelado)return;if(!x||!x.ok)throw new Error('dev');window.POSWEB.subir();aviso(`Devuelto: ${it.nombre}. Hay que regresarle ${col(it.subtotal)}.`,5200);await refrescarListas();}
     catch(e){if(!errorCaja(e))aviso('No se pudo hacer la devolución');}
   }
   if(r==='anular'){
@@ -1464,6 +1478,7 @@ const ACC={
   },
   limpiar(){S.q='';const i=D.getElementById('cbQ');if(i){i.value='';i.focus();}pintarRes();},
   voz:escuchar,
+  nohay(el){const p=S.porId.get(+el.dataset.id)||S.porId.get(el.dataset.id);if(p){vib(14);NH().marcar(p,!noHay(p));}},
   prod(b){const p=S.porId.get(+b.dataset.id);if(p)elegir(p);},
   async cta(b){if(b.dataset.id===S.act){await ponerCliente();repintarVenta();return;}S.act=b.dataset.id;guardar();repintarVenta();},
   async 'cta-nueva'(){const t=tk();if(!(t.items.length||t.n||t.pedido)){await ponerCliente({nueva:true});repintarVenta();const i=D.getElementById('cbQ');if(i)i.focus();return;}   // la vacía se aprovecha

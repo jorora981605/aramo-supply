@@ -93,6 +93,8 @@ window.POSWEB={
     if((c==='ventas:crear'&&a[0]&&!a[0].vendedor&&!a[0].origen_id)||(c==='fiados:abonar'&&a[0]&&!a[0].usuario)){
       const p=personaPos();if(p)a=[{...a[0],[c==='ventas:crear'?'vendedor':'usuario']:p.nombre},...a.slice(1)];
     }
+    // devolver: primero el PIN de un administrador (así, si va por la fila, ya va autorizado; el PIN no sale de este aparato)
+    if(c==='ventas:devolver_item'&&!(soloLectura&&!COLA.lista)){const au=await autorizarDevolucion(a[0],a[1]);if(!au.ok)return au;a=[a[0],a[1],{autorizo:au.nombre}];}
     if(soloLectura&&ESCRIBE.has(c)&&COLA.lista&&!NO_COLA.has(c)){
       const res=await colaEncargar(c,a);
       return res;
@@ -631,6 +633,104 @@ function colaVuelta(){
 }
 window.POSWEB.colaProcesar=()=>colaProcesar();
 
+// ══════════════ «No hay» y devolver con PIN: la MISMA regla en los dos POS (dueño, 24 dic 2026) ══════════════
+// «Que sean igual: si no hay no hay, que se bloquee… y pidelo en ambos» (el PIN al devolver).
+// REGLA: un producto no se vende si está en «No hay» en ESTA tienda (AramoNube.noHay: la misma lista de La Feria, Pedidos e Inventario).
+//   · En kilos, unidades o cajas da igual: se bloquea el producto. Un artículo suelto (sin producto) nunca se bloquea.
+//   · Lo que ya está en la cuenta, un pedido de La Feria ya pesado y una venta que viene en la fila se cobran: el cliente ya lo tiene en la mano.
+//   · Donde sale el bloqueo sale «Sí hay»: un toque y se sigue vendiendo. Nadie se queda sin poder cobrar.
+// Las existencias en 0 ya no bloquean solas (la compu lo hacía y el celular no): el Cierre de compras no las suma y los productos entran en 0,
+// así que casi todo salía «Agotado». Si alguien SÍ las lleva (anotó mercadería de ese producto en los últimos 7 días), al llegar a 0 se pone
+// solo en «No hay», y al anotar que entró más, vuelve solo.
+const nhNube=()=>window.AramoNube&&window.AramoNube.noHay||null;
+const nhX=p=>({id:p.catalogo_id||'',n:p.nombre});
+const nhEs=p=>{const N=nhNube();return !!(N&&SUC&&p&&p.id&&N.es(SUC,nhX(p)));};
+function nhMarcar(p,no,o){
+  if(!p||!SUC||!nhNube())return null;
+  return window.Calma&&window.Calma.noHay?window.Calma.noHay(SUC,nhX(p),!!no,o):nhNube().marcar(SUC,nhX(p),!!no);
+}
+const nhBuscar=nombre=>POS?POS.prepare('SELECT id,nombre,catalogo_id,stock FROM productos WHERE activo=1 AND TRIM(nombre)=? ORDER BY id').get([String(nombre||'').trim()])||null:null;
+window.POSWEB.noHay={es:nhEs,marcar:nhMarcar,buscar:nhBuscar,tienda:()=>SUC};
+// La pantalla de vender de la compu (compilada: no se toca) bloquea con `stock<=0`. Aquí se le presenta cada producto con esa misma llave:
+// 0 si está en «No hay»; si no, sus existencias, o «sin contar» cuando no se llevan. Es solo lo que VE esa pantalla: lo guardado no cambia,
+// y en Inventario del POS salen las existencias de verdad.
+const SIN_CONTAR={valueOf:()=>1e9,toString:()=>''};
+const nhVendiendo=()=>!document.getElementById('cb')&&/^#?\/?$/.test(location.hash);
+function nhPresentar(p){
+  const real=+p.stock||0,escondido=p.origen==='catalogo'&&!(real>0),q={...p};let mira=false;
+  // los que ARAMO agregó y la tienda no ha usado no salen en los cuadritos (se encuentran buscando), igual que antes: esa pantalla lo decide
+  // preguntando `origen==="catalogo"&&stock<=0`, y solo a esa pregunta se le contesta 0
+  delete q.origen;Object.defineProperty(q,'origen',{get(){mira=escondido;return escondido?'catalogo':'';}});
+  Object.defineProperty(q,'stock',{enumerable:true,get(){if(mira){mira=false;return 0;}return nhEs(p)?0:real>0?real:SIN_CONTAR;}});
+  return q;
+}
+// Existencias que alguien lleva de verdad: qué productos (y cuándo se anotaron) y cuáles puso en «No hay» la cuenta
+const NH_CLAVE='nohay_cuenta',NH_DIAS=7,NH_CUENTA=['ventas:crear','ventas:anular','ventas:devolver_item','inventario:entrada','inventario:ajustar','productos:actualizar','productos:ajustar_stock','productos:crear','productos:crear_lote'];
+function nhCuentaLeer(){try{const r=POS.prepare('SELECT valor FROM configuracion WHERE clave=?').get([NH_CLAVE]),o=JSON.parse(r&&r.valor||'{}');return{c:o.c||{},a:o.a||{}};}catch{return{c:{},a:{}};}}
+const nhFoto=()=>new Map(POS.prepare('SELECT id,nombre,catalogo_id,stock FROM productos WHERE activo=1').all().map(p=>[p.id,p]));
+function nhCuadrar(c,antes){
+  const K=nhCuentaLeer(),vence=posFechaISO(Date.now()-NH_DIAS*864e5),era=JSON.stringify(K),se=[],hay=[];
+  Object.keys(K.c).forEach(i=>{if(K.c[i]<vence)delete K.c[i];});
+  nhFoto().forEach((p,id)=>{
+    const x=antes.get(id),a=x?+x.stock||0:0,b=+p.stock||0;if(a===b)return;
+    if(c==='ventas:crear'){if(a>0&&b<=0&&K.c[id]&&!nhEs(p)){se.push(p);K.a[id]=1;}return;}
+    if(c==='ventas:anular'||c==='ventas:devolver_item'){if(b>0&&K.a[id]){delete K.a[id];if(nhEs(p))hay.push(p);}return;}
+    const contaba=K.c[id];   // cambiarle el precio y dejar las existencias en 0 no es decir que se acabó, si nadie las llevaba
+    if(b>0)K.c[id]=posFechaISO();else delete K.c[id];
+    delete K.a[id];
+    if((b>0||(c==='inventario:entrada'&&b>a))&&nhEs(p))hay.push(p);else if(a>0&&b<=0&&(contaba||c!=='productos:actualizar')&&!nhEs(p))se.push(p);
+  });
+  if(JSON.stringify(K)!==era){POS.prepare('INSERT OR REPLACE INTO configuracion (clave, valor) VALUES (?, ?)').run([NH_CLAVE,JSON.stringify(K)]);marcarCambio();}
+  const N=nhNube();if(!N||!(se.length||hay.length))return;
+  se.forEach(p=>N.marcar(SUC,nhX(p),true));hay.forEach(p=>N.marcar(SUC,nhX(p),false));
+  const n=L=>L.slice(0,3).map(p=>p.nombre).join(', ')+(L.length>3?' y '+(L.length-3)+' más':'');
+  if(window.Calma&&window.Calma.avisar)window.Calma.avisar(se.length?'Se acabó '+n(se)+': no hay en '+zona(SUC):n(hay)+': sí hay en '+zona(SUC),{ms:9000,fn(){se.forEach(p=>N.marcar(SUC,nhX(p),false));hay.forEach(p=>N.marcar(SUC,nhX(p),true));}});
+}
+function envolverNoHay(){
+  const listar=HANDLERS['productos:listar'];
+  HANDLERS['productos:listar']=(...a)=>{const L=listar(...a);return nhVendiendo()?L.map(nhPresentar):L;};
+  NH_CUENTA.forEach(c=>{const f=HANDLERS[c];if(!f)return;
+    HANDLERS[c]=(...a)=>{let antes=null;try{antes=nhFoto();}catch(e){}const r=f(...a);try{if(antes)nhCuadrar(c,antes);}catch(e){console.warn('[pos] no hay',e);}return r;};});
+  // lo que se marcó en otro aparato (o en La Feria, Pedidos o Inventario) se ve aquí de una
+  const N=window.AramoNube;if(!N||!N.noHay||envolverNoHay.oye)return;envolverNoHay.oye=true;
+  let era=N.noHay.lista(SUC).sort().join();
+  N.on(t=>{if(t!=='tienda'||!SUC)return;const es=N.noHay.lista(SUC).sort().join();if(es===era)return;era=es;
+    try{window.dispatchEvent(new CustomEvent('pos-nohay'));}catch{}try{window.posRecargarProductos&&window.posRecargarProductos();}catch{}});
+}
+// Devolver un artículo pide SIEMPRE el PIN de un administrador, en los dos POS y lo cobre quien lo cobre. La pregunta la hace este puente, no
+// la pantalla: la de la compu solo confirma, y aun así sin PIN no se devuelve nada. El motor tampoco lo hace sin saber quién autorizó.
+async function autorizarDevolucion(venta,item){
+  let quien='',it=null;try{it=POS.prepare('SELECT nombre FROM venta_items WHERE id=? AND venta_id=?').get([item,venta]);}catch(e){}
+  await (window.posPedirPin||pinCompu)({titulo:'Devolver '+(it&&it.nombre||'este artículo'),sub:'PIN de administrador para autorizar la devolución.',
+    verificar:async pin=>{const r=await HANDLERS['cajeros:verificarAdmin']({sender:null},String(pin||''));if(r&&r.ok){quien=r.nombre||'Administrador';return r;}return null;}});
+  return quien?{ok:true,nombre:quien}:{ok:false,cancelado:true,error:'Hace falta el PIN de administrador para devolver.'};
+}
+function envolverDevolucion(){
+  const dev=HANDLERS['ventas:devolver_item'];
+  HANDLERS['ventas:devolver_item']=(ev,venta,item,aut)=>aut&&aut.autorizo?dev(ev,venta,item,aut):{ok:false,error:'Hace falta el PIN de administrador para devolver.'};
+}
+// El cuadro del PIN en la compu (el celular pone el suyo, con teclado grande, en window.posPedirPin)
+function pinCompu(o){
+  return new Promise(fin=>{
+    const v=document.createElement('div');v.className='pw-pin';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label',o.titulo);
+    v.innerHTML=`<form class="pw-pin-c" autocomplete="off"><h2>${esc(o.titulo)}</h2><p id="pwPinS">${esc(o.sub)}</p><input id="pwPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN de administrador" aria-describedby="pwPinS"><div><button type="button">Cancelar</button><button type="submit">Devolver</button></div></form>`;
+    document.body.appendChild(v);
+    const i=v.querySelector('input'),s=v.querySelector('p');let ocupado=false;
+    const cerrar=r=>{v.remove();fin(r);};
+    const probar=async()=>{
+      if(ocupado||!/^\d{4}$/.test(i.value))return;ocupado=true;
+      let r=null;try{r=await o.verificar(i.value);}catch(e){}ocupado=false;
+      if(r)return cerrar(r);
+      i.value='';s.textContent='Ese PIN no es de un administrador. Probá otra vez.';s.classList.add('mal');i.focus();
+    };
+    i.addEventListener('input',()=>{i.value=i.value.replace(/\D/g,'');probar();});
+    v.querySelector('form').addEventListener('submit',e=>{e.preventDefault();probar();});
+    v.querySelector('button').addEventListener('click',()=>cerrar(null));
+    v.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')cerrar(null);});
+    i.focus();setTimeout(()=>i.focus(),60);
+  });
+}
+
 // ── Lo que en Windows usaba disco, impresora y ventanas ──
 function fechaNombre(iso){const d=new Date(iso||Date.now()),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;}
 function sobreescribir(){
@@ -692,6 +792,7 @@ function sobreescribir(){
     descargar(new Blob([texto],{type:'text/plain;charset=utf-8'}),nombre);
     return{ok:true,archivo:nombre};
   };
+  envolverDevolucion();envolverNoHay();   // PIN al devolver y «No hay», iguales en los dos POS
 }
 function pinAdmin(pin){
   const admins=POS.prepare(`SELECT pin_hash, pin_salt FROM cajeros WHERE rol = 'administrador' AND estado = 'activo'`).all();

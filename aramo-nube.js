@@ -13,7 +13,7 @@
 const SUPA_URL='https://gtzkrdefkcbrjzwoehth.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0emtyZGVma2Nicmp6d29laHRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5OTUxMzMsImV4cCI6MjA5NTU3MTEzM30.S32-f2m32VR-oAQaeOLi0XjZZqlBlotJFMQxsOuQh48';
 const TABLE='encargos',TIENDA_ID='__tienda__';
-const LKEY='aramo_encargos_v1',PKEY='aramo_encargos_pend',CKEY='aramo_encargos_changes',TKEY='aramo_tienda_v1',NKEY='aramo_tienda_nube_v1';
+const LKEY='aramo_encargos_v1',PKEY='aramo_encargos_pend',CKEY='aramo_encargos_changes',TKEY='aramo_tienda_v1',NKEY='aramo_tienda_nube_v1',NHKEY='aramo_nohay_pend';
 
 const read=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d;}catch{return d;}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
@@ -67,6 +67,7 @@ if(bc)bc.onmessage=e=>{
   const m=e.data||{};
   if(m.t==='encargo')take(m.o);
   if(m.t==='tienda'){tiendaLocal=m.d;write(TKEY,tiendaLocal);emit('tienda');}
+  if(m.t==='nohay'){nhPend=nhLeer();nhV++;emit('tienda');}
 };
 else window.addEventListener('storage',e=>{
   if(e.key===LKEY){store=leerStore();emit('encargo');}
@@ -273,14 +274,19 @@ function conectar(opts){
       else if(authUser&&authSession&&!authPersonal)q=q.eq('owner_id',authUser.id);
       else if(authUser&&authSession)q=q.neq('id',TIENDA_ID).gte('updated_at',new Date(Date.now()-45*864e5).toISOString());   // el personal: los de los últimos 45 días (lo de antes no se guarda en el aparato igual, ver prune)
       else q=q.eq('id',TIENDA_ID);
+      // el personal y el cliente con cuenta piden SOLO pedidos: la ficha de la tienda (precios, «No hay») se lee aparte. Antes no se leía, y al
+      // abrir se volvía a subir la copia vieja de este aparato encima de lo que otro había cambiado.
+      const fichaAparte=!(solo&&solo.size)&&authUser&&authSession?leerFicha():null;
       const r=await timeout(q,9000);
       if(r.error)throw new Error(r.error.message);
       modo='nube';motivo='';
       medirHora();
       (r.data||[]).forEach(row=>{if(row.id===TIENDA_ID)guardarNube(row.data);else{take(row.data,true);if(solo&&authUser&&!authPersonal)solo.add(row.id);}});
       persist();
+      if(fichaAparte)await fichaAparte;
       for(const id of [...pend])if(store[id])await (pendCambios.has(id)?subirCambio(store[id]):subir(store[id]));
       if(tiendaLocal&&(!tiendaNube||ts(tiendaLocal)>ts(tiendaNube)))await subirTienda(tiendaLocal);
+      nhSubir();
       if(!canal)canal=supa.channel('encargos-live').on('postgres_changes',{event:'*',schema:'public',table:TABLE},onRealtime).subscribe();
     }catch(e){
       modo='local';
@@ -422,13 +428,13 @@ function tarifaAlDia(c){
 function tienda(){
   const base=clone(window.ARAMO_CANASTA?.tienda||{});
   const usar=(tiendaLocal&&(!tiendaNube||ts(tiendaLocal)>=ts(tiendaNube)))?tiendaLocal:tiendaNube;
-  if(!usar)return base;
+  if(!usar)return nhPoner(base);
   const t={...base,...usar,sinpe:{...base.sinpe,...(usar.sinpe||{})}};
   if(!String(t.sinpe.numero||'').replace(/\D/g,''))t.sinpe.numero=base.sinpe?.numero||''; // sin número guardado, vale el de fábrica
   t.envioConfig={...ENVIO_DEF,...tarifaAlDia(base.envioConfig),...tarifaAlDia(usar.envioConfig)};
   t.sucursales=(base.sucursales||[]).map(s=>({...s,...((usar.sucursales||[]).find(x=>x.k===s.k)||{})}));
   if(!authPersonal&&modo==='nube')delete t.acceso; // nunca le entregamos al cliente hashes de acceso del Mostrador
-  return t;
+  return nhPoner(t);
 }
 // ── Catálogo único: fábrica + productos nuevos de la tienda + cambios de la tienda ──
 // Cambiar aquí precio, unidad o nombre se refleja solo en el Taller, las recetas,
@@ -436,7 +442,7 @@ function tienda(){
 function pasoDe(u){return u==='kg'?.5:1;}
 function catalogo(sucursal){
   const t=tienda(),base=window.ARAMO_CANASTA?.productos||[],bs=(t.sucursales||[]).find(s=>s.k===sucursal)||{};
-  const ed={...(t.prods||{}),...(bs.prods||{})},precios={...(t.precios||{}),...(bs.precios||{})},ocultos=new Set([...(t.ocultos||[]),...(bs.ocultos||[])]),agot=new Set([...(t.agotados||[]),...(bs.agotados||[])]);
+  const ed={...(t.prods||{}),...(bs.prods||{})},precios={...(t.precios||{}),...(bs.precios||{})},ocultos=new Set([...(t.ocultos||[]),...(bs.ocultos||[])]),agot=nhLista(sucursal);
   // Un producto oculto globalmente se puede volver a mostrar solo en una sucursal.
   (bs.visibles||[]).forEach(k=>ocultos.delete(k));
   const vistos=new Set();
@@ -452,10 +458,96 @@ function catalogo(sucursal){
     let s=+e.s||(e.u&&e.u!==p.u?pasoDe(u):+p.s)||pasoDe(u),precio=+precios[p.k]||+e.p||+p.p||0;
     const q=pos[p.k],dePos=!!(q&&+q.p>0);
     if(dePos){precio=+q.p;if(q.u==='kg'&&u!=='kg'){u='kg';s=pasoDe('kg');}else if(q.u!=='kg'&&u==='kg'){u='unid';s=1;}}
-    return{...p,...e,u,s,p:precio,pos:dePos,agotado:agot.has(p.k),oculto:ocultos.has(p.k),propio:!p.conectado&&!base.some(b=>b.k===p.k)};
+    return{...p,...e,u,s,p:precio,pos:dePos,agotado:nhTiene(agot,p),oculto:ocultos.has(p.k),propio:!p.conectado&&!base.some(b=>b.k===p.k)};
   });
   return out.map((p,i)=>({...p,__orden:i})).sort((a,b)=>((+a.orden||999999)-(+b.orden||999999))||a.__orden-b.__orden).map(({__orden,...p})=>p);
 }
+// ══ «NO HAY» (dueño, 24 dic 2026: «si no hay no hay, que se bloquee… súper simple y rápido desde cualquier parte de la app») ══
+// UNA sola lista por tienda: sucursales[<tienda>].agotados de la ficha. La leen La Feria («Agotado»), Pedidos, los dos POS e Inventario.
+// Moravia y Los Ángeles nunca se mezclan. (La lista vieja sin tienda contaba para las dos: se reparte igual a cada una y no se usa más.)
+// Un cambio se ve de una en este aparato, queda anotado en NHKEY y se sube encima de la ficha FRESCA de la nube (así no pisa lo de otro
+// aparato). Sin internet o sin la cuenta del personal espera ahí hasta 24 horas y sube solo.
+const nhLeer=()=>{const o=read(NHKEY,{}),lim=Date.now()-864e5;Object.keys(o).forEach(x=>{if(!(o[x]&&o[x].at>lim))delete o[x];});return o;};
+let nhPend=nhLeer(),nhUlt={},nhV=0,nhCache={},nhCola=Promise.resolve(true);
+const fichaDe=()=>tiendaLocal&&(!tiendaNube||ts(tiendaLocal)>=ts(tiendaNube))?tiendaLocal:tiendaNube;
+// La clave de un producto: la de La Feria. x = {k} de La Feria o de un pedido, o {id,n} del POS (catalogo_id y nombre) o de Inventario (solo n).
+// Un producto que agregó la tienda en La Feria se guarda con sus dos claves, para que el POS lo reconozca por el nombre.
+function nhClaves(x){
+  const C=window.ARAMO_CAT,o=typeof x==='string'?{k:x}:x||{},k=String(o.k||'').split('~')[0];
+  if(k&&(!C||C.deFeria(k)||k.startsWith('c_')||(window.ARAMO_CANASTA?.productos||[]).some(p=>p.k===k)))return[k];
+  const suyo=k&&(fichaDe()?.nuevos||[]).find(p=>p&&p.k===k),n=suyo?suyo.n:o.n,c=C&&(o.id||n)?C.claveFeria(o.id||C.idDe(n)):'';
+  return[...new Set([k,c].filter(Boolean))];
+}
+const nhTiene=(L,x)=>L.size>0&&nhClaves(x).some(k=>L.has(k));
+function nhLista(suc){
+  if(!suc)return new Set();
+  const f=fichaDe(),m=nhCache[suc];if(m&&m.f===f&&m.v===nhV)return m.L;
+  const L=new Set([...(f?.agotados||[]),...((f?.sucursales||[]).find(s=>s.k===suc)?.agotados||[])]);
+  Object.entries(nhPend).forEach(([c,p])=>{const i=c.indexOf('|');if(c.slice(0,i)!==suc)return;const k=c.slice(i+1);p.no?L.add(k):L.delete(k);});
+  nhCache[suc]={f,v:nhV,L};return L;
+}
+function nhPoner(t){if((t.sucursales||[]).length){t.sucursales=t.sucursales.map(s=>({...s,agotados:[...nhLista(s.k)]}));t.agotados=[];}return t;}
+// Marcar («No hay») o quitar la marca («Sí hay»): sale en la pantalla de una; la promesa dice si ya quedó en la nube (true) o si espera (false)
+function nhMarcar(suc,x,no){
+  const ks=nhClaves(x);if(!suc||!ks.length)return Promise.resolve(false);
+  ks.forEach(k=>{nhPend[suc+'|'+k]={no:no?1:0,at:nhUlt[suc+'|'+k]=Math.max(Date.now(),(nhUlt[suc+'|'+k]||0)+1)};});nhGuardar();
+  return nhSubir();
+}
+function nhGuardar(){nhV++;write(NHKEY,nhPend);try{bc&&bc.postMessage({t:'nohay'});}catch{}emit('tienda');}
+function nhSubir(){nhCola=nhCola.then(nhSubirYa,nhSubirYa);return nhCola;}
+async function nhSubirYa(){
+  const van=Object.entries(nhPend);if(!van.length)return true;
+  if(modo!=='nube'||!supa||!authUser||!authPersonal)return false;
+  if(!(await leerFicha()))return false;                       // sin la ficha fresca no se escribe: se intenta de nuevo al volver la conexión
+  const f=fichaDe(),d=clone(f);
+  const todas=[...new Set(['moravia','angeles',...(d.sucursales||[]).map(s=>s.k)])];
+  d.sucursales=todas.map(k=>({...((d.sucursales||[]).find(s=>s.k===k)||{k}),agotados:[...nhLista(k)]}));
+  d.agotados=[];d.updated=now();if(tiendaLocal?.acceso&&!d.acceso)d.acceso=tiendaLocal.acceso;
+  if(!(await subirTienda(d)))return false;
+  tiendaLocal=d;write(TKEY,d);guardarNube(d);
+  van.forEach(([c,p])=>{if(nhPend[c]&&nhPend[c].at===p.at)delete nhPend[c];});
+  nhV++;write(NHKEY,nhPend);try{bc&&bc.postMessage({t:'tienda',d});bc&&bc.postMessage({t:'nohay'});}catch{}
+  emit('tienda');nhRepasar(van,ts(d),0);return true;
+}
+// Si dos aparatos marcan en el mismo segundo, el segundo sube encima sin haber visto lo del primero: al ratito se mira, y si lo de este
+// aparato se perdió así, se vuelve a poner. (Si alguien lo cambió después a propósito, o aquí mismo se deshizo, se respeta.)
+function nhRepasar(van,mia,n){
+  setTimeout(async()=>{
+    if(!(await leerFicha()))return;
+    const f=fichaDe(),dif=ts(f)-mia;if(dif>0){emit('tienda');}
+    if(dif===0||Math.abs(dif)>3000||n>3)return;
+    let falta=false;van.forEach(([c,p])=>{if(nhUlt[c]!==p.at||nhPend[c])return;const i=c.indexOf('|'),esta=nhLista(c.slice(0,i)).has(c.slice(i+1));if(esta!==!!p.no){nhPend[c]=p;falta=true;}});
+    if(falta){nhGuardar();nhSubir();}
+  },1500+Math.random()*1500);
+}
+// La ficha de la tienda, leída ahora de la nube. true = se leyó (haya cambiado o no)
+async function leerFicha(){
+  if(!supa)return false;
+  try{const r=await timeout(supa.from(TABLE).select('data').eq('id',TIENDA_ID).maybeSingle(),7000);if(r.error||!r.data?.data)return false;
+    if(!tiendaNube||ts(r.data.data)>=ts(tiendaNube)){guardarNube(r.data.data);nhV++;}return true;
+  }catch{return false;}
+}
+// El aviso en vivo no le llega a todos (el cliente sin cuenta, un teléfono que estaba dormido): al volver a la pantalla, y cada minuto con
+// ella abierta, se pregunta la hora de la ficha (unas letras); solo si cambió se baja completa.
+let _ficha=0,_fichaAt='';
+async function fichaAlDia(ya){
+  if(modo!=='nube'||!supa||document.visibilityState!=='visible'||Date.now()-_ficha<(ya?8000:55000))return;
+  _ficha=Date.now();const antes=ts(tiendaNube);
+  try{
+    const r=await timeout(supa.from(TABLE).select('updated_at').eq('id',TIENDA_ID).maybeSingle(),7000),at=r.data?.updated_at||'';
+    if(!r.error&&at&&at!==_fichaAt&&await leerFicha()){_fichaAt=at;if(ts(tiendaNube)!==antes)emit('tienda');}
+  }catch{}
+  if(Object.keys(nhPend).length)nhSubir();
+}
+setInterval(()=>fichaAlDia(),20000);
+document.addEventListener('visibilitychange',()=>fichaAlDia(true));
+const noHay={
+  es:(suc,x)=>nhTiene(nhLista(suc),x),
+  marcar:nhMarcar,
+  lista:suc=>[...nhLista(suc)],
+  sinSubir:()=>Object.keys(nhPend).length,
+  espera:()=>modo!=='nube'?'internet':!authPersonal?'cuenta':'',   // por qué no ha subido
+};
 function recetas(){
   const t=tienda(),fuera=new Set(t.recetasOcultas||[]);
   return [...(window.ARAMO_CANASTA?.recetas||[]),...(t.recetas||[])].filter(r=>r&&!fuera.has(r.k));
@@ -1048,7 +1140,7 @@ window.AramoNube={
   get:id=>store[id]&&!store[id].borrado?store[id]:null,
   modo:()=>modo,motivo:()=>motivo,pendientes:()=>pend.size,estadoEnvio,esperarEnvio,refrescarPedido,
   on:f=>{subs.add(f);return()=>subs.delete(f);},
-  tienda,guardarTienda,catalogo,recetas,waDe,sinpeDe,sinpeDestinosDe,posEnviar,posVaciar,posRegistradas,avisos,
+  tienda,guardarTienda,catalogo,noHay,recetas,waDe,sinpeDe,sinpeDestinosDe,posEnviar,posVaciar,posRegistradas,avisos,
   pack,unpack,enlace,
   envioCfg,estimarEnvio,propuestaUber,repartirOtraVez,rangoEnvio,repartoEnvio,costoRealUber,puedeCambiar,aplicarCambioCliente,simularCambio,restaurarDeNube,rechazo,get ultimoError(){return ultimoError;},productosDe,ubiSuc,tarifaKmAprendida,distKm,
   pedirANube,llavePOS,

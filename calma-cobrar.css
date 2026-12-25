@@ -696,3 +696,11 @@ html.calma .cb-vista[data-v="abrir"] .cb-visor-s{align-items:center;flex-wrap:wr
 /* la barra con tres: cada uno en su tercio */
 html.calma .cb-nav{justify-content:space-around}
 html.calma .cb-bb{flex:1 1 33.33%}
+
+/* ── «No hay» (24 dic 2026): el botoncito va donde estaba la flecha; tocar el renglón sigue vendiendo ── */
+html.calma .cb-fila-w{position:relative}
+html.calma .cb-fila-w .cb-fila{padding-right:98px}
+html.calma .cb-fila-w .ca-nh{position:absolute;right:12px;top:50%;transform:translateY(-50%);min-width:74px}
+html.calma .cb-fila-w .ca-nh:active{transform:translateY(-50%) scale(.96)}
+html.calma .cb-fila-w.no .cb-plato,html.calma .cb-fila-w.no .cb-fila-t b{opacity:.5}
+html.calma .cb-nohay{font-style:normal;font-weight:800;color:var(--ar-rojo700)}
