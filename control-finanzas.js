@@ -16,9 +16,11 @@
     const map={cuadra:['Cuadra','bien'],sin_contar:['Sin contar','pend'],faltante:['Faltante','mal'],sobrante:['Sobrante','ojo']};
     const x=map[r?.status]||['Pendiente','pend'];return `<span class="fin-status ${x[1]}">${x[0]}</span>`;
   }
+  const NOM={reservas:'Ahorro',caja_de_mas:'Efectivo de más en la caja',comision_bancaria:'Comisión del datáfono',fiado_sin_cliente:'Fiado sin cliente'};   // los mismos nombres del Cierre
+  const PAGO={sinpe:'SINPE',comprasEfectivo:'efectivo',comprasSinpe:'SINPE',comprasTarjeta:'tarjeta',comprasUber:'Uber',comprasCredito:'se debe',credito:'se debe',uber:'Uber'};
   function rows(movs){
     if(!movs.length)return '<p class="fin-empty">Todavía no hay movimientos sincronizados.</p>';
-    return `<div class="fin-mov-list">${movs.slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,120).map(m=>`<div class="fin-mov ${m.amountCents<0?'salida':'entrada'}"><div><b>${esc0(m.cuenta.replaceAll('_',' '))}</b><small>${esc0(m.origen)}${m.metodo?' · '+esc0(m.metodo):''}${m.responsable?' · '+esc0(m.responsable):''}</small></div><strong>${m.amountCents<0?'−':''}${money(Math.abs(m.amountCents))}</strong></div>`).join('')}</div>`;
+    return `<div class="fin-mov-list">${movs.slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,120).map(m=>`<div class="fin-mov ${m.amountCents<0?'salida':'entrada'}"><div><b>${esc0(NOM[m.cuenta]||m.cuenta.replaceAll('_',' '))}</b><small>${esc0(m.origen)}${m.metodo?' · '+esc0(PAGO[m.metodo]||m.metodo):''}${m.responsable?' · '+esc0(m.responsable):''}${m.affectsResult===false?' · solo para saber, no suma':''}</small></div><strong>${m.amountCents<0?'−':''}${money(Math.abs(m.amountCents))}</strong></div>`).join('')}</div>`;
   }
   function checks(v){return v.issues.length?`<div class="fin-alert fin-alert-warn"><b>Antes de bloquear:</b><ul>${v.issues.slice(0,8).map(x=>`<li>${esc0(x)}</li>`).join('')}</ul>${v.issues.length>8?`<small>y ${v.issues.length-8} observaciones más</small>`:''}</div>`:'<div class="fin-alert fin-alert-ok">✓ Todos los controles necesarios están listos.</div>';}
   // «Es la misma del Cierre»: lo que antes hacía que Finanzas diera otro número (el ahorro y lo de más en la caja) queda dicho.
@@ -32,7 +34,7 @@
   // Un día o una semana que ya se había bloqueado: lo que decía entonces se conserva y se explica, no se cambia callado.
   function bloqueado(b,ahora){
     if(!b||!b.cambio)return '';
-    return `<div class="fin-alert fin-alert-warn"><b>Cuando se bloqueó decía ${money(b.antesCents)}</b><small>${b.otraCuenta?'Esa cuenta no restaba el ahorro ni sumaba lo de más en la caja.':'Después cambió algo de esos días.'} La del Cierre es ${money(ahora)}.</small></div>`;
+    return `<div class="fin-alert fin-alert-warn"><b>Cuando se bloqueó decía ${money(b.antesCents)}</b><small>${b.otraCuenta?'Esa cuenta no restaba el ahorro ni veía todo lo anotado en el Control.':'Después cambió algo de esos días.'} La del Cierre es ${money(ahora)}.</small></div>`;
   }
   // Los movimientos son el detalle de esa misma cuenta: o la suman exacto, o se dice qué falta.
   function cotejoHTML(s){
