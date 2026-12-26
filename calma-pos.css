@@ -1751,3 +1751,19 @@ html.calma[data-ca-venta] .pos-totales > div:not(.total-row) > button:hover,html
 @media (min-width:821px) and (hover:none){
 html.calma[data-ca-ventana] .product-card .ca-nh:not(.si){opacity:.55}
 }
+
+/* v160 · pantallas angostas (tableta acostada): el letrero de quién está a cargo en un solo renglón y las categorías se encogen para caber todas */
+@media (min-width:821px) and (max-width:1180px){
+  html.calma[data-ca-venta] #caQuien.pc{padding:8px 12px;gap:8px 10px}
+  html.calma[data-ca-venta] #caQuien.pc:not(:has(.otra)){flex-wrap:nowrap}
+  html.calma[data-ca-venta] #caQuien .pc-p>i{width:36px;height:36px;font-size:16px}
+  html.calma[data-ca-venta] #caQuien .pc-b{flex:none;padding:0 12px}
+  html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats]{grid-auto-rows:minmax(54px,118px);gap:10px!important}
+  html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats] > button{min-height:54px}
+  html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats] > button::before{font-size:24px}
+}
+/* dos personas (una con la caja y otra vendiendo): todo en un renglón */
+html.calma[data-ca-venta] #caQuien.pc:has(.otra){gap:8px 10px;padding:10px 12px}
+html.calma[data-ca-venta] #caQuien.pc:has(.otra) .pc-p{gap:8px}
+html.calma[data-ca-venta] #caQuien.pc:has(.otra) .pc-p>i{width:34px;height:34px;font-size:15px}
+html.calma[data-ca-venta] #caQuien.pc:has(.otra) .pc-b{padding:0 12px;font-size:14px}
