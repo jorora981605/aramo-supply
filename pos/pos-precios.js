@@ -208,7 +208,7 @@ function hoja(){
   }
   return h;
 }
-const soloNum=s=>+String(s||'').replace(/[^\d]/g,'')||0,BORR=new Map();   // lo que se está escribiendo no se pierde al repintar
+const soloNum=s=>+String(s||'').trim().replace(/[.,]\d{1,2}$/,'').replace(/[^\d]/g,'')||0,BORR=new Map();   // lo que se está escribiendo no se pierde al repintar
 const deInv=n=>{const m=String(n.por||'').split('·').map(x=>x.trim());return m[1]||'';};   // quién lo cambió en Inventario (precios-venta.js)
 // Una línea corta y clara: de cuánto a cuánto y por qué
 function textoNota(n){
