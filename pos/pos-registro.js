@@ -123,8 +123,8 @@ function delDia(POS,dia){
     if(String(c.fecha_apertura).slice(0,10)===dia&&!ya.has('caja:'+c.id+':abrir'))L.push({fecha:c.fecha_apertura,quien:c.usuario,que:'caja',detalle:`Abrió la caja con ${col(c.monto_apertura)} de sencillo`});
     if(c.estado==='cerrada'&&String(c.fecha_cierre).slice(0,10)===dia&&!ya.has('caja:'+c.id+':cerrar'))L.push({fecha:c.fecha_cierre,quien:c.cerro||'',que:'caja',detalle:`Se cerró la caja de ${aCargoDe(c)}: había ${col(c.monto_cierre_real)}`});
   });
-  L.forEach(r=>{if(!r.quien)r.quien='Sin nombre';});
-  return L.sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha))||(y.id||0)-(x.id||0));
+  L.forEach((r,i)=>{r.n=i;if(!r.quien)r.quien='Sin nombre';});
+  return L.sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha))||y.n-x.n);   // en el mismo segundo, lo último primero
 }
 
 // ── 3) La ventana «Quién hizo qué» ──
