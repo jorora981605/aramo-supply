@@ -13,6 +13,8 @@
 //      del programa: se agregan cuadros y botones propios (.ca-po-…) y atributos data-ca-… que el CSS usa para ordenar o esconder.
 //   7) quien ya entró a ARAMO en esta tienda no vuelve a poner su clave para abrir el turno (punto 55), y una caja que quedó abierta de
 //      otro día sale como urgente (punto 57). La persona la dice pos-web.js (POSWEB.persona); sin sesión se pide el PIN como siempre.
+//   8) Punto de Venta en la compu: sin productos al abrir, categorías grandes que abren la ventana de productos, tiquetes siempre a la vista
+//      y carrito en renglones parejos (venta(), puntos 79 a 82 y 85).
 (function () {
   'use strict';
   var d = document, h = d.documentElement;
@@ -181,6 +183,7 @@
         (p.closest('.pw-sucs') || (p.tagName === 'LABEL' && p.querySelector('input[name="unidad"]'))))
       n = n.replace(/^\s*\S[\uFE0F\u200D]*\s*/u, '');   // tiendas y unidades: el ícono lo pone el CSS, no el emoji
     if (TECNICAS.test(n)) n = llano(n);
+    if (/Desc\. total aplicado|Ventas del Día/.test(n) && !TEL.matches) n = n.replace(/Desc\. total aplicado \(−(.*)\)$/, 'Descuento −\u2060$1').replace('Ventas del Día', 'Ventas del día');
     if (TEL.matches && p && p.nodeType === 1) n = cortito(n, p);
     if (n !== v) t.nodeValue = n;
   }
@@ -623,6 +626,219 @@
   }
   window.addEventListener('pos-dia-nuevo', function () { vieja(); });
 
+  /* ---- Punto de Venta en la compu (puntos 79 a 82 y 85 del dueño, 25 dic 2026) ----
+     Al abrir no salen productos: quién está a cargo (#caQuien), los tiquetes, el buscador y las categorías. Al tocar una categoría se abre
+     la ventana de los productos encima; el carrito queda siempre a la vista. Los productos, las categorías, los tiquetes y el carrito son los
+     mismos del programa: aquí solo se agregan piezas propias (.ca-…) y atributos que el CSS usa para acomodarlos. En el celular no aplica. */
+  var DIB = { todos: '\u{1F6D2}', frutas: '\u{1F34E}', verduras: '\u{1F96C}', hierbas: '\u{1F33F}', raices: '\u{1F955}', citricos: '\u{1F34A}', despensa: '\u{1F9FA}',
+    lacteos: '\u{1F95B}', carnes: '\u{1F969}', bebidas: '\u{1F964}', granos: '\u{1F33E}', tuberculos: '\u{1F360}', especias: '\u{1F336}️' };
+  var vAb = false, vF = '', vLin = {}, mide = null;
+  var CAPAS = '.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.ent-overlay,.ca-hoja,.pw-pin,.pw-nh,.pp-capa,.pw-capa,.pos-layout > div[style*="position: fixed"]';
+  function llana(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+  function colones(n) { return n == null || isNaN(n) ? '₡0' : '₡' + Number(n).toLocaleString('es-CR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  /* los tiquetes abiertos, como los tiene el programa en este momento: {tickets,setTickets,activeId,setActiveId,ticketIdRef} */
+  function programa() {
+    var r = d.getElementById('root'), k = r && Object.keys(r).filter(function (x) { return x.indexOf('__reactContainer$') === 0; })[0];
+    var f = k && r[k].stateNode && r[k].stateNode.current, n = 0;
+    while (f && n++ < 200) {
+      var v = f.memoizedProps && f.memoizedProps.value;
+      if (v && v.setTickets && v.ticketIdRef) return v;
+      if (f.child) f = f.child; else { while (f && !f.sibling) f = f.return; f = f && f.sibling; }
+    }
+    return null;
+  }
+  function tiqNuevo() {
+    var T = programa(); if (!T || T.tickets.length >= 5) return;
+    var id = ++T.ticketIdRef.current;
+    T.setTickets(function (L) { return L.concat({ id: id, cart: [], descGlobal: { tipo: 'pct', valor: '', aplicado: false }, kgEdits: {}, kgWarnings: {} }); });
+    T.setActiveId(id);
+  }
+  function tiqNombre(id, v) {
+    var T = programa(), n = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (T) T.setTickets(function (L) { return L.map(function (t) { return t.id === id ? Object.assign({}, t, { nombre: n }) : t; }); });
+  }
+  /* con un solo tiquete vacío el programa no dibuja la barra: se dibuja aquí igual, con su nombre, el lápiz y «Nuevo tiquete» */
+  function tiqSolo(c, t) {
+    if ($('input', c)) return;
+    var nom = t.nombre || 'Tiquete 1';
+    pinta(c, '<div class="ca-tq-t"><span>' + esc(nom) + '</span><button type="button" data-tq="nombre" title="Cambiar el nombre del tiquete" aria-label="Cambiar el nombre de ' + esc(nom) + '">' + window.Calma.icono('editar', { t: 18 }) + '</button></div>' +
+      '<button type="button" class="ca-tq-mas" data-tq="nuevo">' + window.Calma.icono('mas', { t: 18 }) + 'Nuevo tiquete</button>');
+    c.__id = t.id;
+  }
+  function tiqEditar(c) {
+    var T = programa(), t = T && T.tickets[0], s = $('.ca-tq-t > span', c), listo = false;
+    if (!t || !s) return;
+    var i = hacer('input', 'ca-tq-i'); i.maxLength = 24; i.value = t.nombre || ''; i.placeholder = 'Tiquete 1'; i.setAttribute('aria-label', 'Nombre del tiquete');
+    s.replaceWith(i); i.focus(); i.select();
+    function fin(si) { if (listo) return; listo = true; if (si) tiqNombre(c.__id, i.value); i.remove(); c.__ca = null; venta(); }
+    i.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); fin(true); } else if (e.key === 'Escape') { e.preventDefault(); fin(false); } });
+    i.addEventListener('blur', function () { fin(true); });
+  }
+  function buscadorV() { return $('.pos-layout .pos-search-bar .search-bar input'); }
+  /* ¿hay otra ventana encima? (las conocidas, o cualquiera que tape la X de los productos o el buscador) */
+  function hayCapa() {
+    if ($$(CAPAS).some(function (x) { return x.getClientRects().length > 0; })) return true;
+    var m = vAb ? $('.ca-vt > button') : buscadorV(), r = m && m.getBoundingClientRect(), e = r && r.width && d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!e && !m.contains(e);
+  }
+  function abrirV() {
+    var p = $('.pos-products');
+    if (!p) return;
+    vAb = true; vF = ''; pon(h, 'data-ca-ventana', '');
+    var i = $('.ca-vt input'); if (i) i.value = '';
+    p.scrollTop = 0; venta(); if (i) i.focus();
+  }
+  function cerrarV(callado) {
+    if (!vAb) return;
+    vAb = false; vF = ''; pon(h, 'data-ca-ventana', false);
+    $$('.product-card').forEach(function (c) { pon(c, 'data-ca-fuera', false); pon(c, 'data-ca-1', false); });
+    if (callado) return;
+    venta(); var q = buscadorV(); if (q && !hayCapa()) q.focus();
+  }
+  /* Enter en la caja de la ventana (o el lector de códigos): un código va al buscador del programa; unas letras venden el primero que sale */
+  function enterV(i) {
+    var v = i.value.trim(), q = buscadorV(), c = $$('.product-card').filter(function (x) { return !x.hasAttribute('data-ca-fuera'); });
+    if (!v) return;
+    if (c.length && !/^\d{4,}$/.test(v)) { c[0].click(); i.select(); return; }
+    if (!q) return;
+    llenar(q, v);
+    setTimeout(function () {
+      q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      setTimeout(function () {
+        if (q.value) { q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); window.Calma.avisar('No hay ningún producto con «' + v + '»'); }
+        i.value = ''; vF = ''; venta(); if (vAb && !hayCapa()) i.focus();
+      }, 60);
+    }, 40);
+  }
+  function filtrarV(izq) {
+    var n = 0, primero = null, F = llana(vF).split(/\s+/).filter(Boolean);
+    $$('.product-card', izq).forEach(function (c) {
+      var t = F.length ? llana(de($('.prod-name', c))) : '', si = F.every(function (x) { return t.indexOf(x) >= 0; });
+      pon(c, 'data-ca-fuera', si ? false : '');
+      if (si) { n++; if (!primero && !c.classList.contains('sinstock')) primero = c; }
+      pon(c, 'data-ca-1', false);
+      /* las existencias no se enseñan, salvo que ya casi no quede */
+      var s = $('.prod-stock', c), q = s && !s.hasAttribute('data-ca-nada') && /Stock:\s*(\d+(?:\.\d+)?)\s*(kg|und)/.exec(s.textContent), v = q ? Number(q[1]) : 0;
+      pon(s, 'data-ca-q', v > 0 && v <= 3 ? (v === 1 && q[2] === 'und' ? 'Queda 1' : 'Quedan ' + String(v).replace('.', ',') + (q[2] === 'kg' ? ' kg' : '')) : false);
+    });
+    if (F.length && primero) pon(primero, 'data-ca-1', '');
+    return n;
+  }
+  /* la barra de tiquetes del programa vive en el carrito: el CSS la sube al hueco del centro, y aquí se le dice dónde queda */
+  function ubicar() {
+    var L = $('.pos-layout'), c = L && $('.ca-tq', L), izq = c && c.parentNode;
+    if (!c || vAb || !c.offsetWidth) return;
+    var b = $(':scope > .pos-right > .tiq-bar', L), alto = b ? b.offsetHeight + 'px' : '', z = izq.getBoundingClientRect(), pie = 14;
+    /* «Pedidos de La Feria» y «precios que cambiaron» flotan abajo: las categorías les dejan su lugar */
+    $$('.pw-feria,.pw-notas').forEach(function (e) {
+      var r = e.getBoundingClientRect(); vigilar(e);
+      if (r.width && r.left < z.right - 20 && r.right > z.left + 20) pie = Math.max(pie, Math.round(window.innerHeight - r.top) + 10);
+    });
+    pon(L, 'data-ca-justo', pie > 14 ? '' : false);
+    if (c.style.height !== alto) c.style.height = alto;
+    [['--ca-tq-y', c.offsetTop], ['--ca-tq-w', izq.clientWidth], ['--ca-pie', pie]].forEach(function (x) { if (L.style.getPropertyValue(x[0]) !== x[1] + 'px') L.style.setProperty(x[0], x[1] + 'px'); });
+  }
+  function vigilar(el) { if (!el || el.__caM || !window.ResizeObserver) return; el.__caM = 1; if (!mide) mide = new ResizeObserver(ubicar); mide.observe(el); }
+  function carrito(der, T, act) {
+    var cab = $(':scope > .pos-cart-header', der), cu = $(':scope > .pos-cart-body', der), n = act ? act.cart.length : $$('.cart-item', der).length;
+    var t = cab && $(':scope > .ca-ct', cab);
+    if (cab && !t) { t = hacer('div', 'ca-ct'); t.innerHTML = '<b></b><small></small>'; cab.appendChild(t); }
+    if (t) { escribe(t.firstChild, act ? act.nombre || 'Tiquete ' + (T.tickets.indexOf(act) + 1) : 'Carrito'); escribe(t.lastChild, n ? n + (n === 1 ? ' producto' : ' productos') : 'Vacío'); }
+    pon(der, 'data-ca-vacio', n ? false : '');
+    var dt = $(':scope > .pos-totales > div:not(.total-row) > button', der); if (dt) pon(dt, 'data-ca-dt', /sobre total/.test(dt.textContent) ? '' : false);
+    $$('.cart-item', der).forEach(function (f, i) {
+      var x = act && act.cart[i], nm = $('.cart-item-name', f);
+      if (!x || !nm || de(nm) !== x.nombre.trim()) return;
+      pon(nm, 'data-ca-pu', colones(x.precio_cobrado) + (x.unidad === 'kg' ? ' el kilo' : ' c/u'));
+      pon(nm, 'role', 'button'); pon(nm, 'tabindex', '0'); pon(nm, 'title', 'Tocá para ponerle descuento'); pon(nm, 'aria-expanded', f.hasAttribute('data-ca-ab') ? 'true' : 'false');
+      pon(f, 'data-ca-kg', x.unidad === 'kg' ? '' : false);
+      pon(f, 'data-ca-dc', x.desc_manual_pct > 0 ? '' : false);
+    });
+    /* lo último que se agregó (o creció) queda a la vista y se pinta un momento */
+    if (!act || !cu) return;
+    var antes = vLin[act.id], ahora = {}, F = $$('.cart-item', der);
+    act.cart.forEach(function (x, i) {
+      ahora[x.cartId] = x.cantidad;
+      if (!antes || !F[i] || !(x.cantidad > (antes[x.cartId] || 0)) || F[i].contains(d.activeElement)) return;
+      var f = F[i], a = f.offsetTop - cu.offsetTop, b = a + f.offsetHeight;
+      if (a < cu.scrollTop) cu.scrollTop = a; else if (b > cu.scrollTop + cu.clientHeight) cu.scrollTop = b - cu.clientHeight;
+      if (f.animate) f.animate([{ backgroundColor: 'rgba(46,160,90,.22)' }, { backgroundColor: 'rgba(46,160,90,0)' }], { duration: 900 });
+    });
+    vLin[act.id] = ahora;
+  }
+  function venta() {
+    var L = $('.app-main .pos-layout'), izq = L && $(':scope > .pos-left', L), der = L && $(':scope > .pos-right', L);
+    if (!izq || !der || TEL.matches) { cerrarV(true); pon(h, 'data-ca-venta', false); return; }
+    pon(h, 'data-ca-venta', '');
+    var c = $(':scope > .ca-tq', izq), v = $(':scope > .ca-vt', izq);
+    if (!c) {
+      var q = hacer('div', ''); q.removeAttribute('class'); q.id = 'caQuien';
+      c = hacer('div', 'ca-tq'); v = hacer('div', 'ca-vt');
+      v.innerHTML = '<h2><span></span><small></small></h2><label>' + window.Calma.icono('buscar', { t: 20 }) + '<input type="text" placeholder="Buscar aquí" autocomplete="off" spellcheck="false" aria-label="Buscar en esta ventana"></label>' +
+        '<button type="button" aria-label="Cerrar los productos" title="Cerrar (Escape)">' + window.Calma.icono('cerrar', { t: 22 }) + '</button>';
+      izq.insertBefore(v, izq.firstChild); izq.insertBefore(c, v); izq.insertBefore(q, c);
+      v.lastChild.addEventListener('click', function () { cerrarV(); });
+      var i = $('input', v);
+      i.addEventListener('input', function () { vF = i.value; $('.pos-products').scrollTop = 0; venta(); });
+      i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); enterV(i); } });
+      var fo = hacer('div', 'ca-vt-fondo'); fo.addEventListener('click', function () { cerrarV(); }); L.appendChild(fo);
+      vigilar(q); vigilar(izq);
+    }
+    var bus = buscadorV(); if (bus) pon(bus, 'placeholder', 'Buscar o escanear');
+    /* categorías: «Todos» de primero y las demás en orden alfabético, cada una con su dibujo */
+    var cats = null, K = izq.children, titulo = '';
+    for (var j = 0; j < K.length; j++) if (!/(^| )(ca-|pos-|alert)/.test(K[j].className) && K[j].id !== 'caQuien' && $(':scope > button', K[j])) cats = K[j];
+    if (cats) {
+      pon(cats, 'data-ca-cats', '');
+      var B = $$(':scope > button', cats), orden = B.map(de).filter(function (x) { return x !== 'Todos'; }).sort(function (a, b) { return a.localeCompare(b, 'es'); });
+      B.forEach(function (b) {
+        var t = de(b), o = t === 'Todos' ? '0' : String(orden.indexOf(t) + 1);
+        pon(b, 'data-ca-dib', DIB[llana(t)] || '\u{1F4E6}'); pon(b, 'data-ca-todos', t === 'Todos' ? '' : false);
+        if (b.style.order !== o) b.style.order = o;
+        if (/255, 255, 255/.test(b.style.color)) titulo = t;
+        pon(b, 'aria-pressed', vAb ? (/255, 255, 255/.test(b.style.color) ? 'true' : 'false') : false);
+      });
+    }
+    /* precio por kilo escrito como por kilo */
+    var T = programa(), act = T && (T.tickets.filter(function (t) { return t.id === T.activeId; })[0] || T.tickets[0]);
+    var barra = $(':scope > .tiq-bar', der);
+    pon(c, 'data-ca-prog', barra ? '' : false);
+    if (!barra && T) tiqSolo(c, T.tickets[0]); else if (barra) pinta(c, '');
+    vigilar(barra);
+    carrito(der, T, act);
+    if (vAb && $('.pm-overlay')) { cerrarV(true); }                    // al cobrar, los productos se quitan de en medio
+    if (vAb) {
+      var n = filtrarV(izq);
+      escribe($('h2 > span', v), titulo); escribe($('h2 > small', v), n === 1 ? '1 producto' : n + ' productos');
+      pon(v, 'data-ca-nada', n ? false : '');
+    }
+    ubicar();
+  }
+  function escucharVenta() {
+    d.addEventListener('click', function (e) {
+      var t = e.target; if (!t.closest || !h.hasAttribute('data-ca-venta')) return;
+      if (t.closest('[data-ca-cats] > button')) { abrirV(); return; }
+      var tq = t.closest('.ca-tq [data-tq]');
+      if (tq) { if (tq.getAttribute('data-tq') === 'nuevo') tiqNuevo(); else tiqEditar(tq.closest('.ca-tq')); return; }
+      if (t.closest('.ca-tq-t') && !t.closest('input') && e.detail === 2) { tiqEditar(t.closest('.ca-tq')); return; }
+      var nm = t.closest('.cart-item-name');
+      if (nm) { var f = nm.closest('.cart-item'), ab = f.hasAttribute('data-ca-ab'); $$('.cart-item[data-ca-ab]').forEach(function (x) { pon(x, 'data-ca-ab', false); }); pon(f, 'data-ca-ab', ab ? false : ''); venta(); }
+    });
+    d.addEventListener('focusin', function (e) {
+      if (!h.hasAttribute('data-ca-venta')) return;
+      if (vAb && e.target === buscadorV()) { var i = $('.ca-vt input'); if (i) { i.focus(); i.select(); } }          // el lector siempre escribe en lo que se ve
+      else if (e.target.classList && e.target.classList.contains('qty-input')) e.target.select();
+    });
+    window.addEventListener('keydown', function (e) {
+      if (!e.isTrusted || !h.hasAttribute('data-ca-venta') || hayCapa()) return;      // las teclas que manda enterV() no cuentan
+      var a = d.activeElement;
+      if (e.key === 'Escape' && vAb) { e.preventDefault(); e.stopPropagation(); cerrarV(); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && a && a.classList.contains('cart-item-name')) { e.preventDefault(); a.click(); return; }
+      if (a === d.body && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.altKey && !e.metaKey) { var i = vAb ? $('.ca-vt input') : buscadorV(); if (i) i.focus(); }   // sin nada marcado, lo que se escribe o se escanea cae en el buscador
+    }, true);
+    if (TEL.addEventListener) TEL.addEventListener('change', simplificar);
+  }
+
   var PAGINAS = [['Caja', 'caja', caja], ['Inventario', 'inventario', inventario], ['Reportes', 'reportes', reportes], ['Promociones', 'promos'],
     ['Configuración', 'config', config], ['Facturación', 'factura', factura]];
   function simplificar() {
@@ -635,7 +851,7 @@
     }
     var pc = $('.app-main .page-container');
     if (pc && /Cajeros/.test(de($('h1', pc)))) cajeros(pc);
-    cierre(); ventanas(); historial(); turno(); vieja();
+    cierre(); ventanas(); historial(); turno(); vieja(); venta();
     var rows = $$('table[data-ca-t] tbody tr');
     for (var j = 0; j < rows.length; j++) if (TEL.matches && rows[j].children.length > 2) { if (!rows[j].hasAttribute('tabindex')) rows[j].setAttribute('tabindex', '0'); }
   }
@@ -687,7 +903,7 @@
     ponerTienda();
     boton();
     cabecera(); mas();
-    mirar(); simplificar(); escuchar();
+    mirar(); simplificar(); escuchar(); escucharVenta();
     // la tienda se escoge un instante después de abrir: se vuelve a leer unos segundos
     var n = 0, t = setInterval(function () { ponerTienda(); if (++n > 40 || tienda()) clearInterval(t); }, 500);
   });

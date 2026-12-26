@@ -529,13 +529,15 @@ ipcMain.handle('categorias:listar', () =>
 // ──────────────────────────────────────────────
 // IPC — PRODUCTOS
 // ──────────────────────────────────────────────
+// siempre en orden alfabético de verdad (Á con la A, ñ después de la n, sin importar mayúsculas): SQLite ordena por código de letra
+const porNombre = (a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base', numeric: true });
 ipcMain.handle('productos:listar', () =>
   prepare(`
     SELECT p.*, c.nombre AS categoria_nombre, c.color AS categoria_color
     FROM productos p
     LEFT JOIN categorias c ON p.categoria_id = c.id
     WHERE p.activo = 1 ORDER BY p.nombre
-  `).all()
+  `).all().sort(porNombre)
 );
 
 ipcMain.handle('productos:buscar', (_, q) => {
@@ -545,8 +547,8 @@ ipcMain.handle('productos:buscar', (_, q) => {
     FROM productos p
     LEFT JOIN categorias c ON p.categoria_id = c.id
     WHERE p.activo = 1 AND (p.nombre LIKE ? OR p.codigo LIKE ?)
-    ORDER BY p.nombre LIMIT 30
-  `).all([like, like]);
+    ORDER BY p.nombre
+  `).all([like, like]).sort(porNombre).slice(0, 30);
 });
 
 ipcMain.handle('productos:obtener', (_, id) =>
