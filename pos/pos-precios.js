@@ -11,14 +11,16 @@
        – el costo bajó y el precio está por encima de la meta → NUNCA baja solo: nota con el botón «Bajar a ₡X».
      Siempre se actualiza el `costo` del POS. Si un producto tiene varios proveedores, vale el costo más nuevo.
    · Cada local (Moravia / Los Ángeles) lo aplica a SUS precios con SU base; una tienda no toca a la otra.
-   · Las notas quedan en localStorage (pos_notas_precio_<local>) y se ven en una franja tranquila arriba. */
+   · Las notas quedan en la base del POS (tabla precio_notas): así salen IGUAL en la computadora y en el celular (dueño, 25 dic 2026).
+     Se responden desde cualquiera de los dos («Precio nuevo», subir, bajar o «Entendido»); si es el que no tiene la caja, va por la fila.
+   · Todo cambio de precio queda en «Quién hizo qué» (pos-registro.js): el que hace una persona, con su nombre; el que hace el Cierre, como «Solo». */
 window.PosPrecios=(function(){
 'use strict';
 const SALTO_MAX=2;               // si la meta es más del doble del precio de hoy, no se sube sola: se pide revisar
 const CADA=5*60000, MIN_ENTRE=60000;
 const C=()=>window.ARAMO_CAT;
 const norm=s=>String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
-const dinero=n=>'₡'+String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const dinero=n=>'₡'+Math.round(+n||0).toLocaleString('es-CR');   // como en el resto del POS
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ALIAS_U={unidades:'unidad',cajas:'caja',bolsas:'caja',paquetes:'caja',rollos:'unidad',atados:'unidad',racimos:'unidad',litros:'unidad',gramos:'kg'};
 const unidadInv=u=>{const x=String(u||'').trim().toLowerCase();return(x==='kg'||x==='unidad'||x==='caja')?x:(ALIAS_U[x]||'kg');}; // igual que normUnit de Inventario
@@ -84,6 +86,7 @@ function aplicar(POS,porId,opc){
     if(Math.abs(c.costo-(+p.costo||0))<0.005)return;               // el costo no cambió: no se toca nada (ni un precio puesto a mano)
     const d=decidir(p,c.costo,margen);
     POS.prepare("UPDATE productos SET costo = ?, precio = ?, fecha_modificacion = datetime('now','localtime') WHERE id = ?").run([c.costo,d.precio,p.id]);
+    if(d.precio!==(+p.precio||0))registrar(POS,'','Subió el precio de '+p.nombre+' por el costo del Cierre de compras',p.precio,d.precio,p.id);
     res.costos++;
     if(d.nota){
       const prev=notas.findIndex(n=>n.pid===p.id);
@@ -96,33 +99,73 @@ function aplicar(POS,porId,opc){
   return res;
 }
 
-// ── 3) Notas (localStorage) ──
+// ── 3) Notas (tabla precio_notas de la base del POS) ──
 const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
 let ctx=null,cargando=false,ultima=0,timer=0,diag=null;
-const claveNotas=()=>'pos_notas_precio_'+ctx.suc();
-const leerNotas=()=>LS.get(claveNotas(),[]).filter(n=>n&&n.pid);
-const guardarNotas=L=>LS.set(claveNotas(),L.slice(-200));
+const claveNotas=()=>'pos_notas_precio_'+ctx.suc();   // donde vivían antes (en un solo aparato): se pasan a la base una vez
+const puedo=()=>!!(ctx&&ctx.puede());
+function leerNotas(){
+  const POS=ctx&&ctx.POS();if(!POS)return[];
+  try{return POS.prepare('SELECT datos FROM precio_notas').all().map(r=>{try{return JSON.parse(r.datos);}catch(e){return null;}}).filter(n=>n&&n.pid);}catch(e){return[];}
+}
+function guardarNotas(L){
+  const POS=ctx&&ctx.POS();if(!POS)return;
+  L=L.slice(-200);const antes=JSON.stringify(leerNotas());if(antes===JSON.stringify(L))return;
+  POS.transaction(()=>{POS.prepare('DELETE FROM precio_notas').run();L.forEach(n=>POS.prepare('INSERT OR REPLACE INTO precio_notas (pid,datos) VALUES (?,?)').run([n.pid,JSON.stringify(n)]));})();
+}
+function pasarNotasViejas(){
+  const L=LS.get(claveNotas(),null);if(!L||!puedo())return;
+  try{const ya=new Set(leerNotas().map(n=>n.pid));guardarNotas(leerNotas().concat(L.filter(n=>n&&n.pid&&!ya.has(n.pid))));localStorage.removeItem(claveNotas());}catch(e){}
+}
+function registrar(POS,quien,detalle,antes,despues,pid,ap){
+  const R=window.PosRegistro;if(!R)return;
+  try{R.pon(POS,{quien:quien||R.SOLO,que:'precio',detalle,antes:+antes>0?dinero(antes):'',despues:dinero(despues),ref:'prod:'+pid,ap:ap||''});}catch(e){}
+}
 // Solo se muestran las que siguen valiendo: si ya cambiaron el precio a mano, la nota sobra
 function vigentes(){
   const POS=ctx&&ctx.POS();if(!POS)return[];
-  const dia=14*864e5,out=[],todas=leerNotas();
+  const dia=14*864e5,out=[],todas=leerNotas().filter(n=>!(YA.get(n.pid)>=Date.parse(n.t)));
   todas.forEach(n=>{
     let p=null;try{p=POS.prepare('SELECT id,nombre,precio,activo FROM productos WHERE id = ?').get([n.pid]);}catch(e){}
     if(!p||!p.activo)return;
     const pr=+p.precio||0;
     if(n.tipo==='bajo'&&!(pr>n.sugerido))return;
     if(n.tipo==='revisar'&&!(pr<n.sugerido))return;
-    if((n.tipo==='subio'||n.tipo==='inventario')&&Date.now()-Date.parse(n.t)>dia)return;
+    if((n.tipo==='subio'||n.tipo==='inventario')&&(Date.now()-Date.parse(n.t)>dia||Math.abs(pr-(+n.ahora||0))>=0.005))return;   // ya le pusieron otro
     out.push({...n,hoy:pr,nombre:p.nombre||n.nombre});
   });
-  if(out.length!==todas.length)guardarNotas(out.map(({hoy,...r})=>r));
+  if(out.length!==todas.length&&puedo())guardarNotas(out.map(({hoy,...r})=>r));
   return out;
 }
-function quitar(pid){guardarNotas(leerNotas().filter(n=>n.pid!==pid));}
-function ponerPrecio(pid,precio){
-  const POS=ctx.POS();
-  POS.prepare("UPDATE productos SET precio = ?, fecha_modificacion = datetime('now','localtime') WHERE id = ?").run([precio,pid]);
-  if(ctx.recargar)ctx.recargar();
+// Lo que se respondió en este aparato mientras vuelve la copia nueva de la caja (no se ve dos veces)
+const YA=new Map();
+// Responder (lo hace siempre la caja, venga de donde venga): d = {pids:[…]} o {pid, precio}. Devuelve {ok}
+function aplicarRespuesta(POS,d,quien,ap){
+  d=d||{};
+  if(d.pid&&+d.precio>0){
+    const p=POS.prepare('SELECT id,nombre,precio FROM productos WHERE id = ?').get([d.pid]);if(!p)return{ok:false,error:'Ese producto ya no está.'};
+    const v=Math.round(+d.precio*100)/100;
+    POS.prepare("UPDATE productos SET precio = ?, fecha_modificacion = datetime('now','localtime') WHERE id = ?").run([v,p.id]);
+    if(Math.abs(v-(+p.precio||0))>=0.005)registrar(POS,quien||'Sin nombre','Cambió el precio de '+p.nombre,p.precio,v,p.id,ap);
+    POS.prepare('DELETE FROM precio_notas WHERE pid = ?').run([p.id]);
+    return{ok:true,nombre:p.nombre,precio:v};
+  }
+  const pids=(Array.isArray(d.pids)?d.pids:[]).map(Number).filter(Boolean);if(!pids.length)return{ok:false};
+  const noms=pids.map(i=>{const p=POS.prepare('SELECT nombre FROM productos WHERE id = ?').get([i]);POS.prepare('DELETE FROM precio_notas WHERE pid = ?').run([i]);return p&&p.nombre;}).filter(Boolean);
+  if(window.PosRegistro)try{window.PosRegistro.pon(POS,{quien:quien||'Sin nombre',que:'precio',ap:ap||'',detalle:'Vio y dejó como está: '+(noms.length>4?noms.slice(0,3).join(', ')+' y '+(noms.length-3)+' más':noms.join(', '))});}catch(e){}
+  return{ok:true};
+}
+let ocupado=false;
+async function responder(d){
+  if(ocupado)return false;ocupado=true;const h=document.getElementById('pwNotasHoja');if(h)h.classList.add('espera');
+  try{
+    const r=await ctx.resolver(d);if(!r||r.ok===false)throw new Error(r&&r.error||'');
+    (d.pid?[d.pid]:d.pids).forEach(i=>YA.set(i,Date.now()));
+    if(ctx.recargar)ctx.recargar();
+    if(d.pid&&ctx.aviso)ctx.aviso('✅ '+(d.nombre||r.nombre||'El precio')+' quedó en '+dinero(d.precio));
+    return true;
+  }catch(e){if(ctx.aviso)ctx.aviso('No se pudo guardar. '+(e&&e.message||'Probá otra vez.'));return false;}
+  finally{ocupado=false;if(h)h.classList.remove('espera');pintarFranja();pintarLista();}
 }
 
 // ── 4) La franja y la lista ──
@@ -135,6 +178,7 @@ function franja(){
 function pintarFranja(){
   if(!ctx)return;
   const b=franja(),L=vigentes();
+  try{window.dispatchEvent(new CustomEvent('pos-precios'));}catch(e){}   // el POS celular pinta su aviso
   if(!L.length){b.hidden=true;b.innerHTML='';if(!document.getElementById('pwNotasHoja')?.hidden)pintarLista();return;}
   const rev=L.filter(n=>n.tipo==='revisar'||n.tipo==='bajo').length;
   b.hidden=false;
@@ -149,34 +193,47 @@ function hoja(){
     h.addEventListener('click',e=>{
       if(e.target===h||e.target.closest('[data-pn=cerrar]')){cerrarLista();return;}
       const b=e.target.closest('[data-pn]');if(!b)return;
-      const a=b.dataset.pn,pid=+b.dataset.pid;
-      if(a==='todas')guardarNotas([]);
-      else if(a==='ok')quitar(pid);
-      else if(a==='precio'){const n=vigentes().find(x=>x.pid===pid);if(n){ponerPrecio(pid,+b.dataset.v);quitar(pid);if(ctx.aviso)ctx.aviso('✅ '+n.nombre+' quedó en '+dinero(+b.dataset.v));}}
-      pintarFranja();pintarLista();
+      const a=b.dataset.pn,pid=+b.dataset.pid,n=pid&&vigentes().find(x=>x.pid===pid);
+      if(a==='todas')responder({pids:vigentes().map(x=>x.pid)});
+      else if(a==='ok')responder({pids:[pid]});
+      else if(a==='precio'&&n)responder({pid,precio:+b.dataset.v,nombre:n.nombre});
+      else if(a==='nuevo'&&n){const i=h.querySelector('#pwPn'+pid),v=soloNum(i&&i.value);if(!(v>0)){if(i){i.focus();i.classList.add('mal');}return;}responder({pid,precio:v,nombre:n.nombre});}
+      else if(a==='historia'&&window.PosRegistro){cerrarLista();window.PosRegistro.abrir({que:'precio'});}
     });
+    h.addEventListener('input',e=>{const i=e.target.closest('.pw-pn');if(!i)return;const v=soloNum(i.value);i.classList.remove('mal');BORR.set(+i.dataset.pid,i.value);
+      const b=h.querySelector('[data-pn=nuevo][data-pid="'+i.dataset.pid+'"]');if(b)b.disabled=!(v>0);});
+    h.addEventListener('keydown',e=>{e.stopPropagation();const i=e.target.closest&&e.target.closest('.pw-pn');
+      if(i&&e.key==='Enter'){e.preventDefault();const b=h.querySelector('[data-pn=nuevo][data-pid="'+i.dataset.pid+'"]');if(b)b.click();}else if(e.key==='Escape')cerrarLista();});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!h.hidden)cerrarLista();});
   }
   return h;
 }
+const soloNum=s=>+String(s||'').replace(/[^\d]/g,'')||0,BORR=new Map();   // lo que se está escribiendo no se pierde al repintar
+const deInv=n=>{const m=String(n.por||'').split('·').map(x=>x.trim());return m[1]||'';};   // quién lo cambió en Inventario (precios-venta.js)
+// Una línea corta y clara: de cuánto a cuánto y por qué
 function textoNota(n){
-  if(n.tipo==='inventario')return`<b>Lo cambiaron desde Inventario${n.por==='ambos'?' (Ambos)':''}:</b> ${dinero(n.antes)} → ${dinero(n.ahora)}`;
-  if(n.tipo==='subio')return`<b>Subió solo:</b> ${dinero(n.antes)} → ${dinero(n.ahora)} <span>(costo ${dinero(n.costo)})</span>`;
-  if(n.tipo==='bajo')return`<b>El costo bajó</b> a ${dinero(n.costo)}: podés bajarlo a ${dinero(n.sugerido)} <span>(hoy ${dinero(n.hoy)})</span>`;
-  return`<b>Revisalo:</b> el costo subió a ${dinero(n.costo)} y el precio de ${dinero(n.hoy)} queda corto. Con 40 % serían ${dinero(n.sugerido)}`;
+  if(n.tipo==='inventario')return`${dinero(n.antes)} → <b>${dinero(n.ahora)}</b><span>Lo cambió ${deInv(n)?esc(deInv(n)):'alguien'} en Inventario</span>`;
+  if(n.tipo==='subio')return`${dinero(n.antes)} → <b>${dinero(n.ahora)}</b><span>Subió solo: ahora cuesta ${dinero(n.costo)}</span>`;
+  if(n.tipo==='bajo')return`Se vende a <b>${dinero(n.hoy)}</b><span>El costo bajó a ${dinero(n.costo)}: podés venderlo a ${dinero(n.sugerido)}</span>`;
+  return`Se vende a <b>${dinero(n.hoy)}</b><span>El costo subió a ${dinero(n.costo)}: debería ir a ${dinero(n.sugerido)}</span>`;
 }
 function pintarLista(){
-  const h=hoja(),L=vigentes();
-  const filas=L.map(n=>`<li class="pw-nf pw-nf-${n.tipo}"><div class="pw-nf-t"><strong>${esc(n.nombre)}</strong><p>${textoNota(n)}</p></div><div class="pw-nf-b">
-      ${n.tipo==='bajo'?`<button type="button" class="pw-nb prim" data-pn="precio" data-pid="${n.pid}" data-v="${n.sugerido}">Bajar a ${dinero(n.sugerido)}</button>`:''}
-      ${n.tipo==='revisar'?`<button type="button" class="pw-nb prim" data-pn="precio" data-pid="${n.pid}" data-v="${n.sugerido}">Subir a ${dinero(n.sugerido)}</button>`:''}
-      ${n.tipo==='subio'?`<button type="button" class="pw-nb" data-pn="precio" data-pid="${n.pid}" data-v="${n.antes}">Dejar en ${dinero(n.antes)}</button>`:''}
-      <button type="button" class="pw-nb${n.tipo==='subio'||n.tipo==='inventario'?' prim':''}" data-pn="ok" data-pid="${n.pid}">Entendido</button></div></li>`).join('');
-  h.innerHTML=`<div class="pw-nh-c" role="dialog" aria-modal="true" aria-labelledby="pwNhT"><div class="pw-nh-cab"><h2 id="pwNhT">💲 Precios que cambiaron</h2><button type="button" class="pw-nb" data-pn="cerrar">Cerrar</button></div>
-    <p class="pw-nh-s">El costo sale del Cierre de compras y el precio nunca baja solo: si el costo bajó, vos decidís. Los que dicen «desde Inventario» los puso alguien en «Productos y precios».</p>
-    ${L.length?`<ul class="pw-nl">${filas}</ul><div class="pw-nh-pie"><button type="button" class="pw-nb" data-pn="todas">Entendido todas</button></div>`:'<p class="pw-nh-vacio">No hay nada pendiente. ✔️</p>'}</div>`;
+  const h=hoja();if(h.hidden&&h.innerHTML)return;
+  const L=vigentes(),ORD={revisar:0,bajo:1,subio:2,inventario:3},foco=document.activeElement&&document.activeElement.id,yo=ctx.yo?ctx.yo():'';
+  L.sort((a,b)=>ORD[a.tipo]-ORD[b.tipo]||String(a.nombre).localeCompare(String(b.nombre),'es'));
+  const l=h.querySelector('.pw-nl'),alto=l?l.scrollTop:0;
+  const filas=L.map(n=>{const sug=n.tipo==='bajo'?['Bajar a',n.sugerido]:n.tipo==='revisar'?['Subir a',n.sugerido]:n.tipo==='subio'?['Volver a',n.antes]:null,b=BORR.get(n.pid)||'';
+    return `<li class="pw-nf pw-nf-${n.tipo}"><div class="pw-nf-t"><strong>${esc(n.nombre)}</strong><p>${textoNota(n)}</p></div>
+      <div class="pw-nf-n"><label for="pwPn${n.pid}">Precio nuevo</label><span class="pw-pn-c"><i>₡</i><input id="pwPn${n.pid}" class="pw-pn" data-pid="${n.pid}" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="${Math.round(n.hoy)}" value="${esc(b)}"></span><button type="button" class="pw-nb prim" data-pn="nuevo" data-pid="${n.pid}"${soloNum(b)>0?'':' disabled'}>Guardar</button></div>
+      <div class="pw-nf-b">${sug&&sug[1]>0?`<button type="button" class="pw-nb" data-pn="precio" data-pid="${n.pid}" data-v="${sug[1]}">${sug[0]} ${dinero(sug[1])}</button>`:''}<button type="button" class="pw-nb" data-pn="ok" data-pid="${n.pid}">${n.tipo==='bajo'||n.tipo==='revisar'?'Dejar en '+dinero(n.hoy):'Está bien así'}</button></div></li>`;}).join('');
+  h.innerHTML=`<div class="pw-nh-c" role="dialog" aria-modal="true" aria-labelledby="pwNhT"><div class="pw-nh-cab"><h2 id="pwNhT">Precios que cambiaron</h2><button type="button" class="pw-nb" data-pn="cerrar">Cerrar</button></div>
+    ${yo?`<p class="pw-nh-s">Lo que cambiés queda a nombre de <b>${esc(yo)}</b>.</p>`:''}
+    ${L.length?`<ul class="pw-nl">${filas}</ul>`:'<p class="pw-nh-vacio">No hay nada pendiente.</p>'}
+    <div class="pw-nh-pie">${window.PosRegistro?'<button type="button" class="pw-nb" data-pn="historia">Ver quién cambió cada precio</button>':''}${L.length>1?'<button type="button" class="pw-nb" data-pn="todas">Todos están bien así</button>':''}</div></div>`;
+  const m=h.querySelector('.pw-nl');if(m)m.scrollTop=alto;
+  if(foco&&/^pwPn/.test(foco)){const i=h.querySelector('#'+foco);if(i){i.focus();try{i.setSelectionRange(i.value.length,i.value.length);}catch(e){}}}
 }
-function abrirLista(){const h=hoja();pintarLista();h.hidden=false;const b=h.querySelector('button.prim,button');if(b)b.focus();}
+function abrirLista(){const h=hoja();h.hidden=false;pintarLista();const b=h.querySelector('[data-pn=cerrar]');if(b)b.focus();}
 function cerrarLista(){const h=document.getElementById('pwNotasHoja');if(h)h.hidden=true;}
 
 // ── 5) Leer la nube (solo GET) y aplicar ──
@@ -230,6 +287,7 @@ function aplicarVenta(POS,filas,notas){
     const antes=+p.precio||0,ahora=Math.round(+f.precio*100)/100;
     if(Math.abs(antes-ahora)>=0.005){
       POS.prepare("UPDATE productos SET precio = ?, fecha_modificacion = datetime('now','localtime') WHERE id = ?").run([ahora,p.id]);
+      registrar(POS,deInv(f)||'Desde Inventario','Cambió el precio de '+p.nombre+' en Inventario',antes,ahora,p.id);
       const i=notas.findIndex(n=>n.pid===p.id);if(i>=0)notas.splice(i,1);
       notas.push({pid:p.id,cid:f.id,nombre:p.nombre,tipo:'inventario',antes,ahora,por:f.por||'',t:new Date().toISOString()});
       res.puestos++;
@@ -265,8 +323,10 @@ function iniciar(o){
   clearInterval(timer);timer=setInterval(()=>revisar(),CADA);
   setInterval(()=>revisarVenta(),60000);                      // lo de Inventario llega en un minuto
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVenta();});
+  pasarNotasViejas();
+  window.addEventListener('pos-base-nueva',()=>pintarFranja());   // la copia nueva trae las notas (y lo que respondió el otro aparato)
   pintarFranja();
   return revisar(true).then(r=>{revisarVenta();return r;});
 }
-return{iniciar,revisar,revisarVenta,aplicarVenta,unir,costoPara,decidir,aplicar,aplicarFilas,listaDe,vigentes,pintarFranja,abrirLista,dinero,unidadInv,get diag(){return diag;}};
+return{iniciar,revisar,revisarVenta,aplicarVenta,unir,costoPara,decidir,aplicar,aplicarFilas,aplicarRespuesta,listaDe,vigentes,pintarFranja,abrirLista,cuantos:()=>ctx?vigentes().length:0,dinero,unidadInv,get diag(){return diag;}};
 })();

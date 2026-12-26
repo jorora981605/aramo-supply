@@ -397,6 +397,16 @@ async function initDB() {
   try { db.run("ALTER TABLE ventas ADD COLUMN vendedor TEXT DEFAULT ''"); } catch(e) {}
   // Migración (2026-11-30) — el departamento de un producto suelto (Verdurería o Bodega), escogido al cobrarlo en el POS celular
   try { db.run("ALTER TABLE venta_items ADD COLUMN departamento TEXT DEFAULT ''"); } catch(e) {}
+  // Migración (2026-12-25) — quién hizo cada cosa: el registro (pos-registro.js), quién tiene la caja a cargo ahora y quién la cerró,
+  // y los precios que cambiaron (antes vivían en un solo aparato: por eso no salían en el POS celular)
+  try { db.run("ALTER TABLE cajas ADD COLUMN encargado TEXT DEFAULT ''"); } catch(e) {}
+  try { db.run("ALTER TABLE cajas ADD COLUMN cerro TEXT DEFAULT ''"); } catch(e) {}
+  db.run(`CREATE TABLE IF NOT EXISTS registro (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, fecha TEXT DEFAULT (datetime('now','localtime')), quien TEXT DEFAULT '', que TEXT DEFAULT '',
+    detalle TEXT DEFAULT '', antes TEXT DEFAULT '', despues TEXT DEFAULT '', ap TEXT DEFAULT '', ref TEXT DEFAULT '', aut TEXT DEFAULT ''
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS registro_fecha ON registro (fecha)');
+  db.run('CREATE TABLE IF NOT EXISTS precio_notas (pid INTEGER PRIMARY KEY, datos TEXT NOT NULL)');
   // Migración (2026-12-03) — artículo ya devuelto: no se devuelve dos veces ni vuelve al stock otra vez al anular la venta
   try { db.run('ALTER TABLE venta_items ADD COLUMN devuelto INTEGER DEFAULT 0'); } catch(e) {}
 
@@ -990,7 +1000,7 @@ ipcMain.handle('ventas:crear', (_, data) => {
           stock_nuevo:    stockAnterior - item.cantidad,
           motivo:         `${esDesecho ? 'Desecho' : 'Venta'} ${numero}`,
           costo_unitario: esDesecho ? item.precio_unitario : 0,
-          usuario:        cajaRow?.usuario || '',
+          usuario:        data.vendedor || cajaRow?.usuario || '',
         });
       }
     }
@@ -1014,7 +1024,7 @@ ipcMain.handle('ventas:listar', (_, filtros = {}) => {
   return prepare(`
     SELECT v.*,
       COUNT(vi.id) AS num_items,
-      c.usuario AS cajero,
+      COALESCE(NULLIF(v.vendedor,''), c.usuario) AS cajero,   -- quien vendió; antes salía quien abrió la caja
       GROUP_CONCAT(vi.nombre, ', ') AS productos_texto
     FROM ventas v
     LEFT JOIN venta_items vi ON vi.venta_id = v.id
@@ -1028,7 +1038,7 @@ ipcMain.handle('ventas:listar', (_, filtros = {}) => {
 
 ipcMain.handle('ventas:obtener', (_, id) => {
   const venta = prepare(`
-    SELECT v.*, c.usuario AS cajero
+    SELECT v.*, COALESCE(NULLIF(v.vendedor,''), c.usuario) AS cajero
     FROM ventas v
     LEFT JOIN cajas c ON v.caja_id = c.id
     WHERE v.id = ?
@@ -1040,11 +1050,11 @@ ipcMain.handle('ventas:obtener', (_, id) => {
 
 ipcMain.handle('ventas:cajeros', () =>
   prepare(`
-    SELECT DISTINCT c.usuario FROM ventas v
-    JOIN cajas c ON v.caja_id = c.id
-    WHERE c.usuario IS NOT NULL AND c.usuario != ''
-    ORDER BY c.usuario
-  `).all().map(r => r.usuario)
+    SELECT DISTINCT COALESCE(NULLIF(v.vendedor,''), c.usuario) AS n FROM ventas v
+    LEFT JOIN cajas c ON v.caja_id = c.id
+    WHERE COALESCE(NULLIF(v.vendedor,''), c.usuario, '') != ''
+    ORDER BY n
+  `).all().map(r => r.n)
 );
 
 ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId, aut) => {   // aut.autorizo: el administrador que puso su PIN (lo pide pos-web.js)

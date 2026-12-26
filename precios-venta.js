@@ -68,6 +68,8 @@ async function poner(suc,nombre,valor,unidad){
   const precio=Math.round(+valor*100)/100;
   if(!TIENDAS.includes(suc)||!(precio>0))return{ok:false,motivo:'datos'};
   let por='ambos';try{por=typeof scopeSide==='function'&&scopeSide()!=='both'?scopeSide():'ambos';}catch(e){}
+  // quién lo cambió, para «Quién hizo qué» del POS (25 dic 2026). La columna `por` admite 40 letras.
+  try{const q=String(JSON.parse(sessionStorage.getItem('aramo_quien_sesion')||'null')?.nombre||'').replace(/[\s·]+/g,' ').trim();if(q)por=(por+' · '+q).slice(0,40);}catch(e){}
   const id=idDe(nombre),fila={tienda:suc,id,nombre:String(nombre||'').slice(0,120),precio,unidad:unidad==='kg'?'kg':'unid',por,at:new Date().toISOString(),aplicado_at:null};
   filas[suc+'|'+id]={...fila,_local:true};guardarLocal();
   const s=cliente();if(!s)return{ok:false,motivo:'nube'};

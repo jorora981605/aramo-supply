@@ -98,7 +98,7 @@ Calma.listo(function () {
   // menú «Más»: se agrega la entrada «Pantalla»
   function mas() {
     var m = d.querySelector('#cbHoja .cb-menu');
-    if (!m || m.querySelector('[data-calma="pantalla"]')) return;
+    if (!m || m.classList.contains('cb-m1') || m.querySelector('[data-calma="pantalla"]')) return;
     m.insertAdjacentHTML('beforeend', '<button type="button" data-calma="pantalla">' + Calma.icono('letra', { t: 22 }) +
       '<span><b>Pantalla</b><small>Letra grande y diseño de la app</small></span></button>');
   }

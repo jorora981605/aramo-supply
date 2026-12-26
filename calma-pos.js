@@ -596,32 +596,70 @@
     r.lastChild.hidden = $$('.cajero-card', c).length < 2;
   }
 
-  /* ---- Una caja que quedó abierta de otro día: urgente (nunca se cierra sola) ---- */
+  /* ---- Quién está a cargo (dueño, 25 dic 2026) ----
+     · El letrero «A cargo de la caja y de las ventas» de Punto de Venta (#caQuien).
+     · Al entrar con la caja ya abierta: si es de quien entró, sigue directo; si es de otra persona, se escoge una sola vez quién responde
+       por la plata; las ventas siempre quedan a nombre de quien entró.
+     · Una caja de otro día sin cerrar tapa la pantalla con el nombre de quien no la cerró (nunca se cierra sola). */
+  function hora(f) { var m = /[ T](\d\d):(\d\d)/.exec(f || ''); if (!m) return ''; var x = Number(m[1]); return (x % 12 || 12) + ':' + m[2] + (x < 12 ? ' a. m.' : ' p. m.'); }
+  function dicho(k) { var s = null; try { s = window.POSWEB.sesion(); } catch (e) {} return 'pos_relevo_' + k.id + '|' + k.caja + '|' + (s ? s.clave : ''); }
+  function cerrarYa() {                                                  // va a la Caja y abre el conteo de la plata
+    location.hash = '#/caja'; var n = 0, t = setInterval(function () {
+      var b = $$('.app-main button').filter(function (x) { return /cerrar (turno|caja|la caja)/i.test(x.textContent) && !x.disabled && x.offsetParent; })[0];
+      if (b) { clearInterval(t); if (!$('.modal')) b.click(); } else if (++n > 40) clearInterval(t);
+    }, 150);
+  }
+  var entro = null;
+  function cargo() {
+    var R = window.PosRegistro, W = window.POSWEB; if (!R || !W || !W.aCargo) return;
+    var k = null, v = null, p = null;
+    try { k = W.aCargo(); v = W.cajaVieja(); p = W.persona(); } catch (e) { return; }
+    var c = $('#caQuien');
+    if (c) {
+      if (!c.__oye) { c.__oye = 1; c.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-pc]'); if (!b) return;
+        if (b.getAttribute('data-pc') === 'registro') return R.abrir();
+        b.disabled = true; W.invoke('caja:relevo', { a: W.aCargo().vende }).then(repasar, repasar);
+      }); }
+      pon(c, 'class', 'pc');
+      pinta(c, !k ? '' : R.cargoHtml(k) + (k.misma || !k.caja ? '' : '<button type="button" class="pc-b" data-pc="tomar">Recibir la caja</button>') + '<button type="button" class="pc-b" data-pc="registro">Quién hizo qué</button>');
+    }
+    var md = $$('.modal .modal-title').filter(function (x) { return /Turno Activo Encontrado/.test(x.textContent); })[0]; md = md && md.closest('.modal');
+    if (md && p && k) {
+      var B = $$('.modal-body button', md), sigue = B[0], otro = B[1];
+      var ya = function () { if (sigue && entro !== sigue) { entro = sigue; sigue.click(); } }, nueva = function () { if (otro) otro.click(); };
+      if (v && !R.pospuesta(v)) { R.urgente(v, { yo: p.nombre, cerrar: nueva, luego: ya }); return; }
+      var hecho = false; try { hecho = !!sessionStorage.getItem(dicho(k)); } catch (e) {}
+      if (v || k.misma || !k.aqui || hecho) { ya(); return; }
+      var anotar = function () { try { sessionStorage.setItem(dicho(k), '1'); } catch (e) {} ya(); };
+      R.relevo({ de: k.caja, yo: k.vende, desde: 'a las ' + hora(k.desde), debe: W.debe(), seguir: anotar, cerrar: nueva,
+        tomar: function () { return W.invoke('caja:relevo', { a: k.vende }).then(anotar); } });
+      return;
+    }
+    if (!$('.app-main')) return;
+    if (!v) R.urgente(null);
+    else if (!R.pospuesta(v) && !$('.modal, .modal-overlay, .cart-item, .cb-hoja:not([hidden])') && !/^#\/caja/.test(location.hash)) R.urgente(v, { yo: p ? p.nombre : '', cerrar: cerrarYa, luego: vieja });
+  }
   var AVISO = '<b>Urgente: falta cerrar la caja</b>';
   function vieja() {
     var c = null; try { c = window.POSWEB.cajaVieja(); } catch (e) {}
-    var enTurno = $$('.modal .modal-title').filter(function (x) { return /Turno Activo Encontrado/.test(x.textContent); })[0];
-    var cuerpo = enTurno && $('.modal-body', enTurno.closest('.modal'));
-    pon(h, 'data-ca-vieja', c ? (cuerpo ? 'turno' : 'banda') : false);
-    if (c && cuerpo && !$('.ca-po-urge', cuerpo)) {
-      var a = hacer('div', 'ca-po-urge'); a.setAttribute('role', 'alert');
-      a.innerHTML = '<i>' + window.Calma.icono('alerta', { t: 24 }) + '</i><span>' + AVISO + '<small>Se abrió ' + esc(c.txt) + '. Contá la plata, cerrala y abrí la de hoy.</small></span>';
-      cuerpo.insertBefore(a, cuerpo.firstChild);
-    }
     var main = $('.app-main'), b = $('.ca-po-banda');
+    pon(h, 'data-ca-vieja', c && main ? 'banda' : false);
     if (!main) return;
     if (!b) {
       if (!c) return;
       b = hacer('div', 'ca-po-urge ca-po-banda'); b.setAttribute('role', 'alert');
-      b.innerHTML = '<i>' + window.Calma.icono('alerta', { t: 24 }) + '</i><span>' + AVISO + '<small></small></span><button type="button">Ir a cerrarla</button>';
-      b.lastChild.addEventListener('click', function () { location.hash = '#/caja'; });
+      b.innerHTML = '<i>' + window.Calma.icono('alerta', { t: 24 }) + '</i><span>' + AVISO + '<small></small></span><button type="button">Cerrarla ahora</button>';
+      b.lastChild.addEventListener('click', cerrarYa);
       main.insertBefore(b, main.firstChild);
     }
     b.hidden = !c;                                                     // al cerrarla, el aviso se esconde solo
-    if (c) escribe(b.querySelector('small'), 'Se abrió ' + c.txt + '.');
+    if (c) escribe(b.querySelector('small'), (c.usuario ? c.usuario + ' no la cerró: se' : 'Se') + ' abrió ' + c.txt + '.');
     b.lastChild.hidden = /^#\/caja/.test(location.hash);
   }
-  window.addEventListener('pos-dia-nuevo', function () { vieja(); });
+  window.addEventListener('pos-dia-nuevo', function () { repasar(); });
+  window.addEventListener('pos-base-nueva', function () { repasar(); });
+  setInterval(function () { if (d.visibilityState === 'visible' && $('.app-main, .modal')) repasar(); }, 15000);
 
   var PAGINAS = [['Caja', 'caja', caja], ['Inventario', 'inventario', inventario], ['Reportes', 'reportes', reportes], ['Promociones', 'promos'],
     ['Configuración', 'config', config], ['Facturación', 'factura', factura]];
@@ -635,7 +673,7 @@
     }
     var pc = $('.app-main .page-container');
     if (pc && /Cajeros/.test(de($('h1', pc)))) cajeros(pc);
-    cierre(); ventanas(); historial(); turno(); vieja();
+    cierre(); ventanas(); historial(); turno(); vieja(); cargo();
     var rows = $$('table[data-ca-t] tbody tr');
     for (var j = 0; j < rows.length; j++) if (TEL.matches && rows[j].children.length > 2) { if (!rows[j].hasAttribute('tabindex')) rows[j].setAttribute('tabindex', '0'); }
   }

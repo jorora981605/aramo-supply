@@ -39,7 +39,8 @@ const POS_CIERRE_KEY='aramo_pos_cierre_v1_';
 const ESCRIBE=new Set(['productos:crear','productos:actualizar','productos:eliminar','productos:ajustar_stock','productos:crear_lote',
   'promociones:crear','promociones:actualizar','promociones:eliminar','caja:abrir','caja:cerrar','ventas:crear','ventas:anular','ventas:devolver_item',
   'config:guardar','facturas:crear','facturas:actualizar_estado','cajeros:crear','cajeros:actualizar','cajeros:eliminar','cajeros:guardarPermisos',
-  'inventario:ajustar','inventario:entrada','backup:restaurar','backup:ejecutar','fiados:abonar','fiados:anular_pago']);
+  'inventario:ajustar','inventario:entrada','backup:restaurar','backup:ejecutar','fiados:abonar','fiados:anular_pago',
+  'caja:relevo','precios:resolver','registro:nota']);
 
 // ── Quién entró a ARAMO (dueño, 24 dic 2026: «no se debe poner la contraseña de nuevo para entrar a los pos porque ya la pusieron») ──
 // Es la persona del paso «¿Quién entra?» del Inicio (calma-inicio.js), y SOLO si entró a ESTA tienda o a «Las dos» (dueño: «con solo que se
@@ -61,12 +62,43 @@ function personaPos(){
   return {rol:'cajero',permisos:{},...(c||{}),id:c&&c.id!=null?c.id:ID_SESION,nombre:c&&c.nombre||q.nombre,color:c&&c.color||'#156334',sesion:q.clave};
 }
 
+// ── Quién es responsable de cada cosa (dueño, 25 dic 2026: «siempre bien identificado para cada paso») ──
+// La persona que entró a ARAMO es la que hace todo desde ese momento: si salió y entró otra, manda la nueva, nunca la que quedó de antes.
+// La plata del cajón es de UNA persona: quien abrió la caja (`cajas.usuario`) o quien la recibió después (`cajas.encargado`, con «Queda a cargo»).
+const aparatoPos=()=>document.getElementById('cb')?'POS celular':'POS computadora';
+const cajaAbierta=()=>{try{return POS&&POS.prepare("SELECT * FROM cajas WHERE estado='abierta' ORDER BY id DESC LIMIT 1").get()||null;}catch(e){return null;}};
+const cargoDe=c=>c&&(c.encargado||c.usuario)||'';
+function quienHace(c,a){
+  const x=a&&a[0]&&typeof a[0]==='object'?a[0]:{};
+  if(c==='caja:abrir'&&x.usuario)return String(x.usuario);              // «Es otra persona» puso su PIN para abrirla
+  if(c==='ventas:crear'&&x.vendedor)return String(x.vendedor);
+  if(c==='fiados:abonar'&&x.usuario)return String(x.usuario);
+  let n='';try{n=window.posQuienHace?window.posQuienHace():'';}catch(e){}  // POS celular: quien está vendiendo en ese teléfono
+  if(!n){const p=personaPos();n=p?p.nombre:cargoDe(cajaAbierta());}
+  return String(n||'').slice(0,60);
+}
+// Todo lo que escribe pasa por aquí (lo de este aparato y lo que llega por la fila): se hace y queda anotado con nombre
+async function hacerYAnotar(c,a,q){
+  const R=window.PosRegistro,anota=R&&ESCRIBE.has(c);let f=null;
+  if(anota)try{f=R.foto(POS,c,a);}catch(e){}
+  const res=await HANDLERS[c]({sender:null,quien:q&&q.quien||'',ap:q&&q.ap||''},...a);
+  if(anota)try{R.anotar(POS,c,a,res,f,q||{quien:'',ap:''});}catch(e){console.warn('[pos] registro',e);}
+  return res;
+}
+// Lo que dicen los letreros de los dos POS: {caja, abrio, desde, vende, misma, aqui}
+function aCargo(){
+  const c=cajaAbierta(),p=personaPos();let v='';try{v=window.posQuienHace?window.posQuienHace():'';}catch(e){}
+  v=v||(p?p.nombre:cargoDe(c));if(!c&&!v)return null;
+  const k=cargoDe(c);
+  return{id:c?c.id:0,caja:k,abrio:c?c.usuario:'',desde:c?c.fecha_apertura:'',vende:v||k,misma:!!k&&window.PosRegistro.igual(k,v||k),aqui:!!dueno&&!soloLectura};
+}
+
 // ── Al día (dueño, 24 dic 2026: «toda la app debe funcionar así, al día») ──
 // Una caja que quedó abierta de otro día es urgente: se avisa en los dos POS, pero NUNCA se cierra sola (la plata la cuenta una persona).
 function cajaVieja(){
   if(!POS)return null;
   try{
-    const c=POS.prepare(`SELECT id,usuario,fecha_apertura FROM cajas WHERE estado='abierta' ORDER BY id DESC LIMIT 1`).get(),f=String(c&&c.fecha_apertura||'').slice(0,10),h=posFechaISO();
+    const c=POS.prepare(`SELECT id,COALESCE(NULLIF(encargado,''),usuario) AS usuario,fecha_apertura FROM cajas WHERE estado='abierta' ORDER BY id DESC LIMIT 1`).get(),f=String(c&&c.fecha_apertura||'').slice(0,10),h=posFechaISO();
     if(!f||f>=h)return null;
     const [a,m,x]=f.split('-').map(Number),dias=Math.round((new Date(...h.split('-').map((n,i)=>i===1?n-1:+n))-new Date(a,m-1,x))/864e5);
     return{id:c.id,usuario:c.usuario||'',fecha:f,dias,txt:(dias===1?'ayer, ':'el ')+new Date(a,m-1,x).toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'}).replace(',','')};
@@ -76,15 +108,16 @@ function cajaVieja(){
 let diaVisto=posFechaISO();
 function vigilarDia(){
   const h=posFechaISO();if(h===diaVisto)return;
-  diaVisto=h;try{window.dispatchEvent(new CustomEvent('pos-dia-nuevo',{detail:h}));}catch(e){}
+  diaVisto=h;anotarSinCerrar();try{window.dispatchEvent(new CustomEvent('pos-dia-nuevo',{detail:h}));}catch(e){}
   try{window.posRecargarProductos&&window.posRecargarProductos();}catch(e){}
 }
 setInterval(vigilarDia,5000);
+// Una caja de otro día sin cerrar queda anotada con el nombre de quien la tenía (una vez por día; la anota el aparato que tiene la caja)
+function anotarSinCerrar(){try{if(POS&&dueno&&!soloLectura&&window.PosRegistro)window.PosRegistro.sinCerrar(POS,cajaVieja());}catch(e){console.warn('[pos] registro',e);}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')vigilarDia();});
 
 // ── Puente para las pantallas del POS (window.db llama aquí, como el preload de Windows) ──
-window.POSWEB={
-  async invoke(c,...a){
+async function invocar(solo,c,a){
     await listo;
     if(muerto)throw new Error('Este POS se abrió en otra pestaña.');
     if(c==='ventas:crear'&&a[0]){a=[feriaSoltar(a[0]),...a.slice(1)];await feriaPuedeCobrar(a[0]);a=[feriaVenta(a[0]),...a.slice(1)];}
@@ -96,23 +129,26 @@ window.POSWEB={
     // devolver: primero el PIN de un administrador (así, si va por la fila, ya va autorizado; el PIN no sale de este aparato)
     if(c==='ventas:devolver_item'&&!(soloLectura&&!COLA.lista)){const au=await autorizarDevolucion(a[0],a[1]);if(!au.ok)return au;a=[a[0],a[1],{autorizo:au.nombre}];}
     if(soloLectura&&ESCRIBE.has(c)&&COLA.lista&&!NO_COLA.has(c)){
-      const res=await colaEncargar(c,a);
-      return res;
+      return colaEncargar(c,a,solo||quienHace(c,a));
     }
     if(soloLectura&&ESCRIBE.has(c)){
       aviso('👀 Solo lectura: la caja de '+zona(SUC)+' está abierta en '+(info?.dueno_nombre||'otro dispositivo')+'. Tocá el estado de arriba y «Usar la caja aquí».');
       throw new Error('Solo lectura: la caja está abierta en '+(info?.dueno_nombre||'otro dispositivo')+'.');
     }
-    const fn=HANDLERS[c];
-    if(!fn)throw new Error('Esta función no está disponible en la web: '+c);
-    const result=await fn({sender:null},...a);
+    if(!HANDLERS[c])throw new Error('Esta función no está disponible en la web: '+c);
+    const result=await hacerYAnotar(c,a,{quien:solo||quienHace(c,a),ap:solo?'':aparatoPos()});
+    if(/^(ventas|caja|fiados|precios):/.test(c)&&ESCRIBE.has(c))guardarLocal();   // la plata se guarda en el aparato de una vez, sin esperar el rato de siempre (si se cierra la página ya está)
     if(ESCRIBE.has(c)&&window.PosDia){try{window.PosDia.cambio(c,a,result);const p=window.PosDia.enviar&&window.PosDia.enviar();if(p&&p.catch)p.catch(e=>console.warn('[pos] publicar resumen',e));}catch(e){console.warn('[pos] resumen del día',e);}}
     if(c==='ventas:crear'||c==='ventas:anular'||c==='ventas:devolver_item'||c==='fiados:abonar'||c==='fiados:anular_pago'){
       const fecha=result?.fecha?String(result.fecha).slice(0,10):posFechaISO();
       setTimeout(()=>{posPublicarResumen(fecha);},0);
     }
     return result;
-  },
+}
+window.POSWEB={
+  invoke:(c,...a)=>invocar('',c,a),
+  aCargo:()=>aCargo(),
+  debe:()=>{const c=cajaAbierta(),r=c&&HANDLERS['caja:resumen']({sender:null},c.id);return c?(+c.monto_apertura||0)+(+(r&&r.ventas||{}).efectivo||0):0;},   // lo que debe haber en el cajón ahora
   send(c){if(c==='app:force-close')salirYa();},
   salir:()=>salirYa(),   // «Inicio» de la barra de Pedidos (pos-pedidos.js)
   on(c,cb){(ESCUCHAS[c]=ESCUCHAS[c]||[]).push(cb);},
@@ -231,6 +267,8 @@ function iniciarPrecios(){
     window.PosPrecios.iniciar({
       url:SUPA_URL,key:SUPA_KEY,POS:()=>POS,suc:()=>SUC,
       puede:()=>!!(POS&&dueno&&!soloLectura&&!muerto&&!iniciando),
+      compartida:()=>COLA.lista&&!dueno,yo:()=>quienHace('',[]),
+      resolver:d=>window.POSWEB.invoke('precios:resolver',d),
       recargar:()=>{try{if(window.posRecargarProductos)window.posRecargarProductos();}catch(e){}},
       marcar:()=>{try{marcarCambio();}catch(e){}},   // guardar y subir: así el catálogo nuevo llega a La Feria y a Inventario
       aviso,
@@ -249,7 +287,7 @@ function iniciarMostrador(){
   if(!window.PosMostrador||!POS||!SUC)return;
   try{window.PosMostrador.iniciar({url:SUPA_URL,key:SUPA_KEY,POS:()=>POS,suc:()=>SUC,
     puede:()=>!!(POS&&dueno&&!soloLectura&&!muerto&&!iniciando&&!reiniciando),   // solo la caja activa registra
-    invoke:(c,...a)=>window.POSWEB.invoke(c,...a),lineas:feriaLineas,aviso});}
+    invoke:(c,...a)=>invocar(window.PosRegistro?window.PosRegistro.SOLO:'Solo',c,a),lineas:feriaLineas,aviso});}   // esto lo hace la app sola: no se le anota a nadie
   catch(e){console.warn('[pos] cobros del Mostrador',e);}
 }
 // ── Reinicio a cero (2026-11-26) ──
@@ -339,9 +377,9 @@ async function publicarCatalogo(){
 }
 // La primera vez que se vende un producto sin precio, el precio que se escribe queda guardado
 window.posPrecioRapido=(id,precio)=>{
-  if(!POS||soloLectura||!(+precio>0))return false;
-  POS.prepare("UPDATE productos SET precio = ?, fecha_modificacion = datetime('now','localtime') WHERE id = ?").run([+precio,id]);
-  marcarCambio();return true;
+  if(!POS||(soloLectura&&!COLA.lista)||!(+precio>0))return false;
+  window.POSWEB.invoke('productos:actualizar',id,{precio:+precio}).catch(e=>console.warn('[pos] precio',e));   // por el camino de siempre: queda anotado quién lo puso
+  return true;
 };
 const faltaNube=e=>e&&(e.codigo==='PGRST202'||e.codigo==='42883'||/Could not find the function|does not exist/i.test(e.message||''));
 const vencido=i=>!i?.dueno||!i.dueno_visto||(Date.parse(i.ahora||new Date().toISOString())-Date.parse(i.dueno_visto))>VENCE;
@@ -371,7 +409,7 @@ function posResumenDia(fecha){
   if(!POS||!SUC)return null;
   let rows=[];
   try{
-    rows=POS.prepare(`SELECT v.id,v.numero,v.fecha,v.total,v.metodo_pago,v.estado,v.anulado_por,v.anulado_fecha,v.anulado_motivo,c.usuario AS cajero,v.pago_efectivo,v.pago_tarjeta,v.pago_sinpe
+    rows=POS.prepare(`SELECT v.id,v.numero,v.fecha,v.total,v.metodo_pago,v.estado,v.anulado_por,v.anulado_fecha,v.anulado_motivo,COALESCE(NULLIF(v.vendedor,''),c.usuario) AS cajero,v.pago_efectivo,v.pago_tarjeta,v.pago_sinpe
       FROM ventas v LEFT JOIN cajas c ON c.id=v.caja_id WHERE DATE(v.fecha)=? ORDER BY v.fecha,v.id`).all([fecha]);
   }catch(e){return null;}
   const ventas=rows.map(v=>{
@@ -515,10 +553,11 @@ async function colaProbar(){
   return COLA.lista;
 }
 // Este aparato no tiene la caja: lo manda y espera el resultado
-async function colaEncargar(c,args){
+// (el nombre de la persona y del aparato viaja en p_nombre: así la caja anota a quien lo hizo, no a quien la tiene)
+async function colaEncargar(c,args,quien){
   const id='q'+nuevoId().slice(1)+Date.now().toString(36);
   let r;
-  try{r=await rpc('pos_cola_poner',{p_suc:SUC,p_clave:CLAVE,p_disp:DISP,p_nombre:NOMBRE,p_id:id,p_c:c,p_args:JSON.parse(JSON.stringify(args||[]))});}
+  try{r=await rpc('pos_cola_poner',{p_suc:SUC,p_clave:CLAVE,p_disp:DISP,p_nombre:aparatoPos()+'|'+String(quien||'').slice(0,40),p_id:id,p_c:c,p_args:JSON.parse(JSON.stringify(args||[]))});}
   catch(e){throw new Error(e.red?'Sin internet: solo el aparato que tiene la caja puede cobrar sin conexión.':'No se pudo mandar a la caja: '+(e.message||e));}
   if(!r||r.ok===false)throw new Error(r?.motivo==='clave'?'La contraseña del POS cambió.':'No se pudo mandar a la caja.');
   if(r.estado)info={...(info||{}),...r.estado};
@@ -535,6 +574,8 @@ async function colaEncargar(c,args){
     await dormir(250);
   }
 }
+// un aparato con la versión de antes no manda el nombre: se usa el que venga en la orden
+const quienDeFila=fl=>{const x=Array.isArray(fl.args)&&fl.args[0]||{};return String(x.vendedor||x.usuario||'');};
 // Este aparato tiene la caja: hace lo que está en la fila
 async function colaProcesar(){
   if(!dueno||!COLA.lista||COLA.procesando||muerto||!POS)return;
@@ -552,7 +593,8 @@ async function colaProcesar(){
       let estado='hecho',res=null;
       try{
         if(NO_COLA.has(fl.c)||!ESCRIBE.has(fl.c)||!HANDLERS[fl.c])throw new Error('Eso solo se hace en el aparato que tiene la caja.');
-        res=await HANDLERS[fl.c]({sender:null},...(Array.isArray(fl.args)?fl.args:[]));
+        const [ap,...qn]=String(fl.nombre||'').split('|');
+        res=await hacerYAnotar(fl.c,Array.isArray(fl.args)?fl.args:[],{quien:qn.join('|')||quienDeFila(fl),ap:qn.length?ap:''});
         if(/^ventas:|^fiados:/.test(fl.c))fechas.add(res?.fecha?String(res.fecha).slice(0,10):posFechaISO());
         if(window.PosDia){
           try{
@@ -792,7 +834,29 @@ function sobreescribir(){
     descargar(new Blob([texto],{type:'text/plain;charset=utf-8'}),nombre);
     return{ok:true,archivo:nombre};
   };
-  envolverDevolucion();envolverNoHay();   // PIN al devolver y «No hay», iguales en los dos POS
+  envolverResponsables();envolverDevolucion();envolverNoHay();   // PIN al devolver y «No hay», iguales en los dos POS
+}
+// La caja se muestra a nombre de quien la tiene a cargo AHORA; `abrio` guarda quién la abrió
+function envolverResponsables(){
+  const ver=c=>c?{...c,abrio:c.usuario,usuario:cargoDe(c)}:c;
+  const act=HANDLERS['caja:actual'],res=HANDLERS['caja:resumen'],his=HANDLERS['caja:historial'],nom=HANDLERS['cajeros:porNombre'],max=HANDLERS['caja:descuentoMax'];
+  HANDLERS['caja:actual']=(...a)=>ver(act(...a));
+  HANDLERS['caja:historial']=(...a)=>his(...a).map(ver);
+  HANDLERS['caja:resumen']=(...a)=>{const r=res(...a);return r&&r.caja?{...r,caja:ver(r.caja)}:r;};
+  // La pantalla de la compu pide los permisos de «la caja»: valen los de quien entró, si tiene su cajero (antes un cajero entraba con los
+  // permisos del administrador que había abierto la caja). Quien no está en la lista de cajeros queda como siempre.
+  const suyo=()=>{let n='';try{n=window.posQuienHace?window.posQuienHace():'';}catch(e){}if(!n){const p=personaPos();n=p?p.nombre:'';}const c=n?POS.cajeroDe(n):null;return c&&c.id!=null?c:null;};
+  HANDLERS['cajeros:porNombre']=(ev,n)=>{const p=!document.getElementById('cb')&&suyo();return p&&window.PosRegistro.igual(n,cargoDe(cajaAbierta()))?nom(ev,p.nombre):nom(ev,n);};
+  HANDLERS['caja:descuentoMax']=(...a)=>{const p=suyo();return p&&cajaAbierta()?(p.rol==='administrador'?100:p.desc_max_pct??10):max(...a);};
+  // Recibir la caja de otra persona: cambia quién responde por la plata. Queda anotado cuánto debía haber.
+  HANDLERS['caja:relevo']=(ev,d)=>{
+    const c=cajaAbierta(),a=String(d&&d.a||'').trim().slice(0,40);if(!c||!a)return{ok:false,error:'No hay caja abierta.'};
+    const r=res(ev,c.id),debe=(+c.monto_apertura||0)+(+(r&&r.ventas||{}).efectivo||0),de=cargoDe(c);
+    POS.prepare('UPDATE cajas SET encargado=? WHERE id=?').run([a,c.id]);
+    return{ok:true,id:c.id,de,a,debe};
+  };
+  HANDLERS['registro:nota']=(ev,d)=>({ok:!!(d&&d.detalle)});
+  HANDLERS['precios:resolver']=(ev,d)=>window.PosPrecios?window.PosPrecios.aplicarRespuesta(POS,d,ev&&ev.quien,ev&&ev.ap):{ok:false};
 }
 function pinAdmin(pin){
   const admins=POS.prepare(`SELECT pin_hash, pin_salt FROM cajeros WHERE rol = 'administrador' AND estado = 'activo'`).all();
@@ -924,6 +988,10 @@ async function abrir(r,local){
   iniciarMostrador();
   try{await revisarReinicio(true);}catch(e){console.warn('[pos] reinicio',e);}
   pintarCapa(null);
+  if(window.PosRegistro)window.PosRegistro.iniciar({POS:()=>POS,tienda:()=>zona(SUC)});
+  anotarSinCerrar();
+  if(!dueno)iniciarPrecios();   // el que no tiene la caja también ve «Precios que cambiaron» (el dueño de la caja, después del catálogo)
+  SESION_AL_ABRIR=(sesionAramo()||{}).clave||'';
   listoRes();
   try{if(window.PosDia)window.PosDia.alIniciar();}catch(e){}
   posPublicarResumen(posFechaISO());
@@ -963,6 +1031,9 @@ async function pedirClave(msg){
     try{await abrir(r,await idbGet(SUC));guardarLlave();}catch(err){console.error(err);pintarCapa('error',err.message||String(err));}
   };
 }
+// Volver con «atrás» a esta página ya abierta, con otra persona adentro: se abre de nuevo a nombre de quien entró
+let SESION_AL_ABRIR=null;
+window.addEventListener('pageshow',e=>{if(e.persisted&&SESION_AL_ABRIR!==null&&((sesionAramo()||{}).clave||'')!==SESION_AL_ABRIR)location.reload();});
 // Una sola pestaña del POS por local en este dispositivo
 let canal=null;
 function unaPestana(){

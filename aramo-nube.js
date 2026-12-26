@@ -1159,7 +1159,7 @@ window.AramoNube={
   pedirANube,llavePOS,
   nuevoId,nuevoRef,codigo,refLargo,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
-  recibioDe,cuandoFue,FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
+  recibioDe,cuandoFue,personaAqui,FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
   authEstado,actualizarCuenta:refrescarAuth,registrarCorreo,entrarCorreo,recuperarCorreo,enviarCodigo,verificarCodigo,salir,direcciones,guardarDireccion,borrarDireccion,
   deAntes,antesDe,antesTit,
   registrarEvento,metricas,enviarReclamo,reclamos,pedidosDeTel,guardarSuscripcion,cupoHorario,subirComprobante,comprobanteUrl,subirFoto,

@@ -121,7 +121,7 @@ function calcular(POS,tienda,fecha){
       try{ef+=rd(POS.prepare(`SELECT COALESCE(SUM(monto),0) AS t FROM fiado_pagos WHERE caja_id = ? AND estado = 'ok' AND metodo = 'efectivo'`).get([c.id]).t);}catch(e){} // pagos de fiado (POS celular)
       calculado=rd(c.monto_apertura)+ef;
     }
-    d.cajas.push({id:c.id,usuario:c.usuario||'',abre:isoCR(c.fecha_apertura),cierra:isoCR(c.fecha_cierre),
+    d.cajas.push({id:c.id,usuario:c.encargado||c.usuario||'',abrio:c.usuario||'',cerro:c.cerro||'',abre:isoCR(c.fecha_apertura),cierra:isoCR(c.fecha_cierre),
       apertura:rd(c.monto_apertura),calculado,real:cerrada?rd(c.monto_cierre_real):null,diferencia:cerrada?rd(c.diferencia):null,estado:c.estado});
   });
   // Pagos de fiado de ese día (POS celular, tabla fiado_pagos). No son venta nueva: es plata que entra de algo fiado antes.

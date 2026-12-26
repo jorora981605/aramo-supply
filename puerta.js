@@ -1736,20 +1736,20 @@ async function cobrarYa(){
       const buscar=n=>(prods||[]).find(p=>nrm(p.nombre)===nrm(n));
       const items=o.items.filter(i=>i.estado!=='nohay').map(i=>{const p=buscar(i.n),q=qReal(i),pr=precioIt(i);return{producto_id:p?.id||null,nombre:`${i.n}${i.u==='kg'?'':''}`,precio_unitario:pr,cantidad:+q.toFixed(3),unidad:i.u==='kg'?'kg':(i.u==='unid'?'unidad':i.u),subtotal:N.redondear5(q*pr),producto_generico:!p};});
       if(o.retiro.envio&&+o.retiro.envio.costo)items.push({producto_id:null,nombre:'Envío Uber',precio_unitario:+o.retiro.envio.costo,cantidad:1,unidad:'unidad',subtotal:+o.retiro.envio.costo,producto_generico:true});
-      const v=await POS.venta({subtotal:tot,total:tot,metodo_pago:c.metodo==='link'?'tarjeta':c.metodo,monto_recibido:rec,cambio:Math.max(0,rec-tot),cliente_nombre:o.cliente.nombre,notas:`Pedido web ${N.refLargo(o)} · ${sucNom(o.sucursal)}`,pago_efectivo:parte.efectivo,pago_tarjeta:parte.tarjeta,pago_sinpe:parte.sinpe,sinpe_destino:sa?sdEtiqueta(o.sucursal,sa):'',items});
+      const v=await POS.venta({subtotal:tot,total:tot,metodo_pago:c.metodo==='link'?'tarjeta':c.metodo,monto_recibido:rec,cambio:Math.max(0,rec-tot),cliente_nombre:o.cliente.nombre,notas:`Pedido web ${N.refLargo(o)} · ${sucNom(o.sucursal)}`,pago_efectivo:parte.efectivo,pago_tarjeta:parte.tarjeta,pago_sinpe:parte.sinpe,sinpe_destino:sa?sdEtiqueta(o.sucursal,sa):'',vendedor:N.personaAqui(),items});
       venta=v?.numero||null;
     }catch(e){toast('ARAMO POS no pudo registrar la venta: '+(e?.message||e));return;}
   }
-  const entregar=c.entregar,fecha=new Date().toISOString(),pid=o.id+'|'+fecha;
+  const entregar=c.entregar,fecha=new Date().toISOString(),pid=o.id+'|'+fecha,por=N.personaAqui();   // quién lo cobró: la venta entra al POS a su nombre
   // Lo que viaja al POS de esta tienda (la venta sale con el peso y el precio finales, y el CABYS si lo hay)
   const datosPOS=!POS&&!o.prueba&&!o.posVenta&&!o.cobro?.porPOS?{v:1,pedido:o.id,ref:N.refLargo(o),cliente:o.cliente.nombre,sucursal:o.sucursal,
-    cobro:{metodo:c.metodo,total:tot,efectivo:parte.efectivo,tarjeta:parte.tarjeta,sinpe:parte.sinpe,recibido:rec,vuelto:Math.max(0,rec-tot),fecha},...(sa?{sa}:{}),
+    cobro:{metodo:c.metodo,total:tot,efectivo:parte.efectivo,tarjeta:parte.tarjeta,sinpe:parte.sinpe,recibido:rec,vuelto:Math.max(0,rec-tot),fecha,por},...(sa?{sa}:{}),
     items:o.items.filter(i=>i.estado!=='nohay').map(i=>({k:i.k,n:i.n,u:i.u,q:+qReal(i),p:+precioIt(i),cabys:String(i.cabys||'')})),
     envio:+o.retiro?.envio?.costo||0,premio:+o.premio?.valor||0}:null;
   borrarBorr(o.id);
   if(datosPOS)N.posEnviar({id:pid,tienda:o.sucursal,datos:datosPOS});   // al POS de esa tienda (queda guardado en este aparato aunque se cierre la app)
   await N.cambiar(o.id,x=>{
-    x.cobro={metodo:c.metodo,total:tot,recibido:rec,vuelto:Math.max(0,rec-tot),fecha,venta,sucursal:x.sucursal,...(mx?{pagos:mx}:{}),...(sa?{sinpeA:sa}:{}),...(datosPOS?{aPOS:pid}:{})};
+    x.cobro={metodo:c.metodo,total:tot,recibido:rec,vuelto:Math.max(0,rec-tot),fecha,por,venta,sucursal:x.sucursal,...(mx?{pagos:mx}:{}),...(sa?{sinpeA:sa}:{}),...(datosPOS?{aPOS:pid}:{})};
     x.pago.estado='verificado';
     if(entregar){x.estado='entregado';x.fase='entregado';x.entregado=new Date().toISOString();}
     x._ev={tipo:entregar?'entregado':'cobro',monto:tot,metodo:PM(c.metodo).n||c.metodo};

@@ -707,3 +707,11 @@ html.calma .cb-nohay{font-style:normal;font-weight:800;color:var(--ar-rojo700)}
 
 /* (dueño, 24 dic 2026) «Ya me dijo que sí», muchísimo más grande: igual que en Pedidos */
 html.calma .cb-segundo.cb-dijo-si{min-height:96px;background:#1f7a45;color:#fff;font:800 27px/1.1 var(--ar-f-ui);box-shadow:var(--ca-s-1)}
+/* v160 · «Quién hizo qué» a lo ancho (con lo de la caja); «Precios que cambiaron», chico con los demás; la hoja «Quién está a cargo», de a uno */
+html.calma .cb-menu [data-h="registro"]{order:4;grid-column:1/-1}
+html.calma .cb-menu [data-h="vende"]{order:3}
+html.calma .cb-menu [data-h="precios"]{order:6;min-height:60px;padding:8px 12px;gap:10px;box-shadow:var(--ca-s-1)}
+html.calma .cb-menu [data-h="precios"]>.ic{width:40px;height:40px;padding:9px}
+html.calma .cb-menu [data-h="precios"] small{display:none}
+html.calma .cb-menu [data-h="precios"] b{font:700 16px/1.2 var(--ar-f-ui)}
+html.calma .cb-menu.cb-m1 button{grid-column:1/-1}

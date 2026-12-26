@@ -259,17 +259,64 @@ function leerEstado(){
 // una caja que quedó abierta de otro día: urgente cerrarla (nunca se cierra sola)
 function cajaViejaHtml(){
   let c=null;try{c=S.caja&&window.POSWEB.cajaVieja();}catch{}
-  return c?`<div class="cb-alerta cb-urgente" role="alert"><div><b>Urgente: falta cerrar la caja</b><small>Se abrió ${esc(c.txt)}. Contá la plata y cerrala antes de seguir vendiendo.</small></div><button type="button" class="cb-alerta-b" data-a="cerrar-vieja">Cerrarla</button></div>`:'';
+  return c?`<div class="cb-alerta cb-urgente" role="alert"><div><b>Urgente: falta cerrar la caja</b><small>${c.usuario?esc(c.usuario)+' no la cerró: se':'Se'} abrió ${esc(c.txt)}. Contá la plata y cerrala antes de seguir vendiendo.</small></div><button type="button" class="cb-alerta-b" data-a="cerrar-vieja">Cerrarla</button></div>`:'';
 }
+// Precios que cambiaron (los mismos que ve la compu): un renglón arriba, y la ventana es la misma (pos-precios.js)
+function preciosHtml(){
+  let n=0;try{n=CALMA&&window.PosPrecios?window.PosPrecios.cuantos():0;}catch{}
+  return n?`<button type="button" class="cb-precios" data-a="precios">${ic('precio',20)}<span><b>${n===1?'1 precio cambió':n+' precios cambiaron'}</b></span><em>Ver</em></button>`:'';
+}
+window.addEventListener('pos-precios',()=>{if(vista()==='venta')pintarEstado();});
+// A cargo de la caja y de las ventas (dueño, 25 dic 2026): siempre a la vista, y se toca para cambiarlo o ver quién hizo qué
+const REG=()=>CALMA&&window.PosRegistro||null;
+function pintarCargo(){
+  const el=D.getElementById('cbCargo'),R=REG();if(!el||!R)return;
+  let k=null;try{k=S.caja&&S.est.k!=='lee'?window.POSWEB.aCargo():null;}catch{}
+  const h=k?`<button type="button" class="pc cb-cargo" data-a="cargo">${R.cargoHtml(k)}${ic('siguiente',18)}</button>`:'';
+  if(el.__h!==h){el.__h=h;el.innerHTML=h;}
+}
+async function menuCargo(){
+  const k=window.POSWEB.aCargo();if(!k)return;
+  const r=await abrirHoja(`<h2 class="cb-hoja-t">Quién está a cargo</h2><p class="cb-hoja-s">${k.misma?`<b>${esc(k.caja)}</b>: de la caja y de las ventas.`:`De la caja: <b>${esc(k.caja)}</b>. De las ventas de este teléfono: <b>${esc(k.vende)}</b>.`}${k.desde?` La caja se abrió ${esc(k.desde.slice(0,10)===hoyISO()?'hoy a las '+hora(k.desde):'otro día')}${k.abrio!==k.caja?' (la abrió '+esc(k.abrio)+')':''}.`.replace(/\.\.$/,'.'):''}</p><div class="cb-menu cb-m1">
+    ${k.misma?'':`<button type="button" data-h="tomar">${ic('caja',22)}<span><b>${esc(k.vende)} queda a cargo de la caja</b><small>Debe haber ${col(window.POSWEB.debe())} en el cajón</small></span></button>`}
+    <button type="button" data-h="vende">${ic('clientes',22)}<span><b>Que venda otra persona</b><small>Pone su PIN</small></span></button>
+    <button type="button" data-h="registro">${ic('recibo',22)}<span><b>Quién hizo qué</b><small>Ventas, precios, caja y cambios, con nombre y hora</small></span></button></div>`,{click(a){cerrarHoja(a);}});
+  if(r==='tomar')await tomarCargo(k.vende);
+  if(r==='vende'){pedirVendedor({cambiar:true});pintar('adelante');}
+  if(r==='registro')REG().abrir();
+}
+async function tomarCargo(a){
+  try{const r=await window.POSWEB.invoke('caja:relevo',{a});if(!r||r.ok===false)throw new Error('relevo');
+    if(!r.pendiente){S.caja=await window.db.caja.actual()||S.caja;aviso(`${a} queda a cargo de la caja`);}pintarCargo();}
+  catch(e){if(!errorCaja(e))aviso('No se pudo. Probá otra vez.');}
+}
+// Al abrir (y cada rato, sin nada a medias): una caja de otro día sin cerrar hay que resolverla ya; y si la caja la tiene otra persona,
+// se escoge una sola vez quién responde por ella. Cobrando junto con la compu no se pregunta: el cajón lo tiene quien está allá.
+const cargoDicho=k=>'pos_relevo_'+k.id+'|'+k.caja+'|'+((sesion()||{}).clave||'');
+function revisarCargo(alAbrir){
+  const R=REG();if(!R||!S.caja||S.est.k==='lee')return;
+  let v=null;try{v=window.POSWEB.cajaVieja();}catch{}
+  if(!v)R.urgente(null);
+  const libre=vista()==='venta'&&hojaEl.hidden&&!S.pagando&&!S.q&&!(tk().items||[]).length,p=yaEntro();
+  if(v){if(!R.pospuesta(v)&&(alAbrir||libre))R.urgente(v,{yo:p?p.nombre:'',cerrar:async()=>{S.resumen=await window.db.caja.resumen(S.caja.id);ir('caja');setTimeout(cerrarCaja,350);},luego:()=>pintarEstado()});return;}
+  if(!alAbrir||!p||S.est.k==='comp')return;
+  const k=window.POSWEB.aCargo();if(!k||!k.caja||k.misma||!k.aqui)return;
+  try{if(sessionStorage.getItem(cargoDicho(k)))return;}catch{}
+  const dicho=()=>{try{sessionStorage.setItem(cargoDicho(k),'1');}catch{}pintarCargo();};
+  R.relevo({de:k.caja,yo:k.vende,desde:k.desde?'a las '+hora(k.desde):'',debe:window.POSWEB.debe(),tomar:async()=>{await tomarCargo(k.vende);dicho();},seguir:dicho,
+    cerrar:async()=>{S.resumen=await window.db.caja.resumen(S.caja.id);ir('caja');setTimeout(cerrarCaja,350);}});
+}
+setInterval(()=>{if(D.visibilityState==='visible')revisarCargo(false);},4000);
 const EST={ok:['En vivo','Todo guardado en la nube'],sube:['Guardando','Subiendo a la nube…'],off:['Sin internet','Queda guardado aquí y sube al volver'],lee:['Solo mirando','La caja está en otro aparato'],comp:['En vivo','Cobra junto con la caja']};
 function pintarEstado(){
   const el=D.getElementById('cbEstado');
   if(el){const k=S.est.k||'ok';el.className='cb-estado '+(k==='comp'?'ok':k);const vn=vendeValido()?S.vende.n:'';   // quién vende, en la misma línea del estado (con la caja en la compu: «Con la compu»)
     // Calma: con todo bien basta el punto verde y quién vende (cabe debajo de la tienda, sin renglón aparte)
-    const corto=CALMA&&k==='ok'&&vn?'Vende '+esc(vn):'';
-    el.innerHTML=`<b><em class="cb-cual">POS celular</em>${esc(SUCS[S.suc]||'ARAMO')}</b><span><i></i>${corto||(k==='comp'&&vn?'Con la compu':EST[k][0])+(vn?' · vende '+esc(vn):k==='comp'?' · con '+esc(S.est.d||'la compu'):'')}</span>`;el.title=(k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1])+(vn?' · Vende '+vn:'');}
+    const corto=CALMA&&k==='ok'&&vn&&!(vista()==='venta'&&REG())?'Vende '+esc(vn):'',conV=!(CALMA&&vista()==='venta'&&REG());   // en la pantalla de vender el nombre va en el letrero «A cargo…»
+    el.innerHTML=`<b><em class="cb-cual">POS celular</em>${esc(SUCS[S.suc]||'ARAMO')}</b><span><i></i>${corto||(k==='comp'&&vn?'Con la compu':EST[k][0])+(vn?(conV?' · vende '+esc(vn):''):k==='comp'?' · con '+esc(S.est.d||'la compu'):'')}</span>`;el.title=(k==='comp'?'Este teléfono cobra; la caja la lleva '+(S.est.d||'otro aparato')+' y todo se junta solo':EST[k][1])+(vn?' · Vende '+vn:'');}
   const al=D.getElementById('cbAlerta');
-  if(al)al.innerHTML=S.est.k==='lee'?`<div class="cb-alerta"><div><b>La caja está en ${esc(S.est.d||'otro aparato')}</b><small>${CALMA?'Para cobrar aquí, pasala a este teléfono.':'Aquí ves todo al día. Para cobrar desde este teléfono, pasala para acá.'}</small></div><button type="button" class="cb-alerta-b" data-a="tomar">Cobrar aquí</button></div>`:cajaViejaHtml();
+  if(al)al.innerHTML=S.est.k==='lee'?`<div class="cb-alerta"><div><b>La caja está en ${esc(S.est.d||'otro aparato')}</b><small>${CALMA?'Para cobrar aquí, pasala a este teléfono.':'Aquí ves todo al día. Para cobrar desde este teléfono, pasala para acá.'}</small></div><button type="button" class="cb-alerta-b" data-a="tomar">Cobrar aquí</button></div>`:cajaViejaHtml()||preciosHtml();
+  pintarCargo();
   const n=D.getElementById('cbListoNube');
   if(n&&S.ultima&&S.ultima.v&&S.ultima.v.pendiente)n.innerHTML=`${ic('reloj',16)} Quedó en la fila: se anota en la caja apenas responda`;
   else if(n&&S.ultima&&S.est.k==='comp')n.innerHTML=`${ic('nube',16)} Anotada en la caja de ${esc(S.est.d||'la compu')} · ya sale allá`;
@@ -308,7 +355,7 @@ function escribiendo(si){clearTimeout(tEscribe);raiz.classList.toggle('cb-escrib
 V.venta=()=>barra({izq:`<button type="button" class="cb-pastilla" data-a="salir" aria-label="Volver al inicio de ARAMO">${ic('inicio',20)}<span>Inicio</span></button>`,
     der:CALMA?'':`<button type="button" class="cb-redondo" data-a="mas" aria-label="Más opciones">${ic('menu',22)}</button>`})+
   `<div class="cb-cuerpo" id="cbCuerpo">
-    <div id="cbAlerta"></div>
+    <div id="cbCargo"></div><div id="cbAlerta"></div>
     <div class="cb-arriba"><div id="cbPedidos"></div>
     <div class="cb-cuentas" id="cbCuentas"></div></div>
     <div class="cb-busca" id="cbBusca"><span class="cb-busca-ic">${ic('buscar',26)}</span>
@@ -1159,6 +1206,8 @@ function pedirVendedor(o){
 }
 function ponerVendedor(c,conPin){
   S.vende={id:c.id,n:c.nombre,caja:S.caja.id,dia:hoyISO()};const s=sesion();if(s)S.vende.ses=s.clave;if(conPin)S.vende.pin=1;LS.set(LS_VENDE(),S.vende);
+  window.db.caja.descuentoMax().then(d=>{S.descMax=d??100;}).catch(()=>{});   // el tope de descuento es el de quien vende
+  pintarCargo();
 }
 async function fijarVendedor(c,conPin){
   if(!c||!S.caja)return;
@@ -1166,6 +1215,7 @@ async function fijarVendedor(c,conPin){
   try{S.cajero=await window.db.cajeros.porNombre(c.nombre)||c;}catch{S.cajero=c;}
 }
 const vendedorN=()=>vendeValido()?S.vende.n:(S.caja&&S.caja.usuario)||'';
+window.posQuienHace=()=>vendeValido()?S.vende.n:'';   // todo lo que se haga en este teléfono queda a su nombre (pos-web.js: quienHace)
 
 // Un fiado tiene un responsable explícito. Normalmente es quien ya se identificó
 // al entrar a vender, pero se puede cambiar desde el mismo panel antes de cobrar.
@@ -1311,6 +1361,7 @@ async function abrirMas(){
     ${BA&&BA.soportada()?`<button type="button" data-h="bascula">${ic('balanza',22)}<span><b>Báscula</b><small>${BA.estado().estado==='lista'?'Conectada · el peso entra solo':'Conectarla para no digitar el peso'}</small></span></button>`:''}
     <button type="button" data-h="fiados">${ic('libro',22)}<span><b>Fiados</b><small>Quién debe, cuánto, y recibir pagos</small></span></button>
     <button type="button" data-h="descuentos">${ic('precio',22)}<span><b>Descuentos</b><small>Cuánto se rebajó cada día y en cuáles ventas</small></span></button>
+    ${REG()?`<button type="button" data-h="registro">${ic('clientes',22)}<span><b>Quién hizo qué</b><small>Ventas, precios y caja, con nombre y hora</small></span></button><button type="button" data-h="precios">${ic('precio',22)}<span><b>Precios que cambiaron</b><small>${window.PosPrecios&&window.PosPrecios.cuantos()||'Ninguno'} por revisar</small></span></button>`:''}
     ${S.caja?`<button type="button" data-h="vende">${ic('clientes',22)}<span><b>Quién vende</b><small>${vendeValido()?`Ahora: ${esc(S.vende.n)} · tocá para cambiar`:'Nadie todavía'}</small></span></button>`:''}
     <button type="button" data-h="caja">${ic('caja',22)}<span><b>La caja</b><small>${S.caja?`Turno de ${esc(S.caja.usuario||'')} · contar y cerrar`:'Sin abrir'}</small></span></button>
     <button type="button" data-h="suelto">${ic('mas',22)}<span><b>Producto suelto</b><small>Cobrar algo que no está en la lista</small></span></button>
@@ -1321,6 +1372,8 @@ async function abrirMas(){
   if(r==='fiados'){await cargarFiados();ir('fiados');}
   if(r==='bascula')menuBascula();
   if(r==='caja'){if(!S.caja)return;S.resumen=await window.db.caja.resumen(S.caja.id);ir('caja');}
+  if(r==='registro')REG().abrir();
+  if(r==='precios')window.PosPrecios.abrirLista();
   if(r==='suelto')productoSuelto();
   if(r==='vende'){pedirVendedor({cambiar:true});pintar('adelante');}
   if(r==='completo'){guardar();location.href='index.html?suc='+encodeURIComponent(S.suc);}
@@ -1537,7 +1590,7 @@ const ACC={
     a.paso='pin';pintar('adelante');},
   // abrir la caja a nombre de otra persona: se escoge de la lista y pone su PIN, como siempre
   'otra-persona'(){const a=S.apert;if(!a||a.ocupado)return;a.paso='quien';a.otra=true;pintar('adelante');},
-  'abrir-ok':abrirCaja,'cerrar-caja':cerrarCaja,
+  'abrir-ok':abrirCaja,'cerrar-caja':cerrarCaja,cargo:menuCargo,precios(){window.PosPrecios.abrirLista();},
   async 'cerrar-vieja'(){if(!S.caja)return;S.resumen=await window.db.caja.resumen(S.caja.id);ir('caja');},
 };
 D.addEventListener('click',e=>{
@@ -1691,7 +1744,7 @@ function callarAvisoViejo(){try{const pt=D.getElementById('pwToast');if(!pt)retu
     leerEstado();setInterval(leerEstado,700);
     if(!S.caja)pedirApertura();
     else if(!vendeValido()&&S.est.k!=='lee')pedirVendedor();
-    pintar();despierto();
+    pintar();despierto();revisarCargo(true);
     if(BA&&BA.recordada())BA.reconectarSola().catch(()=>{});
     if(N){ // los pedidos de La Feria, en vivo (los mismos que ve el Mostrador)
       try{if(window.PosPedidos){window.PosPedidos.iniciar({});window.PosPedidos.on(()=>{if(vista()==='venta'){if(hojaEl.hidden)pintarPedidos();else pintarGlobo();}});}}catch(e){}

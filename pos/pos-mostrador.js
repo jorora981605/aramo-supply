@@ -106,7 +106,7 @@ function armar(f){
   else{pe=E;pt=T;ps=S;}
   return{subtotal:tot+prem,descuento_total:prem,impuesto:0,total:tot,metodo_pago:m,monto_recibido:rec,cambio,
     pago_efectivo:pe,pago_tarjeta:pt,pago_sinpe:ps,sinpe_destino:ps>0?etiquetaDestino(d.sa):'',
-    cliente_nombre:nom(d.cliente).slice(0,60),notas:'La Feria '+(d.ref||''),desc_global_pct:0,desc_global_monto:0,origen_id:f.id,items};
+    cliente_nombre:nom(d.cliente).slice(0,60),notas:'La Feria '+(d.ref||''),desc_global_pct:0,desc_global_monto:0,origen_id:f.id,vendedor:String(c.por||'').trim().slice(0,60)||'Pedidos',items};   // a nombre de quien lo cobró en Pedidos, no de quien tiene la caja
 }
 async function marcarNube(id,numero){
   try{

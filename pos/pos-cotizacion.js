@@ -136,7 +136,7 @@ function cerrar(x,lineas,c){
     if(l){it.qr=l.q;it.pr=l.p;it.estado='listo';}else it.estado='nohay'; // lo que se quitó de la cuenta no había
   });
   const fecha=new Date().toISOString();
-  x.cobro={metodo:c.metodo,total:c.total,recibido:+c.recibido||0,vuelto:+c.vuelto||0,fecha,venta:c.venta||null,sucursal:x.sucursal,porPOS:true,
+  x.cobro={metodo:c.metodo,total:c.total,recibido:+c.recibido||0,vuelto:+c.vuelto||0,fecha,por:String(c.vendedor||''),venta:c.venta||null,sucursal:x.sucursal,porPOS:true,
     ...(c.metodo==='mixto'?{pagos:{efectivo:+c.efectivo||0,tarjeta:+c.tarjeta||0,sinpe:+c.sinpe||0}}:{})};
   if(c.venta)x.posVenta={numero:c.venta,total:c.total,metodo:c.metodo,at:fecha};
   x.pago=x.pago||{};x.pago.estado='verificado';x.totalFinal=c.total;delete x.enCaja;
