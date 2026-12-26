@@ -156,10 +156,6 @@ html.calma .pos-search-bar > div:nth-child(3) > span{font:600 13px/1.3 var(--ar-
 html.calma .pos-search-bar > div:nth-child(3) > span > span{color:var(--ar-v700)!important;font-weight:800}
 html.calma .caja-dot.abierta{background:var(--ar-v500)}
 /* categorías: pastillas blancas; la elegida, oscura */
-html.calma .pos-left > div:nth-child(2){padding:10px 18px 10px!important;gap:8px!important;background:transparent!important}
-html.calma .pos-left > div:nth-child(2) > button{min-height:44px;padding:0 18px!important;border:0!important;border-radius:999px!important;
-  background:var(--ar-sup)!important;color:var(--ar-tinta)!important;box-shadow:var(--ca-s-1);font:700 15px/1 var(--ar-f-ui)!important}
-html.calma .pos-left > div:nth-child(2) > button[style*="color: rgb(255, 255, 255)"]{background:var(--ar-tinta)!important;color:var(--ar-fondo)!important;box-shadow:none}
 /* productos */
 html.calma .pos-products{padding:6px 18px 18px;background:transparent}
 html.calma .product-grid{gap:12px}
@@ -719,7 +715,6 @@ html.calma .pos-search-bar{padding:12px 12px 2px}
 html.calma .pos-search-bar > div:nth-child(2) > button:first-child > span{display:none}
 html.calma .pos-search-bar > div:nth-child(2){flex-wrap:nowrap;margin-top:10px!important}
 html.calma .pos-search-bar > div:nth-child(2) > button{padding:0 12px!important;white-space:nowrap}
-html.calma .pos-left > div:nth-child(2){padding:8px 12px!important;overflow-x:auto}
 html.calma .pos-products{padding:6px 12px 12px}
 html.calma .product-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
 html.calma .cart-empty-icon{display:none}
@@ -1571,3 +1566,188 @@ html.calma .pw-pin-c button[type=submit]{background:var(--ar-v600);color:#fff}
 
 /* (dueño, 24 dic 2026) «Ya me dijo que sí», muchísimo más grande: igual que en Pedidos */
 html.calma .pw-feria-p[data-fr="si"]{min-height:84px;padding:0 34px;font-size:26px}
+
+/* =========================================================
+   PUNTO DE VENTA EN LA COMPU · puntos 79 a 82 y 85 del dueño (25 dic 2026)
+   Lo arma venta() en calma-pos.js. Todo cuelga de data-ca-venta: si esa parte no corre, queda la pantalla de antes. En el celular no aplica.
+   ========================================================= */
+html.calma .ca-tq,html.calma .ca-vt,html.calma .ca-vt-fondo,html.calma .ca-ct,html.calma #caQuien:empty{display:none}
+@media (min-width:821px){
+html.calma[data-ca-venta]{--ca-carro:clamp(420px,32vw,500px)}
+html.calma[data-ca-venta] .pos-layout{position:relative;grid-template-columns:minmax(0,1fr) var(--ca-carro)}
+html.calma[data-ca-venta] .pos-left{grid-column:1;grid-row:1;min-width:0;padding:16px 20px var(--ca-pie,14px);gap:14px;overflow:hidden}
+html.calma[data-ca-venta] .pos-right{grid-column:2;grid-row:1;min-width:0}
+html.calma[data-ca-venta] .pos-left > *{flex:none}
+
+/* 1 · los tiquetes, siempre a la vista: la barra del programa sube desde el carrito al hueco del centro */
+html.calma[data-ca-venta] .ca-tq{display:flex;align-items:center;gap:8px;min-height:48px}
+html.calma[data-ca-venta] .pos-right > .tiq-bar{position:absolute;top:var(--ca-tq-y,90px);left:0;width:var(--ca-tq-w,100%);flex-wrap:wrap;gap:8px;padding:0 20px;overflow:visible}
+html.calma[data-ca-venta] .tiq-tab,html.calma .ca-tq-t{display:inline-flex;align-items:center;min-height:48px;gap:4px;padding:0 6px 0 16px;border-radius:var(--ca-r-boton);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta-2);font:700 15px/1.2 var(--ar-f-ui)}
+html.calma[data-ca-venta] .tiq-tab:not(:has(button)){padding-right:16px}
+html.calma[data-ca-venta] .tiq-tab:hover{background:var(--ar-sup-2);color:var(--ar-tinta)}
+html.calma[data-ca-venta] .tiq-tab.tiq-active,html.calma .ca-tq-t{background:var(--ar-tinta);color:var(--ar-fondo);box-shadow:none}
+html.calma[data-ca-venta] .tiq-dot{margin-right:8px}
+html.calma[data-ca-venta] .tiq-tab{gap:0}
+html.calma[data-ca-venta] .tiq-edit-btn,html.calma[data-ca-venta] .tiq-close{margin:0}
+html.calma[data-ca-venta] .tiq-nm,html.calma .ca-tq-t > span{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.calma .ca-tq-t > button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:inherit;opacity:.75;cursor:pointer}
+html.calma .ca-tq-t > button:hover{background:rgba(127,127,127,.22);opacity:1}
+html.calma[data-ca-venta] .tiq-edit,html.calma .ca-tq-i{width:170px;height:36px;min-height:36px;padding:0 10px;border:0;border-radius:10px;background:var(--ar-sup);color:var(--ar-tinta);font:700 15px/1 var(--ar-f-ui);outline:0}
+html.calma[data-ca-venta] .tiq-add,html.calma .ca-tq-mas{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;height:auto;min-height:48px;padding:0 18px 0 14px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-v50);color:var(--ar-v800);font:800 15px/1 var(--ar-f-ui);cursor:pointer}
+html.calma[data-ca-venta] .tiq-add{font-size:0;gap:4px}
+html.calma[data-ca-venta] .tiq-add::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:var(--ca-i-mas) center/contain no-repeat;mask:var(--ca-i-mas) center/contain no-repeat}
+html.calma[data-ca-venta] .tiq-add::after{content:"Nuevo tiquete";font:800 15px/1 var(--ar-f-ui)}
+html.calma[data-ca-venta] .tiq-add:hover:not(:disabled),html.calma .ca-tq-mas:hover{background:color-mix(in srgb,var(--ar-v700) 16%,var(--ar-sup));color:var(--ar-v800)}
+html.calma[data-ca-venta] .tiq-add:disabled{opacity:.45}
+
+/* 2 · el buscador, con la lista (F10) y «Producto común» al lado */
+html.calma[data-ca-venta] .pos-search-bar{position:relative;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:0}
+html.calma[data-ca-venta] .pos-search-bar > .search-wrapper{position:static!important;flex:1 1 280px;min-width:0}
+html.calma[data-ca-venta] .search-wrapper > .search-bar{position:relative}
+html.calma[data-ca-venta] .search-wrapper > div[style*="position: absolute"]{top:64px!important;max-height:min(480px,calc(100vh - 260px))!important;overflow-y:auto!important}   /* los resultados, a todo lo ancho */
+html.calma[data-ca-venta] .pos-search-bar input{height:56px}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2){flex-wrap:nowrap!important;margin:0!important}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2) > button{display:inline-flex!important;align-items:center;min-height:56px;padding:0 18px!important;border-radius:20px!important;background:var(--ar-sup)!important;box-shadow:var(--ca-s-1)!important;color:var(--ar-tinta)!important;font:700 15px/1 var(--ar-f-ui)!important}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2) > button:hover{background:var(--ar-sup-2)!important;transform:none!important}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2) > button::before{content:"";float:none;flex:none;width:18px;height:18px;margin:0;background:currentColor;-webkit-mask:var(--ca-i-mas) center/contain no-repeat;mask:var(--ca-i-mas) center/contain no-repeat}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2) > button{font-size:0!important;gap:8px!important}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2) > button:last-child::after{content:"Producto común";font:700 15px/1 var(--ar-f-ui)}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2) > button:first-child::before{-webkit-mask-image:var(--ca-i-lista);mask-image:var(--ca-i-lista)}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2) > button:first-child::after{content:"Lista";order:1;font:700 15px/1 var(--ar-f-ui)}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2) > button:first-child > span{order:2;margin:0}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(3){flex:1 0 100%;margin:0!important}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(3):has(.caja-dot.abierta){display:none!important}   /* ya lo dice #caQuien */
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(3) > span:last-child{font:700 15px/1.3 var(--ar-f-ui)!important;color:var(--ar-rojo700)!important}
+
+/* 3 · las categorías: botones grandes, cada una con su dibujo; los productos no salen hasta tocar una */
+html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-products{display:none}
+html.calma[data-ca-venta] .pos-left > [data-ca-cats]{position:static!important}
+html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats]{flex:1 1 0;min-height:96px;align-content:start;display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));grid-auto-rows:minmax(84px,118px);align-items:stretch!important;gap:12px!important;margin:4px -4px 0;padding:4px!important;overflow:hidden auto!important}
+html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats] > button{display:flex;align-items:center;gap:14px;min-height:84px;padding:0 18px!important;border-radius:var(--ca-r-tarjeta)!important;background:var(--ar-sup)!important;color:var(--ar-tinta)!important;box-shadow:var(--ca-s-1);font:800 18px/1.2 var(--ar-f-ui)!important;text-align:left;white-space:normal!important;transition:box-shadow .2s var(--ca-ease),background .2s var(--ca-ease)}
+html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats] > button::before{content:attr(data-ca-dib);flex:none;font-size:34px;line-height:1}
+html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats] > button:hover{box-shadow:var(--ca-s-2);background:var(--ar-sup-2)!important}
+html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats] > button[data-ca-todos]{grid-column:1/-1;background:var(--ar-v50)!important;color:var(--ar-v800)!important}
+html.calma[data-ca-venta]:not([data-ca-ventana]) [data-ca-justo] > .pos-left > [data-ca-cats]{grid-auto-rows:minmax(54px,118px);gap:10px!important}
+html.calma[data-ca-venta]:not([data-ca-ventana]) [data-ca-justo] > .pos-left > [data-ca-cats] > button{min-height:54px}
+html.calma[data-ca-venta]:not([data-ca-ventana]) [data-ca-justo] > .pos-left > [data-ca-cats] > button::before{font-size:26px}
+html.calma[data-ca-venta] button:focus-visible,html.calma[data-ca-venta] .cart-item-name:focus-visible{outline:3px solid var(--ar-v500);outline-offset:2px}
+
+html.calma[data-ca-venta][data-theme="dark"] .ca-tq-mas,html.calma[data-ca-venta][data-theme="dark"] .tiq-add,html.calma[data-ca-venta][data-theme="dark"] .pos-left > [data-ca-cats] > button[data-ca-todos]:not([aria-pressed="true"]){background:color-mix(in srgb,var(--ar-v500) 22%,var(--ar-sup))!important;color:var(--ar-tinta)!important}
+html.calma[data-ca-venta][data-theme="dark"] .cart-item-controls > button[title*="descuento"]{color:var(--ar-tinta)!important}
+@media (max-width:1180px){
+html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats] > button{gap:10px;padding:0 12px!important;font-size:17px!important}
+html.calma[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats] > button::before{font-size:28px}
+html.calma[data-ca-venta] .pos-search-bar > div:nth-child(2) > button{padding:0 12px!important}
+}
+
+/* 4 · la ventana de los productos: tapa la barra y el centro; el carrito queda a la vista */
+html.calma[data-ca-ventana] .ca-vt-fondo{display:block;position:fixed;z-index:40;inset:0 var(--ca-carro) 0 0;background:var(--ar-velo)}
+html.calma[data-ca-ventana] .pos-left{position:fixed;z-index:41;inset:14px calc(var(--ca-carro) + 14px) 14px 14px;gap:0;padding:0;border-radius:var(--ca-r-heroe);background:var(--ar-fondo);box-shadow:var(--ca-s-3);animation:caPoEntra .2s var(--ca-ease) both}
+html.calma[data-ca-ventana] #caQuien,html.calma[data-ca-ventana] .ca-tq{display:none}
+html.calma[data-ca-ventana] .pos-search-bar{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}   /* sigue ahí para el lector de códigos */
+html.calma[data-ca-ventana] .ca-vt{display:flex;align-items:center;gap:14px;padding:14px 14px 6px 22px}
+html.calma .ca-vt h2{flex:1 1 auto;min-width:0;margin:0;font:var(--ca-t-seccion);font-size:23px;letter-spacing:-.01em;color:var(--ar-tinta)}
+html.calma .ca-vt h2 > small{display:block;margin-top:1px;font:600 14px/1.2 var(--ar-f-ui);letter-spacing:0;color:var(--ar-tinta-3)}
+html.calma .ca-vt label{position:relative;flex:0 1 300px;min-width:0;color:var(--ar-v700)}
+html.calma .ca-vt label > svg{position:absolute;left:15px;top:50%;margin-top:-10px;pointer-events:none}
+html.calma .ca-vt input{width:100%;height:48px;padding:0 14px 0 46px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:600 16px/1.3 var(--ar-f-ui);outline:0;box-sizing:border-box}
+html.calma .ca-vt input:focus{box-shadow:var(--ca-s-1),var(--ar-foco)}
+html.calma .ca-vt > button{display:grid;place-items:center;flex:none;width:48px;height:48px;border:0;border-radius:50%;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);cursor:pointer}
+html.calma .ca-vt > button:hover{background:var(--ar-sup-2)}
+html.calma[data-ca-ventana] .pos-left > [data-ca-cats]{flex-wrap:wrap;padding:8px 20px 10px!important;overflow:visible!important}
+html.calma[data-ca-ventana] .pos-left > [data-ca-cats] > button{padding:0 16px!important}
+html.calma[data-ca-ventana] .pos-products{flex:1 1 0;min-height:0;padding:4px 20px 20px}
+html.calma[data-ca-ventana] .ca-vt[data-ca-nada] ~ .pos-products::before{content:"No hay ningún producto con ese nombre";display:block;padding:48px 16px;text-align:center;font:700 16px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma[data-ca-ventana] .product-grid{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+html.calma[data-ca-ventana] .product-card{position:relative;min-height:104px;padding:9px 6px 8px;align-content:flex-start;border-radius:var(--ca-r-dentro)}
+html.calma[data-ca-ventana] .product-card:hover{transform:none;box-shadow:0 0 0 2px var(--ar-v500)}
+html.calma[data-ca-ventana] .product-card[data-ca-1]{box-shadow:0 0 0 2px var(--ar-v600)}   /* el que se vende con Enter */
+html.calma .product-card[data-ca-fuera]{display:none}
+html.calma[data-ca-ventana] .product-card > div:first-child{font-size:28px!important}
+html.calma[data-ca-ventana] .product-card .prod-name{margin-top:4px;font:700 13.5px/1.2 var(--ar-f-ui);overflow-wrap:break-word}
+html.calma[data-ca-ventana] .product-card .prod-price{margin-top:auto;padding-top:4px;font-size:15px}
+html.calma[data-ca-ventana] .product-card.kg .prod-price::after{content:" /kg";font:600 13px/1 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma[data-ca-ventana] .product-card .prod-stock,html.calma[data-ca-ventana] .product-card .prod-unit{display:none}
+html.calma[data-ca-ventana] .product-card .prod-stock[data-ca-q]{display:block;flex:0 0 100%;margin-top:3px;font-size:0}
+html.calma[data-ca-ventana] .product-card .prod-stock[data-ca-q]::after{content:attr(data-ca-q);font:800 13px/1.1 var(--ar-f-ui);color:var(--ar-ambar700)}
+/* «No hay» en los cuadritos chicos: un circulito tachado en la esquina */
+html.calma[data-ca-ventana] .product-card .ca-nh:not(.si){top:2px;right:2px;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%}
+html.calma[data-ca-ventana] .product-card .ca-nh:not(.si) span{display:block;width:17px;height:17px;border:2px solid currentColor;border-radius:50%;font-size:0;background:linear-gradient(45deg,transparent 44%,currentColor 44% 56%,transparent 56%)}
+html.calma[data-ca-ventana] .product-card .ca-nh:not(.si):hover{background:var(--ar-rojo50)}
+html.calma[data-ca-ventana] .product-card.sinstock:after{display:none}
+html.calma[data-ca-ventana] .product-card.sinstock > div:first-child,html.calma[data-ca-ventana] .product-card.sinstock .prod-name{opacity:.45}
+html.calma[data-ca-ventana] .product-card.sinstock .prod-price{visibility:hidden;padding-top:26px}
+html.calma[data-ca-ventana] .product-card .ca-nh.si{left:6px;right:6px;bottom:6px;transform:none;width:auto;min-width:0;min-height:40px;padding:0;border-radius:12px;font-size:14px}
+
+/* el aviso «✓ Mango» no empuja nada: sale abajo, un momento */
+html.calma[data-ca-venta] .pos-left > .alert{position:fixed;z-index:60;left:calc((100vw - var(--ca-carro)) / 2);bottom:26px;max-width:min(460px,calc(100vw - var(--ca-carro) - 60px));margin:0!important;transform:translateX(-50%);padding:14px 22px;border-radius:999px!important;background:var(--ar-tinta);color:var(--ar-fondo);font-size:16px;box-shadow:var(--ca-s-3);pointer-events:none}
+html.calma[data-ca-venta] .pos-left > .alert-error{background:var(--ar-peligro);color:#fff}
+html.calma[data-ca-ventana] .pos-left > .alert-success{display:none}   /* con la ventana abierta ya se ve en el carrito: el renglón se pinta un momento */
+/* lo que flota abajo a la izquierda no tapa los productos: si hay algo que decir, la ventana le deja su franja */
+html.calma[data-ca-ventana] .pp-boton:not(.hay),html.calma[data-ca-ventana] .pw-pill.ok[title$="Guardado"],html.calma[data-ca-ventana] .pw-feria{display:none}
+html.calma[data-ca-ventana]:has(.pp-boton.hay,.pw-pill:not(.ok),.pw-pill.ok:not([title$="Guardado"]),.pw-notas:not([hidden])) .pos-left{bottom:72px}
+html.calma[data-ca-ventana] .pp-boton.hay{bottom:12px}
+html.calma[data-ca-ventana] .pw-pill{left:auto;right:calc(var(--ca-carro) + 14px);bottom:14px;top:auto;transform:none}
+html.calma[data-ca-venta] .pw-feria:not(.chico){left:calc(var(--ca-po-ancho) + 8px);width:min(660px,calc(100vw - var(--ca-carro) - var(--ca-po-ancho) - 16px))}   /* en el centro: ni la barra ni «Cobrar» quedan debajo */
+html.calma[data-ca-venta] .pw-notas{left:calc((100vw - var(--ca-carro) + var(--ca-po-ancho)) / 2);max-width:calc(100vw - var(--ca-carro) - var(--ca-po-ancho) - 24px)}
+html.calma[data-ca-vieja="banda"][data-ca-ventana] .ca-vt-fondo{top:72px}
+html.calma[data-ca-vieja="banda"][data-ca-ventana] .pos-left{top:86px}
+
+/* 5 · el carrito: arriba de quién es, renglones parejos en columnas, abajo el total y «Cobrar» */
+html.calma[data-ca-venta] .pos-right{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);grid-auto-rows:auto;column-gap:8px;padding:0 18px 14px}
+html.calma[data-ca-venta] .pos-cart-header{grid-column:1/-1;grid-row:1;padding:18px 0 12px;border-bottom:1px solid var(--ca-linea-2)}
+html.calma[data-ca-venta] .pos-cart-header > div:not(.ca-ct){display:none!important}
+html.calma[data-ca-venta] .ca-ct{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+html.calma .ca-ct > b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--ca-t-seccion);font-size:23px;letter-spacing:-.01em;color:var(--ar-tinta)}
+html.calma .ca-ct > small{flex:none;font:700 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma[data-ca-venta] .pos-cart-body{grid-column:1/-1;grid-row:2;margin:0 -18px;padding:0 18px}
+html.calma[data-ca-venta] .cart-item{display:grid;grid-template-columns:minmax(0,1fr) 44px 46px 44px 92px 44px;align-items:center;margin:0;padding:8px 0;border-radius:0;background:none;box-shadow:none;border-bottom:1px solid var(--ca-linea)}
+html.calma[data-ca-venta] .cart-item-header,html.calma[data-ca-venta] .cart-item-controls{display:contents}
+html.calma[data-ca-venta] .cart-item > *{grid-column:1/-1}
+html.calma[data-ca-venta] .cart-item-name{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:center;min-height:44px;padding-right:10px;font:700 15.5px/1.2 var(--ar-f-ui);overflow-wrap:break-word;cursor:pointer;border-radius:8px}
+html.calma[data-ca-venta] .cart-item-name::after{content:attr(data-ca-pu);margin-top:2px;font:600 13px/1.25 var(--ar-f-ui);color:var(--ar-tinta-3);font-variant-numeric:tabular-nums}
+html.calma[data-ca-venta] .cart-item-price{grid-column:5;grid-row:1;padding-left:8px;text-align:right;font-size:16px;white-space:nowrap}
+html.calma[data-ca-venta] .cart-item-price > span[style*="line-through"]{display:block;margin:0!important}
+html.calma[data-ca-venta] .cart-item-price > input{width:100%!important;height:44px;box-sizing:border-box}
+html.calma[data-ca-venta] .qty-btn{grid-row:1;width:44px;height:44px;border-radius:12px}
+html.calma[data-ca-venta] .qty-btn:first-child{grid-column:2}
+html.calma[data-ca-venta] .qty-input{grid-column:3;grid-row:1;width:44px!important;height:44px;justify-self:center;padding:0;border-color:transparent;background:none;text-align:center;font-size:18px}
+html.calma[data-ca-venta] .qty-input ~ .qty-btn{grid-column:4}
+html.calma[data-ca-venta] .cart-item[data-ca-kg] .qty-input{grid-column:2/4;width:82px!important;justify-self:start;border-color:var(--ar-borde-campo);border-radius:12px;background:var(--ar-sup)}
+html.calma[data-ca-venta] .qty-input::-webkit-inner-spin-button{display:none}
+html.calma[data-ca-venta] .cart-item:not([data-ca-kg]) .qty-unit{display:none}
+html.calma[data-ca-venta] .cart-item[data-ca-kg] .qty-unit{grid-column:4;grid-row:1;text-align:left;font-size:15px}
+html.calma[data-ca-venta] .cart-item-controls > span[style*="font-size"]{display:none}
+html.calma[data-ca-venta] .cart-item-controls > button.btn-ghost:last-child{grid-column:6;grid-row:1;justify-self:end;width:44px;min-width:44px;margin:0!important;color:var(--ar-tinta-3)!important}
+html.calma[data-ca-venta] .cart-item-controls > button.btn-ghost:last-child:hover{color:var(--ar-rojo600)!important}
+html.calma[data-ca-venta] .cart-item-controls > button[title*="descuento"]{display:none!important;grid-column:1/-1;grid-row:2;justify-self:start;gap:0;margin:4px 0 2px!important;padding:0 16px!important;font-size:14px!important}
+html.calma[data-ca-venta] .cart-item[data-ca-ab] .cart-item-controls > button[title*="descuento"],html.calma[data-ca-venta] .cart-item[data-ca-dc] .cart-item-controls > button[title*="descuento"]{display:inline-flex!important;align-items:center}
+html.calma[data-ca-venta] .cart-item:not([data-ca-dc]) .cart-item-controls > button[title*="descuento"]{font-size:0!important}
+html.calma[data-ca-venta] .cart-item:not([data-ca-dc]) .cart-item-controls > button[title*="descuento"]::after{content:"Ponerle descuento";font:800 14px/1 var(--ar-f-ui)}
+html.calma[data-ca-venta] .cart-item[data-ca-dc] .cart-item-controls > button[title*="descuento"]::before{content:"Descuento";margin-right:6px}
+html.calma[data-ca-venta] .cart-empty p:nth-of-type(2){display:none}
+
+/* abajo: total, «Cobrar» a todo lo ancho y tres botones tranquilos */
+html.calma[data-ca-venta] .pos-totales,html.calma[data-ca-venta] .pos-cobrar,html.calma[data-ca-venta] .pos-right > div:last-child{display:contents}
+html.calma[data-ca-venta] .total-row{grid-column:1/-1;order:1;margin:8px 0 0}
+html.calma[data-ca-venta] .total-row.total-final{order:3;margin:0;padding:12px 0 10px;align-items:center}
+html.calma[data-ca-venta] .pos-totales > .total-row:first-child{border-top:1px solid var(--ca-linea-2);padding-top:10px}
+html.calma[data-ca-venta][data-ca-venta] .pos-totales > .total-row.total-final:first-child{padding-top:12px}
+html.calma[data-ca-venta] .total-row.total-final > span:last-child{font-size:38px}
+html.calma[data-ca-venta] .pos-totales > div:not(.total-row){order:5;margin:10px 0 0!important}
+html.calma[data-ca-venta] .pos-totales > div:not(.total-row):has(.desc-panel){grid-column:1/-1;order:2}
+html.calma[data-ca-venta] .pos-cobrar > .btn-cobrar{grid-column:1/-1;order:4;min-height:66px;font-size:20px!important}
+html.calma[data-ca-venta] .pos-cobrar > .btn-ghost{order:6;margin-top:10px}
+html.calma[data-ca-venta] .pos-right > div:last-child > button{order:7;margin-top:10px}
+html.calma[data-ca-venta] .pos-right[data-ca-vacio] > div:last-child > button{grid-column:1/-1}
+html.calma[data-ca-venta] .pos-right:has(.desc-global) > div:last-child > button{grid-column:2/-1}
+html.calma[data-ca-venta] .pos-right[data-ca-vacio] .pos-cobrar > .btn-ghost.btn{display:none!important}
+html.calma[data-ca-venta] .pos-totales > div:not(.total-row) > button,html.calma[data-ca-venta] .pos-cobrar > .btn-ghost,html.calma[data-ca-venta] .pos-right > div:last-child > button{display:block!important;width:100%;min-height:48px;padding:0 6px!important;border:0!important;border-radius:var(--ca-r-dentro)!important;background:var(--ar-sup-2)!important;box-shadow:none;color:var(--ar-tinta-2)!important;font:700 14px/1.15 var(--ar-f-ui)!important;text-align:center}
+html.calma[data-ca-venta] .pos-totales > div:not(.total-row) > button::before{display:none}
+html.calma[data-ca-venta] .pos-totales > div:not(.total-row) > button[data-ca-dt]{font-size:0!important}
+html.calma[data-ca-venta] .pos-totales > div:not(.total-row) > button[data-ca-dt]::after{content:"Descuento al total";font:700 14px/1.15 var(--ar-f-ui)}
+html.calma[data-ca-venta] .pos-totales > div:not(.total-row) > button:hover,html.calma[data-ca-venta] .pos-cobrar > .btn-ghost:hover:not(:disabled),html.calma[data-ca-venta] .pos-right > div:last-child > button:hover{background:var(--ar-hundido)!important;color:var(--ar-tinta)!important}
+}
+@media (min-width:821px) and (hover:none){
+html.calma[data-ca-ventana] .product-card .ca-nh:not(.si){opacity:.55}
+}
