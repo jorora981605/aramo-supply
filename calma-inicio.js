@@ -1170,9 +1170,13 @@
     var txt = E.clave, bt = loc() && loc().querySelector('#caeEntrar'), A = window.CalmaAparato;
     var lento = setTimeout(function () { if (bt) { bt.disabled = true; bt.textContent = 'Un momento…'; } }, 350);
     // en un aparato nuevo la contraseña la revisa la nube y de una vez lo deja conectado (calma-aparato.js); en los demás, aquí mismo
-    // si la nube tarda más de segundo y medio y la contraseña es la de este aparato, entra de una vez: la conexión sigue por detrás
-    var pronto = new Promise(function (si) { setTimeout(function () { claveOk(k, txt).then(function (ok) { if (ok) si(true); }, function () {}); }, 1500); });
-    Promise.race([pronto, huella(txt).then(function (h) { return A && A.conClave ? A.conClave(k, pers, h) : null; }).then(function (r) { return r == null ? claveOk(k, txt) : r; })]).then(function (ok) {
+    // entrar no espera a la nube (dueño: rápido, y que sin internet se pueda): si la contraseña es la de este aparato, a la media entra y la
+    // conexión sigue por detrás. Si la nube contesta que esa contraseña ya la cambiaron, vuelve a la pantalla 1 a pedir la nueva.
+    var yaEntro = false, pronto = new Promise(function (si) { setTimeout(function () { claveOk(k, txt).then(function (ok) { if (ok) si('ya'); }, function () {}); }, 500); });
+    var deNube = huella(txt).then(function (h) { return A && A.conClave ? A.conClave(k, pers, h) : null; });
+    deNube.then(function (r) { if (yaEntro && r === false) vieja(k, pers); }, function () {});
+    Promise.race([pronto, deNube.then(function (r) { return r == null ? claveOk(k, txt) : r; })]).then(function (ok) {
+      if (ok === 'ya') { ok = true; yaEntro = true; }
       enviando = false; clearTimeout(lento); if (bt) bt.textContent = 'Entrar';
       if (!E.k) return;
       if (ok === 'tope') { E.clave = ''; ponerError('Muchas contraseñas malas seguidas. Probá en 15 minutos, o entrá desde un aparato que ya use ARAMO.'); estado(); return; }
@@ -1190,6 +1194,10 @@
       cerrarPaso(false);
       if (b) { pasando = true; try { b.click(); } finally { pasando = false; } }
     }, function () { enviando = false; clearTimeout(lento); if (bt) bt.textContent = 'Entrar'; estado(); ponerError('No se pudo revisar la contraseña. Probá otra vez.'); });
+  }
+  function vieja(k, pers) {
+    var q = quienSesion(); if (!q || q.k !== k || q.nombre !== pers) return;
+    salir(); Promise.resolve().then(function () { abrirPaso(k); var ya = listaPaso(k).todos.filter(function (x) { return igual(x, pers); })[0]; if (ya) { E.sel = ya; render(); } ponerError('Esa contraseña ya la cambiaron. Poné la nueva.'); });
   }
   function tecla(x) {
     if (esperaMs() || !E.k || enviando) return;
