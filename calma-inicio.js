@@ -1170,7 +1170,9 @@
     var txt = E.clave, bt = loc() && loc().querySelector('#caeEntrar'), A = window.CalmaAparato;
     var lento = setTimeout(function () { if (bt) { bt.disabled = true; bt.textContent = 'Un momento…'; } }, 350);
     // en un aparato nuevo la contraseña la revisa la nube y de una vez lo deja conectado (calma-aparato.js); en los demás, aquí mismo
-    huella(txt).then(function (h) { return A && A.conClave ? A.conClave(k, pers, h) : null; }).then(function (r) { return r == null ? claveOk(k, txt) : r; }).then(function (ok) {
+    // si la nube tarda más de segundo y medio y la contraseña es la de este aparato, entra de una vez: la conexión sigue por detrás
+    var pronto = new Promise(function (si) { setTimeout(function () { claveOk(k, txt).then(function (ok) { if (ok) si(true); }, function () {}); }, 1500); });
+    Promise.race([pronto, huella(txt).then(function (h) { return A && A.conClave ? A.conClave(k, pers, h) : null; }).then(function (r) { return r == null ? claveOk(k, txt) : r; })]).then(function (ok) {
       enviando = false; clearTimeout(lento); if (bt) bt.textContent = 'Entrar';
       if (!E.k) return;
       if (ok === 'tope') { E.clave = ''; ponerError('Muchas contraseñas malas seguidas. Probá en 15 minutos, o entrá desde un aparato que ya use ARAMO.'); estado(); return; }

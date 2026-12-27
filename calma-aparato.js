@@ -137,20 +137,23 @@
     return nube('aramo_aparato_entrar', { p_sucursal: '', p_nombre: '', p_huella: '', p_secreto: '', p_equipo: '' }).then(function (r) { return siete(!!(r && r.motivo)); }, function (e) { return noEsta(e) ? siete(false) : null; });
   }
   // Manda la contraseña a la nube. true = entró · false = no es · 'tope' = muchas malas · null = no se pudo saber (sin internet o sin archivo 7)
+  var VUELO = null, vueloDe = null;                                            // la misma contraseña no se manda dos veces a la vez
   function entrarConLlave() {
     var L = LLAVE, sec = secreto(); if (!L || HAY7 === false) return Promise.resolve(null);
-    return nube('aramo_aparato_entrar', { p_sucursal: L.k, p_nombre: L.nombre, p_huella: L.h, p_secreto: sec, p_equipo: equipo() }).then(function (r) {
+    if (VUELO && vueloDe === L) return VUELO;
+    var fin = function (r) { if (vueloDe === L) { VUELO = null; vueloDe = null; } return r; }; vueloDe = L;
+    return VUELO = nube('aramo_aparato_entrar', { p_sucursal: L.k, p_nombre: L.nombre, p_huella: L.h, p_secreto: sec, p_equipo: equipo() }).then(function (r) {
       siete(true);
       if (r && r.ok && r.correo) { LLAVE = null; TOPE = false; PED = { estado: 'entrando', nombre: L.nombre, k: L.k, secreto: sec }; ENTRADA = conectar(r.correo, true); return true; }
       var m = r && r.motivo; if (m === 'clave') { LLAVE = null; return false; }
       if (m === 'tope') { TOPE = true; return 'tope'; }
       return null;
-    }, function (e) { if (noEsta(e)) siete(false); return null; });
+    }, function (e) { if (noEsta(e)) siete(false); return null; }).then(fin);
   }
   // La pantalla 1 (calma-inicio.js) pregunta aquí antes de revisar la contraseña en el aparato. null = que la revise ella, como siempre.
   function conClave(k, nombre, h) {
     LLAVE = { k: k, nombre: nombre, h: h };
-    var n = N(); if (!n || personal() || tieneSesion() || HAY7 === false) return Promise.resolve(null);
+    var n = N(); if (!n || personal() || tieneSesion() || HAY7 === false || navigator.onLine === false) return Promise.resolve(null);
     return Promise.race([Promise.resolve(n.conectar()).then(null, function () {}).then(function () { return personal() || usuario() ? null : entrarConLlave(); }), new Promise(function (r) { setTimeout(function () { r(null); }, 12000); })]);
   }
   // ¿Este aparato ya es de la tienda? Si no, y se acaba de escribir la contraseña, lo conecta con ella.
@@ -160,7 +163,7 @@
       if (personal()) return true;
       return Promise.resolve(n.conectar()).then(null, function () {}).then(function () { return esPersonal(usuario() ? 6 : 1); });   // con una cuenta puesta se espera a que conteste
     }).then(function (si) {
-      if (si || !LLAVE) return si;
+      if (si) return si; if (!LLAVE) return ENTRADA ? ENTRADA.then(personal) : false;
       return quitado().then(entrarConLlave).then(function (r) { return r === true ? ENTRADA.then(personal) : false; });
     });
   }
