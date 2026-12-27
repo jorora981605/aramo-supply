@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net; frame-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.hacienda.go.cr https://cdn.jsdelivr.net; frame-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self';" />
     <title>ARAMO POS celular</title>
     <meta name="theme-color" content="#f8f7f2" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -33,7 +33,7 @@ if(a<700){h.classList.add('grande');c.content=c.content.replace(/width=device-wi
 d.write('<link rel="stylesheet" href="../calma.css"><link rel="stylesheet" href="../calma-cobrar.css"><script defer src="../calma.js"><\/script><script defer src="../calma-cobrar.js"><\/script>');
 }catch(e){}})(document);/* fin Calma */</script>
     <script src="./pos-entrada.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0"></script><script>window.supabase||document.write('<script src="../supabase-2.117.0.min.js"><\/script>')</script>
     <script src="./sql/sql-wasm-browser.js?v=20261015-pos-1"></script>
     <script src="../iconos.js"></script>
     <script src="../canasta-fotos.js"></script>
@@ -42,6 +42,7 @@ d.write('<link rel="stylesheet" href="../calma.css"><link rel="stylesheet" href=
     <script src="./pos-catalogo.js?v=20261125-catalogo1"></script>
     <script src="./pos-registro.js"></script>
     <script src="./pos-factura.js"></script>
+    <script src="./pos-electronica.js"></script>
     <script src="./pos-precios.js?v=20261126-precios1"></script>
     <script src="../aramo-nube.js"></script>
     <script src="./pos-dia.js?v=20261130-fiados2"></script>

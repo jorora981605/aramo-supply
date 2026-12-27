@@ -29,7 +29,12 @@ const HTML = {
 
 let antes = 0, despues = 0;
 const filas = [];
-const comprimir = async (texto, tipo) => (await esbuild.transform(texto, { loader: tipo, minify: true, legalComments: 'none', charset: 'utf8' })).code;
+// (2026-12-27, orden del dueño: «que nadie además de mí pueda tomar el código completo») cada archivo publicado dice de quién es…
+const DERECHOS = '/*! ARAMO © 2026 · Todos los derechos reservados. Prohibido copiar, modificar o publicar este código sin permiso escrito del dueño. */';
+const comprimir = async (texto, tipo) => DERECHOS + (await esbuild.transform(texto, { loader: tipo, minify: true, legalComments: 'none', charset: 'utf8' })).code;
+// …y ninguna página arranca copiada en otra dirección. SI ALGÚN DÍA ARAMO TIENE DOMINIO PROPIO, AGREGARLO AQUÍ.
+const CASA = /^(jorora981605\.github\.io|localhost|127\.0\.0\.1|\[::1\]|10\..+|192\.168\..+|172\.\d+\..+)$/;
+const CANDADO = `<script>if(location.protocol!=='file:'&&!${CASA}.test(location.hostname)){document.write('<p style="font:18px sans-serif;padding:24px">Esta es una copia sin permiso de ARAMO.</p>');window.stop();throw 0}</script>`;
 const huella = texto => createHash('sha1').update(texto).digest('hex').slice(0, 8);
 // El código y los estilos grandes que vienen DENTRO de una página salen a archivos aparte (con
 // su huella en el nombre). Así el navegador los guarda ya traducidos y la página se lee mucho
@@ -79,7 +84,7 @@ async function procesar(rel) {
 // Así una página que quedó abierta en un aparato sabe que es vieja aunque sus archivos no hayan cambiado, y se recarga sola.
 let VERSION = '';
 try { VERSION = (/aramo-shell-v(\d+)/.exec(await fs.readFile(path.join(ORIGEN, 'service-worker.js'), 'utf8')) || [])[1] || ''; } catch {}
-const sellar = html => VERSION && !/<meta name="aramo-ver"/.test(html) ? html.replace(/<head(\s[^>]*)?>/i, m => m + `<meta name="aramo-ver" content="${VERSION}">`) : html;
+const sellar = html => VERSION && !/<meta name="aramo-ver"/.test(html) ? html.replace(/<head(\s[^>]*)?>/i, m => m + `<meta name="aramo-ver" content="${VERSION}">` + CANDADO) : html;
 // Cada página pide sus .js y .css con ?v=<huella del contenido>: si un archivo cambia, el
 // navegador baja el nuevo; si no, usa el guardado. Nadie tiene que acordarse de cambiar ?v=.
 const huellas = new Map();

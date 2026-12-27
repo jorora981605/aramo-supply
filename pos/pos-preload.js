@@ -88,6 +88,10 @@ contextBridge.exposeInMainWorld('db', {
     crear:            (vid)    => ipcRenderer.invoke('facturas:crear', vid),
     obtener:          (id)     => ipcRenderer.invoke('facturas:obtener', id),
     actualizarEstado: (id, e, m) => ipcRenderer.invoke('facturas:actualizar_estado', id, e, m),
+    pedir:            (vid, d) => ipcRenderer.invoke('facturas:pedir', vid, d),
+    marcar:           (id, e, n) => ipcRenderer.invoke('facturas:marcar', id, e, n),
+    quitar:           (id)     => ipcRenderer.invoke('facturas:quitar', id),
+    clientes:         (q)      => ipcRenderer.invoke('facturas:clientes', q),
   },
 
   // CABYS

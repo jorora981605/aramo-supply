@@ -31,6 +31,7 @@ function foto(POS,c,a){
   if(c==='ventas:devolver_item')return una(POS,'SELECT i.nombre,i.cantidad,i.unidad,i.subtotal,v.numero FROM venta_items i JOIN ventas v ON v.id=i.venta_id WHERE i.id=? AND v.id=?',[a[1],a[0]]);
   if(c==='caja:abrir'||c==='caja:relevo')return una(POS,"SELECT id,usuario,encargado,fecha_apertura FROM cajas WHERE estado='abierta' ORDER BY id DESC LIMIT 1",[]);
   if(c==='caja:cerrar')return una(POS,'SELECT id,usuario,encargado,fecha_apertura FROM cajas WHERE id=?',[a[0]]);
+  if(c==='facturas:quitar')return una(POS,'SELECT fe.receptor_nombre,v.numero FROM facturas_electronicas fe JOIN ventas v ON v.id=fe.venta_id WHERE fe.id=?',[a[0]]);
   if(c==='fiados:anular_pago')return una(POS,'SELECT * FROM fiado_pagos WHERE id=?',[a[0]]);
   if(c==='inventario:ajustar')return una(POS,'SELECT nombre,stock FROM productos WHERE id=?',[a[0]&&a[0].producto_id]);
   if(c==='config:guardar'){const o={};Object.keys(a[0]||{}).forEach(k=>{const r=una(POS,'SELECT valor FROM configuracion WHERE clave=?',[k]);o[k]=r?String(r.valor):'';});return o;}
@@ -78,6 +79,7 @@ function anotar(POS,c,a,r,f,q){
     p({que:'caja',detalle:`Cerró la caja${tarde?` que ${de} dejó abierta el ${diaTxt(r.fecha_apertura)}`:igual(de,q.quien)?'':' de '+de}: contó ${col(r.monto_cierre_real)}, ${dif?(dif<0?'faltaron ':'sobraron ')+col(Math.abs(dif)):'cuadró exacto'}`,ref:'caja:'+a[0]+':cerrar'});
   }
   else if(c==='ventas:crear'){
+    if(x.fe&&r.fe&&!r.repetida)p({que:'venta',detalle:`Pidió la factura electrónica de ${r.fe.receptor_nombre} (factura ${corto(r.numero)})`,ref:'venta:'+r.id+':fe'});
     if(r.repetida||x.origen_id||x.metodo_pago==='desecho'||/La Feria|Pedido web/.test(x.notas||''))return;
     (x.items||[]).forEach(i=>{
       const o=f&&i.producto_id&&f[i.producto_id];if(!o||i.promocion_id)return;
@@ -86,6 +88,9 @@ function anotar(POS,c,a,r,f,q){
       p({que:'venta',detalle:`Vendió ${i.nombre} a otro precio (factura ${corto(r.numero)})`,antes:col(base),despues:col(fue/q0),ref:'venta:'+r.id+':precio'});
     });
   }
+  else if(c==='facturas:pedir'){if(!r.error)p({que:'venta',detalle:`Pidió la factura electrónica de ${d.nombre||r.receptor_nombre||''} (factura ${corto((una(POS,'SELECT numero FROM ventas WHERE id=?',[a[0]])||{}).numero)})`,ref:'venta:'+a[0]+':fe'});}
+  else if(c==='facturas:marcar'){const n=corto((una(POS,'SELECT v.numero FROM facturas_electronicas fe JOIN ventas v ON v.id=fe.venta_id WHERE fe.id=?',[a[0]])||{}).numero);p({que:'venta',detalle:a[1]==='enviada'?`Hizo en Hacienda la factura electrónica de la factura ${n}`:a[1]==='anulada'?`Hizo la nota de crédito de la factura ${n}`:`Marcó sin hacer la factura electrónica de la factura ${n}`,ref:'fe:'+a[0]});}
+  else if(c==='facturas:quitar'){if(!r.error)p({que:'venta',detalle:`Quitó la factura electrónica de ${f&&f.receptor_nombre||'una venta'}${f&&f.numero?' (factura '+corto(f.numero)+')':''}`});}
   else if(c==='ventas:anular')p({que:'venta',detalle:`Anuló la factura ${corto(f&&f.numero)} de ${col(f&&f.total)}${d.motivo?' · '+d.motivo:''}`,aut:d.cajeroNombre||'',ref:'venta:'+a[0]+':anular'});
   else if(c==='ventas:devolver_item')p({que:'venta',detalle:`Devolvió ${f&&f.nombre||'un producto'} de ${col(f&&f.subtotal)} (factura ${corto(f&&f.numero)})`,aut:a[2]&&a[2].autorizo||'',ref:'venta:'+a[0]+':devolver'});
   else if(c==='fiados:anular_pago')p({que:'fiado',detalle:`Anuló un pago de fiado de ${f&&f.cliente||''}: ${col(f&&f.monto)}${d.motivo?' · '+d.motivo:''}`,aut:d.quien||''});

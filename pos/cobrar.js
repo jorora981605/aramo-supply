@@ -868,7 +868,7 @@ V.cobrar=()=>{
     <h2 class="cb-h2">¿Cómo paga?</h2>
     <div class="cb-metodos" id="cbMetodos"></div>
     <div id="cbPanel"></div>
-    ${CALMA?ops+`<div class="ca-co-otros"><span id="cbDesecho"></span>${partes}</div>`:partes}
+    ${CALMA?ops+'<div id="cbFE"></div>'+`<div class="ca-co-otros"><span id="cbDesecho"></span>${partes}</div>`:partes}
   </div>
   <footer class="cb-dock"><button type="button" class="cb-principal" data-a="pagar" id="cbPagar"><span>Listo, cobrado</span><i>${ic('ok',20)}</i></button></footer>`;
 };
@@ -905,6 +905,7 @@ function pintarPago(){
   const od=CALMA?D.getElementById('cbDesecho'):null; // Calma: el desecho va aparte, más tranquilo (casi nunca se usa)
   me.innerHTML=(od?['efectivo','sinpe','tarjeta','fiado']:['efectivo','sinpe','tarjeta','fiado','desecho']).map(mb).join('');
   if(od)od.innerHTML=mb('desecho');
+  const fe=D.getElementById('cbFE');if(fe)fe.innerHTML=P.metodo==='desecho'&&!P.parte||!window.PosElectronica?'':window.PosElectronica.casilla(t.fe,k=>`data-a="fe" data-k="${k}"`);   // factura electrónica: se toca solo si la piden
   const listo=D.getElementById('cbPagar');if(listo){const s=listo.querySelector('span');if(s)s.textContent=P.desechoGuardando?'Guardando costo…':P.metodo==='desecho'?'Anotar desecho':'Listo, cobrado';listo.disabled=!!P.desechoGuardando;}
   let h='';
   if(P.parte){
@@ -1053,7 +1054,8 @@ async function pagar(){
   S.pagando=true;const b=D.getElementById('cbPagar');if(b)b.disabled=true;
   try{
     let antes=0;if(d.metodo_pago==='fiado'){try{antes=+(await window.db.fiados.debe(t.n,t.tel))||0;}catch{}}
-    let v=await window.db.ventas.crear(datos);
+    let v=await window.db.ventas.crear(t.fe&&window.PosElectronica?window.PosElectronica.conDatos(datos,t.fe):datos);
+    if(t.fe&&v&&!v.fe&&!esDesecho)v.fe={receptor_nombre:t.fe.nombre,receptor_cedula:t.fe.cedula,estado:'pendiente'};
     if(v&&v.pendiente)v={...datos,numero:'(en la fila)',fecha:new Date().toISOString(),estado:'completada',pendiente:true};
     const debe=d.metodo_pago==='fiado'?antes+T.total:0;if(debe)v.debeFiado=debe;
     if(d.sinpe_destino)try{localStorage.setItem('pos_sinpe_ultimo',d.sinpe_destino);}catch{}
@@ -1088,6 +1090,7 @@ V.listo=()=>{
     ${CALMA?vuelta:''}<p class="cb-listo-t${CALMA&&vuelta?' ca-co-menor':''}"><b>${col(v.total)}</b> · ${esc(comoPago(v))}${v.descuento_total>0?` · descuento ${col(v.descuento_total)}`:''}</p>
     ${CALMA?'':vuelta}
     <p class="cb-listo-n">${esc(quien)}</p>
+    ${v.fe?`<p class="cb-listo-n pe-listo">${ic('ok',16)} Factura electrónica anotada para ${esc(v.fe.receptor_nombre)}</p>`:''}
     <p class="cb-listo-nube" id="cbListoNube"></p>
     <div class="cb-listo-acc"><button type="button" class="cb-segundo cb-wa" data-a="factura">${ic('enviar',18)}<span>${u.tel?'Enviar la factura al '+telTxt(u.tel):'Enviar la factura en PDF'}</span></button><button type="button" class="cb-segundo" data-a="imprimir">${ic('imprimir',18)}<span>Imprimir</span></button></div>
   </div>
@@ -1336,11 +1339,12 @@ async function cerrarCaja(){
   }catch(e){if(!errorCaja(e))aviso('No se pudo cerrar la caja');}
 }
 async function abrirMas(){
-  const h=S.hoy||{n:0,total:0};
+  const h=S.hoy||{n:0,total:0},FE=window.PosElectronica,nfe=FE?await FE.cuantas():0;
   const r=await abrirHoja(`<h2 class="cb-hoja-t">Más</h2><div class="cb-menu">
     <button type="button" data-h="ventas">${ic('recibo',22)}<span><b>Ventas y facturas</b><small>${h.n} hoy · ${col(h.total)} · ver, enviar, devolver o anular</small></span></button>
     ${BA&&BA.soportada()?`<button type="button" data-h="bascula">${ic('balanza',22)}<span><b>Báscula</b><small>${BA.estado().estado==='lista'?'Conectada · el peso entra solo':'Conectarla para no digitar el peso'}</small></span></button>`:''}
     <button type="button" data-h="fiados">${ic('libro',22)}<span><b>Fiados</b><small>Quién debe, cuánto, y recibir pagos</small></span></button>
+    ${FE?`<button type="button" data-h="electronica"${nfe?' class="falta"':''}>${ic('recibo',22)}<span><b>Facturas electrónicas</b><small>${nfe?`${nfe} por hacer`:'Las que piden los clientes'}</small></span></button>`:''}
     <button type="button" data-h="descuentos">${ic('precio',22)}<span><b>Descuentos</b><small>Cuánto se rebajó cada día y en cuáles ventas</small></span></button>
     ${REG()?`<button type="button" data-h="registro">${ic('clientes',22)}<span><b>Quién hizo qué</b><small>Ventas, precios y caja, con nombre y hora</small></span></button><button type="button" data-h="precios">${ic('precio',22)}<span><b>Precios que cambiaron</b><small>${window.PosPrecios&&window.PosPrecios.cuantos()||'Ninguno'} por revisar</small></span></button>`:''}
     ${S.caja?`<button type="button" data-h="vende">${ic('clientes',22)}<span><b>Quién vende</b><small>${vendeValido()?`Ahora: ${esc(S.vende.n)} · tocá para cambiar`:'Nadie todavía'}</small></span></button>`:''}
@@ -1351,6 +1355,7 @@ async function abrirMas(){
   if(r==='ventas'){await cargarVentas(hoyISO());ir('ventas');}
   if(r==='descuentos'){await cargarDescuentos(hoyISO());ir('descuentos');}
   if(r==='fiados'){await cargarFiados();ir('fiados');}
+  if(r==='electronica')FE.abrirLista();
   if(r==='bascula')menuBascula();
   if(r==='caja'){if(!S.caja)return;S.resumen=await window.db.caja.resumen(S.caja.id);ir('caja');}
   if(r==='registro')REG().abrir();
@@ -1545,6 +1550,7 @@ const ACC={
     catch(e){delete m[i.id];if(!errorCaja(e))aviso('No se pudo actualizar el costo',5000);}
     finally{P.desechoGuardando=false;pintarPago();}
   },
+  async fe(b){const t=tk(),E=window.PosElectronica;if(!E||!t)return;if(t.fe&&b.dataset.k==='casilla'){t.feAntes=t.fe;t.fe=null;}else{const r=await E.pedirDatos(t.fe||t.feAntes||{nombre:/^Cliente \d+$/.test(t.n||'')?'':''},{sinQuitar:!t.fe});if(r===undefined)return;t.fe=r;if(!r)t.feAntes=null;}guardar();if(S.pago)pintarPago();},
   billete(b){S.pago.recibido=+b.dataset.n||0;pintarPago();},
   async 'otro-monto'(){const T=totalDe(tk()),n=await pedirMonto({titulo:'¿Con cuánto paga?',sub:`La cuenta es de ${col(T.total)}`});if(n===undefined||!S.pago)return;if(n<T.total){aviso('Eso no alcanza para '+col(T.total));return;}S.pago.recibido=n;pintarPago();},
   destino(b){S.pago.destino=b.dataset.l;pintarPago();},
@@ -1734,7 +1740,7 @@ function callarAvisoViejo(){try{const pt=D.getElementById('pwToast');if(!pt)retu
       if(pid&&!S.tk.some(t=>t.pedido&&t.pedido.id===pid)){S.pedidoUrl=pid;if(S.caja)setTimeout(abrirPedidoUrl,400);}
       try{if(pid)history.replaceState(history.state,'',location.pathname+'?suc='+encodeURIComponent(S.suc));}catch{}
     }
-    window.CobrarARAMO={S,buscar,calc,totalDe,tk,pintar,pedidos,alDia,aceptarPedido}; // para las pruebas
+    window.CobrarARAMO={aviso,S,buscar,calc,totalDe,tk,pintar,pedidos,alDia,aceptarPedido}; // para las pruebas
   }catch(e){
     console.error(e);
     raiz.innerHTML=`<section class="cb-vista"><div class="cb-cuerpo"><h1 class="cb-h1">No se pudo abrir</h1><p class="cb-vacio">${esc(e&&e.message||e)}</p><button type="button" class="cb-principal" onclick="location.reload()"><span>Probar otra vez</span></button></div></section>`;

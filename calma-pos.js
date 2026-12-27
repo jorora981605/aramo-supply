@@ -472,6 +472,7 @@
 
   /* ---- Facturación ---- */
   function factura(p) {
+    if (window.PosElectronica) { window.PosElectronica.pagina(p); var tt = $('.page-title', p), st = $('.page-subtitle', p); if (tt && tt.lastChild.nodeType === 3 && /Facturación Electrónica/.test(tt.lastChild.nodeValue)) tt.lastChild.nodeValue = tt.lastChild.nodeValue.replace('Facturación Electrónica', 'Facturas electrónicas'); if (st && !/^Las que/.test(st.textContent)) st.textContent = 'Las que pidieron los clientes'; }
     var a = $(':scope > .alert-info', p);
     if (a) pliegue(p, 'fnota', 'Qué se necesita para facturar', '', [a], a);
   }

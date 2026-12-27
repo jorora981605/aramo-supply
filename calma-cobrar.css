@@ -715,3 +715,7 @@ html.calma .cb-menu [data-h="precios"]>.ic{width:40px;height:40px;padding:9px}
 html.calma .cb-menu [data-h="precios"] small{display:none}
 html.calma .cb-menu [data-h="precios"] b{font:700 16px/1.2 var(--ar-f-ui)}
 html.calma .cb-menu.cb-m1 button{grid-column:1/-1}
+/* v162: facturas electrónicas en «Más» del celular (punto 92) */
+html.calma .cb-menu [data-h="electronica"]{order:2;grid-column:1/-1}
+html.calma .cb-menu [data-h="electronica"].falta small{color:var(--ar-naranja-t,#a3420e);font-weight:700}
+html.calma[data-theme="dark"] .cb-menu [data-h="electronica"].falta small{color:#ffb37a}

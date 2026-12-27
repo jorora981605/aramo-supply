@@ -29,6 +29,7 @@ function datos(v,o){
   const dt=+v.descuento_total||0;
   if(dt>0){d.sub=+v.subtotal||0;d.de=[(+v.desc_global_pct>0&&Math.abs(dt-(+v.desc_global_monto||0))<1)?`Descuento (${num(v.desc_global_pct,1)} %)`:'Descuento',dt];}
   if(+v.impuesto>0)d.iva=+v.impuesto;
+  if(v.fe&&v.fe.receptor_cedula)d.fe=[v.fe.receptor_nombre||'',String(v.fe.receptor_cedula),v.fe.estado==='enviada'?1:0];
   const p=[],m=v.metodo_pago,e=+v.pago_efectivo||0,s=+v.pago_sinpe||0,t=+v.pago_tarjeta||0,a=v.sinpe_destino?' a '+String(v.sinpe_destino).split(' · ')[0]:'';
   if(m==='fiado'){p.push(['Queda al fiado','']);if(+v.debeFiado>0)p.push(['Debe en total',+v.debeFiado]);}
   else if(m==='mixto'){const vu=+v.cambio||0;if(e)p.push(['Pagó en efectivo',e]);if(s)p.push(['Pagó por SINPE'+a,s]);if(t)p.push(['Pagó con tarjeta',t]);if(vu>0)p.push(['Su vuelto',vu]);}
@@ -52,6 +53,7 @@ function partir(s,f,t,max,lineas){
   return L.length?L:[''];
 }
 const V9='#0f4528',V7='#156334',V1='#e9f4eb',NAR='#f2955b',TIN='#18211b',GRI='#5d675f',LIN='#dfe5df',ROJ='#b3261e',W=252,M=18;
+const cedula=c=>c.length===9?`${c[0]}-${c.slice(1,5)}-${c.slice(5)}`:c.length===10?`${c[0]}-${c.slice(1,4)}-${c.slice(4)}`:c;
 function dibujar(d){
   const op=[],F=W-M;let y=0;
   const T=(x,yy,s,o)=>{o=o||{};s=limpio(s);const f=o.f||'n',t=o.t||9.5,w=ancho(s,f,t)+(o.tr||0)*(s.length-1);op.push({k:'t',x:o.a==='d'?x-w:o.a==='c'?x-w/2:x,y:yy,s,f,t,c:o.c||TIN,w,tr:o.tr||0});return w;};
@@ -71,7 +73,7 @@ function dibujar(d){
   if(f){const h=+f[4];T(F,y-5,`${+f[3]} ${MES[+f[2]-1]} ${f[1]}`,{a:'d',f:'b',t:10});T(F,y+7,`${DIA[new Date(+f[1],+f[2]-1,+f[3]).getDay()]}, ${h%12||12}:${f[5]} ${h<12?'a. m.':'p. m.'}`,{a:'d',t:9,c:GRI});}
   y+=18;
   // de quién, quién atendió y dónde
-  const I=[];if(d.c)I.push(['Cliente',d.c,1]);if(d.ct)I.push(['Teléfono',d.ct]);if(d.v)I.push(['Le atendió',d.v]);if(d.t)I.push(['Tienda','ARAMO '+d.t]);
+  const I=[];if(d.c)I.push(['Cliente',d.c,1]);if(d.fe){if(!d.c||d.c!==d.fe[0])I.push(['A nombre de',d.fe[0]]);I.push(['Cédula',cedula(d.fe[1])]);}if(d.ct)I.push(['Teléfono',d.ct]);if(d.v)I.push(['Le atendió',d.v]);if(d.t)I.push(['Tienda','ARAMO '+d.t]);
   if(I.length){
     const filas=I.map(i=>[i[0],partir(i[1],i[2]?'b':'n',10,W-2*M-24-62,2),i[2]]),alto=filas.reduce((s,i)=>s+i[1].length*13+2,0)+15;
     R(M,y,W-2*M,alto,8,V1);let yy=y+17.5;
@@ -102,6 +104,7 @@ function dibujar(d){
   if(pie){y+=14;T(W/2,y,pie,{a:'c',t:9.2,c:GRI});}
   if(d.dir)partir(d.dir,'n',9,W-2*M,2).forEach(s=>{y+=12;T(W/2,y,s,{a:'c',t:9,c:GRI});});
   if(d.n&&corto(d.n)!==d.n){y+=13;T(W/2,y,d.n,{a:'c',t:7.6,c:'#8b948d'});}
+  if(d.fe&&!d.an){y+=15;T(W/2,y,d.fe[2]?'Factura electrónica hecha en Hacienda':'Factura electrónica solicitada',{a:'c',f:'b',t:9,c:V7});}
   y+=16;return{op,w:W,h:Math.ceil(y)};
 }
 // el colón: una C con sus dos rayitas (las letras del PDF no lo traen)

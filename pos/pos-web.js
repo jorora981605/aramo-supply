@@ -38,7 +38,7 @@ const HANDLERS={},ESCUCHAS={};
 const POS_CIERRE_KEY='aramo_pos_cierre_v1_';
 const ESCRIBE=new Set(['productos:crear','productos:actualizar','productos:eliminar','productos:ajustar_stock','productos:crear_lote',
   'promociones:crear','promociones:actualizar','promociones:eliminar','caja:abrir','caja:cerrar','ventas:crear','ventas:anular','ventas:devolver_item',
-  'config:guardar','facturas:crear','facturas:actualizar_estado','cajeros:crear','cajeros:actualizar','cajeros:eliminar','cajeros:guardarPermisos',
+  'config:guardar','facturas:crear','facturas:actualizar_estado','facturas:pedir','facturas:marcar','facturas:quitar','cajeros:crear','cajeros:actualizar','cajeros:eliminar','cajeros:guardarPermisos',
   'inventario:ajustar','inventario:entrada','backup:restaurar','backup:ejecutar','fiados:abonar','fiados:anular_pago',
   'caja:relevo','precios:resolver','registro:nota']);
 
@@ -126,6 +126,7 @@ async function invocar(solo,c,a){
     if((c==='ventas:crear'&&a[0]&&!a[0].vendedor&&!a[0].origen_id)||(c==='fiados:abonar'&&a[0]&&!a[0].usuario)){
       const p=personaPos();if(p)a=[{...a[0],[c==='ventas:crear'?'vendedor':'usuario']:p.nombre},...a.slice(1)];
     }
+    const conFe=c==='ventas:crear'&&a[0]&&window.PosElectronica;if(conFe)a=[conFe.enVenta(a[0]),...a.slice(1)];   // «Factura electrónica» tocada en la ventana de cobro
     // devolver: primero el PIN de un administrador (así, si va por la fila, ya va autorizado; el PIN no sale de este aparato)
     if(c==='ventas:devolver_item'&&!(soloLectura&&!COLA.lista)){const au=await autorizarDevolucion(a[0],a[1]);if(!au.ok)return au;a=[a[0],a[1],{autorizo:au.nombre}];}
     if(soloLectura&&ESCRIBE.has(c)&&COLA.lista&&!NO_COLA.has(c)){
@@ -137,6 +138,7 @@ async function invocar(solo,c,a){
     }
     if(!HANDLERS[c])throw new Error('Esta función no está disponible en la web: '+c);
     const result=await hacerYAnotar(c,a,{quien:solo||quienHace(c,a),ap:solo?'':aparatoPos()});
+    if(conFe&&a[0].fe)conFe.hecha();
     if(/^(ventas|caja|fiados|precios):/.test(c)&&ESCRIBE.has(c))guardarLocal();   // la plata se guarda en el aparato de una vez, sin esperar el rato de siempre (si se cierra la página ya está)
     if(ESCRIBE.has(c)&&window.PosDia){try{window.PosDia.cambio(c,a,result);const p=window.PosDia.enviar&&window.PosDia.enviar();if(p&&p.catch)p.catch(e=>console.warn('[pos] publicar resumen',e));}catch(e){console.warn('[pos] resumen del día',e);}}
     if(c==='ventas:crear'||c==='ventas:anular'||c==='ventas:devolver_item'||c==='fiados:abonar'||c==='fiados:anular_pago'){

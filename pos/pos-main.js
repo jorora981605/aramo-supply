@@ -386,6 +386,14 @@ async function initDB() {
   // Cobros que llegan del Mostrador: el id del cobro (pedido|fecha) evita registrar dos veces la misma venta
   try { db.run('ALTER TABLE ventas ADD COLUMN origen_id TEXT DEFAULT NULL'); } catch(e) {}
 
+  // Factura electrónica pedida en la venta (dueño, 27 dic 2026): a nombre de quién va. La clave y el número los pone Hacienda, no esta app.
+  for (const k of ['receptor_nombre', 'receptor_cedula', 'receptor_tipo', 'receptor_correo', 'receptor_actividad'])
+    try { db.run(`ALTER TABLE facturas_electronicas ADD COLUMN ${k} TEXT DEFAULT ''`); } catch(e) {}
+  db.run(`CREATE TABLE IF NOT EXISTS clientes_factura (
+    cedula TEXT PRIMARY KEY, tipo TEXT DEFAULT '', nombre TEXT DEFAULT '', correo TEXT DEFAULT '', actividad TEXT DEFAULT '',
+    fecha TEXT DEFAULT (datetime('now','localtime'))
+  )`);
+
   // Migración — catálogo de ARAMO: a qué producto de ARAMO corresponde y si lo agregó el catálogo
   try { db.run("ALTER TABLE productos ADD COLUMN catalogo_id TEXT DEFAULT ''"); } catch(e) {}
   try { db.run("ALTER TABLE productos ADD COLUMN origen TEXT DEFAULT ''"); } catch(e) {}
@@ -1009,6 +1017,7 @@ ipcMain.handle('ventas:crear', (_, data) => {
 
     const ventaRow = prepare('SELECT * FROM ventas WHERE id = ?').get([ventaId]);
     ventaRow.items = prepare('SELECT * FROM venta_items WHERE venta_id = ?').all([ventaId]);
+    if (data.fe && !esDesecho) { pedirFactura(ventaId, data.fe); ventaRow.fe = facturaDe(ventaId); }
     return ventaRow;
   });
 
@@ -1047,6 +1056,7 @@ ipcMain.handle('ventas:obtener', (_, id) => {
   `).get([id]);
   if (!venta) return null;
   venta.items = prepare('SELECT * FROM venta_items WHERE venta_id = ?').all([id]);
+  venta.fe = facturaDe(id);
   return venta;
 });
 
@@ -1210,9 +1220,41 @@ ipcMain.handle('config:guardar', (_, datos) => {
 // ──────────────────────────────────────────────
 // IPC — FACTURACIÓN
 // ──────────────────────────────────────────────
+// La que se pidió al cobrar: queda «pendiente» con los datos de quien la pidió. No se inventa clave ni número: esos los da Hacienda.
+function facturaDe(ventaId) { return prepare('SELECT id,estado,receptor_nombre,receptor_cedula,receptor_correo,numero_consecutivo FROM facturas_electronicas WHERE venta_id = ?').get([ventaId]) || null; }
+function pedirFactura(ventaId, d) {
+  const s = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n), ced = s(d && d.cedula, 20).replace(/\D/g, ''), nom = s(d && d.nombre, 100);
+  if (ced.length < 9 || ced.length > 12 || nom.length < 3) return { error: 'Faltan la cédula o el nombre de quien pide la factura' };
+  const v = prepare('SELECT id, estado FROM ventas WHERE id = ?').get([ventaId]);
+  if (!v || v.estado !== 'completada') return { error: 'Esa venta ya no está' };
+  const ya = prepare('SELECT id, estado FROM facturas_electronicas WHERE venta_id = ?').get([ventaId]), D = [nom, ced, s(d.tipo, 2), s(d.correo, 120), s(d.actividad, 12)];
+  if (ya && ya.estado === 'enviada') return { error: 'Esa factura ya está hecha en Hacienda' };
+  if (ya) prepare(`UPDATE facturas_electronicas SET receptor_nombre=?, receptor_cedula=?, receptor_tipo=?, receptor_correo=?, receptor_actividad=?, estado='pendiente', clave=NULL, numero_consecutivo=NULL WHERE id=?`).run([...D, ya.id]);
+  else prepare(`INSERT INTO facturas_electronicas (venta_id,estado,receptor_nombre,receptor_cedula,receptor_tipo,receptor_correo,receptor_actividad) VALUES (?,'pendiente',?,?,?,?,?)`).run([ventaId, ...D]);
+  prepare('UPDATE ventas SET cliente_cedula = ? WHERE id = ?').run([ced, ventaId]);
+  prepare(`INSERT OR REPLACE INTO clientes_factura (cedula,tipo,nombre,correo,actividad,fecha) VALUES (?,?,?,?,?,datetime('now','localtime'))`).run([ced, D[2], nom, D[3], D[4]]);
+  return facturaDe(ventaId);
+}
+ipcMain.handle('facturas:pedir', (_, ventaId, d) => transaction(() => pedirFactura(ventaId, d))());
+// Una persona dice que ya la hizo en Hacienda (y con cuál número), que todavía no, o que ya no la quieren
+ipcMain.handle('facturas:marcar', (_, id, estado, numero) => {
+  if (!['pendiente', 'enviada', 'anulada'].includes(estado)) return { error: 'estado' };
+  prepare(`UPDATE facturas_electronicas SET estado=?, numero_consecutivo=?, fecha_envio=${estado === 'enviada' ? "datetime('now','localtime')" : estado === 'anulada' ? 'fecha_envio' : 'NULL'} WHERE id=?`)
+    .run([estado, estado === 'anulada' ? (prepare('SELECT numero_consecutivo AS n FROM facturas_electronicas WHERE id=?').get([id]) || {}).n || null : String(numero || '').trim().slice(0, 60) || null, id]);
+  return { ok: true };
+});
+ipcMain.handle('facturas:quitar', (_, id) => { const f = prepare('SELECT estado FROM facturas_electronicas WHERE id=?').get([id]); if (f && f.estado === 'enviada') return { error: 'Esa factura ya está hecha en Hacienda' }; prepare('DELETE FROM facturas_electronicas WHERE id=?').run([id]); return { ok: true }; });
+// La libreta: quién ha pedido factura antes, por cédula o por nombre
+ipcMain.handle('facturas:clientes', (_, q) => {
+  const s = String(q || '').trim(), n = s.replace(/\D/g, '');
+  if (/[a-záéíóúñ]/i.test(s)) return prepare('SELECT * FROM clientes_factura ORDER BY nombre').all().filter(c => llano(c.nombre).includes(llano(s))).slice(0, 6);
+  return n ? prepare('SELECT * FROM clientes_factura WHERE cedula LIKE ? ORDER BY nombre LIMIT 6').all([n + '%']) : [];
+});
+function llano(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
 ipcMain.handle('facturas:listar', () =>
   prepare(`
-    SELECT fe.*, v.numero AS venta_numero, v.total AS venta_total, v.fecha AS venta_fecha
+    SELECT fe.*, v.numero AS venta_numero, v.total AS venta_total, v.fecha AS venta_fecha, v.estado AS venta_estado, v.cliente_nombre
     FROM facturas_electronicas fe
     JOIN ventas v ON fe.venta_id = v.id
     ORDER BY fe.fecha_creacion DESC LIMIT 100
