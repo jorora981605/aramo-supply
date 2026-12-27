@@ -1,8 +1,8 @@
 // REGLA PARA QUIEN PUBLIQUE: en cada publicación, subir el número de CACHE_NAME Y cambiar la frase de CAMBIO.
 // El dueño lleva el control de cada cambio con este número y esta frase en la pantalla 1.
-const CACHE_NAME = 'aramo-shell-v161-factura-pdf';
+const CACHE_NAME = 'aramo-shell-v162-control-fiados-factura-electronica';
 // Qué trae esta versión, en una frase corta en español (sale debajo del número en la pantalla 1).
-const CAMBIO = 'Factura en PDF por WhatsApp y entrar solo con la contraseña';
+const CAMBIO = 'Control ordenado, Fiados a la vista y factura electrónica en la venta';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.

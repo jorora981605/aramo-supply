@@ -91,7 +91,7 @@ window.ControlRevisar={TODOS,estadoDe,sinContestar,noAplica};
       ['Salarios',salSem?col(salSem)+' esta semana, desde Horarios':'Sin horas pagadas en Horarios esta semana'],
       ['Comisión de la tarjeta',(W.cardFeePct||0)+' % de cada venta con tarjeta'],
       ['Gasolina de los viajes',viajes?'Se cuenta al anotar cada viaje':'Falta escoger cómo se cuentan (en Gastos)'],
-      ['Uber de los envíos que paga la tienda','Cambia cada vez: se anota como «Gasto de una vez»'],
+      ['Uber de los envíos que paga la tienda','El Control avisa cada día cuánto fue, para anotarlo con un toque'],
       ['Compras, desechos y lo demás de cada día','Se anota el día que pasa']];
   }
 

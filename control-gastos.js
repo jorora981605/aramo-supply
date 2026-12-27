@@ -405,7 +405,7 @@ window.Gastos={
   /* ---------- Pagar un gasto ---------- */
   function pagar(o){
     o=o||{};
-    const m=o.mov||null,h0=u.hoy(),f=m?m.f:refDia();
+    const m=o.mov||null,h0=u.hoy(),f=m?m.f:(o.f||refDia());
     // (2026-11-29) los gastos fijos ya no se pagan: se cobran solos cada día. Aquí van los gastos de una vez y los salarios;
     // un pago de un fijo que se anotó antes se puede seguir corrigiendo.
     const activos=lista().filter(g=>m&&m.concepto===g.id);
@@ -427,10 +427,10 @@ window.Gastos={
         '<div id="cgPer"></div><p class="cg-info" id="cgInfo"></p>'+
         u.campoMonto('cxM','Monto pagado',m?m.monto:(o.monto||''))+
         '<div id="cgComp"></div>'+
-        u.chips('pago','¿Quién puso la plata?',opsPago(),m?(m.de||pagoDef()):pagoDef(),plataOn()?'Si fue de su bolsillo, la bolsa se lo devuelve completo.':'La caja: sale del cajón. Si fue de su bolsillo, escogé quién.')+
-        `<label class="cx-campo"><span class="cx-et" id="cgNE">Mensaje</span><input id="cxN" class="ui-campo-in" type="text" autocomplete="off" maxlength="120" value="${esc(m&&m.nota||'')}" placeholder="Ej.: luz de octubre"><span class="cx-error" role="alert"></span></label>`+
+        u.chips('pago','¿Quién puso la plata?',opsPago(),m?(m.de||pagoDef()):(o.de||pagoDef()),plataOn()?'Si fue de su bolsillo, la bolsa se lo devuelve completo.':'La caja: sale del cajón. Si fue de su bolsillo, escogé quién.')+
+        `<label class="cx-campo"><span class="cx-et" id="cgNE">Mensaje</span><input id="cxN" class="ui-campo-in" type="text" autocomplete="off" maxlength="120" value="${esc(m?m.nota||'':o.nota||'')}" placeholder="Ej.: luz de octubre"><span class="cx-error" role="alert"></span></label>`+
         u.fotoHTML(m&&m.foto,'Foto del recibo'),
-      borrar:m?()=>borrarPago(m):null,borrarTexto:'Borrar este pago',
+      borrar:m?()=>borrarPago(m):o.yaEstaba||null,borrarTexto:m?'Borrar este pago':'Ya estaba anotado',
       listo(c){
         const $=s=>c.querySelector(s),inp=$('#cxM');
         const ft=u.atarFoto(c,m&&m.id,m&&m.foto);c._ft=ft;
@@ -481,6 +481,7 @@ window.Gastos={
         const g=gSel(),de=u.escogido(c,'pago')||pagoDef(),id=m?m.id:uid(),foto=await c._ft.guardar(id);
         const mov={...(m||{}),id,f,t:'gasto',de,a:'gasto',concepto:sel,monto,nota:txt,foto,at:m?m.at:new Date().toISOString()};
         delete mov.periodo;delete mov.completo;
+        if(!m&&o.ubers)mov.ubers=o.ubers;
         if(g){
           const per=perEscogido(g);
           if(per.id!==perActual(g).id)mov.periodo=per.id;
@@ -841,6 +842,8 @@ window.Gastos={
     dato:D=>({num:col(D.fixedTotal+D.salarioTotal+D.gastosVarios),sub:'gastado '+u.cuando(D.date)})});
   u.acciones({
     'gasto-nuevo':()=>pagar({}),
+    'g-uber':d=>{const x=ubersSinAnotar(d.f);if(!x.n)return;pagar({f:d.f,monto:x.total,nota:x.n===1?'Uber de 1 envío':'Uber de '+x.n+' envíos',ubers:x.ids,de:PL&&plataOn()?PL.pagoDefecto('comprasUber'):'',
+      yaEstaba:()=>{const G=asegurar();G.uberYa=(Array.isArray(G.uberYa)?G.uberYa:[]).concat(x.ids).slice(-400);save();u.aviso('Listo: ese Uber ya estaba anotado.',{deshacer(){G.uberYa=G.uberYa.filter(i=>!x.ids.includes(i));save();}});}});},
     gasto:d=>{const m=(data.plata||[]).find(x=>x.id===d.id);if(!m)return;if(m.concepto==='viaje')viaje({mov:m});else pagar({mov:m});},
     'g-editar':d=>editar(d.k),
     'g-agregar':d=>agregar(d&&d.s!=null&&d.s!==''?Number(d.s):null),
@@ -849,6 +852,28 @@ window.Gastos={
     'g-volver':d=>reponer(d.k),
     'g-abrir':d=>{if(E.abiertos.has(d.k))E.abiertos.delete(d.k);else E.abiertos.add(d.k);u.pintar();},
     'g-cat':d=>{if(plegadas.has(d.k))plegadas.delete(d.k);else plegadas.add(d.k);u.pintar();}
+  });
+  // (2026-12-27, «verificá cualquier gasto que yo pueda estar sin incluir») el Uber de los envíos lo paga la tienda completo: la parte
+  // que puso el cliente ya viene en la venta, pero lo que cobró Uber no se restaba en ningún lado si nadie lo anotaba a mano.
+  const UBER_DESDE='2026-12-21';
+  function ubersSinAnotar(f){
+    const N=window.AramoNube;let L=[];try{L=N&&N.lista?N.lista()||[]:[];}catch(e){}
+    const ya=new Set(asegurar().uberYa||[]);(data.plata||[]).forEach(m=>{if(m&&Array.isArray(m.ubers))m.ubers.forEach(i=>ya.add(i));});
+    const r={n:0,total:0,ids:[]};
+    L.forEach(o=>{const e=o&&o.retiro&&o.retiro.envio;if(!e||o.prueba||o.sucursal!==TIENDA||ya.has(o.id)||/cancel|rechaz/.test(o.estado||''))return;
+      if(!o.cobro&&o.estado!=='entregado')return;
+      const t=o.cobro&&o.cobro.fecha||o.entregado,d=t?new Date(t):null;if(!d||isNaN(d)||clDateISO(d)!==f)return;
+      const v=Math.round(num(e.uberPedido)||num(e.costoUber));if(v>0){r.n++;r.total+=v;r.ids.push(o.id);}});
+    return r;
+  }
+  u.pendiente(D=>{
+    const h=u.hoy(),out=[];let f=D.date===h?clMonday(h):D.date;
+    for(;f<=D.date;f=clDateAdd(f,1)){
+      if(f<UBER_DESDE)continue;
+      const x=ubersSinAnotar(f);if(!x.n)continue;
+      out.push({a:'g-uber',f,q:`Anotar el Uber ${f===h?'de hoy':'del '+u.diaCorto(f)}: ${u.fmt?u.fmt(x.total):col(x.total)}`,d:`${x.n===1?'Es de 1 envío':'Es de '+x.n+' envíos'}. Lo que puso el cliente ya está en la venta; lo que se le pagó a Uber todavía no se resta.`,b:'Anotarlo'});
+    }
+    return out;
   });
   // lo que falta: el viaje al mercado de hoy o de ayer (solo si los viajes ya están configurados)
   u.pendiente(()=>{
