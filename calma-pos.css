@@ -1837,6 +1837,8 @@ html.calma .ca-ped-i > svg{width:22px;height:22px}
 html.calma .ca-ped-i > u{min-width:22px;height:22px;font-size:13px}
 html.calma .ca-ped-t > b,html.calma .ca-ped[data-hay] .ca-ped-t > b{font-size:17px}
 html.calma .ca-ped-t > em{font-size:13px}
+/* pantalla angosta con los 5 tiquetes abiertos: el botón apagado no gasta un renglón y las categorías caben todas */
+@media (max-width:1100px){html.calma[data-ca-venta] .tiq-add:disabled{display:none}}
 @media (max-width:1100px){html.calma .ca-ped{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;row-gap:6px;padding:10px 6px;text-align:center}html.calma .ca-ped-t{justify-items:center}}
 html.calma[data-ca-venta] .ca-po-arriba > #caQuien.pc .pc-p > i{display:none}
 html.calma[data-ca-venta] .ca-po-arriba > #caQuien.pc .pc-b{min-width:0;flex-basis:100%;white-space:normal}
