@@ -1086,6 +1086,9 @@ ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId, aut) => {   // aut.a
     const vEstado = prepare('SELECT estado FROM ventas WHERE id = ?').get([ventaId]);
     if (!vEstado || vEstado.estado !== 'completada') return { ok: false, error: 'Esa venta ya no está vigente' };
     if (+item.devuelto) return { ok: false, error: 'Ese artículo ya se devolvió' };
+    // lo que de verdad se cobró por ese artículo: con su parte del descuento de la venta
+    const venta = prepare('SELECT total, subtotal FROM ventas WHERE id = ?').get([ventaId]);
+    const cobrado = +venta?.subtotal > 0 ? Math.round(item.subtotal * (+venta.total || 0) / venta.subtotal * 100) / 100 : item.subtotal;
     prepare('UPDATE venta_items SET devuelto = 1 WHERE id = ?').run([itemId]);
 
     if (item.producto_id && mismaUnidad(item)) {   // vendido en otra unidad (p. ej. una caja) nunca bajó el stock
@@ -1105,9 +1108,10 @@ ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId, aut) => {   // aut.a
 
     prepare(`UPDATE ventas SET
       total   = MAX(0, total   - ?),
-      subtotal = MAX(0, subtotal - ?)
+      subtotal = MAX(0, subtotal - ?),
+      descuento_total = MAX(0, COALESCE(descuento_total,0) - ?)
       WHERE id = ?`
-    ).run([item.subtotal, item.subtotal, ventaId]);
+    ).run([cobrado, item.subtotal, Math.max(0, item.subtotal - cobrado), ventaId]);
 
     const v = prepare('SELECT notas FROM ventas WHERE id = ?').get([ventaId]);
     const nota = ((v?.notas || '') + `\n[DEV] ${item.nombre} x${item.cantidad}`).trim();

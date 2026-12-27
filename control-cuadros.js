@@ -537,6 +537,8 @@ function pendientes(d){
   const u=ultimoTurno(D);
   if(plataActiva(D.date)&&u&&(u.turno||{}).cierre!==undefined&&!entregaDe(D.date))
     out.push({a:'sobre',q:`Guardar el sobre ${D.date===h?'de hoy':'del '+diaCorto(D.date)}`,d:`Sacá ${fmt(sobreSugerido(D))} en un sobre y dejá ${fmt(sencillo())} de sencillo en el cajón.`,b:'Guardar el sobre'});
+  const doble=dobleVenta(D.date);
+  if(doble>0)out.push({a:'ir-ingresos',q:`Revisar las ventas ${cuando(D.date)==='hoy'?'de hoy':'del '+diaCorto(D.date)}: hay plata anotada a mano además del POS`,d:`Llegaron las ventas del POS y además hay ${fmt(doble)} anotados a mano. Si es lo mismo, borrá lo anotado.`,b:'Ver Ventas'});
   if(!D.ventas&&(pasado||min>=12*60)){
     if(PU&&PU.posConectado&&PU.posConectado(TIENDA))out.push({a:'ir-ingresos',q:`No han llegado las ventas del POS ${cuando(D.date)==='hoy'?'de hoy':'del '+diaCorto(D.date)}`,d:'Llegan solas cuando el POS de la tienda tiene internet.',b:'Ver Ventas'});
     else out.push({a:'anotar',g:'ing',q:`¿Cuánto se vendió ${cuando(D.date)}?`,d:'Cuando el POS esté conectado llega solo. Mientras tanto se anota aquí.',b:'Anotar ventas'});
@@ -614,6 +616,7 @@ function vInicio(){
         const entro=lb?lb.entroTotal:D.ingresoReal,seFue=lb?lb.seFueTotal:D.ingresoReal-D.ganancia;
         return `<span><small>Entró</small><b>${col(entro)}</b></span><span><small>Se fue</small><b>${col(seFue)}</b></span>`;})()}
     </span>
+    ${D.ventas>0&&!D.comprasTotal?'<small class="cx-heroe-nota">Sin compras anotadas: todavía no se restan</small>':''}
     <span class="cx-heroe-ver">Ver el detalle del día${ic('siguiente',16)}</span>
   </button>
   ${urgente}
@@ -1068,6 +1071,7 @@ function vBolsa(){
     else if(m.t==='pone'){icn=m.a==='caja'?'caja':'bolsa';t=`${N(m.de)} puso ${m.a==='caja'?'el sencillo de la caja':'en la bolsa'}`;signo='+';edita=!m.sem;}
     else if(m.t==='paso'){icn='pasar';t=`${N(m.de)} le pasó ${aQ(m.a)}`;edita=!m.sem;}
     else if(m.t==='devuelve'){icn='bolsa';t=`La bolsa le devolvió ${aQ(m.a)}`;signo='−';edita=!m.sem;}
+    else if(m.t==='falta'){icn='recibo';t='Las ventas no alcanzaron';sub.push('La bolsa quedó con eso de menos');signo='−';}
     else if(m.t==='repone'){icn='fecha';t=m.para==='fijos'?'Se apartó para gastos fijos y salarios':'Se repuso la bolsa con las ventas';signo='+';}
     else if(m.t==='abono'){icn='recibo';t=`Se pagó una compra que se debía${m.de==='bolsa'?' con la bolsa':m.de==='caja'?' con la caja':` · lo pagó ${N(m.de)}`}`;signo=m.de==='bolsa'?'−':'';}
     else if(m.t==='gasto'&&PL.fijoSolo&&PL.fijoSolo(m)&&m.de==='bolsa'){icn='recibo';t=`${gastoT(m.concepto)}: ya salió solo`;sub.push('No cambia la bolsa');edita=true;accion='gasto';marca='<span class="cx-marca auto">Automático</span>';}
@@ -1325,6 +1329,19 @@ function cierreSemana(){
   ${PL&&PL.cfg()?`<button type="button" class="cx-segundo ancho" data-cx="guardar-cierre">${ic('ok',18)} ${txt}</button>`:`<button type="button" class="cx-accion" data-cx="guardar-cierre"><span>${txt}</span>${flecha('ok')}</button>`}
   <button type="button" class="cx-segundo ancho" data-cx="csv">${ic('descargar',18)} Bajar la semana para Excel</button>`;
 }
+// Ventas de un día que están dos veces: lo que llegó del POS y además algo anotado a mano (o la hoja con otro monto)
+function dobleVenta(f){
+  const ps=PU&&PU.pos?PU.pos(f,TIENDA):null;if(!ps||!(num(ps.total)>0))return 0;
+  const raw=clDailyRaw(f);
+  return ['cash','sinpe','card'].reduce((t,k)=>t+num(raw[k])+(data.movs||[]).filter(m=>m&&m.date===f&&m.campo===k).reduce((s,m)=>s+num(m.monto),0),0);
+}
+function avisosReparto(dias){
+  let h='';
+  const dobles=dias.filter(d=>dobleVenta(d.date)>0);
+  if(dobles.length)h+=`<p class="cx-nota mal">Antes de repartir, revisá Ventas: ${dobles.map(d=>diaCorto(d.date)).join(', ')} hay plata anotada a mano además de la del POS. Si es lo mismo, está mal contada.</p>`;
+  if(sumar(dias,d=>d.ventas)>0&&!sumar(dias,d=>d.comprasTotal))h+=`<p class="cx-nota mal">No hay ninguna compra anotada en la semana: la ganancia sale sin restar lo comprado.</p>`;
+  return h;
+}
 // El reparto del lunes, en pasos, con la plata de los tres
 function vAdminPlata(c){
   const h=hoy(),cerrada=clDateAdd(W.inicio,6)<h,dias=cerrada?W.perDay:vividos(),p=PL.plan(W.inicio,dias),n=clWeekNumber(W.inicio);
@@ -1348,6 +1365,9 @@ function vAdminPlata(c){
     ${p.ahorro?paso('3b','Ahorro de los tres',p.ahorro,`A nombre de los tres: Jefes ${fmt(p.ahorroPartes.jefes)} · Roger ${fmt(p.ahorroPartes.roger)} · Joseph ${fmt(p.ahorroPartes.joseph)}.`):''}
     ${paso(4,'Ganancia para repartir',p.ganancia,'Jefes 20 % · Roger 40 % · Joseph 40 %','fin')}
   </section>
+  ${p.falta>0?`<p class="cx-nota mal">Las ventas no alcanzaron: faltan ${fmt(p.falta)}. Al repartir, la bolsa queda con eso de menos; si lo ponen, anótenlo en «Bolsa».</p>`:''}
+  ${PL.IDS.some(id=>p.final[id]<0)&&!p.falta?`<p class="cx-nota mal">Ojo: ${PL.IDS.filter(id=>p.final[id]<0).map(id=>`${N(id)} queda en ${col(p.final[id])}`).join(' y ')}. Lo que aparece en negativo hay que ponerlo para que la cuenta cierre.</p>`:''}
+  ${avisosReparto(dias)}
   <h2 class="cx-h2">A cada uno le toca</h2>
   <div class="cx-lista">${PL.SOCIOS.map(s=>`<article class="cx-socio cx-socio-r">
     <div class="cx-socio-cab"><span class="cx-pct">${s.pct}%</span><b class="cx-socio-n">${s.n}</b><b class="cx-socio-m${p.final[s.id]<0?' cx-rojo':''}">${col(p.final[s.id])}</b></div>

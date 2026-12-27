@@ -222,6 +222,8 @@ function cajaMovs(fecha,tienda){
   // 2026-11-28 · lo que un cliente pagó de su fiado en efectivo: entra al cajón, pero NO es una venta nueva
   // (la venta ya se contó el día que se le fió). Sin esto salía como "plata de más" y se sumaba otra vez.
   fiadoPagos(fecha,tienda).forEach(x=>{if(x.metodo==='efectivo'&&ok(x.h))L.push({time:hh(x.h),amount:x.monto,note:'Pago de fiado'+(x.cliente?' · '+x.cliente:''),fiado:true});});
+  // ventas anuladas cuando su turno ya había cerrado: entraron a ese turno y salieron del cajón al anularlas
+  (Array.isArray(p.cajaAnuladas)?p.cajaAnuladas:[]).forEach(x=>{if(x&&(+x.ef||0)&&ok(x.h))L.push({time:hh(x.h),amount:+x.ef,note:'Venta anulada'+(x.n?' · '+x.n:'')});});
   return L.length?L:null;
 }
 // los pagos de fiado que el POS recibió ese día (no son ventas: es plata de ventas de otros días)

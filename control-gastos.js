@@ -792,7 +792,7 @@ window.Gastos={
     const pct=x=>total>0?Math.round(x/total*100):0;
     const partes=[['fijos','Fijos',fijosSem],['ahorro','Ahorro',ahSem],['sal','Salarios',salSem],['otros','Viajes y otros',otrosSem]].filter(x=>x[2]);
     return u.barra()+u.tiraDias()+u.cabeza('Semana '+clWeekNumber(L),'Gastos',col(total),
-      `<span class="cg-hoy">${D.date===u.hoy()?'Hoy van':'El '+u.diaCorto(D.date)+' fueron'} <b>${col(hoyT)}</b></span>`,'gas')+`
+      `<span class="cg-hoy">${D.date===u.hoy()?'Hoy van':'El '+u.diaCorto(D.date)+' fueron'} <b>${col(hoyT)}</b></span>`,'gas')+u.ranuraDe('gastos:arriba')+`
     ${total?`<section class="cg-reparto" aria-label="En qué se va la semana">
       <div class="cg-reparto-b" aria-hidden="true">${partes.map(([k,,v])=>`<i class="cg-p-${k}" style="flex:${v}"></i>`).join('')}</div>
       <ul>${partes.map(([k,t,v])=>`<li class="cg-p-${k}"><i aria-hidden="true"></i><span>${t}</span><b>${col(v)}</b><small>${pct(v)} %</small></li>`).join('')}</ul>

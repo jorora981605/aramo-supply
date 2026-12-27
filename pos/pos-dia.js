@@ -110,6 +110,18 @@ function calcular(POS,tienda,fecha){
     }else if(v.estado==='anulada'&&v.metodo_pago!=='desecho'){d.anuladas.n++;d.anuladas.total+=rd(v.total);}
     else if(v.estado==='desecho')d.desechos+=rd(v.total);
   });
+  // 2026-12-27 · una venta en efectivo anulada DESPUÉS de cerrada su caja: la plata sí entró a ese turno y salió al anular.
+  // Sin esto el turno que la vendió aparece con «plata de más» y al que la anuló se le cobra un faltante.
+  try{
+    const aCR=s=>{const t=Date.parse(s);return isNaN(t)?'':new Date(t-6*3600e3).toISOString().slice(0,19).replace('T',' ');};
+    POS.prepare(`SELECT v.numero,v.fecha,v.total,v.metodo_pago,v.pago_tarjeta,v.pago_sinpe,v.anulado_fecha,c.fecha_cierre FROM ventas v JOIN cajas c ON c.id = v.caja_id
+      WHERE v.estado = 'anulada' AND c.fecha_cierre IS NOT NULL AND (substr(v.fecha,1,10) = ? OR substr(datetime(v.anulado_fecha,'-6 hours'),1,10) = ?)`).all([fecha,fecha]).forEach(v=>{
+      const an=aCR(v.anulado_fecha),ef=partir(v).efectivo;if(!an||ef<=0||an<=String(v.fecha_cierre))return;
+      const x=d.cajaAnuladas||(d.cajaAnuladas=[]),n=numeroCorto(v.numero);
+      if(fechaDe(v.fecha)===fecha)x.push({h:horaDe(v.fecha),ef,n});
+      if(fechaDe(an)===fecha)x.push({h:horaDe(an),ef:-ef,n});
+    });
+  }catch(e){}
   // Cajas de ese día: las que abrieron o cerraron ese día, o que cobraron ese día
   const cajas=POS.prepare(`SELECT * FROM cajas WHERE substr(fecha_apertura,1,10) = ? OR substr(fecha_cierre,1,10) = ?
       OR id IN (SELECT caja_id FROM ventas WHERE substr(fecha,1,10) = ?) ORDER BY id`).all([fecha,fecha,fecha]);

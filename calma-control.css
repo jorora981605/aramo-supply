@@ -1070,3 +1070,4 @@ html.calma .cx .cx-cab:has(.cx-cifra) .cx-tit small{color:var(--ca-heroe-tinta-2
   html.calma .cx div.cm-rev-f .cm-rev-t{flex:1 1 60%}
   html.calma .cx div.cm-rev-f .cm-rev-btn{margin-left:auto}
 }
+html.calma .cx-heroe .cx-heroe-nota{display:block;margin:4px 0 0;font:600 13px/1.35 var(--ar-f-ui);opacity:.85}
