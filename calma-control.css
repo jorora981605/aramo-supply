@@ -140,15 +140,6 @@ html.calma .cx .ca-cx-mas-l .cx-cuadro.alerta{background:transparent}
 html.calma .cx .ca-cx-mas-l .cx-fila{min-height:68px;border-radius:0;background:transparent;box-shadow:none}
 html.calma .cx .ca-cx-mas-l .cx-mas{margin:0}
 
-/* compu: el héroe y lo que falta a la izquierda, los cuadros a la derecha */
-html.calma .cx .ca-cx-izq,html.calma .cx .ca-cx-der{display:contents}
-@media (min-width:1024px){
-  html.calma .cx[data-vista="inicio"] .cx-pagina{max-width:1040px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:28px;align-items:start}
-  html.calma .cx[data-vista="inicio"] .cx-pagina > *{grid-column:1/-1}
-  html.calma .cx[data-vista="inicio"] .cx-pagina > .ca-cx-izq{display:block;grid-column:1}
-  html.calma .cx[data-vista="inicio"] .cx-pagina > .ca-cx-der{display:block;grid-column:2}
-}
-
 /* ---------------------------------------------------------
    6 · Cabeza de cada módulo: título, y el héroe cuando hay una cifra
    --------------------------------------------------------- */
@@ -372,12 +363,6 @@ html.calma .cx .fin-mov strong{font:800 16px/1.2 var(--ar-f-ui)}
 html.calma .cx .fin-mov.salida strong{color:var(--ar-peligro-tinta)}
 html.calma .cx .fin-history{background:var(--ar-sup-2);box-shadow:none}
 html.calma .cx .fin-empty{font:var(--ca-t-cuerpo)}
-@media (min-width:1024px){
-  html.calma .cx[data-vista="finanzas"] .cx-pagina{max-width:1040px}
-  html.calma .cx .fin-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
-  html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing{grid-column:1/-1}
-  html.calma .cx .fin-kpis:not(.fin-kpis-small) .fin-kpi:not(.ing){grid-template-columns:minmax(0,1fr);grid-template-areas:"et" "monto" "nota";gap:4px;padding:16px 18px}
-}
 
 /* ---------------------------------------------------------
    11 · La hoja de siempre (Personal, Horarios, Hoja completa, Ajustes y respaldo)
@@ -537,15 +522,11 @@ html.calma:not(.cx-on) .insight-detail{border-radius:var(--ca-r-tarjeta)}
 
   html.calma .cx .cx-lista{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   html.calma .cx .cx-lista > .cx-renglon.abierto,html.calma .cx .cx-lista > .cx-vacio{grid-column:1/-1}
-  html.calma .cx .cx-semana{max-width:640px;margin-inline:auto}
   html.calma .cx .cx-pie .cx-accion,html.calma .cx .cx-pie-2{max-width:640px}
   html.calma .cx-pie{padding-left:calc(var(--ca-margen) + 0px)}
   /* las ventanitas: un poco más anchas para que no haga falta rodar */
   html.calma .cx-hoja.ui-hoja--dialogo{width:min(560px,92vw);max-width:none;max-height:min(90dvh,820px)}
   html.calma .cx-hoja .ui-hoja-cuerpo{max-height:none}
-  html.calma .cx .cb-socios{grid-template-columns:repeat(3,minmax(0,1fr))}
-  html.calma .cx .cb-socios .cx-socio2{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
-  html.calma .cx .cb-socios .cx-socio2-cab{justify-content:center;flex-wrap:wrap}
 }
 
 /* ---------------------------------------------------------
@@ -591,19 +572,9 @@ html.calma:not(.cx-on) .rubrica-auto-badge,html.calma:not(.cx-on) .rubrica-check
 /* =========================================================
    16 · Arreglos tras la revisión
    ========================================================= */
-/* barra de arriba: Volver o Inicio a la izquierda, el nombre al centro y, a la derecha, quién usa el Control con su nombre (nunca un ícono solo) */
+/* barra de arriba: Volver o Inicio a la izquierda y el nombre en el puro centro de la pantalla («¿Quién?» vive en «Más») */
 html.calma .cx .cx-barra .cx-volver-control,html.calma .cx .cx-barra .cx-volver-menu{justify-self:start;min-width:0}
 html.calma .cx .cx-quien{min-width:0;text-align:center}
-html.calma .cx .cx-quien-b{justify-self:end;width:auto;min-width:0;height:48px;padding:0 16px 0 12px;gap:8px;justify-content:center;background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1)}
-html.calma .cx .cx-quien-b span{display:inline;max-width:none;overflow:visible;text-overflow:clip;white-space:nowrap;font:700 15px/1 var(--ar-f-ui)}
-html.calma .cx .cx-quien-b.ca-cx-con-nombre{padding:0 16px 0 6px}
-html.calma .cx .cx-quien-b.ca-cx-con-nombre > svg{display:none}
-html.calma .cx .ca-cx-ini{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--ar-v700);color:#fff;font:800 17px/1 var(--ar-f-ui);font-style:normal}
-@media (max-width:359px){   /* teléfono chico o letra grande: no hay sitio para el nombre, queda la inicial */
-  html.calma .cx .cx-quien-b{width:48px;padding:0}
-  html.calma .cx .cx-quien-b span{display:none}
-  html.calma .cx .cx-quien-b.ca-cx-con-nombre{padding:0}
-}
 
 /* semanas en barritas: la cifra de cada barra en dos renglones («373» / «mil»), sin pegarse a la vecina */
 html.calma .cx .cm-sem-d em,html.calma .cx .cx-barra-v{display:block;width:min-content;max-width:100%;margin:0 auto;white-space:normal;text-align:center;font:700 13px/1.1 var(--ar-f-ui);letter-spacing:0;word-break:keep-all}
@@ -903,7 +874,7 @@ html.calma .cx .cx-cuadros > .cx-cuadro .cx-num b{font-size:21px}
 html.calma .cx .cx-cuadro.ca-cx-repite .cx-num b{display:none}
 html.calma .cx .ca-cx-mas{margin:18px 0 12px}
 html.calma .cx .ca-cx-mas-g{display:none}
-html.calma .cx .ca-cx-mas-l + .ca-cx-mas-l{margin-top:8px}
+html.calma .cx .ca-cx-mas-l ~ .ca-cx-mas-l{margin-top:10px}   /* entre grupo y grupo hay un título escondido: con «+» no se separaban */
 html.calma .cx .ca-cx-mas-l .cx-cuadro{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"ico nom num flecha";align-items:center;gap:0 12px;min-height:56px;padding:8px 14px}
 html.calma .cx .ca-cx-mas-l .cx-cuadro .cx-ico{width:36px;height:36px}
 html.calma .cx .ca-cx-mas-l .cx-num{display:block;justify-self:end;text-align:right}
@@ -1071,3 +1042,90 @@ html.calma .cx .cx-cab:has(.cx-cifra) .cx-tit small{color:var(--ca-heroe-tinta-2
   html.calma .cx div.cm-rev-f .cm-rev-btn{margin-left:auto}
 }
 html.calma .cx-heroe .cx-heroe-nota{display:block;margin:4px 0 0;font:600 13px/1.35 var(--ar-f-ui);opacity:.85}
+
+/* =========================================================
+   19 · v162 (orden del dueño, 27 dic 2026): «¿Quién?» vive en «Más», y en la computadora todo va acomodado:
+   la tira de los días a todo el ancho y dos columnas parejas.
+   ========================================================= */
+html.calma #cx .cx-quien-fila{margin:14px 0 0;min-height:56px;padding:8px 14px;background:transparent;box-shadow:inset 0 0 0 1px var(--ca-linea-2);color:var(--ar-tinta-2)}
+
+@media (min-width:1024px){
+  html.calma #cx .cx-pagina{max-width:1120px;padding:16px 24px 48px}
+  html.calma #cx .cx-pagina:has(> .cx-pie){padding-bottom:156px}
+
+  /* la tira: de borde a borde, y «Semana · Hoy» en un renglón, en el puro centro */
+  html.calma #cx .cx-semana{position:relative;width:100%;margin:0 0 16px}
+  html.calma #cx .cx-sem{grid-template-columns:44px max-content 44px;justify-content:center;column-gap:18px;margin-bottom:10px}
+  html.calma #cx .cx-sem-t{display:flex;align-items:baseline;gap:10px}
+  html.calma #cx .cx-sem-t b::after{content:"·";margin-left:10px;color:var(--ar-tinta-3)}
+  html.calma #cx .cx-sem-b{position:absolute;left:0;top:0;height:44px;margin:0}
+  html.calma #cx .cx-dias{gap:10px}
+  html.calma #cx .cx-dia{min-height:54px}
+
+  @media (max-width:1199px){html.calma #cx .cx-sem-b{position:static;justify-content:center;height:auto;margin-bottom:8px}}
+
+  /* dos columnas parejas */
+  html.calma #cx .ca-cx-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+  html.calma #cx .ca-cx-cols.ca-cx-uno{grid-template-columns:minmax(0,720px);justify-content:center}
+  html.calma #cx .ca-cx-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+  html.calma #cx .ca-cx-col > *{margin-top:0;margin-bottom:0}
+  html.calma #cx .ca-cx-col > .cx-h2{margin:8px 2px 0}
+  html.calma #cx .ca-cx-col > .cx-h2:first-child{margin-top:0}
+  html.calma #cx .ca-cx-col > .cx-enlace{align-self:center}
+  html.calma #cx .ca-cx-col > .ca-cx-extra{margin:-6px 0 0}
+  html.calma #cx .ca-cx-col .cx-lista{grid-template-columns:minmax(0,1fr)}
+  html.calma #cx .ca-cx-col .cg-reparto ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* los botones de anotar: en su sitio, sin flotar encima de la lista */
+  html.calma #cx .ca-cx-col .cx-pie{position:static;padding:0;background:none}
+  html.calma #cx .ca-cx-col .cx-pie .cx-accion,html.calma #cx .ca-cx-col .cx-pie-2{max-width:none}
+
+  /* Inicio: arriba lo vendido y lo que falta, a la misma altura; debajo, cuatro columnas */
+  html.calma #cx .ca-cx-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;margin-bottom:12px}
+  html.calma #cx .ca-cx-top.ca-cx-top-1{grid-template-columns:minmax(0,1fr)}
+  html.calma #cx .ca-cx-ta,html.calma #cx .ca-cx-tb{display:flex;flex-direction:column;gap:10px;min-width:0}
+  html.calma #cx .ca-cx-ta > .cx-heroe{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0}
+  html.calma #cx .ca-cx-ta .cx-heroe-ver{align-self:center}
+  html.calma #cx .ca-cx-ta .cx-sem-gan.ca-cx-gan-f{margin:0}
+  html.calma #cx .ca-cx-tb > .cx-urgente{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0;padding:18px 20px}
+  html.calma #cx .ca-cx-tb > .cx-calma{flex:1;justify-content:center;margin:0}
+  /* quien no es socio: el aviso y su caja, lado a lado y del mismo alto */
+  html.calma #cx .ca-cx-ta > .cx-calma,html.calma #cx .ca-cx-ta > .cx-urgente{flex:1;margin:0}
+  html.calma #cx .ca-cx-ta > .cx-calma{justify-content:center}
+  html.calma #cx .ca-cx-tb > .cx-cuadros{flex:1;grid-template-columns:minmax(0,1fr);margin:0}
+  html.calma #cx .cx-pagina .cx-cuadros:not(.uno){grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch}
+  html.calma #cx .cx-cuadros > .cx-cuadro.ca-cx-repite .cx-num small{font:700 16px/1.3 var(--ar-f-ui)}
+  html.calma #cx .ca-cx-mas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0 0}
+  html.calma #cx .ca-cx-mas-t{grid-column:1/-1;margin:0 2px -2px}
+  html.calma #cx .ca-cx-mas-l{display:contents}
+  html.calma #cx .ca-cx-mas-l > .cx-cuadro,html.calma #cx .ca-cx-mas-l > .cx-fila{margin:0;min-height:72px;padding:10px 14px;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+  html.calma #cx .ca-cx-mas-l > .cx-cuadro:hover,html.calma #cx .ca-cx-mas-l > .cx-fila:hover{box-shadow:var(--ca-s-2)}
+  html.calma #cx .ca-cx-mas-l > .cx-cuadro.alerta{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ar-peligro) 34%,transparent),var(--ca-s-1)}
+  html.calma #cx .ca-cx-mas-l > .cx-cuadro{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ico nom flecha" "ico num flecha";align-content:center;gap:0 12px}
+  html.calma #cx .ca-cx-mas-l .cx-num{justify-self:start;text-align:left}
+  html.calma #cx .ca-cx-mas-l .cx-fila small{display:block}
+
+  /* Finanzas: lo de hoy en cuatro columnas y los dos cierres lado a lado */
+  html.calma #cx[data-vista="finanzas"] .cx-pagina{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-content:start;align-items:start}
+  html.calma #cx[data-vista="finanzas"] .cx-pagina > *{grid-column:1/-1;min-width:0}
+  html.calma #cx[data-vista="finanzas"] .cx-pagina > .ca-cx-pl-fin{grid-column:auto}
+  html.calma #cx[data-vista="finanzas"] .cx-pagina > .ca-cx-pl-fin[open]{grid-column:1/-1}
+  html.calma #cx .fin-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;text-align:left}
+  html.calma #cx .fin-head .fin-actions{margin:0}
+  html.calma #cx .fin-kpis:not(.fin-kpis-small){grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+  html.calma #cx .fin-kpis:not(.fin-kpis-small) .fin-kpi,html.calma #cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing{order:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;margin:0;padding:16px 18px;text-align:left}
+  html.calma #cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing{order:-1;align-items:center;text-align:center;border-radius:var(--ca-r-tarjeta)}
+  html.calma #cx .fin-kpis:not(.fin-kpis-small) .fin-kpi>.fin-amount{margin:0;font-size:26px}
+  html.calma #cx .fin-kpis:not(.fin-kpis-small) .fin-kpi.ing>.fin-amount{font-size:30px}
+  html.calma #cx .fin-kpis-small{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.calma #cx .ca-cx-vermas-c{column-count:2;column-gap:20px}
+  html.calma #cx .ca-cx-vermas-c > *{break-inside:avoid}
+
+  /* Más: renglones parejos */
+  html.calma #cx[data-vista="mas"] .cx-pagina{max-width:900px}
+  html.calma #cx[data-vista="mas"] .cx-lista{align-items:stretch}
+}
+
+/* pantalla grande (1920×1080): todo un poco más grande, no una columna angosta perdida */
+@media (min-width:1800px) and (min-height:900px){
+  html.calma #cx .cx-pagina{zoom:1.18}
+}
