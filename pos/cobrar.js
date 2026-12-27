@@ -1337,10 +1337,17 @@ async function cerrarCaja(){
 }
 async function abrirMas(){
   const h=S.hoy||{n:0,total:0};
+  // «Fiados» de primero, con cuánto se debe y cuánta gente (punto 90 del dueño, 27 dic 2026)
+  let fia='';
+  if(CALMA){
+    let d=null;try{d=(await window.db.fiados.clientes()).filter(c=>c.debe>0);}catch{}
+    fia=`<button type="button" class="cb-menu-fiados" data-h="fiados">${ic('libro',24)}<span><b>Fiados</b><small>${!d?'Quién debe, cuánto, y recibir pagos':d.length?`${d.length===1?'1 persona debe':d.length+' personas deben'} · recibir pagos`:'Nadie debe nada'}</small></span>${d&&d.length?`<em>${col(d.reduce((s,c)=>s+c.debe,0))}</em>`:''}</button>`;
+  }
   const r=await abrirHoja(`<h2 class="cb-hoja-t">Más</h2><div class="cb-menu">
+    ${fia}
     <button type="button" data-h="ventas">${ic('recibo',22)}<span><b>Ventas y facturas</b><small>${h.n} hoy · ${col(h.total)} · ver, enviar, devolver o anular</small></span></button>
     ${BA&&BA.soportada()?`<button type="button" data-h="bascula">${ic('balanza',22)}<span><b>Báscula</b><small>${BA.estado().estado==='lista'?'Conectada · el peso entra solo':'Conectarla para no digitar el peso'}</small></span></button>`:''}
-    <button type="button" data-h="fiados">${ic('libro',22)}<span><b>Fiados</b><small>Quién debe, cuánto, y recibir pagos</small></span></button>
+    ${CALMA?'':`<button type="button" data-h="fiados">${ic('libro',22)}<span><b>Fiados</b><small>Quién debe, cuánto, y recibir pagos</small></span></button>`}
     <button type="button" data-h="descuentos">${ic('precio',22)}<span><b>Descuentos</b><small>Cuánto se rebajó cada día y en cuáles ventas</small></span></button>
     ${REG()?`<button type="button" data-h="registro">${ic('clientes',22)}<span><b>Quién hizo qué</b><small>Ventas, precios y caja, con nombre y hora</small></span></button><button type="button" data-h="precios">${ic('precio',22)}<span><b>Precios que cambiaron</b><small>${window.PosPrecios&&window.PosPrecios.cuantos()||'Ninguno'} por revisar</small></span></button>`:''}
     ${S.caja?`<button type="button" data-h="vende">${ic('clientes',22)}<span><b>Quién vende</b><small>${vendeValido()?`Ahora: ${esc(S.vende.n)} · tocá para cambiar`:'Nadie todavía'}</small></span></button>`:''}

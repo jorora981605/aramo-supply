@@ -719,11 +719,15 @@ function sumarFiado(v, cajaId) {
   return v;
 }
 function conFiado(filas) { return filas.map(f => sumarFiado(f, f.id)); }
+// Un «fiado» a un cliente que se llama «Desechos» no es una venta ni una deuda: es lo que se botó (igual que en pos-dia.js).
+const esClienteDesechos = (metodo, nombre) => String(metodo || '').toLowerCase() === 'fiado' &&
+  /^desechos?$/.test(String(nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim());
 // Todos los clientes con fiado: lo que se llevó, lo que ha pagado y lo que debe (los pagos cubren primero lo más viejo)
 function fiadosTodo() {
   const ventas = prepare(`SELECT v.id, v.numero, v.fecha, v.total, v.cliente_nombre, v.cliente_tel, v.notas, v.vendedor, COALESCE(NULLIF(v.vendedor,''), c.usuario) AS cajero
       FROM ventas v LEFT JOIN cajas c ON c.id = v.caja_id
-      WHERE v.metodo_pago = 'fiado' AND v.estado = 'completada' ORDER BY v.fecha, v.id`).all();
+      WHERE v.metodo_pago = 'fiado' AND v.estado = 'completada' ORDER BY v.fecha, v.id`).all()
+    .filter(v => !esClienteDesechos('fiado', v.cliente_nombre));
   const pagos = prepare(`SELECT * FROM fiado_pagos WHERE estado = 'ok' ORDER BY fecha, id`).all();
   const M = new Map();
   const cli = (n, t) => {
@@ -744,10 +748,16 @@ function fiadosTodo() {
   return [...M.values()];
 }
 ipcMain.handle('fiados:clientes', () =>
-  fiadosTodo().map(c => ({ clave: c.clave, cliente: c.cliente, tel: c.tel, debe: c.debe, aFavor: c.aFavor, fiado: c.fiado, pagado: c.pagado, n: c.ventas.length, ultima: c.ultima }))
+  fiadosTodo().map(c => ({ clave: c.clave, cliente: c.cliente, tel: c.tel, debe: c.debe, aFavor: c.aFavor, fiado: c.fiado, pagado: c.pagado, n: c.ventas.length, ultima: c.ultima,
+      desde: (c.ventas.find(v => !v.pagada) || {}).fecha || '' }))   // desde cuándo debe: la compra más vieja sin terminar de pagar
     .sort((a, b) => (b.debe > 0) - (a.debe > 0) || b.debe - a.debe || String(b.ultima).localeCompare(String(a.ultima)))
 );
-ipcMain.handle('fiados:cliente', (_, clave) => fiadosTodo().find(c => c.clave === clave) || null);
+ipcMain.handle('fiados:cliente', (_, clave) => {
+  const c = fiadosTodo().find(x => x.clave === clave) || null;
+  // qué se llevó en cada compra (sin lo devuelto)
+  if (c) c.ventas.forEach(v => { v.items = prepare('SELECT nombre, cantidad, unidad FROM venta_items WHERE venta_id = ? AND COALESCE(devuelto,0) = 0 ORDER BY nombre').all([v.id]); });
+  return c;
+});
 ipcMain.handle('fiados:debe', (_, nombre, tel) => { const c = fiadosTodo().find(x => x.clave === claveCliente(nombre, tel)); return c ? c.debe : 0; });
 ipcMain.handle('fiados:abonar', (_, d) => {
   const monto = Math.round(+d?.monto || 0);
@@ -1139,45 +1149,76 @@ ipcMain.handle('ventas:anular', (_, id, data = {}) => {
 // ──────────────────────────────────────────────
 // IPC — REPORTES
 // ──────────────────────────────────────────────
+// Los reportes (27 dic 2026, punto 91 del dueño). Cada tiquete en colones enteros y repartido por cómo se pagó (igual que el resumen
+// del día, pos-dia.js): así «cómo pagaron» suma exactamente lo vendido. Vendido = ventas completadas; no entran anuladas, desechos ni
+// lo «fiado a Desechos». El fiado cuenta como vendido; lo que se cobra de fiados va aparte (no es venta nueva).
+function partirVenta(v) {
+  const t = Math.round(+v.total || 0), m = String(v.metodo_pago || '').toLowerCase(), r = { efectivo: 0, sinpe: 0, tarjeta: 0, fiado: 0, otros: 0 };
+  if (m === 'mixto') {
+    r.tarjeta = Math.min(t, Math.max(0, Math.round(+v.pago_tarjeta || 0)));
+    r.sinpe = Math.min(t - r.tarjeta, Math.max(0, Math.round(+v.pago_sinpe || 0)));
+    r.efectivo = t - r.tarjeta - r.sinpe;
+  } else if (m === 'efectivo' || m === 'sinpe' || m === 'tarjeta' || m === 'fiado') r[m] = t;
+  else r.otros = t;
+  return r;
+}
 ipcMain.handle('reportes:resumen', (_, desde, hasta) => {
-  const stats = prepare(`
-    SELECT COUNT(*) AS total_transacciones,
-      COALESCE(SUM(total),0) AS total_ventas,
-      COALESCE(AVG(total),0) AS ticket_promedio,
-      COALESCE(SUM(descuento_total),0) AS total_descuentos,
-      COALESCE(SUM(impuesto),0) AS total_impuesto
-    FROM ventas
-    WHERE estado = 'completada' AND DATE(fecha) >= ? AND DATE(fecha) <= ?
-  `).get([desde, hasta]);
+  const filas = prepare(`SELECT v.id, v.fecha, v.total, v.descuento_total, v.impuesto, v.metodo_pago, v.estado, v.cliente_nombre,
+      v.pago_tarjeta, v.pago_sinpe, v.sinpe_destino, COALESCE(NULLIF(v.vendedor,''), c.usuario, '') AS persona
+    FROM ventas v LEFT JOIN cajas c ON c.id = v.caja_id WHERE DATE(v.fecha) >= ? AND DATE(v.fecha) <= ? ORDER BY v.fecha, v.id`).all([desde, hasta]);
+  const partes = { efectivo: 0, sinpe: 0, tarjeta: 0, fiado: 0, otros: 0 };
+  const anuladas = { n: 0, total: 0 }, dias = new Map(), metodos = new Map(), personas = new Map(), horas = new Map(), destinos = new Map();
+  let n = 0, total = 0, descuentos = 0, iva = 0, desechos = 0;
+  const suma = (M, k, t, base) => { const x = M.get(k) || Object.assign({ n: 0, total: 0 }, base); x.n++; x.total += t; M.set(k, x); };
+  filas.forEach(v => {
+    const t = Math.round(+v.total || 0);
+    if (v.estado === 'desecho' || (v.estado === 'completada' && esClienteDesechos(v.metodo_pago, v.cliente_nombre))) { desechos += t; return; }
+    if (v.estado === 'anulada') { if (v.metodo_pago !== 'desecho') { anuladas.n++; anuladas.total += t; } return; }
+    if (v.estado !== 'completada') return;
+    const p = partirVenta(v), fecha = String(v.fecha || '');
+    Object.keys(partes).forEach(k => { partes[k] += p[k]; });
+    n++; total += t; descuentos += Math.round(+v.descuento_total || 0); iva += +v.impuesto || 0;
+    suma(dias, fecha.slice(0, 10), t);
+    suma(metodos, v.metodo_pago, t);
+    suma(personas, String(v.persona || '').trim() || 'Sin nombre', t);
+    if (/^\d\d/.test(fecha.slice(11, 13))) suma(horas, +fecha.slice(11, 13), t);
+    if (p.sinpe > 0) suma(destinos, String(v.sinpe_destino || '').trim() || 'Sin destinatario', p.sinpe);
+  });
+  const dev = prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(vi.subtotal),0) AS total FROM venta_items vi JOIN ventas v ON v.id = vi.venta_id
+    WHERE COALESCE(vi.devuelto,0) = 1 AND v.estado = 'completada' AND DATE(v.fecha) >= ? AND DATE(v.fecha) <= ?`).get([desde, hasta]);
+  const cobrado = { efectivo: 0, sinpe: 0, tarjeta: 0, total: 0, n: 0 };
+  prepare(`SELECT metodo, monto FROM fiado_pagos WHERE estado = 'ok' AND DATE(fecha) >= ? AND DATE(fecha) <= ?`).all([desde, hasta])
+    .forEach(p => { const m = p.metodo === 'sinpe' || p.metodo === 'tarjeta' ? p.metodo : 'efectivo', t = Math.round(+p.monto || 0); cobrado[m] += t; cobrado.total += t; cobrado.n++; });
 
-  const porDia = prepare(`
-    SELECT DATE(fecha) AS dia, COUNT(*) AS transacciones, COALESCE(SUM(total),0) AS total
-    FROM ventas
-    WHERE estado = 'completada' AND DATE(fecha) >= ? AND DATE(fecha) <= ?
-    GROUP BY DATE(fecha) ORDER BY dia
-  `).all([desde, hasta]);
+  const stats = { total_transacciones: n, total_ventas: total, ticket_promedio: n ? Math.round(total / n) : 0, total_descuentos: descuentos, total_impuesto: Math.round(iva) };
+  const porDia = [...dias].map(([dia, x]) => ({ dia, transacciones: x.n, total: x.total }));
+  const porMetodo = [...metodos].map(([metodo_pago, x]) => ({ metodo_pago, transacciones: x.n, total: x.total }));
+  const sinpeDestinos = [...destinos].map(([destino, x]) => ({ destino, num_ventas: x.n, monto: x.total })).sort((a, b) => b.monto - a.monto);
+  const detalle = {
+    partes,
+    personas: [...personas].map(([nombre, x]) => ({ nombre, n: x.n, total: x.total })).sort((a, b) => b.total - a.total),
+    horas: [...horas].map(([hora, x]) => ({ hora, n: x.n, total: x.total })).sort((a, b) => a.hora - b.hora),
+    anuladas, devoluciones: { n: +dev.n || 0, total: Math.round(+dev.total || 0) }, desechos, cobrado,
+  };
 
-  const porMetodo = prepare(`
-    SELECT metodo_pago, COUNT(*) AS transacciones, COALESCE(SUM(total),0) AS total
-    FROM ventas
-    WHERE estado = 'completada' AND DATE(fecha) >= ? AND DATE(fecha) <= ?
-    GROUP BY metodo_pago
-  `).all([desde, hasta]);
-
-  const sinpeDestinos = sinpePorDestino('DATE(fecha) >= ? AND DATE(fecha) <= ?', [desde, hasta]);
-
-  return { stats, porDia, porMetodo, sinpeDestinos };
+  return { stats, porDia, porMetodo, sinpeDestinos, detalle };
 });
 
+// Lo más vendido: sin lo devuelto, sin lo botado y sin el envío del Uber; con descuento al total, cada producto carga su parte.
 ipcMain.handle('reportes:top_productos', (_, desde, hasta, limite = 15) =>
   prepare(`
-    SELECT vi.producto_id, vi.nombre,
-      SUM(vi.cantidad) AS cantidad_total, SUM(vi.subtotal) AS revenue_total,
+    SELECT vi.producto_id, vi.nombre, vi.unidad,
+      SUM(vi.cantidad) AS cantidad_total,
+      SUM(CASE WHEN v.desc_global_monto > 0 AND s.suma > 0 THEN vi.subtotal * v.total / s.suma ELSE vi.subtotal END) AS revenue_total,
       COUNT(DISTINCT vi.venta_id) AS num_ventas
     FROM venta_items vi
     JOIN ventas v ON vi.venta_id = v.id
+    JOIN (SELECT venta_id, SUM(subtotal) AS suma FROM venta_items WHERE COALESCE(devuelto,0) = 0 GROUP BY venta_id) s ON s.venta_id = v.id
     WHERE v.estado = 'completada' AND DATE(v.fecha) >= ? AND DATE(v.fecha) <= ?
-    GROUP BY vi.producto_id, vi.nombre
+      AND COALESCE(vi.devuelto,0) = 0
+      AND NOT (vi.producto_id IS NULL AND vi.nombre = 'Envío Uber')
+      AND NOT (v.metodo_pago = 'fiado' AND LOWER(TRIM(COALESCE(v.cliente_nombre,''))) IN ('desechos','desecho'))
+    GROUP BY vi.producto_id, vi.nombre, vi.unidad
     ORDER BY revenue_total DESC LIMIT ?
   `).all([desde, hasta, limite])
 );

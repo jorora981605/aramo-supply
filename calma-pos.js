@@ -6,8 +6,8 @@
 //   2) crea el botón «Pantalla» (data-calma="pantalla") que abre la hoja de letra grande y diseño
 //   3) marca con data-ca-e los textos que empiezan con un emoji de interfaz (recibo, lápiz, tuerca…) para que el CSS
 //      cambie ese emoji por un ícono de trazo. Solo agrega atributos: nunca cambia el texto ni mueve nada del programa.
-//   4) celular: carrito plegado/abierto (clase ca-po-carrito en <html>), botón «Más» al final de la barra de abajo (hoja con el resto
-//      de los destinos y «Pantalla»), y etiquetas data-ca-l en las celdas de las tablas para verlas como tarjetas.
+//   4) el menú: «Fiados» (pos-fiados.js) y «Más» (guarda Inventario, Facturación, Promociones, Cajeros y «Pantalla»); en el celular además
+//      carrito plegado/abierto (clase ca-po-carrito en <html>) y etiquetas data-ca-l en las celdas de las tablas para verlas como tarjetas.
 //   5) textos: números con basura de decimales (19.000000000000004) a 3 decimales y días/meses en inglés → español (solo lo que se ve).
 //   6) pantallas simples (punto 50 del dueño): primero lo que se vino a ver, lo demás en renglones que se abren. Nada se mueve ni se borra
 //      del programa: se agregan cuadros y botones propios (.ca-po-…) y atributos data-ca-… que el CSS usa para ordenar o esconder.
@@ -115,27 +115,55 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('pos-cart-header') && TEL.matches) { e.preventDefault(); e.target.click(); }
   });
 
-  /* ---- celular: «Más» al final de la barra de abajo ---- */
+  /* ---- el menú (puntos 89 y 94 del dueño, 27 dic 2026) ----
+     A la vista: Punto de Venta, Fiados (pos-fiados.js), Caja, Reportes, Configuración y «Más». Inventario, Facturación, Promociones y
+     Cajeros van dentro de «Más». Los enlaces del programa siguen en la barra (el CSS los esconde): así los permisos los decide el
+     programa, y lo que a un cajero no le sale en la barra tampoco le sale en «Más». En el celular, Configuración también va en «Más». */
+  var EN_MAS = [['inventario', 'Productos, precios y existencias'], ['facturacion', 'Facturas electrónicas'], ['promociones', 'Ofertas y descuentos'],
+    ['cajeros', 'Personas, PIN y permisos'], ['configuracion', 'Datos del negocio y del sistema']];
+  function destino(a) { return (a.getAttribute('href') || '').replace(/^#\/?/, '').split(/[?\/]/)[0]; }
+  function nombreNav(a) { return Array.prototype.filter.call(a.childNodes, function (x) { return x.nodeType === 3; }).map(function (x) { return x.nodeValue; }).join('').trim(); }
+  function guardados() {
+    var out = [];
+    EN_MAS.forEach(function (x) {
+      if (x[0] === 'configuracion' && !TEL.matches) return;
+      var a = d.querySelector('.sidebar-nav > a.nav-link[href="#/' + x[0] + '"]');
+      if (a) out.push({ a: a, d: x[0], n: nombreNav(a), s: x[1] });
+    });
+    return out;
+  }
   function mas() {
     var nav = d.querySelector('.sidebar-nav');
-    if (!nav || nav.querySelector('.ca-po-mas')) return;
-    var b = d.createElement('button');
-    b.type = 'button'; b.className = 'nav-link ca-po-mas';
-    b.innerHTML = '<span class="nav-icon"></span>Más';
-    nav.appendChild(b);
+    if (window.PosFiados) window.PosFiados.menu();
+    if (!nav) return;
+    var b = nav.querySelector('.ca-po-mas');
+    if (!b) {
+      b = d.createElement('button');
+      b.type = 'button'; b.className = 'nav-link ca-po-mas';
+      b.innerHTML = '<span class="nav-icon"></span><span class="ca-po-t">Más</span><small></small>';
+      nav.appendChild(b);
+    }
+    // estando en una de las pantallas guardadas, «Más» se ve activo y dice cuál
+    var r = location.hash.replace(/^#\/?/, '').split(/[?\/]/)[0];
+    var en = h.hasAttribute('data-ca-fiados') ? null : guardados().filter(function (x) { return x.d === r; })[0];
+    var chico = b.lastElementChild, txt = en ? en.n : '';
+    if (chico.textContent !== txt) chico.textContent = txt;
+    if (b.classList.contains('active') !== !!en) b.classList.toggle('active', !!en);
+    var et = en ? 'Más: ' + en.n : 'Más';
+    if (b.getAttribute('aria-label') !== et) b.setAttribute('aria-label', et);
   }
   d.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.ca-po-mas');
     if (!b) return;
-    var L = Array.prototype.slice.call(d.querySelectorAll('.sidebar-nav .nav-link:not(.ca-po-mas)')).slice(TEL.matches ? 4 : 99), html = '';
-    for (var i = 0; i < L.length; i++) {
-      var ref = L[i].getAttribute('href') || '';
-      html += '<a class="ca-po-fila" href="' + window.Calma.esc(ref) + '" data-ca-d="' + window.Calma.esc(ref.replace('#/', '')) + '"><i></i><span>' + window.Calma.esc(Array.prototype.filter.call(L[i].childNodes, function (x) { return x.nodeType === 3; }).map(function (x) { return x.nodeValue; }).join('').trim()) + '</span></a>';
-    }
+    var esc = window.Calma.esc, r = location.hash.replace(/^#\//, ''), html = guardados().map(function (x) {
+      return '<a class="ca-po-fila" href="#/' + x.d + '" data-ca-d="' + x.d + '"' + (r === x.d && !h.hasAttribute('data-ca-fiados') ? ' aria-current="page"' : '') + '><i></i><span>' + esc(x.n) + '</span><small>' + esc(x.s) + '</small></a>';
+    }).join('');
     html += '<button type="button" class="ca-po-fila" data-calma="pantalla" data-ca-d="pantalla"><i></i><span>Pantalla</span><small>Letra grande y diseño de la app</small></button>';
-    var hoja = window.Calma.hoja('Más', '<div class="ca-po-filas">' + html + '</div>');
+    var hoja = window.Calma.hoja('Más', '<div class="ca-po-filas">' + html + '</div>', { clase: 'ca-po-hmas' });
     if (hoja) hoja.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('a.ca-po-fila')) window.Calma.cerrar(); });
   });
+  window.addEventListener('hashchange', function () { repasar(); });
+  window.addEventListener('pos-fiados', function () { repasar(); });           // al cerrar Fiados, lo de atrás se vuelve a acomodar
 
   /* ---- tablas como tarjetas en el celular: cada celda sabe su título ---- */
   function tabla(t) {
@@ -221,7 +249,7 @@
   function vaciar() {
     pendiente = false; var L = cola; cola = [];
     procesar(L);
-    cabecera(); mas(); simplificar();
+    cabecera(); simplificar();
   }
   function mirar() {
     procesar([d.body]);
@@ -355,39 +383,8 @@
     pon(f, 'data-t', tono); pinta(f, h);
   }
 
-  /* ---- Reportes: cuánto se vendió arriba; lo que está en cero, en un renglón ---- */
-  function reportes(p) {
-    var g = $(':scope > .stats-grid', p), m = $(':scope > .ca-po-rep', p);
-    if (!g) { if (m) m.remove(); return; }
-    var T = {};
-    $$('.stat-card', g).forEach(function (c) { T[limpio(de($('.stat-label', c)))] = { v: de($('.stat-value', c)), s: de($('.stat-sub', c)) }; });
-    var tv = T['Total Ventas'];
-    if (!tv) return;
-    if (!m) { m = hacer('div', 'ca-po-rep'); p.insertBefore(m, g); }
-    pon(g, 'data-ca-orig', '');
-    var sinpe = null, pago = null;
-    $$('.chart-container', p).forEach(function (c) {
-      var t = de($('.chart-title', c));
-      if (/SINPE/.test(t)) sinpe = c; else if (/Métodos de Pago/.test(t)) pago = c;
-    });
-    var n = cifra(tv.s), prom = (T['Ticket Promedio'] || {}).v || '', dc = (T['Descuentos dados'] || {}).v || '₡0', iva = (T['Impuestos'] || {}).v || '₡0';
-    var filas = [['Descuentos dados', dc, !cifra(dc)], ['IVA cobrado', iva, !cifra(iva)]];
-    var vacio = sinpe && $(':scope > p', sinpe);
-    if (vacio) filas.push(['SINPE', '', true]);
-    pon(sinpe, 'data-ca-orig', vacio ? '' : false);
-    if (pago) {
-      var ley = $$('.recharts-legend-item', pago);
-      if (ley.length === 1) filas.unshift(['Cómo pagaron', 'solo ' + de(ley[0]).toLowerCase().replace('sinpe', 'SINPE'), false]);
-      pon(pago, 'data-ca-orig', ley.length === 1 ? '' : false);
-      pon(pago.parentNode, 'data-ca-una', ley.length === 1 ? '' : false);
-    }
-    pinta(m, '<div class="ca-po-heroe"><small>Vendido</small><b>' + esc(tv.v) + '</b><span>' + n + (n === 1 ? ' venta' : ' ventas') + (n > 1 ? ' · promedio ' + esc(prom) : '') + '</span></div>' + renglones(filas));
-    var bajo = $(':scope > .card:not(.reportes-filtros)', p);
-    if (bajo) {
-      var tw = $('.table-wrapper', bajo), cuantos = de($('.card-header .badge', bajo));
-      if (tw) pliegue(p, 'bajo', 'Poco o sin existencias', cuantos, [bajo], bajo);
-    }
-  }
+  /* ---- Reportes: vista propia y ordenada (pos-reportes.js, punto 91) ---- */
+  function reportes(p) { if (window.PosReportes) window.PosReportes.pintar(p); }
 
   /* ---- Inventario: un solo renglón para buscar; categoría y orden, plegados ---- */
   function inventario(p) {
@@ -734,7 +731,7 @@
   /* ¿hay otra ventana encima? (las conocidas, o cualquiera que tape la X de los productos o el buscador) */
   function hayCapa() {
     if ($$(CAPAS).some(function (x) { return x.getClientRects().length > 0; })) return true;
-    var m = vAb ? $('.ca-vt > button') : buscadorV(), r = m && m.getBoundingClientRect(), e = r && r.width && d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    var m = vAb ? $('.ca-vt-x') : buscadorV(), r = m && m.getBoundingClientRect(), e = r && r.width && d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return !!e && !m.contains(e);
   }
   function abrirV() {
@@ -822,6 +819,25 @@
     });
     vLin[act.id] = ahora;
   }
+  /* ---- Pedidos, arriba a la derecha de quién está a cargo (punto 93 del dueño, 27 dic 2026) ----
+     Lo mismo que la pastilla «Pedidos» de abajo (pos-pedidos.js), que en Punto de Venta ya no sale: los números y lo que abre son los suyos. */
+  var oyePed = false;
+  function abrirPedidos() { if (window.PosPedidos) window.PosPedidos.abrir(); }
+  function pedidos() {
+    var b = $('.ca-po-arriba > .ca-ped'), P = window.PosPedidos, chico = $('.ca-vt-ped');
+    if (!b) return;
+    if (!P) { b.hidden = true; return; }
+    if (!oyePed) { oyePed = true; P.on(function () { repasar(); }); }
+    var k = P.cuenta, n = k.nuevos, van = k.alistando + k.listos;
+    var camino = van ? [k.alistando ? k.alistando + ' alistando' : '', k.listos ? k.listos + (k.listos === 1 ? ' listo' : ' listos') : ''].filter(Boolean).join(' · ') : 'Nada en camino';
+    var nuevos = n ? (n === 1 ? '1 pedido nuevo' : n + ' pedidos nuevos') : 'Sin pedidos nuevos';
+    b.hidden = false;
+    pinta(b, '<i class="ca-ped-i">' + window.Calma.icono(n ? 'aviso' : 'canasta', { t: 30 }) + (n ? '<u>' + n + '</u>' : '') + '</i><span class="ca-ped-t"><small>Pedidos</small><b>' + nuevos + '</b><em>' + camino + '</em></span><i class="ca-ped-f">' + window.Calma.icono('siguiente', { t: 22 }) + '</i>');
+    pon(b, 'data-hay', n ? '' : false);
+    pon(b, 'aria-label', 'Abrir Pedidos. ' + nuevos + '. ' + camino);
+    if (chico) { chico.hidden = !n; escribe(chico, n ? nuevos : ''); }           // con los productos abiertos, la tarjeta queda tapada
+  }
+
   function venta() {
     var L = $('.app-main .pos-layout'), izq = L && $(':scope > .pos-left', L), der = L && $(':scope > .pos-right', L);
     if (!izq || !der || TEL.matches) { cerrarV(true); pon(h, 'data-ca-venta', false); return; }
@@ -829,17 +845,24 @@
     var c = $(':scope > .ca-tq', izq), v = $(':scope > .ca-vt', izq);
     if (!c) {
       var q = hacer('div', ''); q.removeAttribute('class'); q.id = 'caQuien';
+      // arriba, a la par y del mismo tamaño: quién está a cargo y los pedidos (punto 93)
+      var ar = hacer('div', 'ca-po-arriba'), pe = hacer('button', 'ca-ped'); pe.hidden = true;
+      pe.addEventListener('click', abrirPedidos);
+      ar.appendChild(q); ar.appendChild(pe);
       c = hacer('div', 'ca-tq'); v = hacer('div', 'ca-vt');
       v.innerHTML = '<h2><span></span><small></small></h2><label>' + window.Calma.icono('buscar', { t: 20 }) + '<input type="text" placeholder="Buscar aquí" autocomplete="off" spellcheck="false" aria-label="Buscar en esta ventana"></label>' +
-        '<button type="button" aria-label="Cerrar los productos" title="Cerrar (Escape)">' + window.Calma.icono('cerrar', { t: 22 }) + '</button>';
-      izq.insertBefore(v, izq.firstChild); izq.insertBefore(c, v); izq.insertBefore(q, c);
+        '<span class="ca-vt-pc"><button type="button" class="ca-vt-ped" hidden></button></span>' +
+        '<button type="button" class="ca-vt-x" aria-label="Cerrar los productos" title="Cerrar (Escape)">' + window.Calma.icono('cerrar', { t: 22 }) + '</button>';
+      izq.insertBefore(v, izq.firstChild); izq.insertBefore(c, v); izq.insertBefore(ar, c);
+      $('.ca-vt-ped', v).addEventListener('click', abrirPedidos);
       v.lastChild.addEventListener('click', function () { cerrarV(); });
       var i = $('input', v);
       i.addEventListener('input', function () { vF = i.value; $('.pos-products').scrollTop = 0; venta(); });
       i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); enterV(i); } });
       var fo = hacer('div', 'ca-vt-fondo'); fo.addEventListener('click', function () { cerrarV(); }); L.appendChild(fo);
-      vigilar(q); vigilar(izq);
+      vigilar(q); vigilar(izq); vigilar(ar);
     }
+    pedidos();
     var bus = buscadorV(); if (bus) pon(bus, 'placeholder', 'Buscar o escanear');
     /* categorías: «Todos» de primero y las demás en orden alfabético, cada una con su dibujo */
     var cats = null, K = izq.children, titulo = '';
@@ -898,6 +921,7 @@
   var PAGINAS = [['Caja', 'caja', caja], ['Inventario', 'inventario', inventario], ['Reportes', 'reportes', reportes], ['Promociones', 'promos'],
     ['Configuración', 'config', config], ['Facturación', 'factura', factura]];
   function simplificar() {
+    mas();
     var p = $('.app-main .page');
     if (p) {
       var t = limpio(de($('.page-title', p))), que = null;
