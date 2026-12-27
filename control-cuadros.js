@@ -14,6 +14,8 @@
 const raiz=document.getElementById('cx');
 if(!raiz||typeof clComputeWeek!=='function')return;
 const PL=window.Plata||null,PU=window.AramoPuente||null;
+// el diseño nuevo (Calma): la clase la pone control.html antes de pintar; calma.js llega después
+const CALMA=document.documentElement.classList.contains('calma');
 
 /* ---------- utilidades ---------- */
 const P=window.ARAMO_ICONOS||{};
@@ -438,8 +440,14 @@ function barra(){
   return `<header class="cx-barra">
   ${regreso}
   <div class="cx-quien"><b>Control</b><small>${esc(TIENDA_NOMBRE)}</small></div>
-  <button type="button" class="cx-pastilla cx-quien-b" data-cx="quien" aria-label="Cambiar de persona">${ic('persona',18)}<span>${esc(q.n||'Entrar')}</span></button>
+  ${CALMA?'':`<button type="button" class="cx-pastilla cx-quien-b" data-cx="quien" aria-label="Cambiar de persona">${ic('persona',18)}<span>${esc(q.n||'Entrar')}</span></button>`}
 </header>`;
+}
+// Diseño nuevo (orden del dueño, 27 dic 2026): arriba ya no está «¿Quién?». Vive en «Más»; quien no es socio no tiene
+// «Más», así que lo encuentra en un renglón al final de su pantalla.
+function filaQuien(alFinal){
+  const q=quien();
+  return `<button type="button" class="cx-fila ${alFinal?'cx-quien-fila':'cx-quien-mas'}" data-cx="quien"><span class="cx-ico" aria-hidden="true">${ic('persona',20)}</span><span class="cx-fila-t"><b>${alFinal?'Cambiar de persona':'¿Quién usa el Control?'}</b><small>${q.n?'Ahora: '+esc(q.n):'Nadie escogido todavía'}</small></span>${ic('siguiente',20)}</button>`;
 }
 // la semana y el día, en el puro centro; debajo, el botón de la ganancia de la semana (solo en el Inicio)
 function tiraDias(conSemana){
@@ -604,7 +612,7 @@ function vInicio(){
     :(D.date<=hoy()?`<section class="cx-calma"><span aria-hidden="true">${ic('listo',22)}</span><div><b>Todo al día</b><small>${diaLargo(D.date)}: no falta nada.</small></div></section>`:'');
   // quien no es socio solo ve su caja
   if(!socio)return barra()+tiraDias(false)+urgente+`
-    <div class="cx-cuadros uno">${cuadro('caja','caja','caja','Mi caja',(D.cajaSegments||[]).some(esMio)?ec.t:'Sin turno',cuando(D.date),debenCaja.length?'alerta':'')}</div>`;
+    <div class="cx-cuadros uno">${cuadro('caja','caja','caja','Mi caja',(D.cajaSegments||[]).some(esMio)?ec.t:'Sin turno',cuando(D.date),debenCaja.length?'alerta':'')}</div>${CALMA?filaQuien(true):''}`;
   return barra()+tiraDias(true)+`
   <button type="button" class="cx-heroe" data-cx="ir" data-v="resultado">
     <span class="cx-sobre">Ganancia ${hoyEs?'de hoy':'del '+esc(diaBonito(D.date))}</span>
@@ -638,7 +646,7 @@ function vInicio(){
   })()}
   </div>
   ${ranura('inicio:abajo')}
-  <button type="button" class="cx-fila cx-mas" data-cx="ir" data-v="mas"><span class="cx-ico" aria-hidden="true">${ic('puntos',20)}</span><span class="cx-fila-t"><b>Más</b><small>Personal, horarios, hoja completa y respaldo</small></span>${ic('siguiente',20)}</button>`;
+  <button type="button" class="cx-fila cx-mas" data-cx="ir" data-v="mas"><span class="cx-ico" aria-hidden="true">${ic('puntos',20)}</span><span class="cx-fila-t"><b>Más</b><small>${CALMA?'Quién usa el Control, personal, horarios y respaldo':'Personal, horarios, hoja completa y respaldo'}</small></span>${ic('siguiente',20)}</button>`;
 }
 
 /* ---------- Ganancia de la semana, con todo el detalle ---------- */
@@ -932,7 +940,7 @@ function vCaja(){
   ${sobres.length?`<h2 class="cx-h2">Sobres de la semana <span>${fmt(sumar(sobres,x=>x.e.monto))}</span></h2><div class="cx-lista">
     ${sobres.map(x=>`<article class="cx-renglon"><button type="button" class="cx-renglon-b" data-cx="dia" data-d="${x.d.date}"><span class="cx-ico" aria-hidden="true">${ic('sobre',20)}</span><span class="cx-renglon-t"><b>${esc(x.d.dayName)} ${fecha(x.d.date).getDate()}</b><small>Lo tiene ${esc(N(x.e.quien))}</small></span><span class="cx-renglon-m"><b>${fmt(x.e.monto)}</b></span></button>${x.e.foto?miniFoto('sobre:'+x.d.date):''}</article>`).join('')}
   </div><p class="cx-nota">Es lo que se guardó en los sobres: lo que se vendió en efectivo y los fiados que pagaron en efectivo, menos lo que pagó el cajón. El lunes se junta con los SINPE y la tarjeta para el reparto.</p>`:''}
-  ${socio?ranura('caja:abajo'):''}`;
+  ${socio?ranura('caja:abajo'):''}${!socio&&CALMA?filaQuien(true):''}`;
 }
 const segDe=k=>(D.cajaSegments||[]).find(s=>s.key===k);
 // El primer día (o cuando el día anterior no dejó cierre): se cuenta con cuánto empieza
@@ -1424,6 +1432,7 @@ function vMas(){
     ${fila('schedule','reloj','Horarios','Los turnos de cada día: de ahí salen la caja y los salarios')}
     ${fila('closure','hoja','Hoja completa','La hoja de siempre, con toda la semana en una tabla')}
     ${fila('settings','ajustes','Ajustes y respaldo','Datos del negocio, exportar e importar una copia')}
+    ${CALMA?filaQuien(false):''}
     <button type="button" class="cx-fila" data-cx="clave"><span class="cx-ico" aria-hidden="true">${ic('candado',20)}</span><span class="cx-fila-t"><b>Clave de los socios</b><small>${data.settings.claveSocios?'Puesta: hace falta para entrar como socio':'Sin clave: cualquiera puede entrar como socio'}</small></span>${ic('siguiente',20)}</button>
     ${ranura('mas:lista')}
     ${copia&&copia.data?`<button type="button" class="cx-fila" data-cx="restaurar"><span class="cx-ico" aria-hidden="true">${ic('deshacer',20)}</span><span class="cx-fila-t"><b>Copia de antes del reinicio</b><small>Del ${diaBonito(clDateISO(new Date(copia.at)))}. Tocá para volver a como estaba.</small></span>${ic('siguiente',20)}</button>`:''}

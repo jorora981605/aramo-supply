@@ -27,20 +27,7 @@
     if (inicio) inicio.textContent = 'Inicio';
     var vol = q(pag, '.cx-volver-control span');
     if (vol && /^Volver (al Control|a Compras)$/.test(vol.textContent)) vol.textContent = 'Volver';   // el nombre completo sigue en el aria-label
-    var b = q(pag, '.cx-quien-b');
-    if (b) {
-      var s = q(b, 'span'), n = s ? s.textContent.trim() : '';
-      var tiene = n && n !== 'Entrar';
-      b.title = tiene ? 'Está usando el Control: ' + n + '. Tocá para cambiar de persona.' : 'Tocá para elegir quién usa el Control';
-      if (s && !tiene) s.textContent = '¿Quién?';
-      if (tiene) {
-        var ini = d.createElement('i'); ini.className = 'ca-cx-ini'; ini.setAttribute('aria-hidden', 'true');
-        ini.textContent = n.charAt(0).toUpperCase();
-        b.insertBefore(ini, b.firstChild);
-        b.classList.add('ca-cx-con-nombre');
-      }
-    }
-  }
+  }   // «¿Quién?» ya no está arriba: vive en «Más» (lo pone control-cuadros.js)
 
   /* ---------- semana en curso: la pastilla no se pone roja a media semana ---------- */
   function semana(pag) {
@@ -78,14 +65,6 @@
     if (!cont) return;
     var todos = qa(cont, '.cx-cuadro');
     var resto = todos.filter(function (c) { return GRANDES.indexOf(c.getAttribute('data-v')) < 0; });
-    // dos columnas en compu: a la izquierda el héroe y lo que falta, a la derecha los cuadros
-    var kids = Array.prototype.slice.call(pag.children), iS = kids.indexOf(q(pag, '.cx-semana')), iC = kids.indexOf(cont);
-    var izq = d.createElement('div'); izq.className = 'ca-cx-izq';
-    var der = d.createElement('div'); der.className = 'ca-cx-der';
-    if (iS >= 0 && iC > iS) {
-      kids.forEach(function (k, i) { if (i > iS && i < iC) izq.appendChild(k); else if (i >= iC) der.appendChild(k); });
-      pag.appendChild(izq); pag.appendChild(der);
-    }
     if (!resto.length) return;
     var mas = d.createElement('section'); mas.className = 'ca-cx-mas'; mas.setAttribute('aria-label', 'Más del Control');
     mas.innerHTML = '<h2 class="ca-cx-mas-t">Más del Control</h2>';
@@ -171,6 +150,7 @@
     ref.parentNode.insertBefore(w, ref.nextSibling);
   }
   function enMas(pag) {
+    var t = q(pag, '.cx-cab .cx-sobre'); if (t) t.classList.add('ca-cx-rep');   // la tienda ya está arriba
     var l = q(pag, '.cx-lista'); if (!l) return;
     l.insertAdjacentHTML('beforeend', '<button type="button" class="cx-fila" data-calma="pantalla"><span class="cx-ico" aria-hidden="true">' + Calma.icono('pantalla', { t: 20 }) +
       '</span><span class="cx-fila-t"><b>Pantalla</b><small>Letra grande y diseño de la app</small></span>' + Calma.icono('siguiente', { t: 20 }) + '</button>');
@@ -308,7 +288,14 @@
       if (sm) { v.classList.add('ca-cx-repite'); sm.textContent = sm.textContent.replace(/^vendido [^·]*?(?=\s*·|$)/, 'Ver el detalle'); }
     }
     var ci = q(pag, '.cx-cuadro[data-v="admin"]'); if (ci && g) ci.classList.add('ca-cx-repite');
-    var fi = q(pag, '.cx-cuadro[data-v="finanzas"] .cx-num b'); if (fi) centimos(fi);
+    var fi = q(pag, '.cx-cuadro[data-v="finanzas"] .cx-num b');
+    if (fi) {
+      centimos(fi);
+      // si Finanzas dice la misma ganancia que el cuadro grande, no se repite la cifra
+      var gh = q(pag, '.cx-heroe .cx-heroe-cifra');
+      var num = function (e) { return parseFloat(e.textContent.replace(/−/g, '-').replace(/[^\d,-]/g, '').replace(',', '.')); };
+      if (gh && Math.abs(num(fi) - num(gh)) < 1) fi.closest('.cx-cuadro').classList.add('ca-cx-repite');
+    }
   }
 
   /* ---------- Caja: la cuenta se abre si se quiere; lo que hay que hacer queda a la vista ---------- */
@@ -319,10 +306,10 @@
     if (cj) {
       var tot = qa(cj, '.cb-sem-f.total').filter(function (f) { return /Debe haber/.test(f.textContent); })[0];
       var v = tot ? q(tot, 'b').textContent.trim() : '';
-      var det = pliegue(pag, cj, [cj], 'La cuenta del cajón', v && v !== '—' ? 'Debe haber ' + v : '', 'dia');
+      var det = pliegue(pag, cj, [cj], 'La cuenta del cajón', v && v !== '—' ? 'Debe haber ' + v : '', 'dia', 'ca-cx-a');
       // los fiados cobrados en efectivo se ven sin abrir: no son venta de hoy
       var fia = qa(cj, '.cb-sem-f').filter(function (f) { return /Fiados que pagaron/.test(f.textContent); })[0];
-      if (det && fia) { var x = d.createElement('div'); x.className = 'ca-cx-extra'; x.innerHTML = '<span></span><b></b>'; x.firstChild.textContent = q(fia, 'span').textContent; x.lastChild.textContent = q(fia, 'b').textContent; pag.insertBefore(x, det.nextSibling); }
+      if (det && fia) { var x = d.createElement('div'); x.className = 'ca-cx-extra ca-cx-a'; x.innerHTML = '<span></span><b></b>'; x.firstChild.textContent = q(fia, 'span').textContent; x.lastChild.textContent = q(fia, 'b').textContent; pag.insertBefore(x, det.nextSibling); }
     }
     qa(pag, '.cx-turno').forEach(function (t, i) {
       var cu = q(t, ':scope > .cx-cuenta'); if (!cu) return;
@@ -449,6 +436,14 @@
       .map(function (x) { var b = q(x, 'b'); return (/Entró/.test(x.textContent) ? '+' : '−') + (b ? b.textContent.trim().replace(/^[+−-]/, '') : ''); }).join(' · ');
     pliegue(pag, sem, [sem], 'La semana en la bolsa', res, 'semana');
   }
+  /* ---------- Fiados: quién debe y cuánto a la vista; los fiados uno por uno, a un toque ---------- */
+  function fiados(pag) {
+    qa(pag, '.cf-cli').forEach(function (c) {
+      var l = q(c, ':scope > .cf-fiados'), n = l ? l.children.length : 0;
+      if (n < 4) return;
+      pliegue(c, q(c, ':scope > .cf-acc'), [l], 'Ver los ' + n + ' fiados', '', 'c-' + ((q(c, '.cf-q b') || {}).textContent || ''), 'ca-cx-pl-dentro');
+    });
+  }
   /* ---------- Productos: la lista manda; lo demás en renglones ---------- */
   function productos(pag) {
     var pie = q(pag, ':scope > .cx-pie');
@@ -479,6 +474,81 @@
     if (regla) pliegue(pag, pie, [regla], 'Cómo se cuentan los desechos', '', 'como', 'ca-cx-pl-como');
   }
 
+  /* =========================================================
+     Computadora (v162): la pantalla se acomoda en dos columnas parejas. Nada se quita: solo cambia de lugar.
+     En el teléfono no se toca nada de esto.
+     ========================================================= */
+  var ancha = window.matchMedia ? window.matchMedia('(min-width:1024px)') : null;
+  // por vista: lo que va en la columna de la izquierda (lo principal); lo demás va a la derecha
+  var IZQ = {
+    caja: '.cx-cab,.ca-cx-a,.cx-turno',
+    ingresos: '.cx-cab,.cv-pos,.cv-traer,.cm-sem',
+    compras: '.cx-cab,.cm-sem,[data-cx="cm-otra"]',
+    gastos: '.cx-cab,.cg-reparto,.ca-cx-pl-como',
+    fijos: '.cx-cab,.cg-reparto,.ca-cx-pl-como',
+    bolsa: '.cx-cab,.ca-cx-pl,.cb-socios',
+    admin: '.cx-cab,.ca-cx-resumen,.cx-socio,.cx-pasos',
+    ganancia: '.cx-cab,.cx-cajitas,.cx-tarjeta,.cx-reparto-mini',
+    resultado: '.cx-cab,.cz-banner,.cz-nota-dia,.cx-res-fin,.cz-cuadra,.cz-partes,.cx-segundo,.ca-cx-ex-b',
+    productos: '.cx-cab,.cp2-colon,.cp2-kpis,.ca-cx-pl',
+    desechos: '.cx-cab,.cm-sem,.ca-cx-pl',
+    fiados: '.cx-cab,.cf-cli',
+    'compras-pagar': '.cx-cab'
+  };
+  var SOLOS = '.ca-cx-pl,.ca-cx-ex-b,.cx-res,.ca-cx-resumen,.cx-tarjeta,.cx-pasos,.cx-segundo,.cf-regla';   // bloques que van por su cuenta
+  function tiene(n, s) { return n.matches(s) || !!n.querySelector(s); }
+  function caja2(clase, padre) { var x = d.createElement('div'); x.className = clase; if (padre) padre.appendChild(x); return x; }
+
+  function columnasInicio(pag) {
+    var cuadros = q(pag, ':scope > .cx-cuadros'); if (!cuadros) return;
+    var top = caja2('ca-cx-top'), a = caja2('ca-cx-ta', top), b = caja2('ca-cx-tb', top);
+    var h = q(pag, ':scope > .cx-heroe'), g = q(pag, ':scope > .cx-sem-gan'), aviso = q(pag, ':scope > .cx-urgente') || q(pag, ':scope > .cx-calma');
+    pag.insertBefore(top, h || aviso || cuadros);
+    if (h) { a.appendChild(h); if (g) a.appendChild(g); if (aviso) b.appendChild(aviso); }
+    else { if (aviso) a.appendChild(aviso); b.appendChild(cuadros); }   // quien no es socio: el aviso y su caja
+    if (!b.firstChild || !a.firstChild) top.classList.add('ca-cx-top-1');
+    // «Más» llena lo que le falte a la última fila de «Más del Control»
+    var mas = q(pag, '.ca-cx-mas'), fila = q(mas, '.cx-fila.cx-mas');
+    if (fila) { var n = qa(mas, '.cx-cuadro').length % 4; fila.style.gridColumn = 'span ' + (n ? 4 - n : 4); }
+  }
+
+  function columnas(pag, v) {
+    if (!ancha || !ancha.matches || v === 'mas' || v === 'finanzas') return;
+    if (v === 'inicio') { columnasInicio(pag); return; }
+    var sel = IZQ[v]; if (!sel) return;
+    var pie = q(pag, ':scope > .cx-pie'), cambiar = q(pag, ':scope > .cx-quien-fila');
+    var items = Array.prototype.slice.call(pag.children).filter(function (n) { return n !== pie && n !== cambiar && !n.matches('.cx-barra,.cx-semana'); });
+    // un título y lo que le sigue van juntos
+    var grupos = [], abierto = null;
+    items.forEach(function (n) {
+      if (n.matches('.cx-h2:not(.ca-cx-pl-h)')) { abierto = [n]; abierto.titulo = true; grupos.push(abierto); }
+      else if (n.matches(SOLOS)) { grupos.push([n]); abierto = null; }
+      else if (abierto) abierto.push(n);
+      else grupos.push([n]);
+    });
+    var A = [], B = [];
+    grupos.forEach(function (g) { (g.some(function (n) { return tiene(n, sel); }) ? A : B).push(g); });
+    // Caja: si a la derecha no hay ningún título, los turnos se ponen allá para que la columna no quede coja
+    if (v === 'caja' && !B.some(function (g) { return g.titulo; })) {
+      for (var i = A.length - 1; i >= 0; i--) if (A[i].some(function (n) { return tiene(n, '.cx-turno'); })) B.unshift(A.splice(i, 1)[0]);
+    }
+    var soloCabeza = function (L) { return !L.some(function (g) { return g.some(function (n) { return !n.matches('.cx-cab'); }); }); };
+    if (!items.length) return;
+    var cols = caja2('ca-cx-cols'), dos = B.length > 0 && !soloCabeza(B) && A.length > 0;
+    pag.insertBefore(cols, items[0]);
+    var a = caja2('ca-cx-col ca-cx-col-a', cols);
+    A.forEach(function (g) { g.forEach(function (n) { a.appendChild(n); }); });
+    var destino = dos ? caja2('ca-cx-col ca-cx-col-b', cols) : a;
+    B.forEach(function (g) { g.forEach(function (n) { destino.appendChild(n); }); });
+    if (!dos) cols.classList.add('ca-cx-uno');
+    // los botones de anotar quedan debajo de la cifra, no flotando encima de la lista
+    if (pie) { var cab = q(a, ':scope > .cx-cab'); a.insertBefore(pie, cab ? cab.nextSibling : a.firstChild); }
+  }
+  if (ancha) {
+    var cambio = function () { try { if (window.CX && CX.pintar) CX.pintar(); } catch (e) {} };
+    if (ancha.addEventListener) ancha.addEventListener('change', cambio); else if (ancha.addListener) ancha.addListener(cambio);
+  }
+
   function decorar() {
     var raiz = d.getElementById('cx'); if (!raiz) return;
     var pag = q(raiz, '.cx-pagina'); if (!pag || pag.getAttribute('data-ca-hecho')) return;
@@ -497,10 +567,11 @@
       else if (v === 'productos') productos(pag);
       else if (v === 'desechos') desechos(pag);
       else if (v === 'bolsa') bolsa(pag);
-      else if (v === 'fiados') explicar(pag, qa(pag, ':scope > .cf-regla'), 'Cómo funcionan los fiados');
+      else if (v === 'fiados') { fiados(pag); explicar(pag, qa(pag, ':scope > .cf-regla'), 'Cómo funcionan los fiados'); }
       else if (v === 'ganancia') { var kc = q(pag, '.cx-cifra.cx-t-mal'), fg = diaElegido(); if (kc && fg && clDateAdd(clMonday(fg), 6) >= hoyISO()) kc.classList.add('ca-parcial'); ganancia(pag); }
       else if (v === 'resultado') { var fin = q(pag, '.cx-res-fin.neg'), f = diaElegido(); if (fin && f && !cerrado(f)) fin.classList.add('ca-parcial'); resultadoAbierto(pag); resultado(pag); }
     } catch (e) { console.error(e); }
+    try { columnas(pag, v); } catch (e) { console.error(e); }
   }
 
   /* ---------- Las hojas de siempre (Ajustes, Personal): lo largo queda en renglones ---------- */
