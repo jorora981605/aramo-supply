@@ -829,7 +829,11 @@ function sobreescribir(){
     f.onload=()=>{setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print();ok({ok:true,reason:''});}catch(e){ok({ok:false,reason:String(e.message||e)});}setTimeout(()=>f.remove(),60000);},150);};
     document.body.appendChild(f);
   });
-  HANDLERS['tiquete:guardar']=(_,texto,numero)=>{
+  HANDLERS['tiquete:guardar']=async(_,texto,numero)=>{
+    try{   // la misma factura en PDF que se manda por WhatsApp (dueño, 27 dic 2026)
+      const f=POS.prepare('SELECT id FROM ventas WHERE numero=?').get([String(numero||'')]),v=f&&await HANDLERS['ventas:obtener'](null,f.id);
+      if(v&&window.PosFactura){const F=window.PosFactura,a=F.pdf(F.datos(v,{cfg:await HANDLERS['config:obtener_todo'](null),suc:SUCS[SUC]?SUCS[SUC].zona:''}));F.guardar(a);return{ok:true,archivo:a.name};}
+    }catch(e){console.warn('[factura] pdf',e);}
     const nombre=String(numero||'tiquete').replace(/[:/\\?*|"<>]/g,'-')+'.txt';
     descargar(new Blob([texto],{type:'text/plain;charset=utf-8'}),nombre);
     return{ok:true,archivo:nombre};

@@ -1,8 +1,8 @@
 // REGLA PARA QUIEN PUBLIQUE: en cada publicación, subir el número de CACHE_NAME Y cambiar la frase de CAMBIO.
 // El dueño lleva el control de cada cambio con este número y esta frase en la pantalla 1.
-const CACHE_NAME = 'aramo-shell-v160-quien-hizo-que';
+const CACHE_NAME = 'aramo-shell-v161-factura-pdf';
 // Qué trae esta versión, en una frase corta en español (sale debajo del número en la pantalla 1).
-const CAMBIO = 'El POS dice quién está a cargo y queda anotado quién hizo cada cosa';
+const CAMBIO = 'Factura en PDF por WhatsApp y entrar solo con la contraseña';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.
@@ -152,6 +152,7 @@ function avisoDeTienda(d){
     return{...base,title:'🚨 '+(k===1?'Pedido '+n+' sin atender':k+' pedidos sin atender')+tienda,body:(k===1?c+' espera ':'El primero espera ')+hace+'.',tag:'antes-'+s,fijo:true,url:k===1?ver:app+'#mostrador'};
   }
   if(t==='aparato')return{...base,title:c+' quiere entrar en un teléfono nuevo'+tienda,body:'Tocá para dar o negar el permiso.',tag:'aparato',fijo:true,url:app+'#permiso',id:''};
+  if(t==='entro')return{...base,title:'👤 '+c+' entró en '+(m.e==='Computadora'?'una computadora nueva':'un teléfono nuevo')+tienda,body:'¿No sabés quién es? Tocá su nombre en el Inicio → Teléfonos con permiso → Quitar.',tag:'entro',url:app,id:''};
   if(t==='prueba')return{...base,title:'🔔 Los avisos funcionan en este teléfono',body:'Así te van a llegar los pedidos, aunque ARAMO esté cerrado.',tag:'aramo-prueba',url:app};
   return{...base,title:'Hay novedades en los pedidos'+tienda,body:'Tocá para verlas.',tag:'tienda-'+s,url:app+'#mostrador'};
 }

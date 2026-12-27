@@ -1089,7 +1089,7 @@ V.listo=()=>{
     ${CALMA?'':vuelta}
     <p class="cb-listo-n">${esc(quien)}</p>
     <p class="cb-listo-nube" id="cbListoNube"></p>
-    <div class="cb-listo-acc"><button type="button" class="cb-segundo cb-wa" data-a="factura">${ic('enviar',18)}<span>${u.tel?'Enviar la factura al '+telTxt(u.tel):'Enviar la factura por WhatsApp'}</span></button><button type="button" class="cb-segundo" data-a="imprimir">${ic('imprimir',18)}<span>Imprimir</span></button></div>
+    <div class="cb-listo-acc"><button type="button" class="cb-segundo cb-wa" data-a="factura">${ic('enviar',18)}<span>${u.tel?'Enviar la factura al '+telTxt(u.tel):'Enviar la factura en PDF'}</span></button><button type="button" class="cb-segundo" data-a="imprimir">${ic('imprimir',18)}<span>Imprimir</span></button></div>
   </div>
   <footer class="cb-dock"><button type="button" class="cb-principal" data-a="siguiente"><span>Siguiente cliente</span><i>${ic('flecha',20)}</i></button></footer>`;
 };
@@ -1097,28 +1097,9 @@ DESPUES.listo=pintarEstado;
 // La factura: dice cada producto, el descuento (si hubo) y cómo pagó
 function descDe(v){const d=+v.descuento_total||0;return d>0?{d,et:(+v.desc_global_pct>0&&Math.abs(d-(+v.desc_global_monto||0))<1)?`Descuento (${num(v.desc_global_pct,1)} %)`:'Descuento'}:null;}
 const devueltos=v=>new Set(String(v.notas||'').split('\n').map(l=>(l.match(/^\[DEV\] (.*) x[\d.]+$/)||[])[1]).filter(Boolean));
-function facturaTxt(v){
-  const L=[],de=descDe(v),dev=devueltos(v);
-  L.push(`*${S.cfg.empresa_nombre||'ARAMO Frutas y Verduras'}*`,[SUCS[S.suc],S.cfg.empresa_telefono?'Tel. '+S.cfg.empresa_telefono:''].filter(Boolean).join(' · '),
-    `Factura ${v.numero||''} · ${new Date(String(v.fecha||'').replace(' ','T')||Date.now()).toLocaleString('es-CR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit'})}`);
-  if(v.cliente_nombre)L.push('Cliente: '+v.cliente_nombre);
-  if(v.vendedor)L.push('Le atendió: '+v.vendedor);
-  if(v.estado==='anulada')L.push('*** ANULADA ***');
-  L.push('');
-  for(const i of v.items||[])L.push(`${cantTxt(i.cantidad,i.unidad)} ${i.nombre}  ${col(i.subtotal)}${dev.has(i.nombre)?' (devuelto)':''}`);
-  L.push('');
-  if(de)L.push('Subtotal: '+col(v.subtotal),`${de.et}: -${col(de.d)}`);
-  L.push('*TOTAL: '+col(v.total)+'*');
-  if(v.metodo_pago==='fiado'){L.push('Queda al fiado.');if(v.debeFiado>0)L.push('Debe en total: '+col(v.debeFiado));}
-  else if(v.metodo_pago==='efectivo'){L.push(`Pagó con ${col(v.monto_recibido)} en efectivo`);if(v.cambio>0)L.push('Vuelto: '+col(v.cambio));}
-  else if(v.metodo_pago==='mixto'){const p=pagoDe(v);L.push([p.e?`Efectivo ${col(p.e)}`:'',p.s?`SINPE ${col(p.s)}`:'',p.t?`tarjeta ${col(p.t)}`:''].filter(Boolean).join(' + '));}
-  else L.push('Pagó '+(v.metodo_pago==='sinpe'?'por SINPE':'con tarjeta'));
-  L.push('','¡Gracias por su compra!');
-  return L.filter((x,i)=>x!==''||L[i-1]!=='').join('\n');
-}
-async function enviarFactura(v,tel){
-  const n=await mandarWA({titulo:'¿A qué número se la enviamos?',tel:tel||'',texto:()=>facturaTxt(v)});
-  if(n&&S.ultima&&S.ultima.v===v)S.ultima.tel=telLimpio(n)||S.ultima.tel;
+// En PDF, pequeña y ordenada: la arma pos-factura.js, igual en los dos POS (dueño, 27 dic 2026)
+function enviarFactura(v,tel){
+  window.PosFactura.abrir({v,cfg:S.cfg,suc:S.suc,tel:tel||'',alNumero:n=>{if(S.ultima&&S.ultima.v===v)S.ultima.tel=telLimpio(n)||S.ultima.tel;},alCerrar:()=>{if(vista()==='listo')pintar();}});
 }
 function imprimirFactura(v){
   const de=descDe(v);
@@ -1308,7 +1289,7 @@ async function verVenta(id){
   const r=await abrirHoja(`<h2 class="cb-hoja-t">${col(v.total)} · ${hora(v.fecha)}</h2><p class="cb-hoja-s">${esc(sub)}</p>
     ${viva?'':`<p class="cb-nota cb-nota--mal"><b>Factura anulada</b>${v.anulado_por?' por '+esc(v.anulado_por):''}${v.anulado_motivo?': '+esc(v.anulado_motivo):''}</p>`}
     <div class="cb-detalle">${(v.items||[]).map(i=>`<div${dev.has(i.nombre)?' class="dev"':''}><span>${esc(cantTxt(i.cantidad,i.unidad))} ${esc(i.nombre)}${dev.has(i.nombre)?' · devuelto':''}</span><b>${col(i.subtotal)}</b></div>`).join('')}${de?`<div><span>${esc(de.et)}</span><b>-${col(de.d)}</b></div>`:''}</div>
-    <div class="cb-hoja-bot${CALMA?' ca-co-dos':''}"><button type="button" class="cb-segundo cb-wa" data-h="factura">${ic('enviar',18)}<span>${CALMA?'WhatsApp':'Enviar la factura por WhatsApp'}</span></button><button type="button" class="cb-segundo" data-h="imprimir">${ic('imprimir',18)}<span>Imprimir</span></button>
+    <div class="cb-hoja-bot${CALMA?' ca-co-dos':''}"><button type="button" class="cb-segundo cb-wa" data-h="factura">${ic('enviar',18)}<span>${CALMA?'Enviar PDF':'Enviar la factura en PDF'}</span></button><button type="button" class="cb-segundo" data-h="imprimir">${ic('imprimir',18)}<span>Imprimir</span></button>
     ${viva&&quedan.length>1?`<button type="button" class="cb-segundo" data-h="devolver">${ic('deshacer',18)}<span>${CALMA?'Devolver algo':'Devolver un producto'}</span></button>`:''}
     ${viva?`<button type="button" class="cb-segundo cb-mal" data-h="anular">${ic('borrar',18)}<span>Anular la factura</span></button>`:''}</div>`,{click(a){cerrarHoja(a);}});
   if(r==='factura')enviarFactura(v,(String(v.notas||'').match(/Tel (\d{4}-\d{4})/)||[])[1]||v.cliente_tel||'');
@@ -1570,7 +1551,7 @@ const ACC={
   'destino-nuevo':destinoNuevo,
   'parte-quitar'(){S.pago.parte=null;pintarPago();},
   siguiente(){S.ultima=null;pila.length=1;pintar('atras');quizasRecargar(true);},
-  factura(){S.ultima&&enviarFactura(S.ultima.v,S.ultima.tel).then(()=>{if(vista()==='listo')pintar();});},
+  factura(){S.ultima&&enviarFactura(S.ultima.v,S.ultima.tel);},
   imprimir(){S.ultima&&imprimirFactura(S.ultima.v);},
   async ventas(){await cargarVentas(hoyISO());ir('ventas');},
   async 'ventas-dia'(b){await cargarVentas(b.dataset.d);pintar();},
@@ -1753,7 +1734,7 @@ function callarAvisoViejo(){try{const pt=D.getElementById('pwToast');if(!pt)retu
       if(pid&&!S.tk.some(t=>t.pedido&&t.pedido.id===pid)){S.pedidoUrl=pid;if(S.caja)setTimeout(abrirPedidoUrl,400);}
       try{if(pid)history.replaceState(history.state,'',location.pathname+'?suc='+encodeURIComponent(S.suc));}catch{}
     }
-    window.CobrarARAMO={S,buscar,calc,totalDe,tk,pintar,pedidos,facturaTxt,alDia,aceptarPedido}; // para las pruebas
+    window.CobrarARAMO={S,buscar,calc,totalDe,tk,pintar,pedidos,alDia,aceptarPedido}; // para las pruebas
   }catch(e){
     console.error(e);
     raiz.innerHTML=`<section class="cb-vista"><div class="cb-cuerpo"><h1 class="cb-h1">No se pudo abrir</h1><p class="cb-vacio">${esc(e&&e.message||e)}</p><button type="button" class="cb-principal" onclick="location.reload()"><span>Probar otra vez</span></button></div></section>`;

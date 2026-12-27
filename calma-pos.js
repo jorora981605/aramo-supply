@@ -557,7 +557,25 @@
       else if (/Promoción$/.test(t)) formPromo(md, cuerpo);
       else if (/^(Nuevo|Editar) Cajero/.test(t)) formCajero(md, cuerpo);
       else if (/^Producto Común/.test(t)) formComun(md, cuerpo);
+      else if (/^Tiquete/.test(t)) facturaWA(md);
     });
+  }
+  /* La ventana del tiquete (al cobrar y en «Ventas del día»): la factura en PDF para el WhatsApp del cliente, la misma del POS celular */
+  function propDe(el, k) {
+    var c = el && Object.keys(el).filter(function (x) { return x.indexOf('__reactFiber$') === 0; })[0], f = c && el[c], n = 0;
+    while (f && n++ < 12) { if (f.memoizedProps && f.memoizedProps[k]) return f.memoizedProps[k]; f = f.return; }
+    return null;
+  }
+  function facturaWA(md) {
+    var pie = $(':scope > .modal-footer', md); if (!pie || !window.PosFactura) return;
+    $$('button', pie).forEach(function (b) { var t = b.lastChild; if (t && t.nodeType === 3 && /Guardar \.txt/.test(t.nodeValue)) t.nodeValue = t.nodeValue.replace('Guardar .txt', 'Guardar PDF'); });
+    if ($('.ca-fac-wa', pie)) return;
+    var b = hacer('button', 'btn btn-lg ca-fac-wa'); b.innerHTML = window.Calma.icono('enviar', { t: 20 }) + '<span>Enviar factura por WhatsApp</span>';
+    b.addEventListener('click', function () {
+      var v = propDe(md, 'venta'), s = tienda(); if (!v) return;
+      window.PosFactura.abrir({ v: v, cfg: propDe(md, 'config') || {}, suc: s, tel: v.cliente_tel || (String(v.notas || '').match(/Tel (\d{4}-\d{4})/) || [])[1] || '' });
+    });
+    pie.insertBefore(b, pie.firstChild);
   }
 
   /* ---- Historial de ventas del día: lo que está en cero no se anuncia ---- */

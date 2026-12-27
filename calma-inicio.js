@@ -892,10 +892,20 @@
   // la contraseña que alguien puso con este diseño (marcada como «de 4»), o nada: entonces vale 1234
   function hashGuardado(k) {
     var a = tiendaReal().acceso || {}, h = a.claves && a.claves[k], e = espejo();
+    if (e.nube && e.nube[k]) return e.nube[k];                                 // la que llegó de la nube (archivo 7) es la de todos los aparatos
     if (h && a.cuatro && a.cuatro[k] === h) return h;
     return e.claves[k] && e.n[k] === LARGO ? e.claves[k] : null;
   }
   function claveOk(k, txt) { var g = hashGuardado(k); return Promise.all([huella(txt), g ? Promise.resolve(g) : huella(FABRICA)]).then(function (r) { return r[0] === r[1]; }); }
+  function ponerClaves(o) { var e = espejo(); e.nube = {}; ['moravia', 'angeles', 'todas'].forEach(function (k) { if (/^[0-9a-f]{64}$/.test(o && o[k] || '')) e.nube[k] = o[k]; }); js(K.claves, e); }
+  // Cambiarla: con la nube, para todos los aparatos; sin el archivo 7, solo en este (como antes). true · false = la de ahora no es · 'red'
+  function cambiarClave(k, actual, nueva) {
+    var A = window.CalmaAparato;
+    return Promise.all([huella(actual), huella(nueva)]).then(function (H) { return A && A.cambiarClave ? A.cambiarClave(k, H[0], H[1]).then(function (r) { if (r === true) { var e = espejo(); e.nube = e.nube || {}; e.nube[k] = H[1]; js(K.claves, e); } return r; }) : null; }).then(function (r) {
+      if (r !== null) return r;
+      return claveOk(k, actual).then(function (ok) { return ok ? guardarClave(k, nueva).then(function () { return true; }) : false; });
+    });
+  }
   function guardarClave(k, txt) {
     return huella(txt).then(function (h) {
       var n = nube(), a = tiendaReal().acceso || {}, claves = Object.assign({}, a.claves || {}), cuatro = Object.assign({}, a.cuatro || {});
@@ -1157,9 +1167,13 @@
     var k = E.k, pers = personaElegida();
     if (!pers || E.clave.length < 4 || esperaMs()) return;
     enviando = true;
-    claveOk(k, E.clave).then(function (ok) {
-      enviando = false;
+    var txt = E.clave, bt = loc() && loc().querySelector('#caeEntrar'), A = window.CalmaAparato;
+    var lento = setTimeout(function () { if (bt) { bt.disabled = true; bt.textContent = 'Un momento…'; } }, 350);
+    // en un aparato nuevo la contraseña la revisa la nube y de una vez lo deja conectado (calma-aparato.js); en los demás, aquí mismo
+    huella(txt).then(function (h) { return A && A.conClave ? A.conClave(k, pers, h) : null; }).then(function (r) { return r == null ? claveOk(k, txt) : r; }).then(function (ok) {
+      enviando = false; clearTimeout(lento); if (bt) bt.textContent = 'Entrar';
       if (!E.k) return;
+      if (ok === 'tope') { E.clave = ''; ponerError('Muchas contraseñas malas seguidas. Probá en 15 minutos, o entrá desde un aparato que ya use ARAMO.'); estado(); return; }
       if (!ok) {
         falloClave(); E.clave = '';
         var esp = esperaMs();
@@ -1173,10 +1187,10 @@
       var L = loc(), b = L && L.querySelector('.loc-in [data-loc="' + k + '"]');
       cerrarPaso(false);
       if (b) { pasando = true; try { b.click(); } finally { pasando = false; } }
-    }, function () { enviando = false; ponerError('No se pudo revisar la contraseña. Probá otra vez.'); });
+    }, function () { enviando = false; clearTimeout(lento); if (bt) bt.textContent = 'Entrar'; estado(); ponerError('No se pudo revisar la contraseña. Probá otra vez.'); });
   }
   function tecla(x) {
-    if (esperaMs() || !E.k) return;
+    if (esperaMs() || !E.k || enviando) return;
     if (x === '⌫') E.clave = E.clave.slice(0, -1);
     else if (E.clave.length < LARGO) E.clave += x;
     ponerError(''); estado();
@@ -1291,7 +1305,7 @@
     var card = el('section', 'cai-card cae-aj');
     function campoAj(id, et) { return '<label class="ui-campo"><span class="ui-campo-et">' + et + '</span><input class="ui-campo-in" id="' + id + '" type="password" inputmode="numeric" maxlength="4" autocomplete="off" pattern="[0-9]*"></label>'; }
     function pinta() {
-      card.innerHTML = '<p class="aj6-txt">Cada tienda tiene la suya, de 4 números. Se pide al entrar, junto con el nombre de quien entra. Si nunca la cambiaste, es 1234.</p>' +
+      card.innerHTML = '<p class="aj6-txt">Cada tienda tiene la suya, de 4 números. Se pide al entrar, junto con el nombre de quien entra. Si nunca la cambiaste, es 1234. Con ella se entra desde cualquier teléfono o computadora: conviene poner una que no sea 1234.</p>' +
         '<div class="ui-opciones cae-aj-tiendas" role="group" aria-label="Tienda">' + ['moravia', 'angeles', 'todas'].map(function (k) {
           return '<button type="button" class="ui-opcion' + (k === sel ? ' on' : '') + '" data-cae-aj="t" data-k="' + k + '" aria-pressed="' + (k === sel) + '"><span>' + esc(nombreTienda(k)) + '</span>' + (k === sel ? ic('ok', 20) : '') + '</button>';
         }).join('') + '</div>' +
@@ -1309,9 +1323,9 @@
       if (!/^\d{4}$/.test(n1)) { msg('La nueva tiene que ser de 4 números.', true); return; }
       if (n1 !== n2) { msg('Las dos contraseñas nuevas no son iguales.', true); return; }
       b.disabled = true;
-      claveOk(sel, act).then(function (ok) {
-        if (!ok) { b.disabled = false; msg('La contraseña de ahora no es. Probá otra vez.', true); return; }
-        return guardarClave(sel, n1).then(function () { pinta(); msg('Listo: la contraseña de ' + nombreTienda(sel) + ' ya cambió.', false); });
+      cambiarClave(sel, act, n1).then(function (ok) {
+        if (ok !== true) { b.disabled = false; msg(ok === 'red' ? 'No se pudo guardar. Revisá el internet y probá otra vez.' : 'La contraseña de ahora no es. Probá otra vez.', true); return; }
+        pinta(); msg('Listo: la contraseña de ' + nombreTienda(sel) + ' ya cambió.', false);
       }, function () { b.disabled = false; msg('No se pudo guardar. Probá otra vez.', true); });
     });
     pinta(); c.appendChild(card);
@@ -1388,7 +1402,7 @@
   }
 
   window.CalmaEntrada = {
-    guardarClave: guardarClave,
+    guardarClave: guardarClave, ponerClaves: ponerClaves,
     repintar: repintar, filaPersonas: filaPersonas, pastilla: pastilla, quien: quienSesion, cuando: cuando, hojaPersona: hojaPersona, irAPaso: irAPaso, salir: salir, ajustes: ajustes,
     personas: personas, entradas: entradas, nombre: function () { var q = quienSesion(); return q ? q.nombre : ''; }
   };

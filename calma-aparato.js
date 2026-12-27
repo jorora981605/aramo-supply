@@ -3,8 +3,9 @@
    Lo de ESTE aparato, una sola vez y para siempre. Tres cosas que pidió el dueño:
      1 · «Deben de llegar aunque la app esté cerrada»: el teléfono del personal queda anotado para los avisos de SU tienda (Web Push). El texto
          del aviso lo arma service-worker.js; quién recibe qué lo decide la nube (archivo 6). Moravia y Los Ángeles nunca se mezclan.
-     2 · «Con solo que se inicie sesión desde la pantalla 1… no le debería de pedir más contraseñas»: un teléfono nuevo pide permiso solo, sale un
-         número, y alguien que ya está adentro toca ese número. Con eso recibe pedidos, avisos y el POS sin escribir nada más.
+     2 · «Con solo que se coloque la contraseña ya es suficiente» (27 dic 2026): un aparato nuevo queda conectado con el nombre y la contraseña de
+         la pantalla 1 (archivo 7 de la nube: aramo_aparato_entrar). Con eso recibe pedidos, avisos y el POS sin escribir nada más. El número que
+         tocaba otro aparato queda solo de respaldo: si la nube todavía no tiene el archivo 7 o hubo demasiadas contraseñas malas seguidas.
      3 · El POS abierto directo desde su ícono viene aquí a decir quién entra (?volver=…, pos/pos-entrada.js) y vuelve solo.
    Todo se queda callado si la nube no tiene el archivo 6 (aramo_aparatos_listo): la app sigue exactamente como estaba.
    En la pantalla 1 no sale NADA de esto (regla del dueño), y dentro del POS (?solo=pedidos) no corre.
@@ -28,7 +29,7 @@
     return new Promise(function (r) { setTimeout(r, 500); }).then(function () { return esPersonal(veces - 1); });
   }
   var NOM = { moravia: 'Moravia', angeles: 'Los Ángeles', todas: 'las dos tiendas' };
-  var K = { apar: 'aramo_aparato', listo: 'aramo_aparatos_listo', av: 'aramo_avisos_tienda', veces: 'aramo_avisos_preguntas' };
+  var K = { apar: 'aramo_aparato', listo: 'aramo_aparatos_listo', siete: 'aramo_entra_con_clave', av: 'aramo_avisos_tienda', veces: 'aramo_avisos_preguntas' };
   function nube(fn, args) { var n = N(); return n && n.pedirANube ? n.pedirANube(fn, args) : Promise.reject(new Error('sin nube')); }
   function repintar() { try { var P = window.AramoPuerta; if (P && P.pintarPuerta && !enPantalla1()) P.pintarPuerta(); } catch (e) {} }   // el Inicio, donde sale el renglón (tira)
 
@@ -124,6 +125,61 @@
 
   /* ═══ 2 · EL TELÉFONO NUEVO PIDE PERMISO ═══ */
   var PED = null, sondeo = 0, hojaMia = null;                                  // {id, secreto, numero, vence, k, nombre, estado}
+  var LLAVE = null, ENTRADA = null, TOPE = false;                              // LLAVE {k, nombre, h}: la contraseña que se acaba de escribir (su huella), solo en memoria
+  var HAY7 = jl(K.siete) === true ? true : null;
+  function tieneSesion() { try { return !!localStorage.getItem('aramo-nube-auth'); } catch (e) { return false; } }
+  function usuario() { var n = N(); try { return (n.authEstadoReal || n.authEstado)().user || null; } catch (e) { return null; } }
+  function siete(v) { HAY7 = v; js(K.siete, v ? true : null); return v; }
+  function noEsta(e) { return /could not find|schema cache|does not exist/i.test(String(e && e.message || e)); }
+  // ¿la nube ya deja entrar con la contraseña? (sin datos contesta «tienda»; si no existe, da error)
+  function hay7() {
+    if (HAY7 != null) return Promise.resolve(HAY7);
+    return nube('aramo_aparato_entrar', { p_sucursal: '', p_nombre: '', p_huella: '', p_secreto: '', p_equipo: '' }).then(function (r) { return siete(!!(r && r.motivo)); }, function (e) { return noEsta(e) ? siete(false) : null; });
+  }
+  // Manda la contraseña a la nube. true = entró · false = no es · 'tope' = muchas malas · null = no se pudo saber (sin internet o sin archivo 7)
+  function entrarConLlave() {
+    var L = LLAVE, sec = secreto(); if (!L || HAY7 === false) return Promise.resolve(null);
+    return nube('aramo_aparato_entrar', { p_sucursal: L.k, p_nombre: L.nombre, p_huella: L.h, p_secreto: sec, p_equipo: equipo() }).then(function (r) {
+      siete(true);
+      if (r && r.ok && r.correo) { LLAVE = null; TOPE = false; PED = { estado: 'entrando', nombre: L.nombre, k: L.k, secreto: sec }; ENTRADA = conectar(r.correo, true); return true; }
+      var m = r && r.motivo; if (m === 'clave') { LLAVE = null; return false; }
+      if (m === 'tope') { TOPE = true; return 'tope'; }
+      return null;
+    }, function (e) { if (noEsta(e)) siete(false); return null; });
+  }
+  // La pantalla 1 (calma-inicio.js) pregunta aquí antes de revisar la contraseña en el aparato. null = que la revise ella, como siempre.
+  function conClave(k, nombre, h) {
+    LLAVE = { k: k, nombre: nombre, h: h };
+    var n = N(); if (!n || personal() || tieneSesion() || HAY7 === false) return Promise.resolve(null);
+    return Promise.race([Promise.resolve(n.conectar()).then(null, function () {}).then(function () { return personal() || usuario() ? null : entrarConLlave(); }), new Promise(function (r) { setTimeout(function () { r(null); }, 12000); })]);
+  }
+  // ¿Este aparato ya es de la tienda? Si no, y se acaba de escribir la contraseña, lo conecta con ella.
+  function asegurar() {
+    var n = N(); if (!n) return Promise.resolve(false);
+    return Promise.resolve(ENTRADA).then(function () {
+      if (personal()) return true;
+      return Promise.resolve(n.conectar()).then(null, function () {}).then(function () { return esPersonal(usuario() ? 6 : 1); });   // con una cuenta puesta se espera a que conteste
+    }).then(function (si) {
+      if (si || !LLAVE) return si;
+      return quitado().then(entrarConLlave).then(function (r) { return r === true ? ENTRADA.then(personal) : false; });
+    });
+  }
+  function pedirClave() { var q = quien(); if (window.CalmaEntrada) window.CalmaEntrada.irAPaso((V && V.suc) || (q && q.k) || undefined); }
+  // La contraseña cambiada en otro aparato llega a este (y al revés, desde Ajustes)
+  var clavesAt = 0;
+  function traerClaves() {
+    if (!personal() || HAY7 === false || Date.now() - clavesAt < 60e3) return; clavesAt = Date.now();
+    nube('aramo_claves_leer').then(function (o) { if (o && window.CalmaEntrada && window.CalmaEntrada.ponerClaves) window.CalmaEntrada.ponerClaves(o); }, function () {});
+  }
+  // true = cambió para todos · false = la de ahora no es · 'red' = sin internet · null = la nube no la lleva (queda en este aparato, como antes)
+  function cambiarClave(k, actual, nueva) {
+    if (!personal()) return Promise.resolve(null);
+    return hay7().then(function (si) {
+      if (si === false) return null; if (si == null) return 'red';
+      var q = quien();
+      return nube('aramo_clave_cambiar', { p_sucursal: k, p_actual: actual, p_nueva: nueva, p_quien: q ? q.nombre : '' }).then(function (r) { return r && r.ok ? true : r && r.motivo === 'clave' ? false : 'red'; }, function () { return 'red'; });
+    });
+  }
   function equipo() { var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Computadora'; }
   function secreto() { var a = new Uint8Array(32); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
   function pedir(abrir) {
@@ -151,8 +207,8 @@
     }, function () { seguir(); });
   }
   // Ya le dieron el permiso: entra con la cuenta propia de este aparato (el secreto nunca salió de aquí) y baja todo
-  function conectar(correo) {
-    if (entrando) return; entrando = true;
+  function conectar(correo, sola) {                                            // sola: entró con la contraseña; no hay ventana ni nada que tocar
+    if (entrando) return Promise.resolve(); entrando = true;
     PED.estado = 'entrando'; pintarPermiso();
     var n = N();
     return Promise.resolve(n.entrarCorreo(correo, PED.secreto)).then(function () { return esPersonal(8); }).then(function (si) {
@@ -161,6 +217,7 @@
       try { n.sincronizar(true); } catch (e) {}
       pintarPermiso(); repintar();
       return llaves().then(function () {
+        if (sola) { PED = null; repintar(); return; }
         if (V) return irAlPOS(V.suc);
         setTimeout(function () { if (PED && PED.estado === 'listo') { PED = null; cerrarMia(); repintar(); preguntarAlEntrar(); avisos(); } }, 1700);
       });
@@ -198,6 +255,7 @@
   /* ═══ 3 · QUIEN YA ESTÁ ADENTRO DA EL PERMISO ═══ */
   var esperan = [], hojaDar = null, contestando = false, vistos = {};
   function revisar(forzar) {
+    if (LLAVE && !personal() && !entrando && quien() && !enPantalla1() && !V && d.visibilityState === 'visible') { entro(false); return Promise.resolve(); }   // no había internet al entrar: se conecta solo apenas vuelve
     if (!quien() || enPantalla1() || !personal() || (d.visibilityState !== 'visible' && !forzar)) return Promise.resolve();
     return hayNube().then(function (si) {
       if (!si) return;
@@ -243,7 +301,7 @@
       c.innerHTML = L.length ? '<ul class="cap-lista">' + L.map(function (x) {
         var f = new Date(x.desde_ms).toLocaleDateString('es-CR', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '');
         return '<li><span><b>' + esc(x.nombre) + (x.este ? ' (este)' : '') + '</b><small>' + esc([x.equipo, NOM[x.sucursal], f].filter(Boolean).join(' · ')) + '</small></span>' + (x.este ? '' : '<button type="button" class="ui-btn ui-btn--secundario" data-cap="quitar" data-id="' + esc(x.id) + '" data-nom="' + esc(x.nombre) + '">Quitar</button>') + '</li>';
-      }).join('') + '</ul><p class="cap-chico">Si se pierde un teléfono o alguien ya no trabaja aquí, tocá «Quitar».</p>' : '<p class="cap-tx">Todavía no se le ha dado permiso a ningún teléfono nuevo.</p>';
+      }).join('') + '</ul><p class="cap-chico">Si se pierde un teléfono o alguien ya no trabaja aquí, tocá «Quitar»' + (HAY7 ? ' y cambiá la contraseña de entrada en Ajustes' : '') + '.</p>' : '<p class="cap-tx">Todavía no se le ha dado permiso a ningún teléfono nuevo.</p>';
     }, function () { c.innerHTML = '<p class="cap-tx">No se pudo ver la lista. Revisá el internet.</p>'; });
   }
 
@@ -256,6 +314,7 @@
     ['volver', 'suc', 'h', 'permiso'].forEach(function (k) { p.delete(k); });
     try { history.replaceState(history.state, '', location.pathname + (String(p) ? '?' + p : '') + location.hash); } catch (e) {}
   })();
+  function esperarInicio(f, n) { if (d.querySelector('#puIn [data-pu="local"]')) return f(); if ((n = (n || 0) + 1) < 80) setTimeout(function () { esperarInicio(f, n); }, 100); }
   function irAlPOS(k, clave) {
     var u = (V.cual === 'celular' ? 'pos/cobrar.html' : 'pos/index.html') + '?suc=' + encodeURIComponent(k || V.suc || 'moravia') + (clave ? '&clave=1' : '') + (V.h ? '#' + V.h : '');
     V = null; d.documentElement.classList.add('cap-yendo'); location.replace(u);
@@ -263,7 +322,14 @@
   function vale(k) { var q = quien(); return !!(q && k && (q.k === k || q.k === 'todas')); }
   function alAbrir() {
     if (V) {
-      if (vale(V.suc)) { if (V.permiso) { if (personal()) return llaves().then(function () { irAlPOS(V.suc, 1); }); return pedir(true); } return irAlPOS(V.suc); }
+      if (vale(V.suc)) {
+        if (!V.permiso) return irAlPOS(V.suc);
+        return asegurar().then(function (si) {
+          if (!V) return;
+          if (si) return llaves().then(function () { irAlPOS(V.suc, 1); });
+          return hay7().then(function (s) { if (!V) return; if (s === false || TOPE) return pedir(true); esperarInicio(pedirClave); });
+        });
+      }
       // la pantalla 1 con la tienda ya escogida: solo falta quién y su contraseña
       var n = 0; (function paso() {
         var b = V && V.suc && d.querySelector('#loc.open .loc-in [data-loc="' + V.suc + '"]');
@@ -287,20 +353,30 @@
   }
   // Cada vez que alguien queda adentro (recién entró, o la app se volvió a abrir con la sesión puesta)
   function entro(recien) {
-    var n = N(); if (!n) return;
-    var ses = function () { try { return !!(n.authEstadoReal || n.authEstado)().user; } catch (e) { return false; } };
-    Promise.resolve(n.conectar()).then(null, function () {}).then(function () { return esPersonal(ses() ? 6 : 1); }).then(function (si) {   // con una cuenta puesta se espera a que conteste
+    if (!N()) return;
+    asegurar().then(function (si) {
       if (!quien()) return;
-      if (si) { PED = null; js(K.apar, null); repintar(); llaves(); avisos(); revisar(); return; }
+      if (si) { LLAVE = null; PED = null; js(K.apar, null); repintar(); llaves(); avisos(); traerClaves(); revisar(); return; }
       hayNube().then(function (si) {
         if (!si || personal() || !quien()) return;
-        return quitado().then(function () { if (!personal() && quien()) pedir(recien && !d.querySelector('.ca-hoja,#moSheet.open')); });
+        return quitado().then(hay7).then(function (s) {
+          if (personal() || !quien()) return;
+          if (s === false || TOPE) return pedir(recien && !d.querySelector('.ca-hoja,#moSheet.open'));
+          if (!(PED && PED.estado === 'falta')) { PED = { estado: 'falta' }; repintar(); }   // un renglón en el Inicio; con internet se conecta solo
+        });
       });
     });
   }
   window.addEventListener('aramo-entro', function (e) {
     var k = e.detail && e.detail.k;
-    if (V && k !== 'todas') { var a = V; if (a.suc && a.suc !== k) a.h = ''; d.documentElement.classList.add('cap-yendo'); setTimeout(function () { V = a; irAlPOS(k); }, 0); return; }
+    if (V && k !== 'todas') {
+      var a = V; if (a.suc && a.suc !== k) a.h = ''; d.documentElement.classList.add('cap-yendo');
+      if (tieneSesion() && !a.permiso && !ENTRADA) { setTimeout(function () { V = a; irAlPOS(k); }, 0); return; }
+      // aparato nuevo: primero queda conectado, para que el POS abra de una vez
+      asegurar().then(function (si) { return si ? llaves().then(function () { return true; }) : hay7().then(function (s) { return s === false || TOPE; }); }).then(null, function () { return false; })
+        .then(function (directo) { V = a; irAlPOS(k, !directo); });
+      return;
+    }
     V = null; preguntarAlEntrar();
     setTimeout(function () { entro(true); }, 0);
   });
@@ -312,6 +388,8 @@
   function tira() {                                                            // un renglón, solo cuando hace falta hacer algo
     if (!quien() || !LISTO) return '';
     if (esperan.length) return boton('dar', esc(esperan[0].nombre) + ' quiere entrar', 'Teléfono nuevo · tocá para dejarlo entrar');
+    if (!personal() && PED && PED.estado === 'falta') return boton('conectar', 'Falta conectar este aparato', 'Tocá y escribí la contraseña para ver los pedidos y usar el POS');
+    if (!personal() && PED && PED.estado === 'entrando' && !PED.id) return '';
     if (!personal()) return PED && PED.estado !== 'listo' ? boton('ver-permiso', 'Este teléfono es nuevo', PED.estado === 'espera' ? 'Falta que le den permiso · número ' + PED.numero : 'Pedí permiso para recibir pedidos y usar el POS') : '';
     if (AV.estado === 'pedir') return boton('prender', 'Prendé los avisos', 'Para que te lleguen los pedidos con la app cerrada', 'az');
     if (AV.estado === 'ios' && !jl('aramo_avisos_ios_visto')) return boton('prender', 'Avisos con la app cerrada', 'En el iPhone hay que poner ARAMO en el inicio', 'az');
@@ -335,6 +413,7 @@
     if (a === 'num') contestar(+b.getAttribute('data-n'));
     else if (a === 'negar') contestar(null);
     else if (a === 'dar') { if (esperan[0]) abrirDar(esperan[0]); }
+    else if (a === 'conectar') pedirClave();
     else if (a === 'ver-permiso') { if (PED && PED.estado === 'espera') hojaPermiso(); else pedir(true); }
     else if (a === 'otra-vez') { js(K.apar, null); cerrarMia(); pedir(true); }
     else if (a === 'despues') { V = null; C.cerrar(); }
@@ -356,15 +435,15 @@
   C.listo(function () {
     alAbrir();
     var n = N();
-    if (n && n.on) n.on(function (t) { if (t === 'auth' && personal() && quien() && !enPantalla1() && !entrando) { if (PED) { PED = null; js(K.apar, null); repintar(); } clearTimeout(alAbrir.t); alAbrir.t = setTimeout(function () { llaves(); avisos(); revisar(); }, 800); } });
+    if (n && n.on) n.on(function (t) { if (t === 'auth') setTimeout(traerClaves, 1200); if (t === 'auth' && personal() && quien() && !enPantalla1() && !entrando) { if (PED) { PED = null; js(K.apar, null); repintar(); } clearTimeout(alAbrir.t); alAbrir.t = setTimeout(function () { llaves(); avisos(); revisar(); }, 800); } });
     setInterval(function () { revisar(); }, 20000);
     d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'visible' && quien() && !enPantalla1()) { if (PED && PED.estado === 'espera') preguntar(); setTimeout(function () { avisos(); revisar(); }, 1500); } });
     try { navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.tipo === 'aparato') revisar(); }); } catch (e) {}
   });
 
   window.CalmaAparato = {
-    tira: tira, filas: filas, revisar: revisar, avisos: avisos,
-    salio: function () { apagar(); AV.estado = ''; PED = null; esperan = []; clearTimeout(sondeo); },   // «Salir»: nadie está adentro, este aparato ya no recibe
+    tira: tira, filas: filas, revisar: revisar, avisos: avisos, conClave: conClave, cambiarClave: cambiarClave,
+    salio: function () { apagar(); AV.estado = ''; PED = null; LLAVE = null; esperan = []; clearTimeout(sondeo); },   // «Salir»: nadie está adentro, este aparato ya no recibe
     estado: function () { return { listo: LISTO, avisos: AV.estado, pedido: PED, esperan: esperan, volver: V }; }   // solo para las pruebas
   };
 })();
