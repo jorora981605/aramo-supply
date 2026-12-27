@@ -243,6 +243,8 @@
     var k = (d.getElementById('cx').dataset.vista || '') + ':' + clave;
     if (abiertos[k]) det.open = true;
     det.addEventListener('toggle', function () { abiertos[k] = det.open; });
+    // se apunta desde el toque: «toggle» llega un instante después y un repintado en medio lo cerraría
+    det.firstChild.addEventListener('click', function () { abiertos[k] = !det.open; });
     return det;
   }
   // un título (h2) y todo lo que le sigue hasta el próximo título
