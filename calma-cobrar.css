@@ -419,6 +419,16 @@ html.calma .cb-menu [data-h="ventas"]{order:1;grid-column:1/-1}
 html.calma .cb-menu [data-h="fiados"]{order:2;grid-column:1/-1}
 html.calma .cb-menu [data-h="caja"]{order:3;grid-column:1/-1}
 html.calma .cb-menu [data-h="vende"]{order:4;grid-column:1/-1}
+/* «Fiados» de primero y a la vista, con cuánto se debe y cuánta gente (punto 90, 27 dic 2026) */
+html.calma .cb-menu button.cb-menu-fiados{order:0;min-height:80px;background:var(--ar-o50);box-shadow:inset 0 0 0 2px var(--ar-o300)}
+html.calma .cb-menu button.cb-menu-fiados>.ic{background:var(--ar-o600);color:#fff}
+html.calma .cb-menu button.cb-menu-fiados b{font:800 19px/1.2 var(--ar-f-ui)}
+html.calma .cb-menu button.cb-menu-fiados span{flex:1}
+html.calma .cb-menu button.cb-menu-fiados em{flex:none;font:800 21px/1.15 var(--ar-f-ui);font-style:normal;color:var(--ar-o700);font-variant-numeric:tabular-nums}
+html.calma[data-theme="dark"] .cb-menu button.cb-menu-fiados{background:color-mix(in srgb,var(--ar-o500) 18%,var(--ar-sup));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ar-o400) 60%,transparent)}
+html.calma[data-theme="dark"] .cb-menu button.cb-menu-fiados em{color:var(--ar-o300)}
+@media (prefers-color-scheme:dark){html.calma[data-theme="auto"] .cb-menu button.cb-menu-fiados{background:color-mix(in srgb,var(--ar-o500) 18%,var(--ar-sup))}
+html.calma[data-theme="auto"] .cb-menu button.cb-menu-fiados em{color:var(--ar-o300)}}
 html.calma .cb-menu [data-h="bascula"]{order:5}
 html.calma .cb-menu [data-h="descuentos"]{order:6}
 html.calma .cb-menu [data-h="suelto"]{order:7}
