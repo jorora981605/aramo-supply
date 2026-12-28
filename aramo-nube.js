@@ -334,7 +334,8 @@ setInterval(()=>{
 // ── Encargos ──
 function crear(o){
   const t=now();
-  o={...conCodigo(o),fase:o.fase||'enviado',v:1,created:o.created||t,updated:t,log:[...(o.log||[]),{t,s:o.fase||'enviado',by:'cliente',m:'Pedido enviado'}]};
+  o={...conCodigo(o),fase:o.fase||'enviado',v:1,created:o.created||t,updated:t,log:[...(o.log||[]),{t,s:o.fase||'enviado',by:'cliente',m:'Pedido enviado'}],
+    tiempos:{entro:horaBuena(),...(o.tiempos||{})}};
   take(o);avisar(o);
   const envio=subir(o);envios.set(o.id,envio);envio.finally(()=>envios.delete(o.id));
   if(solo)solo.add(o.id);
@@ -352,6 +353,49 @@ function recibioDe(o){
   const n=String(o.acepto?.por||l?.q||'').split(' · ')[0].trim();
   return{por:/^(Pedidos|Mostrador|Tienda)\b/.test(n)?'':n,at:o.acepto?.at||l?.t||''};
 }
+// ── Las horas de cada paso del pedido (dueño, 28 dic 2026: cronómetro y tiempos) ──
+// Viajan DENTRO del pedido (o.tiempos): un aparato con la versión vieja copia el pedido entero y no las borra.
+//   entro · abierto · prep (empezaron a prepararlo) · listo · entregado · pidio (se espera al cliente desde) · espera (ms esperados)
+// La hora es la del aparato corregida con la de la nube (aramo_ahora) cuando el reloj anda mal.
+const horaBuena=()=>new Date(Date.now()+desfase).toISOString();
+const quienToca=()=>{try{return personaAqui()||(quienFn?quienFn():'')||'';}catch{return '';}};
+const yaListo=o=>o.estado==='listo'||o.estado==='entregado'||(!!o.cobro&&o.estado!=='cancelado');
+const esperaCliente=o=>o.fase==='confirmacion'&&!yaListo(o)&&o.estado!=='cancelado';
+const lineas=o=>JSON.stringify((o.items||[]).map(i=>[i.estado||'',i.qr??'']));
+function marcarTiempos(o,cur,quien){
+  const t={...(o.tiempos||{})},h=horaBuena(),tienda_=(quien||'tienda')!=='cliente',q=tienda_?quienToca():'';
+  // empezaron a prepararlo: sale de «Nuevo» por la tienda, o ya se anota el peso de algún producto
+  if(tienda_&&!t.prep&&cur.estado==='nuevo'&&o.estado!=='cancelado'&&(o.estado!=='nuevo'||lineas(o)!==lineas(cur))){t.prep=h;if(q)t.prepPor=q;}
+  if(yaListo(o)&&!yaListo(cur)){t.listo=h;if(q)t.listoPor=q;}
+  else if(!yaListo(o)&&yaListo(cur)){delete t.listo;delete t.listoPor;}
+  if(o.estado==='entregado'&&cur.estado!=='entregado')t.entregado=h;
+  else if(o.estado!=='entregado')delete t.entregado;
+  // lo que se espera a que el cliente confirme el total no es demora de la tienda
+  if(esperaCliente(o)&&!esperaCliente(cur))t.pidio=h;
+  else if(!esperaCliente(o)&&t.pidio){
+    const a=Date.parse(t.pidio),c=Date.parse(o.confirmacion?.at||''),fin=c>=a?Math.min(c,Date.parse(h)):Date.parse(h);
+    t.espera=(+t.espera||0)+Math.max(0,fin-a);delete t.pidio;
+  }
+  if(Object.keys(t).length)o.tiempos=t;
+}
+// «Lo abrieron»: solo la primera vez y solo si sigue «Nuevo». No pasa por cambiar(): es nada más una hora, así que si no hay señal
+// no se deja en la cola (una copia vieja mandada después podría pisar lo que otro aparato ya hizo con el pedido).
+const abriendo=new Set();
+async function marcarAbierto(id){
+  const ya=()=>{const o=store[id];return !o||o.borrado||o.estado!=='nuevo'||!!o.tiempos?.abierto;};
+  if(ya()||abriendo.has(id))return;
+  abriendo.add(id);
+  try{
+    if(modo==='nube'&&!pend.has(id)){const fresco=await leerUno(id);if(!fresco)return;take(fresco,true);}
+    if(ya())return;
+    const cur=store[id],o=clone(cur),q=quienToca();
+    o.tiempos={...(o.tiempos||{}),abierto:horaBuena(),...(q?{abrioPor:q}:{})};
+    o.v=(cur.v||0)+1;o.updated=now();
+    take(o);avisar(o);
+    if(modo==='nube'&&supa&&!pend.has(id))await timeout(supa.rpc('aramo_cambiar_encargo',{p_id:id,p_data:sinCodigo(o)}),9000);
+  }catch(e){console.warn('[nube] no se anotó la hora en que se abrió',id,e.message||e);}
+  finally{abriendo.delete(id);}
+}
 async function cambiar(id,fn,quien,nota){
   const fresco=await leerUno(id);
   if(fresco)take(fresco,true);
@@ -361,13 +405,14 @@ async function cambiar(id,fn,quien,nota){
   const antes=o.estado;
   fn(o);
   repartirOtraVez(o);
+  marcarTiempos(o,cur,quien);
   // Promos (aramo-promos.js): al entregar, la tienda pone las hojas dobles que ganó el cliente en su raspadita
   if((quien||'tienda')!=='cliente'&&o.estado==='entregado'&&antes!=='entregado'){try{window.AramoPromos?.alEntregar?.(o,Object.values(store));}catch(e){console.warn('[promos] al entregar',e);}}
   // fn puede dejar o._ev={tipo,monto,metodo,q}: queda en la bitácora con la hora y quién lo hizo.
   const ev=o._ev;delete o._ev;
   o.v=(cur.v||0)+1;o.updated=now();
   if(antes==='nuevo'&&(quien||'tienda')==='tienda'&&['alistando','listo','entregado'].includes(o.estado)&&!o.acepto)o.acepto={at:o.updated,por:personaAqui()||(quienFn?quienFn():'')};
-  if(nota||ev||o.estado!==antes||o.fase!==(cur.fase||'')){
+  if(nota||ev||o.estado!==antes||(o.fase||'')!==(cur.fase||'')){
     const l={t:o.updated,s:o.fase||o.estado,by:quien||'tienda',m:nota||'',dev:DEV};
     const q=(ev&&ev.q)||((quien||'tienda')==='tienda'?(quienFn?quienFn():personaAqui()):'');
     if(q)l.q=q;
@@ -721,9 +766,10 @@ const avisos={
   async pedir(){if(!('Notification' in window))return 'denied';if(Notification.permission!=='default')return Notification.permission;try{return await Notification.requestPermission();}catch{return 'denied';}},
   async mostrar(titulo,cuerpo,o={}){
     try{
-      if(window.aramoPOS?.avisar){window.aramoPOS.avisar(titulo,cuerpo);return true;} // dentro de ARAMO POS: aviso de Windows
+      if(window.aramoPOS?.avisar){if(!o.callado)window.aramoPOS.avisar(titulo,cuerpo);return true;} // dentro de ARAMO POS: aviso de Windows
       if(!('Notification' in window)||Notification.permission!=='granted')return false;
       const opts={body:cuerpo,tag:o.tag||'aramo',renotify:true,icon:new URL('icon.png',location.href).href,badge:new URL('icon.png',location.href).href,requireInteraction:!!o.fijo,vibrate:[160,80,160,80,240],data:{url:o.url||location.href}};
+      if(o.callado){opts.renotify=false;opts.silent=true;delete opts.vibrate;}   // se ve, pero no suena: ya sonó la campana
       const reg=navigator.serviceWorker&&await Promise.race([navigator.serviceWorker.getRegistration(),new Promise(r=>setTimeout(()=>r(null),1500))]);
       if(reg&&reg.showNotification){await reg.showNotification(titulo,opts);return true;}
       new Notification(titulo,opts);return true;
@@ -737,6 +783,10 @@ const avisos={
       const r=await supa.from('aramo_push_subscriptions').upsert({user_id:authUser.id,subscription:sub.toJSON(),updated_at:now()},{onConflict:'user_id,subscription'});return !r.error;
     }catch{return false;}
   },
+  async cerrar(tags){try{
+    const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
+    if(reg&&reg.getNotifications)(await reg.getNotifications()).forEach(n=>{if(tags.includes(n.tag))n.close();});
+  }catch{}},
   insignia(n){try{window.aramoPOS?.contador?.(n||0);if(navigator.setAppBadge){n?navigator.setAppBadge(n):navigator.clearAppBadge();}}catch{}},
 };
 
@@ -1147,7 +1197,7 @@ function antesTit(L,ms){
 }
 
 window.AramoNube={
-  conectar,crear,cambiar,importar,borrarTodo,restaurar,
+  conectar,crear,cambiar,marcarAbierto,importar,borrarTodo,restaurar,
   get desfase(){return desfase;},
   lista:()=>Object.values(store).filter(o=>!o.borrado).sort((a,b)=>Date.parse(b.created||0)-Date.parse(a.created||0)),
   get:id=>store[id]&&!store[id].borrado?store[id]:null,
