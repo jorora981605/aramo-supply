@@ -3012,7 +3012,8 @@ function repaso(){
     if(!Q.length||!vence(x)||enPantalla1()||!R.sonido)return;
     x.r=Date.now();sonGuardar(x);
     const sono=await sonar(true);buzz([120,60,120]);
-    toast(Q.length===1?'🛎️ 1 pedido sigue esperando':`🛎️ ${Q.length} pedidos siguen esperando`);
+    // el letrero no tapa el rojo de «Máxima urgencia» (los de un día anterior)
+    if(!N.antesDe(R.suc).length)toast(Q.length===1?'🛎️ 1 pedido sigue esperando':`🛎️ ${Q.length} pedidos siguen esperando`);
     await avisoPedidos(Q,'recordar',sono);
   }).finally(()=>{_sonT=0;});},esperaTurno());
 }
