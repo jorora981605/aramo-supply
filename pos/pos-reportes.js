@@ -91,7 +91,7 @@ function dibujar(){
   const st=d.r.stats,x=d.r.detalle||{},n=st.total_transacciones,cuerpo=$('.ca-rep-cuerpo',m),varios=d.a!==d.b;
   $('.ca-rep-rango',m).textContent=dicho(d.a,d.b);
   const partes=x.partes||{},van=METODOS.filter(k=>partes[k[0]]>0),pct=porcientos(van.map(k=>partes[k[0]])),nada=METODOS.filter(k=>k[0]!=='otros'&&!(partes[k[0]]>0)).map(k=>k[1]);
-  const destinos=(d.r.sinpeDestinos||[]).map(s=>`<div class="ca-rep-dentro"><span>${String(s.destino).split(' · ')[0]==='Sin destinatario'?'sin anotar a quién':'a '+esc(String(s.destino).split(' · ')[0])}<small>${plural(s.num_ventas,'venta','ventas')}</small></span><b>${col(s.monto)}</b></div>`).join('');
+  const destinos=(d.r.sinpeDestinos||[]).map(s=>`<div class="ca-rep-dentro"><span>${String(s.destino).split(' · ')[0]==='Sin destinatario'?'sin anotar a quién':'a '+esc(String(s.destino).split(' · ')[0])} <small>${plural(s.num_ventas,'venta','ventas')}</small></span><b>${col(s.monto)}</b></div>`).join('');
   const cobrado=x.cobrado||{total:0};
   const comoCobro=['efectivo','sinpe','tarjeta'].filter(k=>cobrado[k]>0).map(k=>({efectivo:'efectivo',sinpe:'SINPE',tarjeta:'tarjeta'}[k])+' '+col(cobrado[k])).join(' · ');
   const top=d.top.slice(0,E.masTop?30:8),mayor=top.length?top[0].revenue_total:0;

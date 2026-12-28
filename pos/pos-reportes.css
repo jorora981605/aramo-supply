@@ -41,7 +41,7 @@ html.calma .ca-rep i[aria-hidden]{display:block;height:8px;margin-top:6px;overfl
 html.calma .ca-rep i[aria-hidden] > u{display:block;height:100%;border-radius:999px;background:var(--c,var(--ar-v600))}
 html.calma .ca-rep-dentro{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:4px 70px 4px 18px}
 html.calma .ca-rep-dentro span{min-width:0;font:600 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
-html.calma .ca-rep-dentro small{display:inline-block;margin-left:8px;white-space:nowrap;font:600 13px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
+html.calma .ca-rep-dentro small{display:inline-block;margin-left:4px;white-space:nowrap;font:600 13px/1.3 var(--ar-f-ui);color:var(--ar-tinta-3)}
 html.calma .ca-rep-dentro b{font:700 15px/1.2 var(--ar-f-ui);font-variant-numeric:tabular-nums;color:var(--ar-tinta-2)}
 html.calma .ca-rep-cero{margin:8px 0 0;font:600 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-3)}
 
