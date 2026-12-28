@@ -1629,7 +1629,7 @@ function pintarPesarCalma(o0){
     pie=`<div class="pz-dos"><button type="button" class="pz-otro" data-mo="pk-nohay">No hay</button><button type="button" class="pz-si" data-mo="pk-sig">${ICO('ok',24)}<span>Listo · ${esc(pzTxt(vale))}</span></button></div>`;
   }
   $('moSheet').classList.add('ancho','pz-on');
-  abrirHoja(`<div class="pz-cab"><button type="button" class="pz-x" data-mo="pk-atras" aria-label="Volver">${ICO('atras',26)}</button><div><b>${tit}</b><small>${sub}</small></div>${cronoHtml(o)}${P.modo?'':`<button type="button" class="pz-ver" data-mo="pk-lista">Ver todo</button>`}</div>
+  abrirHoja(`<div class="pz-cab"><button type="button" class="pz-x" data-mo="pk-atras" aria-label="Volver">${ICO('atras',26)}</button><div><b>${tit}</b><small>${sub}${cronoHtml(o)}</small></div>${P.modo?'':`<button type="button" class="pz-ver" data-mo="pk-lista">Ver todo</button>`}</div>
     ${pzRaya(o,P.modo==='lista'?-1:P.i)}<div class="pz-cen ${P.modo?'m-'+P.modo:'m-uno'}">${cen}</div>${pie?`<div class="ca-fijo pz-pie">${pie}</div>`:''}`);
   const b=$('pzBusca');
   if(b){b.addEventListener('input',()=>{M.pk.busca=b.value;$('pzOps').innerHTML=pzOpciones(o,it,b.value);});if(foco){b.focus();b.setSelectionRange(b.value.length,b.value.length);}}
@@ -2400,7 +2400,7 @@ function pintarMasHoja(){
   abrirHoja(`<div class="pe-mas"><h2 class="pe-mas-t">Más</h2><div class="ui-lista">
     ${fila('data-mo="compartir"','compartir','Compartir La Feria')}
     ${fila('data-mo="promos"','estrella','Promos y ofertas')}
-    ${fila('data-mo="tiempos"','grafico','Tiempos','Cuánto se dura y qué mejorar')}
+    ${fila('data-mo="tiempos"','reloj','Tiempos','Cuánto se dura y qué mejorar')}
     ${fila('data-mo="analitica"','grafico','Métricas')}
     ${fila('data-mo="personal"','candado','Cuenta de personal','Con ella este aparato recibe los pedidos')}
     ${fila('data-calma="pantalla"','pantalla','Pantalla','Letra grande')}

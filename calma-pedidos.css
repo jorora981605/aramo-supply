@@ -1551,7 +1551,8 @@ html.calma .crono.cr-rojo{background:var(--ar-peligro);color:var(--ar-sobre-peli
 html.calma .crono.cr-quieto,html.calma .crono.cr-fin{background:var(--ar-hundido);color:var(--ar-tinta-2)}
 html.calma .mo-banda .crono{margin:6px 0 2px;padding:7px 14px;font-size:18px}
 html.calma .mo-banda .crono::before{width:19px;height:19px}
-html.calma .pz-cab .crono{margin:0}
+html.calma .pz-cab .crono{margin:0 0 0 8px;padding:1px 9px;font-size:14px;vertical-align:middle}
+html.calma .pz-cab .crono::before{width:14px;height:14px}
 
 /* ── «Tiempos» ── */
 html.calma .ti{padding:4px 0 8px}
