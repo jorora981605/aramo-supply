@@ -89,9 +89,9 @@ function canasta(){
   // Lo que falta para ganar algo (empujoncito honesto)
   const nudges=[];
   const b=c.bienvenida;
-  if(b.activa&&cuenta()&&P.primerPedido(pedidos())&&tot<+b.minimo)nudges.push(`Con <b>${$c(b.minimo-tot)}</b> más, tu primer pedido lleva ${env?'envío gratis y ':''}una fruta sorpresa.`);
-  if(c.raspa.activa&&tot<+c.raspa.minimo)nudges.push(`Con <b>${$c(c.raspa.minimo-tot)}</b> más, este pedido trae una raspadita 🎟️.`);
-  else if(c.raspa.activa)nudges.push('Este pedido trae una raspadita digital 🎟️: la raspás aquí cuando te llegue.');
+  if(b.activa&&cuenta()&&P.primerPedido(pedidos())&&tot>0&&tot<+b.minimo)nudges.push(`Con <b>${$c(b.minimo-tot)}</b> más, tu primer pedido lleva ${env?'envío gratis y ':''}una fruta sorpresa.`);
+  if(c.raspa.activa&&tot>0&&tot<+c.raspa.minimo)nudges.push(`Con <b>${$c(c.raspa.minimo-tot)}</b> más, este pedido trae una raspadita 🎟️.`);
+  else if(c.raspa.activa&&tot>0)nudges.push('Este pedido trae una raspadita digital 🎟️: la raspás aquí cuando te llegue.');
   if(!L.length&&!nudges.length)return '';
   return `<section class="pm-lleva" aria-label="Regalos de este pedido">${L.length?`<p class="pm-lleva-t">🎁 Este pedido lleva de regalo</p><ul>${L.join('')}</ul>`:''}${nudges.map(n=>`<p class="pm-nudge">${n}</p>`).join('')}</section>`;
 }

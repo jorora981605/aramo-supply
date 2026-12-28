@@ -43,6 +43,7 @@ async function compartirARAMO(){
 window.addEventListener('error',e=>track('client_error',{message:String(e.message||'Error').slice(0,240),file:String(e.filename||'').slice(-120),line:e.lineno||0}));
 window.addEventListener('unhandledrejection',e=>track('client_error',{message:String(e.reason?.message||e.reason||'Promise rechazada').slice(0,240)}));
 const $c=N.colones;
+const $t=n=>+n>0?$c(n):'Al pesar';   // un total sin ningún precio puesto (tienda recién estrenada, 28 dic 2026): nunca «₡0»
 // Fotos reales de los productos (canasta-fotos.js); si un producto no tiene, se usa su emoji.
 const FOTOS=window.ARAMO_FOTOS||{};
 let FOTOS_EXTRA={};
@@ -615,7 +616,7 @@ function mesaArmar(){
   <div id="tlMenu"${buscando?' hidden':''}>
     ${!buscando&&!C.cambio?window.FeriaPromos?.promesa?.()||'':''}
     <nav class="cuadros" id="tlPasillos" aria-label="Categorías">${cuadros()}</nav>
-    ${u&&!n&&!a&&!C.cambio?`<button type="button" class="renglon repetir" data-act="repetir" data-id="${u.id}" data-express="1"><span class="rg-e">${emojis(u.items,3)}</span><span class="t"><b>Repetir mi último pedido</b><small>${u.items.length} ${u.items.length===1?'producto':'productos'} · ${$c(N.totalDe(u))}</small></span><span class="go" aria-hidden="true">›</span></button>`:''}
+    ${u&&!n&&!a&&!C.cambio?`<button type="button" class="renglon repetir" data-act="repetir" data-id="${u.id}" data-express="1"><span class="rg-e">${emojis(u.items,3)}</span><span class="t"><b>Repetir mi último pedido</b><small>${u.items.length} ${u.items.length===1?'producto':'productos'} · ${$t(N.totalDe(u))}</small></span><span class="go" aria-hidden="true">›</span></button>`:''}
     ${!C.cambio?window.FeriaPromos?.inicio?.()||'':''}
     ${!MINI?`<section class="referir-card" aria-label="Compartir ARAMO"><span class="referir-e" aria-hidden="true">🤝</span><span class="referir-t">${window.FeriaPromos?.invitaTxt?.()||'<b>Invitá a alguien a La Feria</b><small>Compartí ARAMO en un toque y ayudanos a llevar frescura a más casas.</small>'}</span><button type="button" class="referir-btn" data-act="compartir">Compartir</button></section>`:''}
   </div>
@@ -668,7 +669,7 @@ function tile(p,i){
 }
 function receta(r,i){
   const ing=r.items.map(([k])=>prod(k)).filter(Boolean);
-  return `<button type="button" class="receta rc-${esc(r.c||'')}" style="--i:${Math.min(i||0,18)}" data-act="receta" data-k="${r.k}"><span class="re-e">${r.e}</span><span class="re-n">${esc(r.n)}</span><span class="re-i">${ing.slice(0,5).map(p=>`<i>${foto(p.k,p.e)}</i>`).join('')}</span><span class="re-s">Para ${C.personas} · ${$c(costoReceta(r,C.personas))}</span></button>`;
+  return `<button type="button" class="receta rc-${esc(r.c||'')}" style="--i:${Math.min(i||0,18)}" data-act="receta" data-k="${r.k}"><span class="re-e">${r.e}</span><span class="re-n">${esc(r.n)}</span><span class="re-i">${ing.slice(0,5).map(p=>`<i>${foto(p.k,p.e)}</i>`).join('')}</span><span class="re-s">Para ${C.personas} · ${$t(costoReceta(r,C.personas))}</span></button>`;
 }
 const NUM_RX=/\b(un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|media|medio|kilo|kilos|docena)\b/;
 const pareceLista=t=>/\d|,|;|\n/.test(t)||NUM_RX.test(norm(t));
@@ -731,14 +732,14 @@ function mesaCanasta(){
   // Envío gratis por una promo (primer pedido o raspadita): ARAMO pone todo el Uber (feria-promos.js)
   const gratis=!unirA&&!!eP&&!!window.FeriaPromos?.envioGratis?.(),dobles=L.dobles||!!window.FeriaPromos?.hojasDobles?.();
   return cabSub('Tu canasta','armar')+avisoAgotados()+`<div class="bloques" id="tlSecBloques">
-    ${bloque('canasta','#1d2a22',svgI('cesta'),'Canasta',`${n} ${n===1?'cosa':'cosas'}${peso?` · ≈ ${kg(peso)} kg`:''}${sp?` · ${sp} con precio al pesar`:''}`,fA?pastilla():`<span class="bq-m">${$c(tot)}</span>`,'lista',!!fA)}
+    ${bloque('canasta','#1d2a22',svgI('cesta'),'Canasta',`${n} ${n===1?'cosa':'cosas'}${peso?` · ≈ ${kg(peso)} kg`:''}${sp?` · ${sp} con precio al pesar`:''}`,fA?pastilla():`<span class="bq-m">${$t(tot)}</span>`,'lista',!!fA)}
     ${bloque('entrega','#178276',svgI(env?'camion':'casa'),'Entrega',unirA?(unirA.retiro?.envio?'Va con tu pedido '+esc(unirA.ref)+' · mismo Uber':'Lo recogés con tu pedido '+esc(unirA.ref)):entSub,unirA?'<span class="bq-m gratis">'+(unirA.retiro?.envio?'Mismo Uber':'Junto')+'</span>':gratis&&!(fR&&fR.p!=='canasta')?'<span class="bq-m gratis">Gratis 🎁</span>':entDer,'entrega',!unirA&&!!fR&&fR.p!=='canasta')}
     ${bloque('datos','#c9621a',svgI('persona'),'Tus datos',datSub,datDer,'datos',!!fD)}
   </div>
   ${it.length?`<div class="grupo cesta canasta-preview" aria-label="Productos en la canasta">${it.map(lineaHtml).join('')}</div>`:''}
   ${unirA?'':window.FeriaPromos?.canasta?.()||''}
-  ${unirHtml}<section class="bq-hondo" id="tlPagar"><small>${unirA?'Se suma a tu pedido (aprox.)':'Total aproximado'}</small><b class="bq-tot" id="tlTotal">≈ ${$c(unirA?tot:totalPagar())}</b><p class="bq-nota">${unirA?'Sin otro envío. La tienda pesa y te confirma el total nuevo de '+esc(unirA.ref)+'.':'La tienda pesa y te confirma el total. '+(CALMA()&&C.pago.metodo!=='sinpe'&&N.PAGOS[C.pago.metodo]?N.PAGOS[C.pago.metodo].txt:'Pagás por SINPE después.')}</p>${eP&&!unirA?(gratis?`<p class="bq-nota">🎁 Envío gratis: el Uber lo pone ARAMO.</p>`:`<p class="bq-nota">Envío Uber: entre <b>${$c(eP.rango.min)}</b> y <b>${$c(eP.rango.max)}</b> (te confirmamos el monto exacto con el total)</p>`):''}<button type="button" class="bq-pagar" id="tlSellar" data-act="pedir">${unirA?'Agregar a mi pedido '+esc(unirA.ref):'Enviar pedido'}</button>${fl?`<p class="bq-aviso" role="status">${esc(fl.b||fl.m)}</p>`:''}</section>
-  <div class="resumen quieto"><div><span>Productos</span><b>${$c(tot)}</b></div>${env?`<div><span>Envío con Uber · tu parte</span><b>${gratis?'🎁 Gratis':eP?'≈ '+$c(eP.costo):ee?'fuera de zona':'elegí ubicación'}</b></div>${eP&&!gratis?`<p class="reparte-r">${reparteTxt(eP)}</p>`:''}`:''}${pr?`<div class="desc"><span>🎁 ${esc(pr.n)}</span><b>−${$c(pr.valor)}</b></div>`:''}${L.activa&&c?`<div class="gana"><span>🍃 Con este pedido ganás</span><b>~${hojasEstimadas()} ${hojasEstimadas()===1?'hoja':'hojas'}${dobles?' 🔥':''}</b></div>`:''}${CALMA()?'':`<p>${sp?`${sp} ${sp===1?'producto va':'productos van'} con precio al pesar. `:''}Es un monto aproximado: la tienda pesa, ve qué hay y qué no hay, y te confirma el total antes de que pagués.</p>`}</div>
+  ${unirHtml}<section class="bq-hondo" id="tlPagar"><small>${unirA?'Se suma a tu pedido (aprox.)':'Total aproximado'}</small><b class="bq-tot" id="tlTotal">${tot>0?'≈ '+$c(unirA?tot:totalPagar()):'Al pesar'}</b><p class="bq-nota">${unirA?'Sin otro envío. La tienda pesa y te confirma el total nuevo de '+esc(unirA.ref)+'.':'La tienda pesa y te confirma el total. '+(CALMA()&&C.pago.metodo!=='sinpe'&&N.PAGOS[C.pago.metodo]?N.PAGOS[C.pago.metodo].txt:'Pagás por SINPE después.')}</p>${eP&&!unirA?(gratis?`<p class="bq-nota">🎁 Envío gratis: el Uber lo pone ARAMO.</p>`:`<p class="bq-nota">Envío Uber: entre <b>${$c(eP.rango.min)}</b> y <b>${$c(eP.rango.max)}</b> (te confirmamos el monto exacto con el total)</p>`):''}<button type="button" class="bq-pagar" id="tlSellar" data-act="pedir">${unirA?'Agregar a mi pedido '+esc(unirA.ref):'Enviar pedido'}</button>${fl?`<p class="bq-aviso" role="status">${esc(fl.b||fl.m)}</p>`:''}</section>
+  <div class="resumen quieto"><div><span>Productos</span><b>${$t(tot)}</b></div>${env?`<div><span>Envío con Uber · tu parte</span><b>${gratis?'🎁 Gratis':eP?'≈ '+$c(eP.costo):ee?'fuera de zona':'elegí ubicación'}</b></div>${eP&&!gratis?`<p class="reparte-r">${reparteTxt(eP)}</p>`:''}`:''}${pr?`<div class="desc"><span>🎁 ${esc(pr.n)}</span><b>−${$c(pr.valor)}</b></div>`:''}${L.activa&&c?`<div class="gana"><span>🍃 Con este pedido ganás</span><b>~${hojasEstimadas()} ${hojasEstimadas()===1?'hoja':'hojas'}${dobles?' 🔥':''}</b></div>`:''}${CALMA()?'':`<p>${sp?`${sp} ${sp===1?'producto va':'productos van'} con precio al pesar. `:''}Es un monto aproximado: la tienda pesa, ve qué hay y qué no hay, y te confirma el total antes de que pagués.</p>`}</div>
   ${sinpeInfo(s)}`;
 }
 // Una fila de la lista (Canasta y Cambiar mi pedido): foto, nombre, precio y − cantidad +
@@ -950,7 +951,7 @@ function preguntaPedido(o,x){
   else if(paso==='alistando')linea='Lo estamos alistando. Te avisamos cuando esté listo.';
   else if(paso==='recibido')linea='La tienda ya lo tiene y lo está pesando. Te manda el total exacto.'+trasl;
   else linea=(pendiente?'Quedó guardado. Se manda solo apenas haya señal.':'Ya se lo mandamos a la tienda. Te avisamos cuando lo reciba.')+trasl;
-  if(CALMA())return `<section class="preg calma" id="tlPreg"><p class="preg-l">${linea}</p>${E==='cancelado'?'':`<div class="mp-datos">${fin?'':`<div><small>${o.retiro.modo==='asap'?esc(fdia(o.retiro.at)).replace(/^./,x=>x.toUpperCase())+', más o menos':'Para '+esc(fdia(o.retiro.at))}</small><b>${esc(fh(o.retiro.at))}</b></div>`}<div><small>${def?'Total definitivo':'Total estimado'}</small><b>${$c(total)}</b></div></div>`}</section>`;
+  if(CALMA())return `<section class="preg calma" id="tlPreg"><p class="preg-l">${linea}</p>${E==='cancelado'?'':`<div class="mp-datos">${fin?'':`<div><small>${o.retiro.modo==='asap'?esc(fdia(o.retiro.at)).replace(/^./,x=>x.toUpperCase())+', más o menos':'Para '+esc(fdia(o.retiro.at))}</small><b>${esc(fh(o.retiro.at))}</b></div>`}<div><small>${def?'Total definitivo':'Total estimado'}</small><b>${def?$c(total):$t(total)}</b></div></div>`}</section>`;
   return `<section class="preg calma" id="tlPreg"><p class="preg-l">${linea}</p>${E==='cancelado'?'':`<p class="preg-n">${fin?'':`Para ${esc(cuandoDe(o))} · `}${totalTxt(o,def,false)}</p>`}</section>`;
 }
 function mesaPedido(o){
@@ -971,7 +972,7 @@ function mesaPedido(o){
     if(i.estado!=='nohay')dif+=(q-i.q)*pr;else dif-=i.q*pr;
     const pesoDistinto=real&&i.u==='kg'&&Math.abs(q-i.q)>1e-9,pide=i.pide?qtxt(i.pide.q,i.pide.u):qtxt(i.q,i.u);
     const det=i.estado==='nohay'?'no hubo':+i.q0===0&&i.nuevo?(i.enVezDeN?`en lugar de ${i.enVezDeN} · `:'se agregó · ')+(real&&i.u==='kg'?kg(q)+' kg':qtxt(q,i.u)):real&&(pesoDistinto||i.pide)?`pediste ${pide} → ${i.u==='kg'?'pesó '+kg(q)+' kg':'son '+qtxt(q,i.u)}`:i.pide?`${pide} · ≈ ${qtxt(i.q,i.u)}`:qtxt(q,i.u);
-    return `<div class="it ${st}${st==='ok'&&antes&&!antes.has(j)?' recien':''}"><span class="e">${foto(i.k,i.e)}</span><span class="t"><b>${esc(i.n)}</b><small>${esc(det)}</small></span><span class="pz">${i.estado==='nohay'?'₡0':$c(q*pr)}</span><span class="ck" aria-hidden="true">${st==='ok'?'✓':st==='no'?'✕':''}</span></div>`;
+    return `<div class="it ${st}${st==='ok'&&antes&&!antes.has(j)?' recien':''}"><span class="e">${foto(i.k,i.e)}</span><span class="t"><b>${esc(i.n)}</b><small>${esc(det)}</small></span><span class="pz">${i.estado==='nohay'?'₡0':$t(q*pr)}</span><span class="ck" aria-hidden="true">${st==='ok'?'✓':st==='no'?'✕':''}</span></div>`;
   }).join('');
   _okAntes[o.id]=ahoraOk;
   const costoEnvio=+env?.costo||0,pesado=['listo','entregado'].includes(E)||o.items.some(i=>i.qr!=null&&i.qr!=='');
@@ -991,7 +992,7 @@ function mesaPedido(o){
     ${conf?`<p class="grupo-h">La cotización</p><div class="card2 cot-card">${cotizacionInner(o)}</div>`:''}
     ${pagoHtml(o,total,aprox)}
     ${E!=='cancelado'?`<p class="grupo-h">Tu canasta${E==='alistando'?` <small>${r} de ${n} listos</small>`:''}</p>
-    <div class="grupo items">${items}${window.FeriaPromos?.lineas?.(o)||''}${costoEnvio?`<div class="it"><span class="e">🛵</span><span class="t"><b>Envío Uber</b></span><span class="pz">${$c(costoEnvio)}</span><span class="ck"></span></div>`:''}${pesado&&Math.abs(dif)>=1?`<div class="it ajuste"><span class="e">⚖️</span><span class="t"><b>Ajuste por peso real</b></span><span class="pz">${dif>0?'+':'−'}${$c(Math.abs(dif))}</span><span class="ck"></span></div>`:''}${o.premio?`<div class="it premio"><span class="e">🎁</span><span class="t"><b>Premio con hojas</b><small>${+o.premio.hojas} 🍃</small></span><span class="pz">−${$c(o.premio.valor)}</span><span class="ck"></span></div>`:''}<div class="it total"><span class="e"></span><span class="t"><b>${def?'Total definitivo':conf?'Total de la cotización':'Total estimado'}</b></span><span class="pz">${$c(total)}</span><span class="ck"></span></div></div><p class="pedido-estimado">${notaTotal}</p>`:''}
+    <div class="grupo items">${items}${window.FeriaPromos?.lineas?.(o)||''}${costoEnvio?`<div class="it"><span class="e">🛵</span><span class="t"><b>Envío Uber</b></span><span class="pz">${$c(costoEnvio)}</span><span class="ck"></span></div>`:''}${pesado&&Math.abs(dif)>=1?`<div class="it ajuste"><span class="e">⚖️</span><span class="t"><b>Ajuste por peso real</b></span><span class="pz">${dif>0?'+':'−'}${$c(Math.abs(dif))}</span><span class="ck"></span></div>`:''}${o.premio?`<div class="it premio"><span class="e">🎁</span><span class="t"><b>Premio con hojas</b><small>${+o.premio.hojas} 🍃</small></span><span class="pz">−${$c(o.premio.valor)}</span><span class="ck"></span></div>`:''}<div class="it total"><span class="e"></span><span class="t"><b>${def?'Total definitivo':conf?'Total de la cotización':'Total estimado'}</b></span><span class="pz">${def?$c(total):$t(total)}</span><span class="ck"></span></div></div><p class="pedido-estimado">${notaTotal}</p>`:''}
     ${bit.length&&E!=='cancelado'?`<p class="grupo-h">Cómo va</p><div class="grupo bitacora">${bit.map(([a,b])=>`<div class="bt-r"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`:''}
     <p class="grupo-h">Tienda y entrega</p>
     <div class="card2"><div class="comprobante-grid"><div><small>Pedido</small><b>${esc(o.ref)}</b></div><div><small>Tienda</small><b>${esc(s?.n||'ARAMO')}${s?.zona?' · '+esc(s.zona):''}</b></div><div><small>Entrega</small><b>${esc(modalidad)}</b></div><div><small>Horario</small><b>${esc(cuandoDe(o))}</b></div><div><small>Cliente</small><b>${esc(o.cliente?.nombre||'')}</b><small>${esc(fmtTel(o.cliente?.tel||''))}</small></div><div><small>Pago</small><b>${P.e||''} ${esc(P.n||'')}</b></div></div>
@@ -1027,7 +1028,7 @@ function pedidoCalma(o,x){
   const detalle=`<details class="mp-detalle" id="tlDetalle"${C.detOpen?' open':''}><summary class="mp-fila"><span class="mp-fila-i" aria-hidden="true">🧾</span><b>Ver detalle</b></summary><div class="mp-det">
     ${uc?`<p class="mp-cambio" id="tlUltimoCambio">✏️ ${esc(uc.txt)}</p>`:''}
     ${E!=='cancelado'?`<p class="grupo-h">Qué pediste</p>
-    <div class="grupo items">${items}${window.FeriaPromos?.lineas?.(o)||''}${costoEnvio?`<div class="it"><span class="e">🛵</span><span class="t"><b>Envío Uber</b></span><span class="pz">${$c(costoEnvio)}</span><span class="ck"></span></div>`:''}${pesado&&Math.abs(dif)>=1?`<div class="it ajuste"><span class="e">⚖️</span><span class="t"><b>Ajuste por peso</b></span><span class="pz">${dif>0?'+':'−'}${$c(Math.abs(dif))}</span><span class="ck"></span></div>`:''}${o.premio?`<div class="it premio"><span class="e">🎁</span><span class="t"><b>Premio con hojas</b><small>${+o.premio.hojas} 🍃</small></span><span class="pz">−${$c(o.premio.valor)}</span><span class="ck"></span></div>`:''}<div class="it total"><span class="e"></span><span class="t"><b>${def?'Total definitivo':conf?'Total por confirmar':'Total estimado'}</b></span><span class="pz">${$c(total)}</span><span class="ck"></span></div></div>`:''}
+    <div class="grupo items">${items}${window.FeriaPromos?.lineas?.(o)||''}${costoEnvio?`<div class="it"><span class="e">🛵</span><span class="t"><b>Envío Uber</b></span><span class="pz">${$c(costoEnvio)}</span><span class="ck"></span></div>`:''}${pesado&&Math.abs(dif)>=1?`<div class="it ajuste"><span class="e">⚖️</span><span class="t"><b>Ajuste por peso</b></span><span class="pz">${dif>0?'+':'−'}${$c(Math.abs(dif))}</span><span class="ck"></span></div>`:''}${o.premio?`<div class="it premio"><span class="e">🎁</span><span class="t"><b>Premio con hojas</b><small>${+o.premio.hojas} 🍃</small></span><span class="pz">−${$c(o.premio.valor)}</span><span class="ck"></span></div>`:''}<div class="it total"><span class="e"></span><span class="t"><b>${def?'Total definitivo':conf?'Total por confirmar':'Total estimado'}</b></span><span class="pz">${def?$c(total):$t(total)}</span><span class="ck"></span></div></div>`:''}
     <p class="grupo-h">Entrega y pago</p>
     <div class="grupo mp-dls">${dl(env?'Envío a tu casa desde':'Lo recogés en',esc(nombreSuc(s)||'ARAMO')+(o.retiro.carro?' · te lo llevamos al carro':''))}${dl('Cuándo',esc(cuandoDe(o)))}${env?dl('Dirección',`${env.senas?esc(env.senas)+' · ':''}<a href="${mapaUrl(env)}" target="_blank" rel="noopener">Ver en el mapa</a>`):''}${env?dl('Uber',env.uber?'Pedido a las '+esc(fh(env.uber)):env.rango&&!def&&!(+env.costoUber>0)?`Entre ${$c(env.rango.min)} y ${$c(env.rango.max)}: te lo confirmamos con el total`:'Lo pedimos cuando esté listo'):''}${dl('A nombre de',esc([o.cliente?.nombre,fmtTel(o.cliente?.tel||'')].filter(Boolean).join(' · ')))}${E==='cancelado'?'':dl('Pago',`${esc(P.n||'')} · ${ePago}${vuelto}`)}${fac?dl('Factura',esc([fac.nombre,fac.cedula].filter(Boolean).join(' · '))):''}${cuando&&E!=='cancelado'?dl('Cómo va',esc(cuando)):''}</div>
     ${toca?pagoHtml(o,total,aprox):''}
@@ -1130,10 +1131,10 @@ function pintarBar(){
   let h='';
   if(!o&&!C.actual&&n&&!MINI&&(C.paso==='armar'||C.paso==='cat')){
     const it=cestaItems();
-    h=`<button type="button" class="tk" data-act="siguiente" aria-label="Ver mi canasta"><span class="tk-ico" id="tlTk">${it.slice(-1).map(x=>`<i>${foto(x.k,x.p.e)}</i>`).join('')}</span><span class="tk-t"><strong>${C.cambio?'Tu pedido '+esc(C.cambio.ref):'Canasta'} · ${n} · <span id="tlTot">${$c(_totBar)}</span></strong></span><span class="tk-go" aria-hidden="true">→</span></button>`;
+    h=`<button type="button" class="tk" data-act="siguiente" aria-label="Ver mi canasta"><span class="tk-ico" id="tlTk">${it.slice(-1).map(x=>`<i>${foto(x.k,x.p.e)}</i>`).join('')}</span><span class="tk-t"><strong>${C.cambio?'Tu pedido '+esc(C.cambio.ref):'Canasta'} · ${n} · <span id="tlTot">${$t(_totBar)}</span></strong></span><span class="tk-go" aria-hidden="true">→</span></button>`;
   }
   bar.classList.toggle('hide',!h);
-  if(h){const tb=cestaTotal();inn.innerHTML=h;contar($('tlTot'),_totBar,tb);_totBar=tb;}
+  if(h){const tb=cestaTotal();inn.innerHTML=h;contar($('tlTot'),_totBar,tb,$t);_totBar=tb;}
 }
 // Los números suben o bajan contando, en vez de saltar.
 let _totBar=0;const _raf={};
@@ -1198,8 +1199,8 @@ function pintarHoja(){
       <p class="grupo-h">¿Para cuántas personas? <small>${H.personas}</small></p>
       <div class="gente">${[1,2,3,4,5,6,7,8].map(i=>`<button type="button" class="${i<=H.personas?'on':''}${i===H.personas?' ult':''}" data-act="h-per" data-v="${i}" aria-label="${i} ${i===1?'persona':'personas'}">🧑<small>${i}</small></button>`).join('')}</div>
       <p class="grupo-h">Ingredientes <small>tocá para quitar</small></p>
-      <div class="grupo">${L.map(x=>`<button type="button" class="ing${x.on?' on':''}" data-act="h-ing" data-k="${x.p.k}" ${x.p.agotado?'disabled':''}><span class="ck">${x.on?'✓':''}</span><span class="e">${foto(x.p.k,x.p.e)}</span><span class="t"><b>${esc(x.p.n)}</b><small>${x.p.agotado?'Agotado hoy':esc(qtxt(x.q,x.p.u))}</small></span><span class="pz">${$c(x.q*x.p.p)}</span></button>`).join('')}</div>
-      <button type="button" class="btn big w hoja-b" data-act="h-receta" ${L.some(x=>x.on)?'':'disabled'}>Agregar a mi canasta · ${$c(tot)}</button>`;
+      <div class="grupo">${L.map(x=>`<button type="button" class="ing${x.on?' on':''}" data-act="h-ing" data-k="${x.p.k}" ${x.p.agotado?'disabled':''}><span class="ck">${x.on?'✓':''}</span><span class="e">${foto(x.p.k,x.p.e)}</span><span class="t"><b>${esc(x.p.n)}</b><small>${x.p.agotado?'Agotado hoy':esc(qtxt(x.q,x.p.u))}</small></span><span class="pz">${$t(x.q*x.p.p)}</span></button>`).join('')}</div>
+      <button type="button" class="btn big w hoja-b" data-act="h-receta" ${L.some(x=>x.on)?'':'disabled'}>Agregar a mi canasta · ${$t(tot)}</button>`;
   }else if(H.tipo==='perfil'||H.tipo==='pedidos'){
     el.innerHTML=hojaPerfil();
     ligarPerfil();
@@ -1222,7 +1223,7 @@ const PERSONA='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8
 let _hojasVis=0,_comoAbierto=false,_crearAbierto=false,_consumoAbierto=false;
 function filaPedido(o){
   const cls={nuevo:'run',alistando:'run',listo:'ok',entregado:'ok',cancelado:'bad'},nom={nuevo:'Recibido',alistando:'Alistando',listo:'Lista',entregado:'Entregado',cancelado:'Cancelado'};
-  return `<button type="button" class="bit-r" data-act="ver" data-id="${o.id}"><span class="e pila">${(o.items||[]).slice(0,3).map(i=>`<i>${foto(i.k,i.e)}</i>`).join('')}</span><span class="t"><b>${esc(o.ref)} · ${$c(N.totalDe(o))}</b><small>${esc(fdia(o.created).replace(/^(\w)/,c=>c.toUpperCase()))} · ${esc(fh(o.created))}</small></span><span class="s ${cls[o.estado]||''}">${nom[o.estado]||o.estado}</span></button>`;
+  return `<button type="button" class="bit-r" data-act="ver" data-id="${o.id}"><span class="e pila">${(o.items||[]).slice(0,3).map(i=>`<i>${foto(i.k,i.e)}</i>`).join('')}</span><span class="t"><b>${esc(o.ref)} · ${$t(N.totalDe(o))}</b><small>${esc(fdia(o.created).replace(/^(\w)/,c=>c.toUpperCase()))} · ${esc(fh(o.created))}</small></span><span class="s ${cls[o.estado]||''}">${nom[o.estado]||o.estado}</span></button>`;
 }
 function cuentaPerfilHtml(){
   const a=N.authEstado?.()||{},email=perfilCorreo(),pendiente=!!a.user&&!a.verificado;
