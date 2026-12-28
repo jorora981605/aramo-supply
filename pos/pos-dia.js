@@ -365,6 +365,39 @@ function reiniciarDatos(POS){
     ['DELETE FROM facturas_electronicas','DELETE FROM venta_items','DELETE FROM ventas','DELETE FROM arqueo_detalle','DELETE FROM cajas','DELETE FROM fiado_pagos'].forEach(sql=>POS.prepare(sql).run());
   })();
 }
+// ── «Como un carro nuevo» (dueño, 28 dic 2026: «tampoco elimines los productos pero sí los precios, y por default la unidad de medida») ──
+// Queda: los productos (con su categoría, código y CABYS) y quién puede entrar (cajeros). Se borra todo lo demás anterior a `corte`:
+// ventas, cajas, fiados, promociones, clientes de factura, «Quién hizo qué», existencias, costos, precios y los ajustes de la caja (vuelven a los
+// de fábrica). Lo que se haya hecho DESPUÉS del corte se respeta. La marca queda en la misma base: así no importa cuál aparato tenga la caja.
+const UNIDAD_FABRICA={'Piña':'unidad','Sandía':'unidad','Lechuga':'unidad','Brócoli':'unidad','Repollo':'unidad','Culantro':'unidad','Apio':'unidad',
+  'Manzana Roja':'kg','Banano':'kg','Papaya':'kg','Naranja':'kg','Limón':'kg','Zanahoria':'kg','Tomate':'kg','Chile Dulce':'kg','Pepino':'kg','Yuca':'kg','Ñame':'kg','Camote':'kg','Plátano Maduro':'kg'};
+function horaLocal(t){const d=new Date(t),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;}
+function comoNueva(POS,at,corteMs){
+  const f=horaLocal(corteMs),run=(s,a)=>POS.prepare(s).run(a||[]),n=(s,a)=>+(POS.prepare(s).get(a||[])||{}).n||0,D=(POS.CONFIG_FABRICA||[]);
+  const uni=new Map();try{(window.ARAMO_CAT?window.ARAMO_CAT.todos():[]).forEach(x=>uni.set(x.id,x.u==='kg'?'kg':'unidad'));}catch(e){}
+  POS.transaction(()=>{
+    run('DELETE FROM facturas_electronicas WHERE venta_id IN (SELECT id FROM ventas WHERE fecha < ?)',[f]);
+    run('DELETE FROM venta_items WHERE venta_id IN (SELECT id FROM ventas WHERE fecha < ?)',[f]);
+    run('DELETE FROM ventas WHERE fecha < ?',[f]);
+    run('DELETE FROM fiado_pagos WHERE fecha < ?',[f]);
+    run('DELETE FROM arqueo_detalle WHERE caja_id IN (SELECT id FROM cajas WHERE fecha_apertura < ? AND id NOT IN (SELECT caja_id FROM ventas WHERE caja_id IS NOT NULL) AND id NOT IN (SELECT caja_id FROM fiado_pagos WHERE caja_id IS NOT NULL))',[f]);
+    run('DELETE FROM cajas WHERE fecha_apertura < ? AND id NOT IN (SELECT caja_id FROM ventas WHERE caja_id IS NOT NULL) AND id NOT IN (SELECT caja_id FROM fiado_pagos WHERE caja_id IS NOT NULL)',[f]);
+    run('DELETE FROM movimientos_inventario WHERE fecha < ?',[f]);
+    run('DELETE FROM promociones WHERE fecha_creacion < ?',[f]);
+    run('DELETE FROM clientes_factura WHERE fecha < ?',[f]);
+    run('DELETE FROM registro WHERE fecha < ?',[f]);
+    run('DELETE FROM precio_notas');
+    POS.prepare('SELECT id,nombre,unidad,catalogo_id FROM productos WHERE COALESCE(fecha_modificacion,\'\') < ?').all([f]).forEach(p=>
+      run("UPDATE productos SET precio=0,costo=0,stock=0,stock_minimo=0,precios_unidad='{}',unidad=? WHERE id=?",[UNIDAD_FABRICA[p.nombre]||uni.get(p.catalogo_id)||p.unidad||'unidad',p.id]));
+    // los ajustes de la caja vuelven a los de fábrica. El consecutivo solo vuelve a 1 si no quedó ninguna venta (no se repite un número)
+    const limpia=!n('SELECT COUNT(*) AS n FROM ventas'),fijas=['catalogo_agregados',...(limpia?[]:['siguiente_numero'])];
+    POS.prepare('SELECT clave FROM configuracion').all().forEach(c=>{if(!fijas.includes(c.clave))run('DELETE FROM configuracion WHERE clave=?',[c.clave]);});
+    D.forEach(([k,v])=>run('INSERT OR IGNORE INTO configuracion (clave, valor) VALUES (?, ?)',[k,v]));
+    ['ventas','venta_items','cajas','fiado_pagos','promociones','registro','facturas_electronicas','movimientos_inventario','arqueo_detalle'].forEach(t=>{
+      if(!n('SELECT COUNT(*) AS n FROM '+t))try{run('DELETE FROM sqlite_sequence WHERE name=?',[t]);}catch(e){}});   // la primera caja vuelve a ser la 1
+    run("INSERT OR REPLACE INTO configuracion (clave, valor) VALUES ('como_nueva', ?)",[at]);
+  })();
+}
 // Lo que este aparato guarda de ventas de prueba, pedidos de La Feria, tiquetes y notas
 function limpiarLocal(tienda){
   try{
@@ -416,6 +449,6 @@ function iniciar(o){
   pend=new Set(LS.get(claveEspera(),[]));
   window.addEventListener('online',()=>{if(pend.size){falloRed=0;enviar();}});
 }
-return{iniciar,cambio,alIniciar,vaciar,enviar,estado:()=>({pendientes:[...pend],ultimoEnvio,ultimoError,falloRed}),calcular,detalle,partir,firma,departamento,esClienteDesechos,destinosConfig,nombreDestino,hoyCR,fechasConDatos,reiniciarDatos,limpiarLocal,publicarFechas,costoCarrito,clientesFiado,
+return{iniciar,cambio,alIniciar,vaciar,enviar,estado:()=>({pendientes:[...pend],ultimoEnvio,ultimoError,falloRed}),calcular,detalle,partir,firma,departamento,esClienteDesechos,destinosConfig,nombreDestino,hoyCR,fechasConDatos,reiniciarDatos,comoNueva,limpiarLocal,publicarFechas,costoCarrito,clientesFiado,
   get pendientes(){return[...pend];}};
 })();

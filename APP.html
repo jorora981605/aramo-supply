@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#f8f7f2">
 <meta name="description" content="Sistema de pedidos ARAMO Supply">
 <link rel="manifest" href="./manifest.json">
+<script src="aramo-nuevo.js"></script>
 <script src="aramo-reinicio.js?v=20261126-reinicio-apps" data-apps="inventario,mostrador"></script>
 <link rel="preconnect" href="https://gtzkrdefkcbrjzwoehth.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -1585,27 +1586,8 @@ async function loadPreciosFromSupabase(){
     preciosLoaded = true;
     // Lo que se escribió sin señal manda sobre lo de la nube hasta que se suba
     {const P=precPend();Object.keys(P).forEach(k=>{if(P[k])preciosCache[k]=P[k].val;});if(Object.keys(P).length)setTimeout(reintentarPrecios,2000);}
-    // Sincronizar precios de caché local a Supabase si hay datos locales y Supabase está vacío
-    if(Object.keys(preciosCache).length === 0){
-      const localPrices = LS.get('aramo_prices', {});
-      if(Object.keys(localPrices).length > 0){
-        preciosCache = localPrices;
-        // Subir precios locales a Supabase
-        const rows = Object.entries(localPrices)
-          .filter(([k,v])=>v&&+v>0)
-          .map(([k,v])=>{
-            const parts = k.split('_');
-            const prov = parts[0];
-            const pid = parts.slice(1).join('_');
-            return {proveedor:prov, producto_id:pid, precio:parseFloat(v), updated_at:new Date().toISOString()};
-          });
-        if(rows.length > 0){
-          supa.from('precios').upsert(rows, {onConflict:'proveedor,producto_id'}).then(({error})=>{
-            if(!error) console.log('Precios locales sincronizados a Supabase:', rows.length);
-          });
-        }
-      }
-    }
+    // (2026-12-28) Antes, si la nube no tenía ningún precio, este aparato subía los suyos: un teléfono viejo revivía los precios
+    // que el dueño borró. La nube manda: lo escrito sin señal ya viaja aparte (aramo_precios_pend).
     if(S.currentProv) renderProdTable();
     console.log('✅ Precios cargados:', Object.keys(preciosCache).length);
   } catch(e) {

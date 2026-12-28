@@ -18,6 +18,7 @@ const isDev = process.env.NODE_ENV === 'development';
 // ──────────────────────────────────────────────
 let db;
 let dbFilePath;
+let CONFIG_FABRICA = []; // los ajustes con que nace una caja nueva (pos-dia.js: comoNueva)
 let _inTransaction = false; // evita que saveDB() llame db.export() dentro de BEGIN/COMMIT
 
 // ─ Helpers que imitan la API de better-sqlite3 ─
@@ -321,6 +322,7 @@ async function initDB() {
     ['sinpe_numero',''],
     ['sinpe_destinos',''],
   ];
+  CONFIG_FABRICA = configs;
   for (const [k, v] of configs) {
     db.run('INSERT OR IGNORE INTO configuracion (clave, valor) VALUES (?, ?)', [k, v]);
   }
@@ -1711,5 +1713,6 @@ ipcMain.handle('tiquete:guardar', (_, texto, numero) => {
     pinHash,
     transaction,
     cajeroDe,
+    get CONFIG_FABRICA() { return CONFIG_FABRICA; },
   };
 };

@@ -367,6 +367,33 @@ async function revisarReinicio(enApertura){
     return false;
   }finally{reiniciando=false;}
 }
+// ── «Como un carro nuevo» (dueño, 28 dic 2026) ──
+// aramo-nuevo.js ya limpió este aparato y dejó la marca. La base de la caja la deja como nueva el aparato que la TIENE (o el primero que la
+// tome): la marca va dentro de la base, así que da igual cuál sea y nunca se hace dos veces. Primero una copia; los demás la reciben al bajarla.
+async function dejarComoNueva(enApertura,recienHecha){
+  if(!SUC||!POS||muerto||!window.PosDia||!window.PosDia.comoNueva)return false;
+  if(window.AramoNuevo&&await window.AramoNuevo.listo==='limpiando')return true;      // esta página se está recargando
+  let at='',hecha='';
+  try{at=localStorage.getItem('aramo_como_nueva')||'';hecha=(POS.prepare("SELECT valor FROM configuracion WHERE clave='como_nueva'").get([])||{}).valor||'';}catch(e){return false;}
+  const t=Date.parse(at)||0;if(!t||!(t>(Date.parse(hecha)||0)))return false;
+  if(reiniciando||!dueno||soloLectura)return false;
+  reiniciando=true;
+  try{
+    if(enApertura)pintarCapa('cargando','Dejando la caja como nueva…');
+    if(!recienHecha){
+      try{if(sucio)await subir();await rpc('pos_respaldar',{p_suc:SUC,p_clave:CLAVE,p_disp:DISP});}catch(e){console.warn('[pos] copia en la nube',e);}   // la nube ya guardó la suya al pegar el archivo
+      try{await idbOp('conflictos','readwrite',s=>s.put({bytes:POS.exportar(),version,suc:SUC,motivo:'antes de dejar la caja como nueva',fecha:new Date().toISOString()},SUC+':nueva:'+new Date().toISOString()));}catch(e){}
+    }
+    window.PosDia.comoNueva(POS,at,recienHecha?Date.now()+1000:t);
+    window.PosDia.limpiarLocal(SUC);
+    marcarCambio();await guardarLocal();await subir();
+    window.PosDia.publicarFechas([posFechaISO()]);
+    try{localStorage.setItem('aramo_reinicio_visto_pos_'+SUC,at);}catch(e){}
+    if(!enApertura)setTimeout(()=>location.reload(),300);
+    return true;
+  }catch(e){console.warn('[pos] como nueva',e);aviso('La caja todavía no se pudo dejar como nueva. Se intenta de nuevo al volver a abrir.');return false;}
+  finally{reiniciando=false;}
+}
 let _pubando=false;
 async function publicarCatalogo(){
   if(_pubando||!supa||!CLAVE||!SUC||!POS||!dueno||!window.PosCatalogo)return;
@@ -643,6 +670,7 @@ async function tomarSolo(){
   if(+t.version>version&&!(await refrescarBase(t,true)))return false;
   dueno=true;soloLectura=false;nuevos=false;LS.set('pos_dueno_'+SUC,true);
   aviso('💳 La caja de '+zona(SUC)+' pasó a este aparato (el otro no respondía).');
+  dejarComoNueva(false).catch(()=>{});
   try{window.PosDia&&window.PosDia.alIniciar();}catch(e){}
   pintarEstado();emitir();
   return true;
@@ -886,6 +914,8 @@ async function reemplazarBase(bytes,motivo){
   catch(e){prueba.close();throw new Error('Ese archivo no es una base del ARAMO POS.');}
   prueba.close();
   BYTES=bytes;iniciando=true;await POS.initDB();iniciando=false;
+  // un respaldo de antes de dejar todo como nuevo se restaura porque alguien quiere volver a eso: no se vuelve a limpiar solo
+  try{const at=localStorage.getItem('aramo_como_nueva');if(at)POS.prepare("INSERT OR REPLACE INTO configuracion (clave, valor) VALUES ('como_nueva', ?)").run([at]);}catch(e){}
   sucio=true;cambios++;
   await guardarLocal();
   pintarCapa('cargando','Subiendo a la nube…');
@@ -992,7 +1022,7 @@ async function abrir(r,local){
   await guardarLocal();
   iniciarDia();
   iniciarMostrador();
-  try{await revisarReinicio(true);}catch(e){console.warn('[pos] reinicio',e);}
+  try{if(!(await dejarComoNueva(true,!bytes)))await revisarReinicio(true);}catch(e){console.warn('[pos] reinicio',e);}
   pintarCapa(null);
   if(window.PosRegistro)window.PosRegistro.iniciar({POS:()=>POS,tienda:()=>zona(SUC)});
   anotarSinCerrar();

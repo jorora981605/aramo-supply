@@ -252,6 +252,7 @@ async function respaldar(plan,at){
 async function revisar(){
   const planesIni=APPS.map(a=>({app:a,visto:lsGet('aramo_reinicio_visto_'+a)}));
   const at=await leerMarca();
+  if(window.AramoNuevo&&await window.AramoNuevo.listo==='limpiando')return;   // aramo-nuevo.js está dejando TODO como nuevo: esto va incluido
   if(!at){liberar();return;}
   const atMs=Date.parse(at);
   const pendientes=planesIni.filter(p=>atMs>(Date.parse(String(p.visto||'').replace(/^"|"$/g,''))||0)).map(p=>p.app);

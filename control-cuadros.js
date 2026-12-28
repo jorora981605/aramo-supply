@@ -1427,6 +1427,7 @@ function dejarEnCero(marca){
   return true;
 }
 function revisarReinicio(){
+  if(window.AramoNuevo&&window.AramoNuevo.limpiando())return;   // aramo-nuevo.js está dejando todo como nuevo
   const marca=PU&&PU.reinicio?PU.reinicio():null;if(!marca)return;
   let visto='';try{visto=localStorage.getItem(LSR)||'';}catch(e){return;}
   if(marca<=visto)return;
