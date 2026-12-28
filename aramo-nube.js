@@ -768,7 +768,7 @@ const avisos={
     try{
       if(window.aramoPOS?.avisar){if(!o.callado)window.aramoPOS.avisar(titulo,cuerpo);return true;} // dentro de ARAMO POS: aviso de Windows
       if(!('Notification' in window)||Notification.permission!=='granted')return false;
-      const opts={body:cuerpo,tag:o.tag||'aramo',renotify:true,icon:new URL('icon.png',location.href).href,badge:new URL('icon.png',location.href).href,requireInteraction:!!o.fijo,vibrate:[160,80,160,80,240],data:{url:o.url||location.href}};
+      const opts={body:cuerpo,tag:o.tag||'aramo',renotify:true,icon:new URL('icon.png',location.href).href,badge:new URL('icon.png',location.href).href,requireInteraction:!!o.fijo,vibrate:[160,80,160,80,240],data:{url:o.url||location.href,...(o.datos||{})}};
       if(o.callado){opts.renotify=false;opts.silent=true;delete opts.vibrate;}   // se ve, pero no suena: ya sonó la campana
       const reg=navigator.serviceWorker&&await Promise.race([navigator.serviceWorker.getRegistration(),new Promise(r=>setTimeout(()=>r(null),1500))]);
       if(reg&&reg.showNotification){await reg.showNotification(titulo,opts);return true;}

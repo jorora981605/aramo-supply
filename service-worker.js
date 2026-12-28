@@ -109,12 +109,33 @@ self.addEventListener('push', event => {
     const callado=t.t!=='prueba'&&(t.t==='aparato'?a.some(c=>!esPos(c)):a.length>0);
     if(callado&&!APPLE)return;
     const op={body:t.body,tag:t.tag,renotify:!callado,silent:callado,icon:'./icon.png',badge:'./icon.png',requireInteraction:!callado&&t.fijo,data:{url:t.url,s:t.s,id:t.id}};
-    if(!callado)op.vibrate=[160,80,160,80,240];
+    if(!callado){op.vibrate=[160,80,160,80,240];if(t.t==='nuevo'||t.t==='pasado')return enFila(()=>juntarNuevos(t,op));}
     await self.registration.showNotification(t.title,op);
     // Safari exige mostrar algo por cada aviso: se muestra sin sonido y se quita
     if(callado)(await self.registration.getNotifications({tag:t.tag})).forEach(n=>n.close());
   })());
 });
+// ── Varios pedidos seguidos: UN aviso por tienda y UN sonido (dueño, 28 dic 2026: «no me gusta que suenen todos los pedidos al mismo tiempo») ──
+// El primero suena; los que llegan en los 20 segundos siguientes entran callados al mismo aviso («3 pedidos nuevos · Moravia»).
+// Lo que ya se avisó viaja en los datos del aviso (nuevos, at): el teléfono puede apagar este archivo entre un pedido y otro.
+// Los avisos de la app abierta (puerta.js, avisoPedidos) llevan los mismos datos. Moravia y Los Ángeles van siempre aparte.
+const CALLA_MS=20000,JUNTA_MS=10*60000;
+let fila=Promise.resolve();
+const enFila=f=>(fila=fila.then(f,f));
+async function juntarNuevos(t,op){
+  let ya=[];try{ya=(await self.registration.getNotifications()).filter(n=>n.data&&n.data.s===t.s&&Array.isArray(n.data.nuevos)&&Date.now()-(+n.data.at||0)<JUNTA_MS);}catch{}
+  const L=[];[...ya.flatMap(n=>n.data.nuevos),{id:t.id,c:t.c}].forEach(x=>{if(x&&!L.some(y=>y.id===x.id))L.push(x);});
+  const sono=Math.max(0,...ya.map(n=>+n.data.at||0)),quieto=Date.now()-sono<CALLA_MS;
+  Object.assign(op.data,{nuevos:L,at:quieto?sono:Date.now()});
+  if(quieto){op.renotify=false;op.silent=true;delete op.vibrate;}
+  let titulo=t.title;
+  if(L.length>1){
+    titulo='🛎️ '+L.length+' pedidos nuevos'+t.tienda;op.body=L.slice(0,3).map(x=>x.c).join(' · ')+(L.length>3?' y '+(L.length-3)+' más':'');
+    op.tag='aramo-pedidos-'+t.s;op.data.url=t.app+'#mostrador';op.data.id='';
+  }
+  await self.registration.showNotification(titulo,op);
+  ya.forEach(n=>{if(n.tag!==op.tag)try{n.close();}catch{}});
+}
 // ── Los avisos a la TIENDA con la app cerrada (24 dic 2026) ──
 // Los manda la nube (aramo_avisos_tienda_mandar, archivo 6): el mensaje viene en el título, como datos, y aquí se arma el texto.
 // Mismas etiquetas (tag) que los avisos de la app abierta (puerta.js): si llegan los dos, se ve uno solo.
@@ -134,7 +155,7 @@ function avisoDeTienda(d){
   const app=new URL('./APP.html',self.location.href).href,CR={timeZone:'America/Costa_Rica'},t=String(m.t||'');
   const s=/angeles/i.test(m.s||d.url)?'angeles':/moravia/i.test(m.s||d.url)?'moravia':'',tienda={moravia:' · Moravia',angeles:' · Los Ángeles'}[s]||'';
   const n=codigoPedido(m.n),c=String(m.c||'').trim()||'El cliente',ver=m.id?app+'#ver='+encodeURIComponent(m.id):app+'#mostrador';
-  const dia=x=>new Date(x).toLocaleDateString('en-CA',CR),base={t,s,id:m.id||'',url:ver,fijo:false};
+  const dia=x=>new Date(x).toLocaleDateString('en-CA',CR),base={t,s,id:m.id||'',url:ver,fijo:false,c,tienda,app};
   let cuando='';
   try{if(m.h){const f=new Date(m.h);if(!isNaN(f))cuando=(dia(f)===dia(Date.now())?'hoy ':f.toLocaleDateString('es-CR',{...CR,weekday:'long'})+' ')+f.toLocaleTimeString('es-CR',{...CR,hour:'numeric',minute:'2-digit'}).replace(/[\u00a0\u202f]/g,' ');}}catch{}
   const det=[c,m.p?m.p+(m.p===1?' producto':' productos'):'',(m.m==='envio'?'envío ':'recoge ')+cuando].map(x=>x.trim()).filter(Boolean).join(' · ');

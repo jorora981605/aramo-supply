@@ -2965,7 +2965,7 @@ async function avisoPedidos(L,tipo,callado){
       :`${sucNom(k)}: ${P.slice(0,3).map(x=>x.cliente.nombre).join(' · ')}${n>3?' y '+(n-3)+' más':''}`;
     const tag=uno?'nuevo-'+o.id:'aramo-pedidos-'+k;
     if(!uno)await N.avisos.cerrar?.(P.map(x=>'nuevo-'+x.id));
-    const ok=await N.avisos.mostrar(tit,cuerpo,{tag,fijo:true,callado:callado||sono,url:new URL(n===1?'APP.html#ver='+o.id:'APP.html#mostrador',location.href).href});
+    const ok=await N.avisos.mostrar(tit,cuerpo,{tag,fijo:true,callado:callado||sono,datos:tipo==='nuevo'?{s:k,nuevos:P.map(x=>({id:x.id,c:x.cliente.nombre})),at:Date.now()}:{s:k},url:new URL(n===1?'APP.html#ver='+o.id:'APP.html#mostrador',location.href).href});
     if(ok&&!callado)sono=true;
   }
   return sono;
