@@ -36,6 +36,7 @@ const SOLO_PEDIDOS=QS.get('solo')==='pedidos';
 const MODO_POS=POS||/[?&]pos=1/.test(location.search)||SOLO_PEDIDOS;
 const CALMA=document.documentElement.classList.contains('calma');   // el diseño nuevo (para todos desde la v148)
 const $c=N.colones;
+const $a=o=>{const t=N.totalDe(o);return t>0?(N.esAprox(o)?'~':'')+$c(t):'sin precio';};   // un pedido que todavía no tiene ningún precio puesto
 const T=()=>N.tienda();
 const suc=k=>(T().sucursales||[]).find(s=>s.k===k);
 const sucNom=k=>{const s=suc(k);return s?`${s.n} · ${s.zona}`:'';};
@@ -920,7 +921,7 @@ function masUrgente(g){
 function urgeHtml(o){
   const sg=siguiente(o),{n}=avance(o),F=faltas(o),s=suc(o.sucursal),nuevoSin=sinAbrir.has(o.id);
   return `<div class="mo-urge${nuevoSin?' nuevo-flash':''}" style="--c:${COLBOTON[o.estado]}"><span class="mo-urge-k">${nuevoSin?'Pedido nuevo':'Lo que urge'}</span>
-    <button type="button" class="mo-urge-i" data-mo="abrir" data-id="${o.id}"><span class="mo-urge-n"><b>${esc(o.cliente.nombre)}</b><small>${nProd(n)} · ${entregaTxt(o)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</small><small class="${atrasado(o)?'tarde':''}">${esc(cuandoDe(o))}</small>${F.length?`<span class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</span>`:''}</span><span class="mo-urge-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span></button>
+    <button type="button" class="mo-urge-i" data-mo="abrir" data-id="${o.id}"><span class="mo-urge-n"><b>${esc(o.cliente.nombre)}</b><small>${nProd(n)} · ${entregaTxt(o)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</small><small class="${atrasado(o)?'tarde':''}">${esc(cuandoDe(o))}</small>${F.length?`<span class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</span>`:''}</span><span class="mo-urge-t">${$a(o)}</span></button>
     <button type="button" class="mo-gran" data-mo="urge" data-id="${o.id}" data-acc="${sg.acc}">${esc(sg.txt)}</button></div>`;
 }
 function pintarMostrador(){limpiarTiquetesPOS();
@@ -985,7 +986,7 @@ function tarjeta(o){
     const hecho=['entregado','cancelado'].includes(o.estado),tarde=atrasado(o),ha=espera&&sinRespuesta(o),an=N.deAntes(o);
     const et=`${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)&&!an?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}`;
     return `<button type="button" class="mo-card lc${hecho?' hecha':''}${an?' antes':urgente(o)?' urg':''}${sinAbrir.has(o.id)||camSin.has(o.id)?' nuevo-flash':''}${M.marca?.id===o.id&&Date.now()<M.marca.hasta?' marcado':''}" data-mo="abrir" data-id="${o.id}" ${arrastrable?'draggable="true"':''}><span class="mo-card-i">
-      <span class="lc-top"><b class="nom">${an?'Pedido '+esc(o.ref):esc(o.cliente.nombre)+et}</b><span class="mo-card-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span></span>
+      <span class="lc-top"><b class="nom">${an?'Pedido '+esc(o.ref):esc(o.cliente.nombre)+et}</b><span class="mo-card-t">${$a(o)}</span></span>
       ${an?desglose(o,an,espera,et):`<span class="lc-linea"><small class="lc-cuando${tarde?' tarde':''}">${esc(cuandoDe(o))}</small>${cronoHtml(o)}</span>
       <small class="lc-meta"><span>Pedido ${esc(o.ref)}</span> · <span>${entregaTxt(o)}</span> · <span>${nProd(n)}</span>${M.suc==='todas'?` · <span>${esc(s?.zona||'')}</span>`:''}${espera&&!ha?' · <span>Esperando al cliente</span>':''}</small>`}
       ${ha?`<span class="mo-faltas"><i class="mo-falta">No ha contestado · ${esc(falta(avisadoEl(o)).replace('hace ',''))}</i></span>`:''}${enCelular(o)?'<small class="lc-meta">📱 Se está cobrando en el POS celular</small>':''}
@@ -998,7 +999,7 @@ function tarjeta(o){
       <small class="${atrasado(o)?'tarde':''}">${esc(cuandoDe(o))} · Pedido ${esc(o.ref)}</small>
       ${espera?(sinRespuesta(o)?`<span class="mo-faltas"><i class="mo-falta">No ha contestado · ${esc(falta(avisadoEl(o)).replace('hace ',''))}</i></span>`:'<small>Esperando al cliente</small>'):''}${enCelular(o)?'<small>📱 Se está cobrando en el POS celular</small>':''}
       ${F.length?`<span class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</span>`:''}
-    </span><span class="mo-card-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span>
+    </span><span class="mo-card-t">${$a(o)}</span>
   </button>`;
 }
 
@@ -1465,7 +1466,7 @@ function pintarEncargo(){
     const llamar=`<div class="pd-llamar">${telA}<button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬 WhatsApp</button></div>`;
     const notaCli=o.nota?`<div class="mo-blk pd-nota-cli"><div class="mo-s">📝 ${esc(o.nota)}</div></div>`:'';
     const pre=o.estado==='nuevo'?o.items.map(i=>`${esc(pidio(i))} ${esc(i.n)}`).join(' · '):o.items.slice(0,3).map(i=>esc(i.n)).join(', ')+(n>3?` y ${n-3} más`:'');
-    const prod=sec('prod','Productos',`${n} · ${N.esAprox(o)?'~':''}${$c(tot)}`,`${o.items.map((it,i)=>filaProd(it,i,edit&&!enCel)).join('')}${totales}${r<n&&SUST[o.sust]?`<p class="pd-nota">Si algo no hay: ${SUST[o.sust].replace(/^\S+ /,'').toLowerCase()}</p>`:''}`,hayCambio,'pd-prod',pre);
+    const prod=sec('prod','Productos',`${n} · ${tot>0?(N.esAprox(o)?'~':'')+$c(tot):'sin precio'}`,`${o.items.map((it,i)=>filaProd(it,i,edit&&!enCel)).join('')}${totales}${r<n&&SUST[o.sust]?`<p class="pd-nota">Si algo no hay: ${SUST[o.sust].replace(/^\S+ /,'').toLowerCase()}</p>`:''}`,hayCambio,'pd-prod',pre);
     const cuando=activo?`<span class="pd-cuando${atrasado(o)?' tarde':''}">${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at).replace(/ /g,'\u00a0'))}</span>`:paraCuando(o),filaHora=activo?`<div class="pd-fila"><span>${o.retiro.envio?'Sale':'Lo recoge'}</span><b>${esc(falta(o.retiro.at))}</b></div>`:'';
     const env1=o.retiro.envio,uberV=env1?(+env1.costoUber||N.propuestaUber(o)||+env1.uberEst||0):0;
     const entrega=env1?sec('entrega','Envío',`${uberV?'Uber '+$c(uberV)+' · ':''}${cuando}`,filaHora+envioCalma(o,sg.acc),sinUber(o)&&!espera&&activo,'pd-envio')
@@ -1489,7 +1490,7 @@ function pintarEncargo(){
       ci.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ci.closest('.pd-costo').querySelector('[data-mo="uber-costo"]').click();}});
     }
   }else{
-  const banda=`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)} · ${esc(o.ref)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>${nProd(n)} · ${entregaTxt(o)} · ${esc(s?.zona||'')}</p><div class="mo-banda-t"><span>${esc(cuandoDe(o))}</span><b>${N.esAprox(o)?'~':''}${$c(tot)}</b></div>${numWA(o.cliente.tel)?`<a class="mo-banda-tel" href="tel:+${numWA(o.cliente.tel)}" aria-label="Llamar a ${esc(nom1)}">📞 <b>${esc(verNum(o.cliente.tel))}</b></a>`:''}</div>`;
+  const banda=`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)} · ${esc(o.ref)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>${nProd(n)} · ${entregaTxt(o)} · ${esc(s?.zona||'')}</p><div class="mo-banda-t"><span>${esc(cuandoDe(o))}</span><b>${tot>0?(N.esAprox(o)?'~':'')+$c(tot):'sin precio'}</b></div>${numWA(o.cliente.tel)?`<a class="mo-banda-tel" href="tel:+${numWA(o.cliente.tel)}" aria-label="Llamar a ${esc(nom1)}">📞 <b>${esc(verNum(o.cliente.tel))}</b></a>`:''}</div>`;
   abrirHoja(`${banda}<div class="mo-cuerpo">
     ${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
     ${cambioBox}${enCel?'':draftBox}${notas}${window.PedidosPromos?.aviso?.(o)||''}${activo&&!enCel?posBox:''}
