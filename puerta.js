@@ -109,15 +109,20 @@ window.AramoWA={mandar:mandarWA,numero:numWA,ver:verNum};
 let _tt=0;
 // Un solo sistema de avisos (aramo-ui.js). Arriba, como siempre: abajo taparía Pesar y Cobrar.
 function toast(m){AramoUI.aviso(m,{id:'moToast',arriba:true,icono:false});}
-// La campana suena SOLO cuando llega un pedido nuevo al Mostrador (y en "Probar").
-function campana(fuerte){
-  if(!R.sonido||enPantalla1())return;
-  try{const a=new (window.AudioContext||window.webkitAudioContext)();(fuerte?[660,880,990,1320,990,1320]:[660,880,990]).forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.14;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.35);});}catch{}
+// La campana suena SOLO cuando llega un pedido nuevo al Mostrador (y en "Probar"). Contesta si de verdad pudo sonar.
+function campana(fuerte,suave){
+  if(!R.sonido||enPantalla1())return Promise.resolve(false);
+  try{const a=new (window.AudioContext||window.webkitAudioContext)();if(a.state==='suspended')a.resume?.()?.catch?.(()=>{});
+    const vol=suave?.16:.25;
+    (fuerte?[660,880,990,1320,990,1320]:[660,880,990]).forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.14;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.35);});
+    return new Promise(r=>setTimeout(()=>{r(a.state==='running');setTimeout(()=>{try{a.close?.()?.catch?.(()=>{});}catch{}},1500);},200));
+  }catch{return Promise.resolve(false);}
 }
 
 // ══════════════ Receptor (este equipo) ══════════════
 const R=Object.assign({suc:'todas',sonido:true,pantalla:false},LS.get('aramo_receptor',{}));
 function guardarR(){LS.set('aramo_receptor',R);}
+window.addEventListener('storage',e=>{if(e.key==='aramo_receptor')R.sonido=LS.get('aramo_receptor',{}).sonido!==false;});
 const paraMi=o=>R.suc==='todas'||o.sucursal===R.suc;
 const receptorNom=()=>R.suc==='todas'?'Ambas tiendas':sucNom(R.suc);
 const localNom=k=>k==='todas'?'Ambos · Moravia y Los Ángeles':sucNom(k);
@@ -498,7 +503,8 @@ function montar(){
     <button type="button" class="mo-bb i-inicio" data-mo="ir-inicio"><i aria-hidden="true"></i><span>Inicio</span></button>
     <button type="button" class="mo-bb i-pos" data-mo="ir-pos"><i aria-hidden="true"></i><span>POS ${cualPOS()}</span></button>
     <button type="button" class="mo-bb i-mas" data-mo="mas-hoja"><i aria-hidden="true"></i><span>Más</span></button></nav>`);
-  const extraTools=$('moMas');if(extraTools)extraTools.insertAdjacentHTML('beforeend','<button type="button" data-mo="promos"><b>✨</b>Promos y ofertas</button><button type="button" data-mo="analitica"><b>📊</b>Métricas</button><button type="button" data-mo="personal"><b>🔐</b>Cuenta de personal</button>');
+  const extraTools=$('moMas');if(extraTools&&CALMA)extraTools.insertAdjacentHTML('beforeend','<button type="button" data-mo="tiempos"><b>⏱️</b>Tiempos</button>');
+  if(extraTools)extraTools.insertAdjacentHTML('beforeend','<button type="button" data-mo="promos"><b>✨</b>Promos y ofertas</button><button type="button" data-mo="analitica"><b>📊</b>Métricas</button><button type="button" data-mo="personal"><b>🔐</b>Cuenta de personal</button>');
 
   const bg=document.createElement('div');bg.className='mo-bg';bg.id='moBg';document.body.appendChild(bg);
   if(SOLO_PEDIDOS){const b=mo.querySelector('[data-mo="puerta"]');if(b){b.innerHTML='<b aria-hidden="true">✕</b> <span>Cerrar</span>';b.setAttribute('aria-label','Cerrar Pedidos y volver al POS');b.title='Volver al POS';}setInterval(avisarPOS,4000);setTimeout(avisarPOS,1500);}
@@ -980,7 +986,7 @@ function tarjeta(o){
     const et=`${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)&&!an?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}`;
     return `<button type="button" class="mo-card lc${hecho?' hecha':''}${an?' antes':urgente(o)?' urg':''}${sinAbrir.has(o.id)||camSin.has(o.id)?' nuevo-flash':''}${M.marca?.id===o.id&&Date.now()<M.marca.hasta?' marcado':''}" data-mo="abrir" data-id="${o.id}" ${arrastrable?'draggable="true"':''}><span class="mo-card-i">
       <span class="lc-top"><b class="nom">${an?'Pedido '+esc(o.ref):esc(o.cliente.nombre)+et}</b><span class="mo-card-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span></span>
-      ${an?desglose(o,an,espera,et):`<small class="lc-cuando${tarde?' tarde':''}">${esc(cuandoDe(o))}</small>
+      ${an?desglose(o,an,espera,et):`<span class="lc-linea"><small class="lc-cuando${tarde?' tarde':''}">${esc(cuandoDe(o))}</small>${cronoHtml(o)}</span>
       <small class="lc-meta"><span>Pedido ${esc(o.ref)}</span> · <span>${entregaTxt(o)}</span> · <span>${nProd(n)}</span>${M.suc==='todas'?` · <span>${esc(s?.zona||'')}</span>`:''}${espera&&!ha?' · <span>Esperando al cliente</span>':''}</small>`}
       ${ha?`<span class="mo-faltas"><i class="mo-falta">No ha contestado · ${esc(falta(avisadoEl(o)).replace('hace ',''))}</i></span>`:''}${enCelular(o)?'<small class="lc-meta">📱 Se está cobrando en el POS celular</small>':''}
       ${F.length?`<span class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</span>`:''}
@@ -994,6 +1000,136 @@ function tarjeta(o){
       ${F.length?`<span class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</span>`:''}
     </span><span class="mo-card-t">${N.esAprox(o)?'~':''}${$c(N.totalDe(o))}</span>
   </button>`;
+}
+
+// ── Cronómetro y tiempos (dueño, 28 dic 2026) ──
+// Las horas salen de o.tiempos (las anota aramo-nube.js en cada paso). Un pedido de antes, o tocado por un aparato con la versión
+// vieja, se completa con lo que ya traía: cuándo se creó, quién lo aceptó, la bitácora y la confirmación del cliente.
+const msDe=x=>{const v=Date.parse(x||'');return isNaN(v)?0:v;};
+const ahoraBueno=()=>Date.now()+(+N.desfase||0);
+const durTxt=min=>{const m=Math.max(0,Math.floor(min));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min';};
+const alistarMin=()=>+T().alistadoMin||40;
+function tiemposDe(o){
+  const t=o.tiempos||{},L=o.log||[],delLog=(f,ult)=>{const l=(ult?[...L].reverse():L).find(f);return l?msDe(l.t):0;};
+  const enNube=L[0]&&L[0].m==='Pedido recibido'?msDe(L[0].t):0;   // la hora en que la nube lo recibió
+  const entro=enNube||msDe(t.entro)||msDe(o.created);
+  const cerrado=o.estado!=='cancelado'&&(o.estado==='listo'||o.estado==='entregado'||!!o.cobro);
+  const prep=msDe(t.prep)||msDe(o.acepto?.at)||delLog(l=>l.tipo==='aceptado');
+  const abierto=msDe(t.abierto);
+  const entregado=o.estado==='entregado'?msDe(t.entregado)||msDe(o.entregado)||delLog(l=>l.tipo==='entregado',true):0;
+  const listo=cerrado?msDe(t.listo)||delLog(l=>l.tipo==='listo'||l.tipo==='pos-venta',true)||msDe(o.cobro?.fecha)||entregado:0;
+  // lo que se esperó (o se está esperando) a que el cliente confirme el total
+  let espera=+t.espera||0,esperando=false;
+  const pidio=msDe(t.pidio)||(o.fase==='confirmacion'&&!cerrado?msDe(o.cotizacion?.at):0),conf=msDe(o.confirmacion?.at);
+  if(pidio){
+    esperando=o.fase==='confirmacion'&&!cerrado&&o.estado!=='cancelado';
+    const fin=esperando?ahoraBueno():conf>=pidio?conf:listo||ahoraBueno();
+    espera+=Math.max(0,fin-pidio);
+  }else if(!o.tiempos&&conf)espera=Math.max(0,conf-(msDe(o.cotizacion?.at)||conf));
+  return{entro,abierto,prep,listo,entregado,espera,esperando};
+}
+// El cronómetro de un pedido: {txt, cls}. null = no lleva (cancelado, de otro día o programado para más tarde)
+function cronoDe(o){
+  if(!o||o.estado==='cancelado'||N.deAntes(o))return null;
+  const x=tiemposDe(o);if(!x.entro)return null;
+  const alist=alistarMin()*6e4,prog=o.retiro?.modo==='prog',para=msDe(o.retiro?.at);
+  // uno programado no corre (ni se pone rojo) antes de la hora en que hay que empezar
+  const base=prog&&para?Math.max(x.entro,Math.min(para-alist,x.prep||Infinity)):x.entro;
+  if(x.listo)return{txt:'Listo en '+durTxt((x.listo-base-x.espera)/6e4),cls:'fin'};
+  if(['listo','entregado'].includes(o.estado)||o.cobro)return null;
+  const ahora=ahoraBueno();if(ahora<base)return null;
+  const va=Math.max(0,ahora-base-x.espera),txt=durTxt(va/6e4);
+  if(x.esperando)return{txt,cls:'quieto',nota:'esperando al cliente'};
+  const cls=prog&&para?(ahora>=para?'rojo':ahora>=para-alist*.34?'ambar':'bien'):va>=alist?'rojo':va>=alist*.66?'ambar':'bien';
+  return{txt,cls};
+}
+function cronoHtml(o,largo){
+  const c=CALMA&&cronoDe(o);if(!c)return '';
+  return `<span class="crono cr-${c.cls}" data-crono="${esc(o.id)}"${largo?' data-largo="1"':''} title="Tiempo desde que entró a la tienda"><b>${c.txt}${largo&&c.nota?' · '+c.nota:''}</b></span>`;
+}
+// corre solo, sin volver a pintar la pantalla
+if(CALMA)setInterval(()=>{document.querySelectorAll('[data-crono]').forEach(el=>{
+  const c=cronoDe(N.get(el.dataset.crono)),b=el.firstElementChild;if(!c||!b)return;
+  const txt=c.txt+(el.dataset.largo&&c.nota?' · '+c.nota:'');
+  if(b.textContent!==txt)b.textContent=txt;
+  if(!el.classList.contains('cr-'+c.cls))el.className='crono cr-'+c.cls;
+});},5000);
+
+// ── «Tiempos»: para estudiar cuánto se dura y qué mejorar. Siempre UNA tienda: Moravia y Los Ángeles nunca se juntan ──
+const TI_DIAS=[['1','Hoy'],['7','7 días'],['30','30 días']];
+const TI_TOPE=6*60;   // más de 6 horas es que se quedó sin marcar: no cuenta en los promedios
+const prom=L=>L.length?L.reduce((a,b)=>a+b,0)/L.length:0;
+const hora12=h=>((h+11)%12+1),ampm=h=>h%24<12?'a. m.':'p. m.';
+const franja=h=>ampm(h)===ampm(h+1)?`${hora12(h)} a ${hora12(h+1)} ${ampm(h)}`:`${hora12(h)} ${ampm(h)} a ${hora12(h+1)} ${ampm(h+1)}`;
+const preparoDe=o=>{const L=[...(o.log||[])].reverse(),q=t=>L.find(l=>l.tipo===t&&l.q)?.q;
+  return String(q('cot-enviada')||q('listo')||o.tiempos?.listoPor||o.tiempos?.prepPor||o.acepto?.por||o.cotizacion?.por||q('pos-venta')||'').replace(/\s+/g,' ').trim();};
+function datosTiempos(k,dias){
+  const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(dias-1));const desde=d.getTime();
+  const P=todos().filter(o=>o.sucursal===k&&!o.prueba&&o.estado!=='cancelado').map(o=>({o,x:tiemposDe(o),prog:o.retiro?.modo==='prog'})).filter(p=>p.x.entro>=desde);
+  const min=(a,b)=>a&&b&&b>=a?(b-a)/6e4:null;
+  let sinMarcar=0;
+  P.forEach(p=>{
+    const x=p.x,total=x.listo?Math.max(0,(x.listo-x.entro-x.espera)/6e4):null;
+    p.total=p.prog||total===null?null:total;
+    if(p.total!==null&&p.total>TI_TOPE){p.total=null;p.largo=true;sinMarcar++;}
+    const paso=v=>v===null||v>TI_TOPE||p.largo?null:v;
+    p.sinAbrir=p.prog?null:paso(min(x.entro,x.abierto||x.prep));
+    p.sinEmpezar=p.prog?null:paso(min(x.abierto,x.prep));
+    const pr=min(x.prep,x.listo);p.preparando=paso(pr===null?null:Math.max(0,pr-x.espera/6e4));
+    p.cliente=x.espera&&!x.esperando?paso(x.espera/6e4):null;
+    p.entrega=paso(min(x.listo,x.entregado));
+    p.hora=new Date(x.entro).getHours();
+  });
+  const M_=P.filter(p=>p.total!==null),de=c=>P.map(p=>p[c]).filter(v=>v!==null);
+  const porHora=c=>{const m=new Map();P.forEach(p=>{if(p[c]===null)return;(m.get(p.hora)||m.set(p.hora,[]).get(p.hora)).push(p[c]);});return [...m].sort((a,b)=>a[0]-b[0]).map(([h,L])=>({h,n:L.length,v:prom(L)}));};
+  const quien=new Map();
+  P.filter(p=>p.x.listo&&!p.largo).forEach(p=>{const n=preparoDe(p.o);if(!n)return;const c=n.toLocaleLowerCase('es-CR');let q=quien.get(c);if(!q){q={n,c:0,L:[]};quien.set(c,q);}q.c++;if(p.total!==null)q.L.push(p.total);});
+  const pasos=[['sinAbrir','Entró y nadie lo abría'],['sinEmpezar','Abierto, sin empezar'],['preparando','Preparando'],['cliente','Esperando al cliente'],['entrega','Listo, sin entregar']]
+    .map(([c,n])=>{const L=de(c);return{c,n,v:prom(L),cuantos:L.length};}).filter(p=>p.cuantos);
+  const orden=[...M_].sort((a,b)=>a.total-b.total);
+  return{P,medidos:M_,promedio:prom(M_.map(p=>p.total)),pasos,horas:porHora('total'),horasSinAbrir:porHora('sinAbrir'),
+    quien:[...quien.values()].sort((a,b)=>a.n.localeCompare(b.n,'es')),rapido:orden[0],lento:orden.length>1?orden[orden.length-1]:null,
+    sinMarcar,programados:P.filter(p=>p.prog).length};
+}
+// 2 o 3 frases de qué mejorar, sacadas de los números. Con pocos pedidos no se inventa nada.
+function consejosDe(D){
+  const n=D.medidos.length,alist=alistarMin(),C=[],r=v=>Math.round(v);
+  if(n<5)return[`Todavía hay ${n===0?'muy pocos pedidos':n===1?'solo 1 pedido':'solo '+n+' pedidos'} con su tiempo completo: con 5 o más salen las ideas de qué mejorar.`];
+  const max=(L,f)=>L.reduce((a,b)=>f(b)>f(a)?b:a,L[0]);
+  const hs=D.horasSinAbrir.filter(h=>h.n>=3),peorAbrir=hs.length?max(hs,h=>h.v):null,sinAbrir=D.pasos.find(p=>p.c==='sinAbrir');
+  if(peorAbrir&&peorAbrir.v>=5)C.push(`De ${franja(peorAbrir.h)} los pedidos esperan ${r(peorAbrir.v)} min antes de que alguien los abra.`);
+  else if(sinAbrir&&sinAbrir.v>=5&&sinAbrir.cuantos>=5)C.push(`Los pedidos esperan ${r(sinAbrir.v)} min antes de que alguien los abra.`);
+  const propios=D.pasos.filter(p=>['sinEmpezar','preparando'].includes(p.c)&&p.cuantos>=5),peor=propios.length?max(propios,p=>p.v):null;
+  if(peor&&peor.v>=5)C.push(peor.c==='preparando'?`Preparar es lo que más tarda: ${r(peor.v)} min por pedido.`:`Ya abiertos, esperan ${r(peor.v)} min para que alguien empiece.`);
+  const pasados=D.medidos.filter(p=>p.total>alist).length;
+  if(pasados/n>=.2)C.push(`${pasados} de ${n} pedidos pasaron de los ${alist} min que hay para alistar.`);
+  const cli=D.pasos.find(p=>p.c==='cliente');
+  if(cli&&cli.cuantos>=3&&cli.v>=10)C.push(`Cuando hay que confirmar el total, el cliente tarda ${r(cli.v)} min. Si no contesta, conviene una llamada.`);
+  const hl=D.horas.filter(h=>h.n>=3),lenta=hl.length>1?max(hl,h=>h.v):null;
+  if(lenta&&lenta.v>=D.promedio*1.25&&lenta.v-D.promedio>=5)C.push(`La hora más lenta es de ${franja(lenta.h)}: ${r(lenta.v)} min en promedio.`);
+  if(!C.length)C.push(`Va bien: en promedio quedan listos en ${r(D.promedio)} min, dentro de los ${alist} que hay para alistar.`);
+  return C.slice(0,3);
+}
+function pintarTiempos(){
+  cargarHist();
+  const ambas=R.suc==='todas',k=ambas?(M.tiSuc||(M.suc!=='todas'?M.suc:'moravia')):R.suc,dias=M.tiDias||'7';
+  const D=datosTiempos(k,+dias),alist=alistarMin();
+  const barra=(nombre,v,max,extra,mal)=>`<div class="ti-fila"><span class="ti-n">${nombre}${extra?`<small>${extra}</small>`:''}</span><b class="ti-v">${durTxt(Math.round(v))}</b><i class="ti-b${mal?' mal':''}" aria-hidden="true"><u style="width:${Math.max(3,Math.round(v/(max||1)*100))}%"></u></i></div>`;
+  const chips=(act,L,sel)=>`<div class="ti-chips">${L.map(([v,n])=>`<button type="button" class="ti-chip${v===sel?' on':''}" data-mo="${act}" data-v="${v}" aria-pressed="${v===sel}">${n}</button>`).join('')}</div>`;
+  const maxPaso=Math.max(1,...D.pasos.map(p=>p.v)),maxHora=Math.max(1,...D.horas.map(h=>h.v));
+  const extremo=(tit,p)=>p?`<div class="ti-fila sin"><span class="ti-n">${tit}<small>${esc(p.o.cliente.nombre)} · ${esc(fdia(new Date(p.x.entro).toISOString()))} ${esc(fh(p.x.entro))}${preparoDe(p.o)?' · preparó '+esc(preparoDe(p.o)):''}</small></span><b class="ti-v">${durTxt(Math.round(p.total))}</b></div>`:'';
+  const notas=[D.programados?`${D.programados===1?'1 programado no cuenta':D.programados+' programados no cuentan'} en la espera: se pidieron con tiempo.`:'',
+    D.sinMarcar?`${D.sinMarcar===1?'1 pedido tardó':D.sinMarcar+' pedidos tardaron'} más de 6 horas en marcarse y no ${D.sinMarcar===1?'cuenta':'cuentan'}.`:''].filter(Boolean);
+  abrirHoja(`<div class="ti"><h2 class="ti-t">Tiempos</h2><p class="ti-s">${esc(suc(k)?.zona||suc(k)?.n||'')}</p>
+    ${ambas?chips('ti-suc',[['moravia',esc(suc('moravia')?.zona||'Moravia')],['angeles',esc(suc('angeles')?.zona||'Los Ángeles')]],k):''}${chips('ti-dias',TI_DIAS,dias)}
+    ${D.medidos.length?`<div class="ti-gran${D.promedio>alist?' mal':''}"><b>${durTxt(Math.round(D.promedio))}</b><span>de que entra a que está listo</span><small>${D.medidos.length===1?'1 pedido':D.medidos.length+' pedidos'} · hay ${alist} min para alistar</small></div>`
+      :`<div class="ti-vacio">Todavía no hay pedidos con su tiempo completo ${dias==='1'?'hoy':'en estos días'}.</div>`}
+    ${D.P.length?`<h3 class="ti-h">Qué mejorar</h3><ul class="ti-ideas">${consejosDe(D).map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}
+    ${D.pasos.length?`<h3 class="ti-h">En qué se va el tiempo</h3><div class="ti-caja">${D.pasos.map(p=>barra(p.n,p.v,maxPaso,'',false)).join('')}</div>`:''}
+    ${D.horas.length?`<h3 class="ti-h">Según la hora en que entran</h3><div class="ti-caja">${D.horas.map(h=>barra(franja(h.h),h.v,maxHora,h.n===1?'1 pedido':h.n+' pedidos',h.v>alist)).join('')}</div>`:''}
+    ${D.quien.length?`<h3 class="ti-h">Quién preparó</h3><div class="ti-caja">${D.quien.map(q=>`<div class="ti-fila sin"><span class="ti-n">${esc(q.n)}<small>${q.c===1?'1 pedido':q.c+' pedidos'}</small></span><b class="ti-v">${q.L.length?durTxt(Math.round(prom(q.L))):'—'}</b></div>`).join('')}</div>`:''}
+    ${D.rapido?`<h3 class="ti-h">El más rápido y el más lento</h3><div class="ti-caja">${extremo('El más rápido',D.rapido)}${extremo('El más lento',D.lento)}</div>`:''}
+    ${notas.length?`<p class="ti-nota">${notas.join(' ')}</p>`:''}</div>`);
 }
 
 // ── Caja (columna en computadora; hoja en el celular) ──
@@ -1078,6 +1214,7 @@ function repintar(fn){const y=$('moSheet').scrollTop;fn();$('moSheet').scrollTop
 // ── Encargo: mesa de trabajo con peso real ──
 function abrirEncargo(id){
   M.abierto=id;M.vista='encargo';M.pin='';M.masD=false;M.sec=null;
+  if(CALMA)N.marcarAbierto?.(id);
   if(sinAbrir.delete(id))guardarSinAbrir();
   if(camSin.delete(id))guardarCamSin();
   $('moSheet').scrollTop=0;pintarEncargo();$('moSheet').scrollTop=0;pintarMostrador();pintarPuerta();   // cada pedido se abre desde arriba
@@ -1336,7 +1473,7 @@ function pintarEncargo(){
     const pg=pagoCalma(o,P,tot,sinpeBox),pago=sec('pago','Pago',pg.res,pg.html,!!sinpeBox,'pd-pago');
     const fac=o.factura?sec('factura','Factura electrónica','La pidió',`<div class="pd-fila"><span>A nombre de</span><b>${esc(o.factura.nombre||o.cliente.nombre)}</b></div><div class="pd-fila"><span>${esc(facTipo(o.factura))}</span><b>${esc(o.factura.cedula||'pendiente')}</b></div><div class="pd-fila"><span>Correo</span><b>${esc(o.factura.correo||'sin correo')}</b></div>${o.items.some(i=>i.cabys)?'':'<p class="pd-nota">Ningún producto tiene código CABYS todavía: se llena en Vitrina → producto.</p>'}`,false):'';
     const masC=`<details class="mo-mas-d"${M.masD?' open':''}><summary>Más</summary><div class="mo-mas-in">${mas?`<div class="mo-mas-btns">${mas}</div>`:''}${lealtadHtml(o)}${o.cliente.correo?`<div class="pd-fila"><span>Correo</span><b>${esc(o.cliente.correo)}</b></div>`:''}${bitacoraHtml(o).replace(' open>','>')}</div></details>`;
-    abrirHoja(`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>Pedido ${esc(o.ref)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</p>${enviadoHtml(o)}${o.estado==='nuevo'||!N.recibioDe(o)?'':`<p class="pd-recibio">Lo recibió <b>${esc(recibioTxt(o))}</b></p>`}</div><div class="mo-cuerpo">
+    abrirHoja(`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>Pedido ${esc(o.ref)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</p>${cronoHtml(o,true)}${enviadoHtml(o)}${o.estado==='nuevo'||!N.recibioDe(o)?'':`<p class="pd-recibio">Lo recibió <b>${esc(recibioTxt(o))}</b></p>`}</div><div class="mo-cuerpo">
       ${llamar}${sigue}${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
       ${cambioBox}${enCel?'':draftBox}${notas}${notaCli}${window.PedidosPromos?.aviso?.(o)||''}
       ${sinpeBox?pago:''}${prod}${entrega}${sinpeBox?'':pago}${fac}${masC}
@@ -1492,7 +1629,7 @@ function pintarPesarCalma(o0){
     pie=`<div class="pz-dos"><button type="button" class="pz-otro" data-mo="pk-nohay">No hay</button><button type="button" class="pz-si" data-mo="pk-sig">${ICO('ok',24)}<span>Listo · ${esc(pzTxt(vale))}</span></button></div>`;
   }
   $('moSheet').classList.add('ancho','pz-on');
-  abrirHoja(`<div class="pz-cab"><button type="button" class="pz-x" data-mo="pk-atras" aria-label="Volver">${ICO('atras',26)}</button><div><b>${tit}</b><small>${sub}</small></div>${P.modo?'':`<button type="button" class="pz-ver" data-mo="pk-lista">Ver todo</button>`}</div>
+  abrirHoja(`<div class="pz-cab"><button type="button" class="pz-x" data-mo="pk-atras" aria-label="Volver">${ICO('atras',26)}</button><div><b>${tit}</b><small>${sub}${cronoHtml(o)}</small></div>${P.modo?'':`<button type="button" class="pz-ver" data-mo="pk-lista">Ver todo</button>`}</div>
     ${pzRaya(o,P.modo==='lista'?-1:P.i)}<div class="pz-cen ${P.modo?'m-'+P.modo:'m-uno'}">${cen}</div>${pie?`<div class="ca-fijo pz-pie">${pie}</div>`:''}`);
   const b=$('pzBusca');
   if(b){b.addEventListener('input',()=>{M.pk.busca=b.value;$('pzOps').innerHTML=pzOpciones(o,it,b.value);});if(foco){b.focus();b.setSelectionRange(b.value.length,b.value.length);}}
@@ -1581,7 +1718,7 @@ document.addEventListener('keydown',e=>{
 // «Envío» (o «Retiro»), el total en «Productos» y el teléfono en «Cliente».
 const envioFijo=o=>!!(o.confirmacion?.at||o.comprobante||o.cobro||['reportado','verificado'].includes(o.pago?.estado)||N.faseDe?.(o)==='confirmacion');
 const anotadoAqui=o=>!!(o.anotado||o.marketing?.source==='tienda');
-const enviadoHtml=o=>`<p class="pd-enviado">🕒 <span>${anotadoAqui(o)?'Anotado en la tienda':'Lo envió'} <b>${esc(fdia(o.created))} a las ${esc(fh(o.created))}</b> · ${esc(falta(o.created))}</span></p>`;
+const enviadoHtml=o=>`<p class="pd-enviado">🕒 <span>${anotadoAqui(o)?'Anotado en la tienda':'Lo envió'} <b>${esc(fdia(o.created))} a las ${esc(fh(o.created))}</b>${CALMA&&cronoDe(o)?'':' · '+esc(falta(o.created))}</span></p>`;
 const paraCuando=o=>`<span class="pd-cuando${atrasado(o)?' tarde':''}">${o.estado==='entregado'?'Entregado '+(esHoy(cerradoEl(o))?'':esc(fdia(cerradoEl(o)))+' ')+esc(fh(cerradoEl(o))):o.estado==='cancelado'?'':`${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at))} · ${esc(falta(o.retiro.at))}`}</span>`;
 // El mapita: unas pocas imágenes que el teléfono guarda (el mapa de antes se volvía a bajar entero con cada cambio de la hoja)
 function mapaMini(la,ln){
@@ -1972,7 +2109,7 @@ function todos(){const m=new Map((M.hist||[]).map(o=>[o.id,o]));N.lista().forEac
 function cargarHist(){
   if(M.histT&&Date.now()-M.histT<60000)return;
   M.histT=Date.now();
-  N.historial().then(L=>{M.hist=L;if(['clientes','cliente'].includes(M.vista)&&$('moSheet').classList.contains('open'))repintar(M.vista==='clientes'?pintarClientes:pintarCliente);}).catch(()=>{M.histT=0;});
+  N.historial().then(L=>{M.hist=L;if(['clientes','cliente'].includes(M.vista)&&$('moSheet').classList.contains('open'))repintar(M.vista==='clientes'?pintarClientes:pintarCliente);else if(M.vista==='tiempos'&&$('moSheet').classList.contains('open'))repintar(pintarTiempos);}).catch(()=>{M.histT=0;});
 }
 function clientesDe(L){
   const m=new Map();
@@ -2263,6 +2400,7 @@ function pintarMasHoja(){
   abrirHoja(`<div class="pe-mas"><h2 class="pe-mas-t">Más</h2><div class="ui-lista">
     ${fila('data-mo="compartir"','compartir','Compartir La Feria')}
     ${fila('data-mo="promos"','estrella','Promos y ofertas')}
+    ${fila('data-mo="tiempos"','reloj','Tiempos','Cuánto se dura y qué mejorar')}
     ${fila('data-mo="analitica"','grafico','Métricas')}
     ${fila('data-mo="personal"','candado','Cuenta de personal','Con ella este aparato recibe los pedidos')}
     ${fila('data-calma="pantalla"','pantalla','Pantalla','Letra grande')}
@@ -2741,6 +2879,9 @@ const ACT={
   'ir-pos'(){cerrarSolo();},
   'ir-inicio'(){if(enMarco())alPOS('aramo-pedidos-inicio');else location.href='APP.html';},
   'mas-hoja'(){M.vista='mas-hoja';pintarMasHoja();},
+  tiempos(){M.vista='tiempos';M.abierto=null;M.tiDias='7';M.histT=0;$('moSheet').scrollTop=0;pintarTiempos();$('moSheet').scrollTop=0;},
+  'ti-dias'(el){M.tiDias=el.dataset.v;repintar(pintarTiempos);},
+  'ti-suc'(el){M.tiSuc=el.dataset.v;repintar(pintarTiempos);},
 };
 function codigoOk(o,como){
   pararCamara();
@@ -2793,8 +2934,104 @@ document.addEventListener('keydown',e=>{
 let _vitT=0;
 const vistos=new Map(N.lista().map(o=>[o.id,o.estado+'|'+(o.pago?.estado||'')+'|'+o.sucursal]));
 const logVisto=new Map(N.lista().map(o=>[o.id,(o.log||[]).length]));
+// ── Sonido ordenado (dueño, 28 dic 2026: «que no suenen todos los pedidos al mismo tiempo») ──
+// En un aparato puede haber varias copias de ARAMO abiertas (pestañas, el Pedidos de adentro del POS). Todas anotan en la misma
+// libreta del aparato (aramo_son) y se turnan: suena UNA sola, una vez, y un solo aviso junta los pedidos.
+//   t = última campana de pedidos nuevos · r = último recordatorio · e = último aviso de un cambio · g = los del último aviso
+//   ya = pedidos que ya se avisaron · visto = pedidos que alguien ya vio en Pedidos · mudo = nadie pudo hacer sonar el último
+const SON='aramo_son',SON_JUNTOS=20e3,SON_PRIMERO=3*60e3,SON_CADA=5*60e3;
+let _sonMem=null,_sonT=0,_vistaAntes=false;const _sonados=new Set(),_traspasados=new Set();
+const sonLeer=()=>{const s=LS.get(SON,null)||_sonMem||{};return{t:+s.t||0,r:+s.r||0,e:+s.e||0,mudo:+s.mudo||0,g:Array.isArray(s.g)?s.g:[],ya:s.ya||{},visto:s.visto||{}};};
+function sonGuardar(s){const lim=Date.now()-3*864e5;for(const m of [s.ya,s.visto])for(const k in m)if(m[k]<lim)delete m[k];_sonMem=s;LS.set(SON,s);}
+const conTurno=fn=>(navigator.locks?.request?navigator.locks.request(SON,fn):Promise.resolve().then(fn)).catch(e=>console.warn('[sonido]',e));
+const claveSon=o=>o.id+'|'+o.sucursal;
+// los «Nuevos» de la tienda de este aparato (los de un día anterior tienen su propio aviso: avisarAntes)
+const porAtender=()=>N.lista().filter(o=>o.estado==='nuevo'&&!o.archivado&&paraMi(o)&&!N.deAntes(o));
+// Pedidos a la vista de verdad (dentro del POS, el cuadro de Pedidos puede estar cargado pero escondido)
+const aLaVista=()=>document.visibilityState==='visible'&&!enPantalla1()&&!!$('mostrador')?.classList.contains('open')&&(!window.frameElement||window.frameElement.getClientRects().length>0);
+const puedeSonar=()=>!navigator.userActivation||navigator.userActivation.hasBeenActive;
+const esperaTurno=()=>200+(puedeSonar()?0:1400)+(document.visibilityState==='visible'?0:500)+Math.random()*150;
+// En el celular con la app escondida el sonido lo pone el aviso del teléfono (la app a veces no puede)
+const sonar=suave=>document.visibilityState!=='visible'&&/Android|iPhone|iPad/i.test(navigator.userAgent)&&N.avisos.permiso()==='granted'?Promise.resolve(false):campana(false,suave);
+// Un aviso del teléfono por tienda, aunque sean cinco pedidos. Contesta si alguno sonó.
+async function avisoPedidos(L,tipo,callado){
+  let sono=false;
+  for(const k of [...new Set(L.map(o=>o.sucursal))]){
+    const P=L.filter(o=>o.sucursal===k),n=P.length,o=P[0],uno=n===1&&tipo==='nuevo',tras=uno&&_traspasados.has(o.id);
+    const tit=uno?`${tras?'🔀 Pedido pasado a tu tienda':'🛎️ Pedido nuevo'} · ${o.ref}`
+      :tipo==='nuevo'?`🛎️ ${n} pedidos nuevos`:n===1?'🛎️ 1 pedido sigue esperando':`🛎️ ${n} pedidos siguen esperando`;
+    const cuerpo=uno?`${o.cliente.nombre} · ${o.items.length} productos · ${sucNom(k)} · ${o.retiro.envio?'envío':'recoge'} ${fh(o.retiro.at)}`
+      :`${sucNom(k)}: ${P.slice(0,3).map(x=>x.cliente.nombre).join(' · ')}${n>3?' y '+(n-3)+' más':''}`;
+    const tag=uno?'nuevo-'+o.id:'aramo-pedidos-'+k;
+    if(!uno)await N.avisos.cerrar?.(P.map(x=>'nuevo-'+x.id));
+    const ok=await N.avisos.mostrar(tit,cuerpo,{tag,fijo:true,callado:callado||sono,url:new URL(n===1?'APP.html#ver='+o.id:'APP.html#mostrador',location.href).href});
+    if(ok&&!callado)sono=true;
+  }
+  return sono;
+}
+async function anunciar(){
+  if(enPantalla1()||!R.sonido)return;
+  const s=sonLeer(),P=porAtender(),nuevos=P.filter(o=>!s.ya[claveSon(o)]&&!_sonados.has(claveSon(o)));
+  const mudo=s.mudo&&puedeSonar()&&!nuevos.length;
+  if(!nuevos.length&&!mudo)return;
+  const ahora=Date.now();
+  // llegaron pegados a los anteriores (y esos nadie los ha visto): entran en el mismo aviso, sin volver a sonar
+  const junto=!mudo&&ahora-s.t<SON_JUNTOS&&s.g.some(k=>!s.visto[k]&&P.some(o=>claveSon(o)===k));
+  nuevos.forEach(o=>{s.ya[claveSon(o)]=ahora;_sonados.add(claveSon(o));});
+  const claves=nuevos.map(claveSon);
+  s.g=mudo?s.g:(junto?s.g:[]).concat(claves);s.mudo=0;
+  if(!junto)s.t=ahora;
+  sonGuardar(s);
+  const G=s.g.map(k=>P.find(o=>claveSon(o)===k)).filter(Boolean);
+  if(!G.length)return;
+  let sono=false;
+  if(!junto){sono=await sonar(false);buzz([120,60,120,60,240]);}
+  if(mudo)return;
+  const porTelefono=await avisoPedidos(G,'nuevo',junto||sono);
+  if(!junto&&!sono&&!porTelefono){const x=sonLeer();x.mudo=1;sonGuardar(x);}   // nadie pudo sonar: se intenta apenas se toque la pantalla
+}
+function pedirSonido(){
+  if(_sonT||enPantalla1()||!R.sonido)return;
+  _sonT=setTimeout(()=>{conTurno(anunciar).finally(()=>{_sonT=0;});},esperaTurno());
+}
+// Abrir Pedidos (o tocar algo ahí) es haberlos visto: esos ya no se recuerdan
+function verPedidos(){
+  conTurno(()=>{const s=sonLeer();let n=0;porAtender().forEach(o=>{const k=claveSon(o);if(!s.visto[k]){s.visto[k]=Date.now();n++;}});if(n)sonGuardar(s);});
+}
+// Lo que sigue sin atender: UN solo recordatorio para todos, a los 3 minutos y después cada 5
+function repaso(){
+  if(!CALMA)return;
+  const vista=aLaVista();if(vista&&!_vistaAntes)verPedidos();_vistaAntes=vista;
+  if(_sonT||!_antesListo||enPantalla1()||!R.sonido)return;
+  const s=sonLeer(),P=porAtender();
+  if(P.some(o=>!s.ya[claveSon(o)]&&!_sonados.has(claveSon(o)))||(s.mudo&&puedeSonar()&&P.length)){pedirSonido();return;}
+  const vence=x=>Date.now()-Math.max(x.t,x.r)>=(x.r>x.t?SON_CADA:SON_PRIMERO);
+  if(!P.some(o=>!s.visto[claveSon(o)])||!vence(s))return;
+  _sonT=setTimeout(()=>{conTurno(async()=>{
+    const x=sonLeer(),Q=porAtender().filter(o=>!x.visto[claveSon(o)]);
+    if(!Q.length||!vence(x)||enPantalla1()||!R.sonido)return;
+    x.r=Date.now();sonGuardar(x);
+    const sono=await sonar(true);buzz([120,60,120]);
+    // el letrero no tapa el rojo de «Máxima urgencia» (los de un día anterior)
+    if(!N.antesDe(R.suc).length)toast(Q.length===1?'🛎️ 1 pedido sigue esperando':`🛎️ ${Q.length} pedidos siguen esperando`);
+    await avisoPedidos(Q,'recordar',sono);
+  }).finally(()=>{_sonT=0;});},esperaTurno());
+}
+// Un cambio del cliente o un pedido de otro día: un solo sonido aunque lleguen varios juntos
+async function sonarAlerta(){
+  const s=sonLeer();
+  if(Date.now()-Math.max(s.t,s.r,s.e)<SON_JUNTOS)return{callado:true,junto:true};
+  s.e=Date.now();sonGuardar(s);
+  return{callado:await sonar(false),junto:false};
+}
+if(CALMA){
+  setInterval(repaso,5000);
+  document.addEventListener('pointerdown',e=>{if(e.target.closest?.('#mostrador,#moSheet')&&aLaVista())verPedidos();},true);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')_vistaAntes=false;else setTimeout(repaso,2500);});
+}
 let _rep=0;
 function repetirAlarma(){
+  if(CALMA)return;   // con el diseño nuevo lo lleva repaso()
   clearInterval(_rep);
   _rep=setInterval(()=>{
     const pend=[...sinAbrir].map(id=>N.get(id)).filter(o=>o&&o.estado==='nuevo'&&paraMi(o));
@@ -2812,14 +3049,16 @@ const ANTES_CADA=10*60e3;let _antesListo=false,_antesYa=false;
 function avisarAntes(ya){
   if(!LOCAL||enPantalla1())return;
   if(!_antesListo){_antesYa=_antesYa||!!ya;return;}
-  let sono=false;
+  let sono=false,alerta=null;
   (R.suc==='todas'?['moravia','angeles']:[R.suc]).forEach(k=>{
     const L=N.antesDe(k),c='aramo_antes_aviso_'+k,u=LS.get(c,null)||{},ids=L.map(o=>o.id);
     if(!L.length||(!ya&&ids.every(i=>(u.ids||[]).includes(i))&&Math.abs(Date.now()-(+u.t||0))<ANTES_CADA))return;
     LS.set(c,{t:Date.now(),ids});
     const n=L.length,tit=`${n===1?'1 pedido':n+' pedidos'} ${N.antesTit(L)} sin hacer`;
-    if(!sono){sono=true;campana(true);buzz([200,100,200,100,400]);}
-    if(R.sonido)N.avisos.mostrar(`🚨 Máxima urgencia · ${tit}`,`${sucNom(k)}: ${L.slice(0,3).map(o=>{const a=N.deAntes(o);return o.cliente.nombre+' ('+a.txt.charAt(0).toLowerCase()+a.txt.slice(1)+')';}).join(' · ')}${n>3?' y '+(n-3)+' más':''}`,{tag:'antes-'+k,fijo:true,url:new URL(n===1?'APP.html#ver='+ids[0]:'APP.html#mostrador',location.href).href});
+    const primero=!sono;
+    if(!sono){sono=true;if(CALMA){alerta=conTurno(sonarAlerta);alerta.then(x=>{if(x&&!x.junto)buzz([200,100,200,100,400]);});}else{campana(true);buzz([200,100,200,100,400]);}}
+    const avisar=(t,c,o)=>CALMA?alerta.then(x=>N.avisos.mostrar(t,c,{...o,callado:!primero||!!x?.callado})):N.avisos.mostrar(t,c,o);
+    if(R.sonido)avisar(`🚨 Máxima urgencia · ${tit}`,`${sucNom(k)}: ${L.slice(0,3).map(o=>{const a=N.deAntes(o);return o.cliente.nombre+' ('+a.txt.charAt(0).toLowerCase()+a.txt.slice(1)+')';}).join(' · ')}${n>3?' y '+(n-3)+' más':''}`,{tag:'antes-'+k,fijo:true,url:new URL(n===1?'APP.html#ver='+ids[0]:'APP.html#mostrador',location.href).href});
     // en el Inicio y en Pedidos ya se ve la tarjeta roja; en Inventario se dice arriba, con su botón
     if(!$('puerta')?.classList.contains('open')&&!$('mostrador')?.classList.contains('open'))AramoUI.aviso(`Máxima urgencia: ${tit} · ${suc(k)?.zona||''}`,{id:'moToast',arriba:true,tipo:'error',ms:12000,textoDeshacer:'Verlos',deshacer:()=>irAPedidosPOS(ids[0])});
   });
@@ -2838,8 +3077,9 @@ function alDia(volvio){
 setInterval(alDia,30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')alDia(true);});
 window.addEventListener('pageshow',e=>{if(e.persisted)alDia(true);});
+let _juntos={t:0,ids:[]};
 function vigilar(){
-  let nuevos=0,traspasos=0,viejos=0;
+  let nuevos=0,traspasos=0,viejos=0;const llegados=[];
   sinAbrir.forEach(id=>{if(!N.get(id))sinAbrir.delete(id);}); // borrados al reiniciar en otro equipo
   N.lista().forEach(o=>{
     const k=o.estado+'|'+(o.pago?.estado||'')+'|'+o.sucursal,antes=vistos.get(o.id);vistos.set(o.id,k);
@@ -2851,18 +3091,23 @@ function vigilar(){
     // uno de un día anterior que este aparato no conocía: lo dice avisarAntes (máxima urgencia), no un «Pedido nuevo» como si fuera de ahora
     if(!antes&&o.estado==='nuevo'&&paraMi(o)&&N.deAntes(o)){viejos++;sinAbrir.add(o.id);return;}
     if((!antes&&o.estado==='nuevo'&&paraMi(o))||llegoTraspaso){
-      nuevos++;if(llegoTraspaso)traspasos++;sinAbrir.add(o.id);
-      if(R.sonido&&!enPantalla1())N.avisos.mostrar(`${llegoTraspaso?'🔀 Pedido pasado a tu tienda':'🛎️ Pedido nuevo'} · ${o.ref}`,`${o.cliente.nombre} · ${o.items.length} productos · ${sucNom(o.sucursal)} · ${o.retiro.envio?'envío':'recoge'} ${fh(o.retiro.at)}`,{tag:'nuevo-'+o.id,fijo:true,url:new URL('APP.html#ver='+o.id,location.href).href});
+      nuevos++;if(llegoTraspaso){traspasos++;_traspasados.add(o.id);}sinAbrir.add(o.id);llegados.push(o.id);
+      if(!CALMA&&R.sonido&&!enPantalla1())N.avisos.mostrar(`${llegoTraspaso?'🔀 Pedido pasado a tu tienda':'🛎️ Pedido nuevo'} · ${o.ref}`,`${o.cliente.nombre} · ${o.items.length} productos · ${sucNom(o.sucursal)} · ${o.retiro.envio?'envío':'recoge'} ${fh(o.retiro.at)}`,{tag:'nuevo-'+o.id,fijo:true,url:new URL('APP.html#ver='+o.id,location.href).href});
     }
     else if(antes&&o.estado==='cancelado'&&eA!=='cancelado'&&paraMi(o))sinAbrir.delete(o.id); // el aviso sale en la bitácora de eventos
   });
   if(nuevos){
-    const o=[...sinAbrir].map(id=>N.get(id)).filter(Boolean)[0];
+    let o=[...sinAbrir].map(id=>N.get(id)).filter(Boolean)[0];
+    if(CALMA){   // los que llegan seguidos se cuentan en el mismo aviso
+      if(Date.now()-_juntos.t>SON_JUNTOS)_juntos.ids=[];
+      _juntos={t:Date.now(),ids:[...new Set([..._juntos.ids,...llegados])].filter(id=>N.get(id)?.estado==='nuevo')};
+      nuevos=_juntos.ids.length||nuevos;o=N.get(llegados[llegados.length-1])||o;
+    }
     if(!enPantalla1()){
       toast(`${traspasos&&nuevos===traspasos?'🔀':'🛎️'} ${nuevos>1?nuevos+' pedidos nuevos':(traspasos?'Pedido pasado a tu tienda ':'Pedido nuevo ')+o.ref+' · '+o.cliente.nombre}`);
-      campana(true);buzz([120,60,120,60,240]);
+      if(!CALMA){campana(true);buzz([120,60,120,60,240]);}
     }
-    repetirAlarma();   // en la pantalla 1 queda callada y suena al entrar
+    if(CALMA)pedirSonido();else repetirAlarma();   // en la pantalla 1 queda callada y suena al entrar
   }else if(viejos)repetirAlarma();
   guardarSinAbrir();
   ponerTitulo();
@@ -2881,6 +3126,7 @@ const EVT={
   'recibido-no':['⚠️','El cliente dice que NO lo recibió'],'cancelado-cliente':['✖️','El cliente canceló el pedido'],
   'pos-venta':['🧾','Venta registrada en el POS'],uber:['🚗','Uber pedido'],
 };
+const EVT_SUENA=['cambiado','cot-no','recibido-no','cancelado-cliente'];
 function avisoEvento(o,l){
   const [e,t]=EVT[l.tipo],quien=l.by==='cliente'?'el cliente':(l.q||'la tienda');
   const detalle=[o.cliente?.nombre,l.monto!=null?$c(l.monto):'',l.metodo||'',l.tipo==='traspaso'?'de '+sucNom(l.de)+' a '+sucNom(l.a):'','por '+quien].filter(Boolean).join(' · ');
@@ -2888,11 +3134,21 @@ function avisoEvento(o,l){
   const callado=enPantalla1();   // en la pantalla 1 no sale nada; lo que hay que recordar (camSin) se anota igual
   if(l.tipo==='cambiado'){
     if(!callado)toast(`✏️ ${nom1} cambió su pedido ${o.ref}${l.monto!=null?' · '+$c(l.monto):''}`);
-    if(R.sonido&&!callado)N.avisos.mostrar(`✏️ ${nom1} cambió su pedido ${o.ref}`,l.txt||detalle,{tag:'ev-'+o.id+'-cambiado',fijo:true,url:new URL('APP.html#ver='+o.id,location.href).href});
-    camSin.add(o.id);guardarCamSin();if(!callado){campana(true);buzz([120,60,120,60,240]);}return;
+    const avisar=x=>{if(R.sonido&&!callado)N.avisos.mostrar(`✏️ ${nom1} cambió su pedido ${o.ref}`,l.txt||detalle,{tag:'ev-'+o.id+'-cambiado',fijo:true,callado:!!x?.callado,url:new URL('APP.html#ver='+o.id,location.href).href});};
+    camSin.add(o.id);guardarCamSin();
+    if(callado)return;
+    if(CALMA)conTurno(sonarAlerta).then(x=>{avisar(x);if(x&&!x.junto)buzz([120,60,120,60,240]);});
+    else{avisar();campana(true);buzz([120,60,120,60,240]);}
+    return;
   }
   if(callado)return;
   toast(`${e} ${o.ref} · ${t}${l.monto!=null?' · '+$c(l.monto):''}`);
+  if(CALMA){
+    const avisar=x=>{if(R.sonido)N.avisos.mostrar(`${e} ${o.ref} · ${t}`,detalle,{tag:'ev-'+o.id+'-'+l.tipo,callado:x?!!x.callado:true,url:new URL('APP.html#ver='+o.id,location.href).href});};
+    if(EVT_SUENA.includes(l.tipo))conTurno(sonarAlerta).then(x=>{avisar(x);if(x&&!x.junto)buzz([200,100,200]);});
+    else avisar();
+    return;
+  }
   if(R.sonido)N.avisos.mostrar(`${e} ${o.ref} · ${t}`,detalle,{tag:'ev-'+o.id+'-'+l.tipo,url:new URL('APP.html#ver='+o.id,location.href).href});
   if(['cot-no','recibido-no'].includes(l.tipo))buzz([200,100,200]);
   if(['recibido-ok','recibido-no'].includes(l.tipo))campana(false);
