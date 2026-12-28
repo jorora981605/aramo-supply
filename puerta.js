@@ -1104,7 +1104,7 @@ function consejosDe(D){
   const pasados=D.medidos.filter(p=>p.total>alist).length;
   if(pasados/n>=.2)C.push(`${pasados} de ${n} pedidos pasaron de los ${alist} min que hay para alistar.`);
   const cli=D.pasos.find(p=>p.c==='cliente');
-  if(cli&&cli.cuantos>=3&&cli.v>=10)C.push(`Cuando hay que confirmar el total, el cliente tarda ${r(cli.v)} min. Si no contesta, llamarlo.`);
+  if(cli&&cli.cuantos>=3&&cli.v>=10)C.push(`Cuando hay que confirmar el total, el cliente tarda ${r(cli.v)} min. Si no contesta, conviene una llamada.`);
   const hl=D.horas.filter(h=>h.n>=3),lenta=hl.length>1?max(hl,h=>h.v):null;
   if(lenta&&lenta.v>=D.promedio*1.25&&lenta.v-D.promedio>=5)C.push(`La hora más lenta es de ${franja(lenta.h)}: ${r(lenta.v)} min en promedio.`);
   if(!C.length)C.push(`Va bien: en promedio quedan listos en ${r(D.promedio)} min, dentro de los ${alist} que hay para alistar.`);
@@ -2992,7 +2992,7 @@ async function anunciar(){
 }
 function pedirSonido(){
   if(_sonT||enPantalla1()||!R.sonido)return;
-  _sonT=setTimeout(()=>{conTurno(anunciar).finally(()=>{_sonT=0;repaso();});},esperaTurno());
+  _sonT=setTimeout(()=>{conTurno(anunciar).finally(()=>{_sonT=0;});},esperaTurno());
 }
 // Abrir Pedidos (o tocar algo ahí) es haberlos visto: esos ya no se recuerdan
 function verPedidos(){
