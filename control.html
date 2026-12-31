@@ -4365,7 +4365,7 @@ function clOpenCajaTurnoModal(date,segKey){
   // cada uno con su motivo. Se listan aquí (visibles desde cualquier
   // turno del mismo día) porque ya están restados del esperado de arriba.
   const retiros=clCajaRetiros(date);
-  const retiroRows=retiros.map(r=>`<div class="caja-modal-retiro-row"><span>${esc(r.concept)}</span><b>${fmt(r.amount)}</b><button type="button" onclick="clCajaRemoveRetiro('${date}','${r.id}');${refresh}" title="Quitar este retiro">✕</button></div>`).join('');
+  const retiroRows=retiros.map(r=>`<div class="caja-modal-retiro-row"><span>${esc(r.concept)}</span><b>${fmt(r.amount)}</b>${r.pos?'<small>POS</small>':`<button type="button" onclick="clCajaRemoveRetiro('${date}','${r.id}');${refresh}" title="Quitar este retiro">✕</button>`}</div>`).join('');
   const retirosBlock=`<div class="caja-modal-retiros">
       <div class="caja-modal-retiros-head">
         <span>${retiros.length?'Retiros de caja hoy':'¿Sacó plata de la caja para pagar algo aparte?'}</span>
@@ -5044,7 +5044,9 @@ function clCajaReportApertura(date,segKey,value){
 // también es un gasto real, así que baja la Ganancia. Por eso cada retiro
 // pide un motivo: queda visible y justificado, no es solo un número suelto.
 function clCajaRetiros(date){
-  return clDailyEntry(date).cajaRetiros||[];
+  // (2026-12-30) más lo que el POS anotó que salió del cajón: se lee del resumen del día y no se guarda, así entra una sola vez
+  let pos=[];try{pos=window.AramoPuente.salidas(date,TIENDA)||[];}catch(e){}
+  return (clDailyEntry(date).cajaRetiros||[]).concat(pos);
 }
 // «02:35 p. m.» o «14:35» → minutos del día (null si no trae hora)
 function clHoraMin(t){
@@ -5747,7 +5749,7 @@ function clComputeWeek(start){
     // ARAMO 2026-11-28 · un retiro con "enlace" pagó una compra o un gasto que ya está anotado en su lugar: baja lo
     // que debe haber en el cajón, pero no se resta otra vez de la ganancia. Y lo desechado ya está dentro de las
     // compras (se pagó al comprarlo): con las reglas nuevas se muestra, pero no se vuelve a restar.
-    const retirosGasto=clCajaRetiros(date).reduce((t,r)=>t+(r&&r.enlace?0:num(r&&r.amount)),0);
+    const retirosGasto=clCajaRetiros(date).reduce((t,r)=>t+(r&&r.enlace&&!r.gasto?0:num(r&&r.amount)),0);   // `gasto`: salida del POS que sí es un gasto
     const desechosResta=nuevo?0:manual.desechos;
     const ganancia=ingresoReal
       -compras-grupoInversion-desechosResta

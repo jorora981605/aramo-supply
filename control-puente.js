@@ -223,8 +223,17 @@ function cajaMovs(fecha,tienda){
   // (la venta ya se contó el día que se le fió). Sin esto salía como "plata de más" y se sumaba otra vez.
   fiadoPagos(fecha,tienda).forEach(x=>{if(x.metodo==='efectivo'&&ok(x.h))L.push({time:hh(x.h),amount:x.monto,note:'Pago de fiado'+(x.cliente?' · '+x.cliente:''),fiado:true});});
   // ventas anuladas cuando su turno ya había cerrado: entraron a ese turno y salieron del cajón al anularlas
-  (Array.isArray(p.cajaAnuladas)?p.cajaAnuladas:[]).forEach(x=>{if(x&&(+x.ef||0)&&ok(x.h))L.push({time:hh(x.h),amount:+x.ef,note:'Venta anulada'+(x.n?' · '+x.n:'')});});
+  (Array.isArray(p.cajaAnuladas)?p.cajaAnuladas:[]).forEach(x=>{if(x&&(+x.ef||0)&&ok(x.h))L.push({time:hh(x.h),amount:+x.ef,note:'Venta anulada o devuelta'+(x.n?' · '+x.n:'')});});
   return L.length?L:null;
+}
+// 2026-12-30 · lo que el POS anotó que salió del cajón (gasto, plata guardada, devoluciones). El Control lo muestra como salida del turno
+// por su hora. Solo «Gasto» baja la ganancia. Las compras del local no vienen aquí: esas ya entran por Inversiones.
+const SALIDAS_POS={gasto:'Gasto',guardado:'Se guardó o entregó plata',cliente:'Devolución a un cliente',otro:'Salida de efectivo',
+  devolucion:'Devolvieron un producto',anulacion:'Factura anulada',pago:'Pago de fiado anulado'};
+function salidas(fecha,tienda){
+  const p=posDia(fecha,tienda);if(!p||!Array.isArray(p.salidas))return[];
+  return p.salidas.filter(x=>x&&(+x.t||0)>0).map(x=>({id:'pos:'+fecha+':'+x.id,enlace:'pos:'+fecha+':'+x.id,pos:true,gasto:x.tipo==='gasto',amount:+x.t,at:x.h||'',
+    concept:(SALIDAS_POS[x.tipo]||'Salida de efectivo')+(x.motivo?' · '+x.motivo:'')+(x.c?' ('+x.c+')':'')}));
 }
 // los pagos de fiado que el POS recibió ese día (no son ventas: es plata de ventas de otros días)
 function fiadoPagos(fecha,tienda){
@@ -389,5 +398,5 @@ function empezar(tienda){
   conectarPOSRealtime();
   cargarPosNube();cargarNube();pintarAviso();
 }
-window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,cargarPosNube,tiquetes,traido:()=>P.traido||0,tiempoReal:()=>P.realtime,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
+window.AramoPuente={dia,lineas,resumen,empezar,cargarNube,cargarPosNube,tiquetes,traido:()=>P.traido||0,tiempoReal:()=>P.realtime,comprasDe,cobrosDe,pos,posDia,posConectado,cajaMovs,salidas,fiados,fiadosTodos,fiadoPagos,fiadoPagosTodos,cierresDia,cierres,sinPos:()=>P.sinPos,reinicio:()=>P.reinicio};
 })();

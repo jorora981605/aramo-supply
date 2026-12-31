@@ -115,24 +115,34 @@ function calcular(POS,tienda,fecha){
   try{
     const aCR=s=>{const t=Date.parse(s);return isNaN(t)?'':new Date(t-6*3600e3).toISOString().slice(0,19).replace('T',' ');};
     POS.prepare(`SELECT v.numero,v.fecha,v.total,v.metodo_pago,v.pago_tarjeta,v.pago_sinpe,v.anulado_fecha,c.fecha_cierre FROM ventas v JOIN cajas c ON c.id = v.caja_id
-      WHERE v.estado = 'anulada' AND c.fecha_cierre IS NOT NULL AND (substr(v.fecha,1,10) = ? OR substr(datetime(v.anulado_fecha,'-6 hours'),1,10) = ?)`).all([fecha,fecha]).forEach(v=>{
+      WHERE v.estado = 'anulada' AND c.fecha_cierre IS NOT NULL AND (substr(v.fecha,1,10) = ? OR substr(datetime(v.anulado_fecha,'-6 hours'),1,10) = ?)
+        AND v.id NOT IN (SELECT venta_id FROM caja_efectivo WHERE venta_id IS NOT NULL)`).all([fecha,fecha]).forEach(v=>{
       const an=aCR(v.anulado_fecha),ef=partir(v).efectivo;if(!an||ef<=0||an<=String(v.fecha_cierre))return;
       const x=d.cajaAnuladas||(d.cajaAnuladas=[]),n=numeroCorto(v.numero);
       if(fechaDe(v.fecha)===fecha)x.push({h:horaDe(v.fecha),ef,n});
       if(fechaDe(an)===fecha)x.push({h:horaDe(an),ef:-ef,n});
     });
   }catch(e){}
-  // Cajas de ese día: las que abrieron o cerraron ese día, o que cobraron ese día
+  // 2026-12-30 · lo que salió del cajón. `salidas`: cada una a su hora (anotadas a mano, devoluciones y anulaciones). Lo devuelto o
+  // anulado sí había entrado a su hora: eso se suma en `cajaAnuladas`, porque el tiquete ya no lo trae.
+  try{
+    POS.prepare(`SELECT m.monto,m.entro,v.numero FROM caja_efectivo m LEFT JOIN ventas v ON v.id = m.venta_id
+      WHERE m.estado = 'ok' AND substr(m.entro,1,10) = ? ORDER BY m.entro,m.id`).all([fecha]).forEach(m=>{
+      (d.cajaAnuladas||(d.cajaAnuladas=[])).push({h:horaDe(m.entro),ef:rd(m.monto),n:numeroCorto(m.numero)});
+    });
+    const L=POS.prepare(`SELECT id,fecha,tipo,monto,motivo,quien FROM caja_efectivo WHERE estado = 'ok' AND substr(fecha,1,10) = ? ORDER BY fecha,id`).all([fecha]);
+    if(L.length)d.salidas=L.map(m=>({id:m.id,h:horaDe(m.fecha),t:rd(m.monto),tipo:m.tipo,motivo:m.motivo||'',c:m.quien||''}));
+  }catch(e){}
+  // Cajas de ese día: las que abrieron o cerraron ese día, o que cobraron o sacaron plata ese día
   const cajas=POS.prepare(`SELECT * FROM cajas WHERE substr(fecha_apertura,1,10) = ? OR substr(fecha_cierre,1,10) = ?
-      OR id IN (SELECT caja_id FROM ventas WHERE substr(fecha,1,10) = ?) ORDER BY id`).all([fecha,fecha,fecha]);
+      OR id IN (SELECT caja_id FROM ventas WHERE substr(fecha,1,10) = ?)
+      OR id IN (SELECT caja_id FROM caja_efectivo WHERE substr(fecha,1,10) = ?) ORDER BY id`).all([fecha,fecha,fecha,fecha]);
   cajas.forEach(c=>{
     const cerrada=c.estado==='cerrada';
     let calculado=rd(c.monto_cierre_calculado);
-    if(!cerrada){   // abierta (o cerrada a la fuerza): apertura + el efectivo que entró en ese turno
-      let ef=0;POS.prepare(`SELECT total,metodo_pago,pago_tarjeta,pago_sinpe FROM ventas WHERE caja_id = ? AND estado = 'completada'`).all([c.id]).forEach(v=>{ef+=partir(v).efectivo;});
-      try{ef+=rd(POS.prepare(`SELECT COALESCE(SUM(monto),0) AS t FROM fiado_pagos WHERE caja_id = ? AND estado = 'ok' AND metodo = 'efectivo'`).get([c.id]).t);}catch(e){} // pagos de fiado (POS celular)
-      try{ef-=rd(window.posComprasCaja?window.posComprasCaja(c.id):0);}catch(e){}   // compras del local que pagó la caja
-      calculado=rd(c.monto_apertura)+ef;
+    if(!cerrada){   // abierta (o cerrada a la fuerza): la misma cuenta de la barra «Debe haber en caja» (pos-main.js)
+      let t=null;try{t=window.posEfectivoTurno(c.id);}catch(e){}
+      calculado=rd(t?t.total:c.monto_apertura);
     }
     d.cajas.push({id:c.id,usuario:c.encargado||c.usuario||'',abrio:c.usuario||'',cerro:c.cerro||'',abre:isoCR(c.fecha_apertura),cierra:isoCR(c.fecha_cierre),
       apertura:rd(c.monto_apertura),calculado,real:cerrada?rd(c.monto_cierre_real):null,diferencia:cerrada?rd(c.diferencia):null,estado:c.estado});
@@ -264,7 +274,7 @@ function detalle(POS,fecha,vs){
   return{productos,desechosDet,iva,departamentos:deps,desechosCliente,lineas:lin};
 }
 const firma=d=>{const {at,...r}=d||{};return JSON.stringify(r);};
-const vacio=d=>!d.ventas.n&&!d.anuladas.n&&!d.desechos&&!d.cajas.length;
+const vacio=d=>!d.ventas.n&&!d.anuladas.n&&!d.desechos&&!d.cajas.length&&!d.salidas;
 
 // ── 2) Copia local y nube ──
 function guardarLocal(d){
@@ -316,13 +326,17 @@ async function enviar(){
 }
 // Qué fechas toca un cambio: siempre HOY, y la fecha de lo que se tocó (un tiquete de ayer, una caja abierta desde ayer)
 function cambio(cmd,args,res){
-  if(!/^(ventas:(crear|anular|devolver_item)|caja:(abrir|cerrar)|fiados:(abonar|anular_pago))$/.test(cmd)||!activa())return;
+  if(!/^(ventas:(crear|anular|devolver_item)|caja:(abrir|cerrar)|fiados:(abonar|anular_pago)|efectivo:(salida|anular_salida))$/.test(cmd)||!activa())return;
   const POS=ctx.POS(),f=new Set([hoyCR()]);
   const q=(sql,a)=>{try{return POS.prepare(sql).get(a)||null;}catch(e){return null;}};
   try{
     if(cmd==='ventas:crear'){if(res&&res.fecha)f.add(fechaDe(res.fecha));}
     else if(cmd==='ventas:anular'||cmd==='ventas:devolver_item'){const v=q('SELECT fecha FROM ventas WHERE id = ?',[args[0]]);if(v)f.add(fechaDe(v.fecha));}
     else if(cmd==='fiados:anular_pago'){const fp=q('SELECT fecha FROM fiado_pagos WHERE id = ?',[args[0]]);if(fp&&fp.fecha)f.add(fechaDe(fp.fecha));}   // el día de ese pago también cambia
+    else if(cmd==='efectivo:salida'||cmd==='efectivo:anular_salida'){   // el día de la salida y el de la caja de donde salió
+      const m=q('SELECT m.fecha,c.fecha_apertura FROM caja_efectivo m LEFT JOIN cajas c ON c.id = m.caja_id WHERE m.id = ?',[cmd==='efectivo:salida'?(res&&res.id):args[0]]);
+      if(m){f.add(fechaDe(m.fecha));if(m.fecha_apertura)f.add(fechaDe(m.fecha_apertura));}
+    }
     else if(cmd==='caja:abrir'||cmd==='caja:cerrar'){
       const id=cmd==='caja:cerrar'?args[0]:(res&&res.id),c=q('SELECT fecha_apertura FROM cajas WHERE id = ?',[id]);
       if(c)f.add(fechaDe(c.fecha_apertura));
@@ -363,7 +377,7 @@ function fechasConDatos(POS,tienda){
 // usuarios y ajustes. NO se toca la configuración: `siguiente_numero` arma el consecutivo de las facturas de Hacienda y no se repite.
 function reiniciarDatos(POS){
   POS.transaction(()=>{
-    ['DELETE FROM facturas_electronicas','DELETE FROM venta_items','DELETE FROM ventas','DELETE FROM arqueo_detalle','DELETE FROM cajas','DELETE FROM fiado_pagos'].forEach(sql=>POS.prepare(sql).run());
+    ['DELETE FROM facturas_electronicas','DELETE FROM venta_items','DELETE FROM ventas','DELETE FROM arqueo_detalle','DELETE FROM cajas','DELETE FROM fiado_pagos','DELETE FROM caja_efectivo'].forEach(sql=>POS.prepare(sql).run());
   })();
 }
 // ── «Como un carro nuevo» (dueño, 28 dic 2026: «tampoco elimines los productos pero sí los precios, y por default la unidad de medida») ──
@@ -381,8 +395,9 @@ function comoNueva(POS,at,corteMs){
     run('DELETE FROM venta_items WHERE venta_id IN (SELECT id FROM ventas WHERE fecha < ?)',[f]);
     run('DELETE FROM ventas WHERE fecha < ?',[f]);
     run('DELETE FROM fiado_pagos WHERE fecha < ?',[f]);
-    run('DELETE FROM arqueo_detalle WHERE caja_id IN (SELECT id FROM cajas WHERE fecha_apertura < ? AND id NOT IN (SELECT caja_id FROM ventas WHERE caja_id IS NOT NULL) AND id NOT IN (SELECT caja_id FROM fiado_pagos WHERE caja_id IS NOT NULL))',[f]);
-    run('DELETE FROM cajas WHERE fecha_apertura < ? AND id NOT IN (SELECT caja_id FROM ventas WHERE caja_id IS NOT NULL) AND id NOT IN (SELECT caja_id FROM fiado_pagos WHERE caja_id IS NOT NULL)',[f]);
+    run('DELETE FROM caja_efectivo WHERE fecha < ?',[f]);
+    run('DELETE FROM arqueo_detalle WHERE caja_id IN (SELECT id FROM cajas WHERE fecha_apertura < ? AND id NOT IN (SELECT caja_id FROM ventas WHERE caja_id IS NOT NULL) AND id NOT IN (SELECT caja_id FROM fiado_pagos WHERE caja_id IS NOT NULL) AND id NOT IN (SELECT caja_id FROM caja_efectivo WHERE caja_id IS NOT NULL))',[f]);
+    run('DELETE FROM cajas WHERE fecha_apertura < ? AND id NOT IN (SELECT caja_id FROM ventas WHERE caja_id IS NOT NULL) AND id NOT IN (SELECT caja_id FROM fiado_pagos WHERE caja_id IS NOT NULL) AND id NOT IN (SELECT caja_id FROM caja_efectivo WHERE caja_id IS NOT NULL)',[f]);
     run('DELETE FROM movimientos_inventario WHERE fecha < ?',[f]);
     run('DELETE FROM promociones WHERE fecha_creacion < ?',[f]);
     run('DELETE FROM clientes_factura WHERE fecha < ?',[f]);
@@ -394,7 +409,7 @@ function comoNueva(POS,at,corteMs){
     const limpia=!n('SELECT COUNT(*) AS n FROM ventas'),fijas=['catalogo_agregados',...(limpia?[]:['siguiente_numero'])];
     POS.prepare('SELECT clave FROM configuracion').all().forEach(c=>{if(!fijas.includes(c.clave))run('DELETE FROM configuracion WHERE clave=?',[c.clave]);});
     D.forEach(([k,v])=>run('INSERT OR IGNORE INTO configuracion (clave, valor) VALUES (?, ?)',[k,v]));
-    ['ventas','venta_items','cajas','fiado_pagos','promociones','registro','facturas_electronicas','movimientos_inventario','arqueo_detalle'].forEach(t=>{
+    ['ventas','venta_items','cajas','fiado_pagos','caja_efectivo','promociones','registro','facturas_electronicas','movimientos_inventario','arqueo_detalle'].forEach(t=>{
       if(!n('SELECT COUNT(*) AS n FROM '+t))try{run('DELETE FROM sqlite_sequence WHERE name=?',[t]);}catch(e){}});   // la primera caja vuelve a ser la 1
     run("INSERT OR REPLACE INTO configuracion (clave, valor) VALUES ('como_nueva', ?)",[at]);
   })();
