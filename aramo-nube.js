@@ -424,14 +424,14 @@ function anotarCorreccion(cur,o,quien,ev){
   if(o.ultimoCambio?.at!==cur.ultimoCambio?.at)return;
   const L=diferencias(cur.items,o.items);if(!L.length)return;
   const q=quien==='cliente'?'cliente':'tienda',por=q==='cliente'?'':String((ev&&ev.q)||quienToca()||'Tienda');
-  const R=[...(o.correcciones||[])],u=R[R.length-1],at=horaBuena();
+  const R=[...(o.correcciones||[])],u=R[R.length-1],at=horaBuena(),prep=cur.estado==='alistando'||cur.estado==='listo';
   // tocar varias veces lo mismo en pocos minutos es UNA corrección (y lo que volvió a como estaba no cuenta)
   if(u&&u.quien===q&&u.por===por&&u.dev===APARATO&&Date.parse(at)-Date.parse(u.at)<3*60e3){
     const T=u.lineas.map(x=>({...x}));
     L.forEach(l=>{const t=T.find(x=>x.k===l.k&&x.n===l.n);if(t)t.despues=l.despues;else T.push(l);});
     const lineas=T.filter(x=>x.antes!==x.despues);
-    if(lineas.length)R[R.length-1]={...u,at,lineas};else R.pop();
-  }else R.push({at,quien:q,por,dev:APARATO,lineas:L});
+    if(lineas.length)R[R.length-1]={...u,at,lineas,...(prep?{enPrep:true}:{})};else R.pop();
+  }else R.push({at,quien:q,por,dev:APARATO,lineas:L,...(prep?{enPrep:true}:{})});
   o.correcciones=R.slice(-30);
 }
 // Todo lo que cambió de un pedido (lo del cliente y lo de la tienda), lo más nuevo primero
@@ -439,8 +439,8 @@ function historialCambios(o){
   const nom=String(o?.cliente?.nombre||'').split(' ')[0];
   const linea=l=>l.antes===''?`agregó ${l.n} ${l.despues}`+(l.enVez?` (en lugar de ${l.enVez})`:''):l.despues===''?`quitó ${l.n} (${l.antes})`:`${l.n}: ${l.antes} → ${l.despues}`;
   return [
-    ...(o?.cambiosCliente||[]).map(c=>({at:c.at,quien:'cliente',por:nom,dev:'',lineas:c.lineas||[]})),
-    ...(o?.correcciones||[]).map(c=>({at:c.at,quien:c.quien,por:c.quien==='cliente'?nom:c.por,dev:c.dev,lineas:(c.lineas||[]).map(linea)}))
+    ...(o?.cambiosCliente||[]).map(c=>({at:c.at,quien:'cliente',por:nom,dev:'',enPrep:!!c.enPrep,lineas:c.lineas||[]})),
+    ...(o?.correcciones||[]).map(c=>({at:c.at,quien:c.quien,por:c.quien==='cliente'?nom:c.por,dev:c.dev,enPrep:!!c.enPrep,lineas:(c.lineas||[]).map(linea)}))
   ].sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
 }
 async function cambiar(id,fn,quien,nota){
@@ -804,7 +804,8 @@ function aplicarCambioCliente(x,nuevos){
   const nombre=String(x.cliente?.nombre||'').split(' ')[0],hora=new Date().toLocaleTimeString('es-CR',{hour:'numeric',minute:'2-digit',timeZone:'America/Costa_Rica'});
   const txt='Cambios de '+nombre+' ('+hora+'): '+lineas.join(' · ');
   x.totalEst=totalDe(x);
-  const reg={at:now(),por:'cliente',txt,lineas,totalAntes,total:totalDe(x),envioAntes,envio:+e?.costo||0};
+  // enPrep: llegó cuando ya lo alistaban. Así se avisa aunque el reloj del teléfono del cliente ande atrasado.
+  const reg={at:now(),por:'cliente',txt,lineas,totalAntes,total:totalDe(x),envioAntes,envio:+e?.costo||0,...(x.estado!=='nuevo'?{enPrep:true}:{})};
   x.cambiosCliente=[...(x.cambiosCliente||[]),reg].slice(-10);x.ultimoCambio=reg;
   return{hay:true,txt,lineas};
 }

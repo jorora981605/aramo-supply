@@ -312,7 +312,7 @@ Calma.listo(function () {
   };
   var VS = String.fromCharCode(0xFE0F), ZW = String.fromCharCode(0x200D);
   var RX = new RegExp('(?:\\p{Extended_Pictographic}' + VS + '?(?:' + ZW + '\\p{Extended_Pictographic}' + VS + '?)*)|' + String.fromCharCode(0x2715), 'gu');
-  var SALTAR = 'script,style,textarea,input,select,svg,canvas';
+  var SALTAR = 'script,style,textarea,input,select,svg,canvas,.wa-crudo';   // lo que escribió la persona se muestra tal cual, con sus dibujitos
   // Dónde un emoji hace de «foto» (comida sin foto) → se cambia por un ícono suave de su pasillo
   var COMIDA = '.pt-e,.em,.re-e,.ficha-e,.li-e,.mp-e,.tp-f,.cot-cambio .e,.it .e,.ing .e,.pm-rec-i .e';
   var PREMIO = '.pm-premio-e,.pm-e,.qd-e,.rg-e,.pf-ico';

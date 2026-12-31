@@ -1595,6 +1595,8 @@ html.calma[data-theme="dark"] .pe-e-listo{--pe-c:var(--pe-turq-c)}
   html.calma[data-theme="auto"] .pe-e-alistando{--pe-c:var(--pe-ambar-c)}
   html.calma[data-theme="auto"] .pe-e-listo{--pe-c:var(--pe-turq-c)}
 }
+/* en la compu la lista es de dos columnas: la pila y sus botones van a lo ancho, no uno al lado del otro */
+html.calma .mo-lista > :is(.pe-todos,.pe-antes,.pe-aldia-h,.pe-pila,.pe-mas-n,.pe-vermas,.pe-pend,.mo-vacio){grid-column:1 / -1}
 html.calma .pe-pila{display:block;min-width:0;isolation:isolate}   /* los z-index de la pila se quedan adentro: nunca pasan sobre la barra de arriba ni la de abajo */
 
 /* el completo */

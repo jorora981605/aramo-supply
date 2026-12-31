@@ -360,6 +360,17 @@ const SALUDOS=new Set(['hola','buenas','buenos','buen','dia','dias','tardes','no
 const NOTA_INI=new Set(['bien','muy','para','sin','no','que','ojala']);
 const ADJ=/^(madur[oa]s?|maduritos?|verdes?|verdecit[oa]s?|grandes?|grandot[ea]s?|pequen[oa]s?|chiquit[oa]s?|median[oa]s?|roj[oa]s?|rojit[oa]s?|amarill[oa]s?|fresc[oa]s?|fresquit[oa]s?|pinton(es)?|suaves?|dur[oa]s?|tiern[oa]s?|sazon(es)?|gordit[oa]s?|gord[oa]s?|delgad[oa]s?|firmes?|bonit[oa]s?|buen[oa]s?)$/;
 const GRAMOS=/^(g|gr|grs|gramos?)$/;
+// Muletillas largas de un mensaje («me aparta», «dice mi mamá que…»): tampoco son productos
+['mami','mama','papi','dice','diga','mande','mandeme','regala','regale','regaleme','regalar','ocupamos','necesitamos','queremos','gusta','gustaria','aparta','apartar','aparte','tienen','tiene','hay','habra','alista','alisten','alistar','llevar','ponga','pongame','ponganme','encargo','encargar','encargarle','vuenas','wenas','buena','ah','ademas','si','se','su','mi','es','son','ustedes','usted','voy','bendiciones','porfavor','xfa','como','esta','estan','ocupa','ir','va','pasar','paso','recoger','recojo','llego','llegamos','que','a','al','en','o'].forEach(w=>SALUDOS.add(w));
+// Renglones de dirección, pago o contacto: se muestran aparte, no como «producto sin encontrar»
+const NO_PRODUCTO=/^(vivo|barrio|casa|metros|norte|sur|oeste|calle|avenida|escuela|iglesia|contiguo|frente|costado|sinpe|pago|pagar|pagamos|efectivo|tarjeta|numero|telefono|tel|nombre|soy|direccion|envio|uber|senas|porton|color|apartamento|condominio|urbanizacion|residencial|carro|placa|ubicacion|entrega|cuanto|precio|sale|cuesta)$/;
+// Un renglón que es puro dibujito («🍅2kg 🧅1kg»): el dibujo dice cuál producto es
+const EMOJI_PROD={'🍅':'tomate','🧅':'cebolla','🥔':'papa','🍌':'banano','🍍':'piña','🥬':'lechuga','🥕':'zanahoria','🥑':'aguacate','🍋':'limón','🍓':'fresa','🍉':'sandía','🍇':'uva','🧄':'ajo','🥒':'pepino','🌽':'elote','🍊':'naranja','🍎':'manzana','🍏':'manzana','🍐':'pera','🥭':'mango','🥚':'huevos','🫑':'chile dulce','🌶':'chile picante','🥦':'brócoli','🍠':'camote','🥝':'kiwi','🫘':'frijoles','🍚':'arroz','🥥':'pipa','🍯':'miel','🧀':'queso','🍈':'melón'};
+const SIN_NOMBRE=new Set(['x','k','kg','kgs','kilo','kilos','g','gr','grs','de','y','und','unid','unidad','unidades','lb','libra','libras']);
+const emojisANombres=t=>t.split('\n').map(l=>l.replace(/[^\p{L}\s]/gu,' ').split(/\s+/).map(norm).some(w=>w&&!SIN_NOMBRE.has(w))?l
+  :l.replace(/\p{Extended_Pictographic}\uFE0F?/gu,m=>' '+(EMOJI_PROD[m.replace('\uFE0F','')]||'')+' ')).join('\n');
+// «mil», «dos mil quinientos» → número
+const enColones=t=>{const n=norm(t);if(/^\d/.test(n))return +n.replace(/[.,]/g,'');if(n==='quinientos')return 500;const m=n.match(/^(?:(\w+) )?mil( quinientos)?$/);return m?(NUMW[m[1]]||1)*1000+(m[2]?500:0):0;};
 function emparejar(nombre){
   const w=nombre.split(' ').map(t=>t.replace(/(es|s)$/,'')).filter(t=>t.length>1);
   if(!w.length)return null;
@@ -391,6 +402,7 @@ function buscarNombre(W){
 const limpiarTok=w=>w.startsWith('§')?w:w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');
 // ¿La palabra i dice «cuántos»? (un número, o «dos», «un kilo»…). Los gramos no: pueden ser parte del nombre
 function esCuanto(T,i){
+  if(T[i].startsWith('§m'))return true;
   const n=norm(T[i]),sig=norm(T[i+1]||'');
   if(/^\d+(\.\d+)?$/.test(n))return !GRAMOS.test(sig);
   if(n==='un'||n==='una')return !!UNITW[sig];
@@ -431,27 +443,45 @@ function partirPorY(seg){
 }
 // Lee un texto y devuelve TODOS sus pedazos: los productos y también lo que no lo es (texto:true), para que nada se pierda
 function leerSegmentos(txt){
-  const par=[];
-  const t=conCarton(String(txt||'').toLowerCase().replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u20E3\u200D*_~§]/gu,' '))
+  const par=[],orig=[];
+  // Teléfonos, horas, plata y libras se apartan con una marca (§m0): no son cantidades y vuelven tal cual estaban escritos
+  const guarda=(tipo,texto,val)=>' §'+tipo+(orig.push({texto:texto.trim(),val})-1)+' ';
+  const plata=(m,n,seguro)=>guarda('m',m,{n:enColones(n),seguro});
+  const t=conCarton(emojisANombres(String(txt||'').toLowerCase()).replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u20E3\u200D*_~§]/gu,' '))
+    .replace(/(?:\+?506[\s-]*)?\b\d{4}[- ]?\d{4}\b/g,m=>guarda('t',m))
+    .replace(/\b(?:(?:como )?(?:a|para) las|tipo) \d{1,2}(?::\d{2})?(?:\s*[ap]\.?\s?m\b\.?)?|\b\d{1,2}:\d{2}(?:\s*[ap]\.?\s?m\b\.?)?|\b\d{1,2}\s*[ap]\.?\s?m\b\.?/g,m=>guarda('h',m))
+    .replace(/[₡¢]\s*(\d{1,3}(?:[.,]\d{3})+|\d+)/g,(m,n)=>plata(m,n,true))
+    .replace(/\b(\d{1,3}(?:[.,]\d{3})+|\d+|(?:(?:un|dos|tres|cuatro|cinco|seis|diez) )?mil(?: quinientos)?|quinientos)\s*(?:colones|col[oó]n|pesos|[₡¢])(?!\p{L})/gu,(m,n)=>plata(m,n,true))
+    .replace(/\b((?:(?:un|dos|tres|cuatro|cinco|seis|diez) )?mil(?: quinientos)?|quinientos)(?=\s+de\s)/g,(m,n)=>plata(m,n,true))
+    .replace(/\b(\d{1,3}(?:\.\d{3})+|\d{3,})(?=\s+de\s)/g,(m,n)=>plata(m,n,false))   // «500 de culantro»: casi siempre es plata, pero se pregunta
     .replace(/\(([^()]*)\)/g,(m,x)=>{par.push(x.trim());return ' §'+(par.length-1)+' ';})
     .replace(/(\d),(\d)/g,'$1.$2')   // «1,5 kg»
+    // un punto o un signo de pregunta termina la idea (el «1.» de una numeración, no)
+    .replace(/(?<!(?:^|\n)\s*\d{1,2})\.+(?=\s|$)|[!?¡¿]+/g,' ; ')
+    .replace(/\bcilantro(s?)\b/g,'culantro$1').replace(/\bbananas?\b/g,'banano').replace(/\btiquisques?\b/g,'tiquizque')
+    .replace(/\b(dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)(?=\s+kilos?\b)/g,(m,n)=>NUMW[n])
     .replace(/(\d+)\s*(?:½|1\/2\b)/g,'$1.5').replace(/½|\b1\/2\b/g,'0.5').replace(/¼|\b1\/4\b/g,'0.25').replace(/¾|\b3\/4\b/g,'0.75')
     .replace(/\btres cuartos?( de)?( kilo| kg)\b/g,'0.75 kg').replace(/\b(un )?cuarto( de)? (kilo|kg)\b/g,'0.25 kg')
+    .replace(/\btres cuartos?(?=\s+de\s)/g,'0.75 kg').replace(/\bun cuarto(?=\s+de\s)/g,'0.25 kg')
     .replace(/(\d+)\s*(?:kilos?|kgs?|k)\s+y\s+medio/g,'$1.5 kg').replace(/(\d+)\s*(?:kilos?|kgs?|k)\s+y\s+cuarto/g,'$1.25 kg')
     .replace(/(un |1 )?kilo y medio/g,'1.5 kg').replace(/(un |1 )?kilo y cuarto/g,'1.25 kg').replace(/medio kilo/g,'0.5 kg').replace(/(\d+) y medio/g,'$1.5')
     .replace(/(\d)\s*x\b/g,'$1 ').replace(/\bx\s*(\d)/g,' $1')   // «x2», «2x»
     .replace(/(\d)\s*(kg|k)\b/g,'$1 kg').replace(/(\d)\s*(grs|gr|g)\b/g,'$1 g')
-    .replace(/(\d+(?:\.\d+)?|\bun|\buna|\bmedia|\bdos|\btres|\bcuatro|\bcinco)\s*(?:libras?|lbs?)\b/g,(m,n)=>Math.round((NUMW[n]??+n)*46)/100+' kg §lb')   // una libra ≈ 460 g
+    .replace(/(\d+(?:\.\d+)?|\bun|\buna|\bmedia|\bdos|\btres|\bcuatro|\bcinco)\s*(?:libras?|lbs?)\b/g,(m,n)=>Math.round((NUMW[n]??+n)*46)/100+' kg'+guarda('l',m))   // una libra ≈ 460 g
     .replace(/(\p{L})\s*[=:]\s*/gu,'$1 ').replace(/(\p{L})-(\d)/gu,'$1 $2');
   const segs=[];
   t.split(/[,;\n•]+|\s\+\s|\s+y\s+(?=\d|un\b|una\b|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|media docena)/).forEach(c=>segs.push(...partirPorNumero(c)));
   const out=[];
   segs.flatMap(partirPorY).forEach(seg=>{
-    let q=null,u=null,ux=null,lb=false,gramos=null,enNota=false;const W=[],nota=[];
+    let q=null,u=null,ux=null,lb=false,gramos=null,enNota=false,plataD=null;const W=[],nota=[];
     const T=seg.replace(/media docena/,'6 unidad').split(' ');
     T.forEach((w,i)=>{
       const n=norm(w);
-      if(w.startsWith('§')){if(w==='§lb')lb=true;else if(par[+w.slice(1)])nota.push(par[+w.slice(1)]);return;}
+      if(w.startsWith('§')){
+        const o=orig[+w.slice(2)];
+        if(w[1]==='l')lb=true;else if(w[1]==='m')plataD={...o.val,texto:o.val.seguro?'₡'+o.val.n:o.texto};else if(!/[thl]/.test(w[1])&&par[+w.slice(1)])nota.push(par[+w.slice(1)]);
+        return;
+      }
       if(/^\d+(\.\d+)?$/.test(n)){
         if(GRAMOS.test(norm(T[i+1]||'')))gramos=+n;else if(q==null)q=parseFloat(n);else nota.push(w);
         return;
@@ -464,9 +494,13 @@ function leerSegmentos(txt){
       if(VACIAS.has(n)||SALUDOS.has(n)||NOTA_INI.has(n))return;
       W.push({w,n});if(UNITX[n])ux=UNITX[n];
     });
-    const texto=seg.replace(/§lb/g,'').replace(/§(\d+)/g,(m,i)=>'('+par[+i]+')').replace(/\s+/g,' ').trim();
+    // «tomate 1000»: nadie pide mil unidades, es plata
+    if(q>=500&&!u&&gramos==null){plataD={n:q,seguro:false,texto:String(q)};q=null;}
+    const texto=seg.replace(/[\d.]+ kg +§l(\d+)/g,(m,i)=>orig[+i].texto).replace(/§[mth](\d+)/g,(m,i)=>orig[+i].texto).replace(/§(\d+)/g,(m,i)=>'('+par[+i]+')').replace(/\s+/g,' ').trim();
     if(!texto)return;
-    if(!W.length&&q==null&&gramos==null){out.push({txt:texto,texto:true,nombre:'',nota:nota.join(' ')});return;}
+    const fuera=()=>out.push({txt:texto,texto:true,nombre:'',nota:nota.join(' ')});
+    if(!W.length&&q==null&&gramos==null&&!plataD){fuera();return;}
+    if(plataD)nota.push(plataD.seguro?'por '+plataD.texto:'escribió '+plataD.texto);
     const nom=L=>L.map(x=>x.n).filter(n=>n!=='en');
     const sin=W.filter(x=>!UNITX[x.n]),base=sin.length?sin:W;   // «2 cajas tomate» es tomate, no un producto que se llame «caja»
     let r=buscarNombre(nom(W)),adj=[];
@@ -479,6 +513,8 @@ function leerSegmentos(txt){
     // la unidad que dijo puede ser parte del nombre: «30 canela en rollo» es la Canela rollo
     if(r.opciones&&(u||ux)){const U=r.opciones.filter(p=>palabras(p.n).some(x=>(UNITW[x]||UNITX[x])===(u||ux)));if(U.length===1)r={p:U[0]};}
     let p=r.p||null,sug=false;
+    // Ni una sola palabra es de un producto y suena a dirección, pago o plática (o es muy larga y sin cantidad): va aparte
+    if(!r.p&&!r.opciones&&!sinAdj.some(x=>{const b=buscarNombre([x.n]);return b.p||b.opciones;})&&(sinAdj.some(x=>NO_PRODUCTO.test(x.n))||(q==null&&sinAdj.length>3))){fuera();return;}
     if(!p){
       const g=emparejar(nom(sinAdj.length?sinAdj:base).join(' '));
       if(!r.opciones){p=g;sug=!!g;if(g&&sinAdj.length&&sinAdj.length<base.length)adj=base.filter(x=>ADJ.test(x.n));}
@@ -503,7 +539,7 @@ function leerSegmentos(txt){
       else if(!u&&dijoCuanto&&p.u==='kg'&&us.includes('unid')&&Number.isInteger(q))uu='unid';}
     const paso=p?pasoU(p,p.u):1;
     const qb=p?(uu?aBase(p,q,uu):Math.max(paso,+(Math.round(q/paso)*paso).toFixed(2))):q;
-    out.push({txt:texto,nombre:nom(base).join(' '),p,opciones:r.opciones||null,sug,lb,nota:[...adj.map(x=>x.w),...nota].join(' '),q:uu?limpiaQ(q,uu):qb,u:uu||(p?p.u:null),qb,on:!!(p&&!p.agotado),dijo});
+    out.push({txt:texto,nombre:nom(base).join(' '),p,opciones:r.opciones||null,sug,lb,plata:plataD,nota:[...adj.map(x=>x.w),...nota].join(' '),q:uu?limpiaQ(q,uu):qb,u:uu||(p?p.u:null),qb,on:!!(p&&!p.agotado),dijo});
   });
   return out;
 }
@@ -514,6 +550,7 @@ const enElNombre=(p,u)=>norm(p.n).split(/\s+/).some(t=>(UNITW[t]||UNITX[t])===u)
 function listaParaRevisar(txt){
   return leerLista(txt).map(x=>{
     const p=x.p,u=x.dijo.u;if(!p)return x;
+    if(x.plata)return{...x,duda:true};
     if(u&&enElNombre(p,u)){ // «30 canela en rollo» son 30 unidades
       return p.u==='kg'&&x.dijo.cuanto&&Number.isInteger(x.dijo.q)&&esLibre(p,'unid')?{...x,u:'unid',q:limpiaQ(x.dijo.q,'unid'),qb:null}:x;
     }
@@ -554,26 +591,48 @@ function unidadDicha(p,d){
 function escogerWA(f,p){
   const d=f.dijo;
   f.k=p.k;f.motivo='';f.u=unidadDicha(p,d);
+  // pidió por plata («₡1.000 de papa»): no se inventa cuánto es; queda lo mínimo, la plata en la nota y marcado para revisar
+  if(f.plata){f.q=pasoU(conUnidad(p,f.u),f.u);f.sinQ=false;f.duda=true;return;}
   f.q=limpiaQ(d.q,f.u)||pasoU(conUnidad(p,f.u),f.u);
   f.sinQ=!d.cuanto;
   // sin unidad y con más de una posible, una unidad que no existe para ese producto, o «medio» de algo que va por unidad
   f.duda=(!d.u&&(unidadesDe(p).length>1||(d.cuanto&&f.u==='kg')))||(!!d.u&&d.u!==f.u&&!enElNombre(p,d.u))||(f.u!=='kg'&&!Number.isInteger(d.q));
 }
 const sinDecir=()=>({q:1,u:null,cuanto:false});
+// Cómo suena una palabra («sevolla» = «cebolla»), para ofrecer el producto cuando viene mal escrito. Solo se ofrece: lo escoge la persona.
+const fon=w=>w.replace(/h/g,'').replace(/v/g,'b').replace(/z/g,'s').replace(/c(?=[ei])/g,'s').replace(/qu/g,'k').replace(/c/g,'k').replace(/ll/g,'y').replace(/(es|s)$/,'').replace(/(.)\1+/g,'$1');
+function cerca(a,b){
+  if(a===b)return true;
+  const n=Math.min(a.length,b.length),tope=n>=7?2:n>=4?1:0;
+  if(!tope||Math.abs(a.length-b.length)>tope)return false;
+  let F=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const G=[i];for(let j=1;j<=b.length;j++)G[j]=Math.min(F[j]+1,G[j-1]+1,F[j-1]+(a[i-1]===b[j-1]?0:1));F=G;}
+  return F[b.length]<=tope;
+}
+function parecidos(nombre){
+  const W=nombre.split(' ').filter(w=>w.length>1&&!SALUDOS.has(w)).map(fon),fuertes=nombre.split(' ').filter(w=>w.length>1&&!SALUDOS.has(w)&&!ADJ.test(w)).map(fon);
+  if(!fuertes.length)return[];
+  return cat().map(p=>{const P=palabras(p.n).map(fon);return{p,P,n:W.filter(w=>P.some(x=>cerca(w,x))).length};})
+    .filter(x=>fuertes.every(w=>x.P.some(y=>cerca(w,y))))
+    .sort((a,b)=>b.n-a.n||a.P.length-b.P.length||!!a.p.agotado-!!b.p.agotado||a.p.n.length-b.p.n.length).slice(0,4).map(x=>x.p.k);
+}
 // El mensaje → renglones del borrador. Ningún pedazo del texto se pierde
 function filasDe(texto){
   const L=[];let n=0;
-  leerSegmentos(lineasPegadas(texto).join('\n')).forEach(s=>{
-    const prev=L.filter(f=>!f.texto).pop();
-    // «bien maduros» en su propio renglón es la nota del producto de arriba
-    if(prev&&s.nombre&&!s.dijo.cuanto&&s.nombre.split(' ').every(w=>ADJ.test(w))){prev.nota=[prev.nota,s.txt].filter(Boolean).join(' · ');return;}
-    if(s.texto){L.push({id:++n,txt:s.txt,texto:true,nombre:'',k:'',op:[],nota:'',dijo:sinDecir()});return;}
-    const f={id:++n,txt:s.txt,nombre:s.nombre,k:'',op:[],u:'',q:s.dijo.q,dijo:s.dijo,nota:s.nota,lb:s.lb};
-    if(s.opciones){f.op=s.opciones.slice(0,6).map(p=>p.k);f.motivo='varios';}
-    else if(s.sug){f.op=[s.p.k];f.motivo='parecido';}
-    else if(s.p)escogerWA(f,s.p);
-    else f.motivo='no';
-    L.push(f);
+  lineasPegadas(texto).forEach(linea=>{
+    const S=leerSegmentos(linea);
+    S.forEach(s=>{
+      if(S.length===1)s.txt=linea;   // un renglón con una sola cosa se muestra tal cual lo escribió
+      const prev=L.filter(f=>!f.texto).pop();
+      // «bien maduros» en su propio renglón es la nota del producto de arriba
+      if(prev&&s.nombre&&!s.dijo.cuanto&&!s.plata&&s.nombre.split(' ').every(w=>ADJ.test(w))){prev.nota=[prev.nota,s.txt].filter(Boolean).join(' · ');return;}
+      if(s.texto){L.push({id:++n,txt:s.txt,texto:true,nombre:'',k:'',op:[],nota:'',dijo:sinDecir()});return;}
+      const f={id:++n,txt:s.txt,nombre:s.nombre,k:'',op:[],u:'',q:s.dijo.q,dijo:s.dijo,nota:s.nota,lb:s.lb,plata:s.plata||null};
+      if(s.opciones){f.op=s.opciones.slice(0,6).map(p=>p.k);f.motivo='varios';}
+      else if(s.p&&!s.sug)escogerWA(f,s.p);
+      else{f.op=[...new Set([...parecidos(s.nombre),...(s.p?[s.p.k]:[])])].slice(0,4);f.motivo=f.op.length?'parecido':'no';}
+      L.push(f);
+    });
   });
   return L;
 }
@@ -583,8 +642,10 @@ function avisoWA(f,p){
   if(p.agotado)return 'Agotado hoy: no va';
   const L=[];
   if(f.lb)L.push('Dijo libras: lo pasamos a kilos');
-  if(f.sinQ)L.push('No dijo cuánto');
+  if(f.plata&&f.duda)L.push(f.plata.seguro?'Pidió '+f.plata.texto+' de esto: poné cuánto es o dejalo así con la nota':'Escribió '+f.plata.texto+': ¿son colones? Revisá cuánto es');
+  else if(f.sinQ)L.push('No dijo cuánto');
   else if(f.duda)L.push('Revisá la unidad y la cantidad');
+  if((WA?.filas||[]).some(o=>o!==f&&o.id<f.id&&!o.quitado&&!o.texto&&o.k===f.k))L.push('Está repetido: se suman');
   return L.join(' · ');
 }
 function filaWA(f){
@@ -592,7 +653,7 @@ function filaWA(f){
   if(f.quitado)return `<div class="wa-r quitado"><span>Quitado: <b>${esc(p?p.n:f.txt)}</b></span><button type="button" class="wa-mini" data-wa="volver" data-id="${f.id}">Volver a poner</button></div>`;
   const av=avisoWA(f,p),ops=p?[]:(f.op||[]).map(prod).filter(Boolean);
   return `<div class="wa-r${av?' revisar':''}">
-    <div class="wa-cab"><span class="wa-f" aria-hidden="true">${p?foto(p.k,p.e):'?'}</span><span class="wa-t"><b>${p?esc(p.n):'¿Cuál es?'}</b>${f.txt?`<small>Escribió: «${esc(f.txt)}»</small>`:''}</span><button type="button" class="wa-x" data-wa="quitar" data-id="${f.id}" aria-label="Quitar ${esc(p?p.n:f.txt)}">${icoWA('cerrar')||'✕'}</button></div>
+    <div class="wa-cab"><span class="wa-f" aria-hidden="true">${p?foto(p.k,p.e):'?'}</span><span class="wa-t"><b>${p?esc(p.n):'¿Cuál es?'}</b>${f.txt?`<small class="wa-crudo">Escribió: «${esc(f.txt)}»</small>`:''}</span><button type="button" class="wa-x" data-wa="quitar" data-id="${f.id}" aria-label="Quitar ${esc(p?p.n:f.txt)}">${icoWA('cerrar')||'✕'}</button></div>
     ${av?`<p class="wa-av">${esc(av)}</p>`:''}
     ${ops.length?`<div class="wa-ops">${ops.map(o=>`<button type="button" data-wa="op" data-id="${f.id}" data-k="${esc(o.k)}">${esc(o.n)}${o.agotado?' (agotado)':''}</button>`).join('')}</div>`:''}
     ${p&&!p.agotado?`<div class="pl-uni" role="group" aria-label="Unidad de ${esc(p.n)}">${unidadesEditar(p,f.u).map(u=>`<button type="button" class="${u===f.u?'on':''}" aria-pressed="${u===f.u}" data-wa="u" data-id="${f.id}" data-v="${u}">${NOM_U[u]||fu(u,2)}</button>`).join('')}</div>
@@ -609,9 +670,9 @@ function cuerpoWA(){
     <textarea class="wa-caja" data-wa-texto rows="9" maxlength="4000" placeholder="Por ejemplo:&#10;2 kg de tomate&#10;3 cebollas&#10;1 lechuga&#10;6 plátanos maduros" aria-label="Mensaje de WhatsApp">${esc(WA.texto)}</textarea>`;
   const prods=WA.filas.filter(f=>!f.texto),sueltos=WA.filas.filter(f=>f.texto&&!f.quitado),pend=prods.filter(f=>!f.quitado&&avisoWA(f,f.k?prod(f.k):null)).length;
   return `<p class="wa-resumen${pend?' revisar':''}">${pend?`${pend} ${pend===1?'renglón por revisar':'renglones por revisar'}`:'Revisá la lista y pasala a la canasta'}<small>Todavía no se envía nada.</small></p>
-    <details class="wa-orig"><summary>Ver el mensaje pegado</summary><p>${esc(WA.texto)}</p></details>
+    <details class="wa-orig wa-crudo" open><summary>El mensaje pegado</summary><p>${esc(WA.texto)}</p></details>
     <div class="wa-filas">${prods.map(filaWA).join('')}</div>
-    ${sueltos.length?`<details class="wa-orig"><summary>Esto no lo tomamos como producto (${sueltos.length})</summary>${sueltos.map(f=>`<div class="wa-suelto"><span>«${esc(f.txt)}»</span><button type="button" class="wa-mini" data-wa="prod" data-id="${f.id}">Sí es un producto</button></div>`).join('')}</details>`:''}
+    ${sueltos.length?`<details class="wa-orig"><summary>Esto no lo tomamos como producto (${sueltos.length})</summary>${sueltos.map(f=>`<div class="wa-suelto"><span class="wa-crudo">«${esc(f.txt)}»</span><button type="button" class="wa-mini" data-wa="prod" data-id="${f.id}">Sí es un producto</button></div>`).join('')}</details>`:''}
     <button type="button" class="wa-grande" data-wa="agregar">${icoWA('mas')}Agregar un producto</button>`;
 }
 function pintarPieWA(){
@@ -708,7 +769,7 @@ async function pasarWA(){
   if(modo==='reemplazar')C.cesta={};
   listas.forEach(f=>{
     const p=prod(f.k);sumarEn(p.k,f.q,f.u);
-    const c=C.cesta[claveDe(p,f.u)],nota=String(f.nota||'').trim();
+    const c=C.cesta[claveDe(p,f.u)],nota=sinTelefonos(f.nota).trim();
     if(c&&nota&&!String(c.nota||'').includes(nota))c.nota=[c.nota,nota].filter(Boolean).join(' · ').slice(0,120);
   });
   // el texto queda pegado a este pedido (como referencia en la tienda)
@@ -718,9 +779,10 @@ async function pasarWA(){
   toast(`${listas.length} en ${enCambio?'el pedido':'la canasta'}${agot?' (lo agotado no va)':''}. Todavía no se envió.`,{txt:'Deshacer',fn:()=>{C.cesta=antes.cesta;C.wa=antes.wa;try{localStorage.setItem(clave,borrador);}catch{}guardar();ir('canasta');}});
 }
 // El texto que acompaña al pedido: sin teléfonos ni signos raros, y corto
-const textoParaPedido=t=>String(t||'').replace(/[<>]/g,' ').replace(/[\u0000-\u0008\u000B-\u001F]/g,'').replace(/\b\d{4}[- ]?\d{4}\b/g,'····').trim().slice(0,2000);
+const sinTelefonos=t=>String(t||'').replace(/(?:\+?506[\s-]*)?\b\d{4}[-. ]?\d{4}\b/g,'····');
+const textoParaPedido=t=>sinTelefonos(t).replace(/[<>]/g,' ').replace(/[\u0000-\u0008\u000B-\u001F]/g,'').trim().slice(0,2000);
 // En «Tu canasta» y en la pantalla de cambios: de dónde salió la lista
-const waNotaHtml=()=>C.wa&&(C.wa.cambio||'')===(C.cambio?.id||'')?`<details class="wa-orig"><summary>Viene del mensaje de WhatsApp que pegaste</summary><p>${esc(C.wa.texto)}</p></details>`:'';
+const waNotaHtml=()=>C.wa&&(C.wa.cambio||'')===(C.cambio?.id||'')?`<details class="wa-orig wa-crudo"><summary>Viene del mensaje de WhatsApp que pegaste</summary><p>${esc(C.wa.texto)}</p></details>`:'';
 const botonWA=()=>CALMA()&&!MINI?`<button type="button" class="wa-grande wa-boton" data-act="wa-pegar">${icoWA('mensaje')}${leerBorradorWA()?'Seguir con el pedido de WhatsApp':'Pegar pedido de WhatsApp'}</button>`:'';
 
 // ══════════════ Recetas ══════════════

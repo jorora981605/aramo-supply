@@ -1128,18 +1128,19 @@ function pilaCompleta(o,an){
   // esperando al cliente: los dos botones de la hoja, para seguir a un toque («Ya me dijo que sí» grande, como el dueño lo pidió)
   const espera=!enCelular(o)&&o.estado==='alistando'&&N.faseDe?.(o)==='confirmacion';
   return `<div class="pe-abierta pe-e-${e.k}${anima?' pe-entra':''}" data-pe-c="${esc(o.id)}">${tarjeta(o)}<div class="pe-pie">
-    ${an?'':`<span class="pe-est">${esc(e.txt)}</span>`}${o.estado==='alistando'&&n?`<span class="pe-av"><span>${r} de ${n} revisados</span><i aria-hidden="true"><u style="width:${Math.round(r/n*100)}%"></u></i></span>`:''}
+    ${an||(e.k==='nuevo'&&sinAbrir.has(o.id))?'':`<span class="pe-est">${esc(e.txt)}</span>`}${o.estado==='alistando'&&n?`<span class="pe-av"><span>${r} de ${n} revisados</span><i aria-hidden="true"><u style="width:${Math.round(r/n*100)}%"></u></i></span>`:''}
     ${espera?boton('confirmar-tienda','Ya me dijo que sí')+boton('reavisar','Volver a avisarle',' pe-sec'):boton(sg.acc,sg.txt)}</div></div>`;
 }
 // «lado»: 'arriba' o 'abajo' del completo, y qué tan lejos (para que se vea como una pila)
 function pilaCompacta(o,an,lado,lejos){
   const e=estadoPedido(o),tarde=atrasado(o),F=faltas(o);
-  const callado=['alistando','listo'].includes(o.estado)&&N.faseDe?.(o)==='confirmacion'&&sinRespuesta(o),
-    pasa=F[0]||(callado?'No ha contestado':enCelular(o)?'En el POS celular':'');
+  // lo que apura se dice igual que en la tarjeta entera: cuánto lleva sin contestar y, además, lo que falte
+  const callado=['alistando','listo'].includes(o.estado)&&N.faseDe?.(o)==='confirmacion'&&sinRespuesta(o);
+  const pasa=[callado?'No ha contestado · '+falta(avisadoEl(o)).replace('hace ',''):'',F[0]||'',enCelular(o)?'En el POS celular':''].filter(Boolean).slice(0,2);
   return `<button type="button" class="pe-mini pe-e-${e.k} pe-${lado}${lejos>1?' pe-d2':''}${an||tarde||urgente(o)?' pe-urg':''}" style="--z:${Math.max(1,40-lejos)}" data-mo="pila" data-id="${esc(o.id)}" data-pe-c="${esc(o.id)}" aria-expanded="false" draggable="true">
-    <b class="pe-mini-num">${esc(o.ref)}</b><span class="pe-mini-n">${an?'Cliente: ':''}${esc(o.cliente.nombre)}${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)&&!an?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}</span><b class="pe-mini-tot">${$a(o)}</b>
+    <b class="pe-mini-num">${esc(o.ref)}</b><span class="pe-mini-n">${an?'Cliente: ':''}${esc(o.cliente.nombre)}${o.prueba?' <em class="mo-et">prueba</em>':''}${sinAbrir.has(o.id)&&!an&&e.k!=='nuevo'?' <em class="mo-et n">nuevo</em>':''}${camSin.has(o.id)&&F[0]!=='Cambió su pedido'?' <em class="mo-et n">cambió</em>':''}${window.PedidosPromos?.etiqueta?.(o)||''}</span><b class="pe-mini-tot">${$a(o)}</b>
     ${an?`<span class="pe-mini-q">Quién lo recibió: ${esc(recibioTxt(o))}</span>`:''}
-    <span class="pe-mini-s"><i class="pe-est">${esc(e.txt)}</i><small>${esc(an?(an.paraD?'para '+an.paraD:'lo pidió '+an.pidio):'para '+cuandoTxt(o))}</small>${cronoHtml(o)}${an?'<i class="pe-ya">URGENTE</i>':tarde?'<i class="pe-ya">Atrasado</i>':''}${pasa?`<i class="pe-mal">${esc(pasa)}</i>`:''}</span>
+    <span class="pe-mini-s"><i class="pe-est">${esc(e.txt)}</i><small>${esc(an?(an.paraD?'para '+an.paraD:'lo pidió '+an.pidio):'para '+cuandoTxt(o))}</small>${cronoHtml(o)}${an?'<i class="pe-ya">URGENTE</i>':tarde?'<i class="pe-ya">Atrasado</i>':''}${pasa.map(x=>`<i class="pe-mal">${esc(x)}</i>`).join('')}</span>
   </button>`;
 }
 // L ya ordenada por atención. Los de un día anterior salen TODOS, en su grupo rojo; del resto se ven unos pocos.
@@ -1196,7 +1197,7 @@ window.PedidosCola={
     const t=msDe(cerrado(o)?cerradoEl(o):o.retiro?.at||o.created),an=N.deAntes(o),r=N.recibioDe(o);
     return{id:o.id,num:String(o.ref||''),largo:String(o.refNube||''),nombre:o.cliente?.nombre||'',tel:telDig(o.cliente?.tel),
       e:estadoPedido(o),grupo:o.estado==='listo'?'listo':cerrado(o)?'hecho':'activo',rango:cerrado(o)?9:rangoPedido(o,an?[o]:[]),
-      total:$a(o),fecha:t,cuando:t?fdia(t)+' '+fh(t):'',antes:!!an,tarde:!!o.retiro?.at&&atrasado(o),falta:o.retiro?.at?faltas(o)[0]||'':'',prueba:!!o.prueba,
+      total:$a(o),crono:cronoHtml(o),fecha:t,cuando:t?fdia(t)+' '+fh(t):'',antes:!!an,tarde:!!o.retiro?.at&&atrasado(o),falta:o.retiro?.at?faltas(o)[0]||'':'',prueba:!!o.prueba,
       recibio:r?r.por||'No quedó anotado':'',items:(o.items||[]).map(i=>qtxt(qReal(i),i.u)+' '+i.n)};
   },
   abrir(id){if(N.get(id))ACT.abrir({dataset:{id}});},
@@ -1623,7 +1624,7 @@ function pintarEncargo(){
     const fac=o.factura?sec('factura','Factura electrónica','La pidió',`<div class="pd-fila"><span>A nombre de</span><b>${esc(o.factura.nombre||o.cliente.nombre)}</b></div><div class="pd-fila"><span>${esc(facTipo(o.factura))}</span><b>${esc(o.factura.cedula||'pendiente')}</b></div><div class="pd-fila"><span>Correo</span><b>${esc(o.factura.correo||'sin correo')}</b></div>${o.items.some(i=>i.cabys)?'':'<p class="pd-nota">Ningún producto tiene código CABYS todavía: se llena en Vitrina → producto.</p>'}`,false):'';
     const hist=N.historialCambios?.(o)||[];
     const cambios=hist.length?sec('cambios','Cambios del pedido',`${hist.length} ${hist.length===1?'vez':'veces'} · ${esc(hist[0].quien==='cliente'?'cliente':hist[0].por||'Tienda')}`,cambiosHtml(hist),false):'';
-    const wsp=o.textoOriginal?sec('whatsapp','Pedido pegado de WhatsApp','Lo que escribió',`<p class="pd-nota" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(o.textoOriginal)}</p><p class="pd-nota">Solo para consultar: lo que vale es la lista de productos.</p>`,false):'';
+    const wsp=o.textoOriginal?sec('whatsapp','Mensaje de WhatsApp','Ver',`<p class="pd-nota" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(o.textoOriginal)}</p><p class="pd-nota">Solo para consultar: lo que vale es la lista de productos.</p>`,false):'';
     const masC=`<details class="mo-mas-d"${M.masD?' open':''}><summary>Más</summary><div class="mo-mas-in">${mas?`<div class="mo-mas-btns">${mas}</div>`:''}${lealtadHtml(o)}${o.cliente.correo?`<div class="pd-fila"><span>Correo</span><b>${esc(o.cliente.correo)}</b></div>`:''}${bitacoraHtml(o).replace(' open>','>')}</div></details>`;
     abrirHoja(`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>Pedido ${esc(o.ref)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</p>${cronoHtml(o,true)}${enviadoHtml(o)}${o.estado==='nuevo'||!N.recibioDe(o)?'':`<p class="pd-recibio">Lo recibió <b>${esc(recibioTxt(o))}</b></p>`}</div><div class="mo-cuerpo">
       ${llamar}${enCel?'':cambioPrepHtml(otrosCambios)}${sigue}${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
@@ -3078,13 +3079,13 @@ async function escanear(o){
 function cambiosSinVer(o){
   if(!['alistando','listo'].includes(o?.estado)||!N.historialCambios)return[];
   const desde=Date.parse(o.tiempos?.prep||o.acepto?.at||'')||0;if(!desde)return[];
-  const visto=Date.parse(LS.get('aramo_cambios_vistos',{})[o.id]||'')||0;
+  const vistos=LS.get('aramo_cambios_vistos',{})[o.id]||[];
   // los de este mismo aparato no se le avisan: los acaba de hacer quien está mirando
-  return N.historialCambios(o).filter(c=>c.dev!==N.APARATO&&(Date.parse(c.at)||0)>Math.max(desde-60e3,visto));
+  return N.historialCambios(o).filter(c=>c.dev!==N.APARATO&&!vistos.includes(c.at)&&(c.enPrep||(Date.parse(c.at)||0)>desde-60e3));
 }
 function cambiosVistos(id){
-  const h=N.historialCambios?.(N.get(id))[0];if(!h)return;
-  const V=LS.get('aramo_cambios_vistos',{});delete V[id];V[id]=h.at;
+  const h=N.historialCambios?.(N.get(id))||[];if(!h.length)return;
+  const V=LS.get('aramo_cambios_vistos',{});delete V[id];V[id]=h.map(c=>c.at);
   LS.set('aramo_cambios_vistos',Object.fromEntries(Object.entries(V).slice(-100)));
 }
 function cambiosHtml(L){
@@ -3324,11 +3325,11 @@ const EVT={
 const EVT_SUENA=['cambiado','cot-no','recibido-no','cancelado-cliente'];
 function avisoEvento(o,l){
   const [e,t]=EVT[l.tipo],quien=l.by==='cliente'?'el cliente':(l.q||'la tienda');
-  const detalle=[o.cliente?.nombre,l.monto!=null?$c(l.monto):'',l.metodo||'',l.tipo==='traspaso'?'de '+sucNom(l.de)+' a '+sucNom(l.a):'','por '+quien].filter(Boolean).join(' · ');
+  const detalle=[o.cliente?.nombre,l.monto>0?$c(l.monto):'',l.metodo||'',l.tipo==='traspaso'?'de '+sucNom(l.de)+' a '+sucNom(l.a):'','por '+quien].filter(Boolean).join(' · ');
   const nom1=String(o.cliente?.nombre||'').split(' ')[0];
   const callado=enPantalla1();   // en la pantalla 1 no sale nada; lo que hay que recordar (camSin) se anota igual
   if(l.tipo==='cambiado'){
-    if(!callado)toast(`✏️ ${nom1} cambió su pedido ${o.ref}${l.monto!=null?' · '+$c(l.monto):''}`);
+    if(!callado)toast(`✏️ ${nom1} cambió su pedido ${o.ref}${l.monto>0?' · '+$c(l.monto):''}`);
     const avisar=x=>{if(R.sonido&&!callado)N.avisos.mostrar(`✏️ ${nom1} cambió su pedido ${o.ref}`,l.txt||detalle,{tag:'ev-'+o.id+'-cambiado',fijo:true,callado:!!x?.callado,url:new URL('APP.html#ver='+o.id,location.href).href});};
     camSin.add(o.id);guardarCamSin();
     if(callado)return;

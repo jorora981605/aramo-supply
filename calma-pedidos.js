@@ -885,7 +885,7 @@
     var h = '<button type="button" class="pe-mini pe-e-' + r.e.k + (r.antes || (r.tarde && r.grupo !== 'hecho') ? ' pe-urg' : '') + '" data-vm="ver" data-id="' + esc(r.id) + '"' + (V.detalle === r.id ? ' aria-expanded="true"' : '') + '>' +
       '<b class="pe-mini-num">' + esc(r.num) + '</b><span class="pe-mini-n">' + esc(r.nombre) + (r.prueba ? ' <em class="mo-et">prueba</em>' : '') + '</span><b class="pe-mini-tot">' + esc(r.total) + '</b>' +
       (r.antes ? '<span class="pe-mini-q">Quién lo recibió: ' + esc(r.recibio || 'Nadie todavía') + '</span>' : '') +
-      '<span class="pe-mini-s"><i class="pe-est">' + esc(r.e.txt) + '</i><small>' + esc(V.trayendo === r.id ? 'Abriendo…' : r.cuando) + '</small>' + marca + (r.falta ? '<i class="pe-mal">' + esc(r.falta) + '</i>' : '') + '</span></button>';
+      '<span class="pe-mini-s"><i class="pe-est">' + esc(r.e.txt) + '</i><small>' + esc(V.trayendo === r.id ? 'Abriendo…' : r.cuando) + '</small>' + r.crono + marca + (r.falta ? '<i class="pe-mal">' + esc(r.falta) + '</i>' : '') + '</span></button>';
     if (V.detalle !== r.id) return h;
     // uno viejo que no se pudo traer: lo que se sabe de él, solo para verlo
     return h + '<div class="pe-vm-det"><p>Teléfono: <b>' + esc(r.tel || 'sin número') + '</b></p>' + (r.recibio ? '<p>Quién lo recibió: <b>' + esc(r.recibio) + '</b></p>' : '') +
