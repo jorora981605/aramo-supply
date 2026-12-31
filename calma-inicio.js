@@ -123,7 +123,7 @@
       puerta({ k: 'pos-compu', n: 'Computadora', tono: 'grafito', i: 'pantalla', tecla: '3', aria: 'Abrir ARAMO POS computadora' + avisoNuevos, dato: dPosC, clase: 'po6-door--pos' }) +
       puerta({ k: 'pos-celular', n: 'Celular', tono: 'grafito', i: 'telefono', aria: 'Abrir ARAMO POS celular' + avisoNuevos, dato: dPosM, clase: 'po6-door--pos' }) +
       '</div>' +
-      /* Punto 105 (28 dic 2026): arriba de Control, y como él solo en Los Ángeles (puerta.js la destapa) */
+      /* Punto 105 (28 dic 2026): en las dos tiendas (puerta.js la destapa); en Los Ángeles va arriba de Control */
       puerta({ k: 'compras-local', n: 'Compras del local', tono: 'verde', i: 'carrito', aria: 'Compras del local: ' + (window.CalmaCompras ? window.CalmaCompras.dato().txt : 'anotar una compra'), dato: '<span class="cai-dato"><em>' + esc(window.CalmaCompras ? window.CalmaCompras.dato().txt : 'Anotar una compra') + '</em></span>', clase: 'cai-puerta--ancha cai-puerta--compras', oculta: true }) +
       puerta({ k: 'control', n: 'Control', tono: 'azul', i: 'grafico', tecla: '4', aria: '4 · Abrir Control', dato: dCtl, clase: 'cai-puerta--ancha po6-door--control', oculta: true });
 
