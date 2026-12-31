@@ -63,6 +63,9 @@ html.calma .pr-de{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap
 html.calma .pr-de button{min-height:48px;padding:0 4px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);color:var(--ar-tinta);font:700 14px/1.15 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
 html.calma .pr-de button.on{background:var(--ar-tinta);color:var(--ar-fondo)}
 html.calma .pr-comp summary{display:flex;align-items:center;min-height:44px;font:800 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta);cursor:pointer}
+/* la flecha dice que se abre (con «flex» el navegador quita la suya) */
+html.calma .pr-comp summary::after{content:"";flex:none;width:8px;height:8px;margin:0 6px 4px auto;border-right:2.5px solid;border-bottom:2.5px solid;transform:rotate(45deg)}
+html.calma .pr-comp[open] summary::after{margin-bottom:-4px;transform:rotate(225deg)}
 html.calma .pr-comp .pr-sub{margin:6px 0}
 html.calma .pr-acc{display:grid;gap:6px}
 html.calma .pr-acc button{min-height:52px;padding:6px 12px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-sup-2);color:var(--ar-tinta);font:800 15px/1.2 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
@@ -74,3 +77,4 @@ html.calma .pr-visor{position:fixed;inset:0;z-index:10090;display:flex;flex-dire
 html.calma .pr-visor button{align-self:flex-end;min-height:48px;padding:0 20px;border:2px solid rgba(255,255,255,.5);border-radius:999px;background:none;color:#fff;font:800 16px/1 var(--ar-f-ui);cursor:pointer}
 html.calma .pr-visor img{flex:1;min-height:0;width:100%;object-fit:contain}
 html.calma .pr-botar{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:inherit;font:700 14px/1.2 var(--ar-f-ui);text-decoration:underline;cursor:pointer}
+html.calma .pr-nw{white-space:nowrap}

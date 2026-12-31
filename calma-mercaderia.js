@@ -40,8 +40,9 @@
     var r = F() ? F().resumen(x.fotos) : { errores: 0, pendientes: 0, guardadas: 0, total: 0 }, sinNet = navigator.onLine === false;
     var guardada = 'Pendiente de subir. Quedó en el teléfono y se manda sola con internet.';
     if (r.errores) return { c: 'mal', t: 'No se pudo subir', otra: true };
-    if (r.pendientes) return { c: 'espera', t: sinNet ? guardada : 'Subiendo · ' + r.guardadas + ' de ' + plural(r.total, 'foto', 'fotos') };
-    if (x._p) return sinNet ? { c: 'espera', t: guardada } : M().sinRed() ? { c: 'mal', t: 'No se pudo subir', otra: true } : { c: 'espera', t: 'Subiendo' };
+    // «Subiendo» solo si de veras está subiendo: después de un fallo la foto espera un rato
+    if (r.pendientes) return sinNet || !x.fotos.some(function (f) { return F().estado(f) === 'subiendo'; }) ? { c: 'espera', t: guardada, sin: true } : { c: 'espera', t: 'Subiendo · ' + r.guardadas + ' de ' + plural(r.total, 'foto', 'fotos') };
+    if (x._p) return sinNet ? { c: 'espera', t: guardada, sin: true } : M().sinRed() ? { c: 'mal', t: 'No se pudo subir', otra: true } : { c: 'espera', t: 'Subiendo' };
     if (x.estado === 'en-pedido') return { c: 'bien', t: 'Ya sirvió para el pedido' };
     if (x.estado === 'revisada') return { c: 'bien', t: 'Ya la revisaron' };
     return { c: 'azul', t: 'Guardada · Pendiente de revisión' };
@@ -94,7 +95,7 @@
     return M().lista(s === 'both' ? null : s).filter(function (x) { return x._mio || (q && x.por === q); });
   }
   function htmlTarjeta() {
-    var s = ctx(), n = M().porRevisar(s === 'both' ? null : s), mal = mios().filter(function (x) { return estadoDe(x).c === 'mal'; }).length;
+    var s = ctx(), n = M().porRevisar(s === 'both' ? null : s), mal = mios().filter(function (x) { var e = estadoDe(x); return e.c === 'mal' || e.sin; }).length;
     return '<button type="button" data-mch="mandar">' + ic('foto', 22) + '<span><b>Mandar fotos</b><small' + (mal ? ' class="mch-rojo"' : '') + '>' + (mal ? mal + ' sin subir' : 'de mercadería') + '</small></span></button>' +
       '<button type="button" data-mch="bandeja">' + ic('ojo', 22) + '<span><b>Fotos para revisar</b><small' + (n ? ' class="mch-hay"' : '') + '>' + (n ? plural(n, 'pendiente', 'pendientes') : 'Nada pendiente') + '</small></span></button>';
   }
@@ -574,6 +575,11 @@
     [400, 1500].forEach(function (ms) { setTimeout(pintar, ms); });
     if (F()) F().lista().then(luego);   // el estado de las fotos de este teléfono se conoce un momento después
     new MutationObserver(luego).observe(d.body, { attributes: true, attributeFilter: ['data-order-scope'] });
+    // al entrar a Inventario se pregunta de una vez: si no, la tarjeta dice «Nada pendiente» hasta 20 segundos
+    ['view-proveedores', 'view-pedido'].forEach(function (id) {
+      var v = d.getElementById(id), antes = false; if (!v) return;
+      new MutationObserver(function () { var a = v.classList.contains('active'); if (a && !antes && M()) M().traer(); antes = a; }).observe(v, { attributes: true, attributeFilter: ['class'] });
+    });
   });
 
   window.CalmaMercaderia = { mandar: mandar, bandeja: bandeja };
