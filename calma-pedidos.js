@@ -660,7 +660,7 @@
       else if (a === 'cli') { S.nombre = b.getAttribute('data-nom'); S.tel = MSG().fmtTel(b.getAttribute('data-tel')); pintar(); }
       else if (a === 'seguir') { if (!valido()) return; S.paso = 'feria'; S.cesta = 0; pintar(); }
       else if (a === 'wa') { var o = S.orden; if (o && MSG().telOk(o)) MSG().abrirWA(o, MSG().armar('anotado', o)); }
-      else if (a === 'ver') { var id = S.orden && S.orden.id; cerrar(true); if (id) { var c = d.querySelector('#mostrador .mo-card[data-id="' + id + '"],#mostrador .mo-urge-i[data-id="' + id + '"]'); if (c) c.click(); } }
+      else if (a === 'ver') { var id = S.orden && S.orden.id; cerrar(true); if (id && window.PedidosCola) window.PedidosCola.abrir(id); }   // en la lista puede estar compacto o no estar: se abre por su id
       else if (a === 'otro') { try { if (S.marco) S.marco.src = 'about:blank'; } catch (x) {} S = { paso: 'quien', nombre: '', tel: '', via: S.via, suc: S.suc, cesta: 0, orden: null, marco: null }; pintar(); }
     });
     d.addEventListener('input', function (e) {
@@ -830,4 +830,149 @@
     }, true);
     botones();
   });
+})();
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════
+   VER MÁS · todos los pedidos de la tienda, con buscador y filtros (v165)
+   En el teléfono es pantalla completa; en la computadora, una ventana grande encima. El detalle del pedido es el de siempre:
+   se abre ARRIBA de esta vista, así al cerrarlo el filtro, la búsqueda y por dónde iba quedan como estaban.
+   «Historial» es solo una vista: aquí no se archiva, no se borra ni se cambia ningún pedido.
+   En el aparato quedan los de los últimos 45 días; «Ver más viejos» trae el resto de la nube, solo cuando se pide.
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (!window.Calma) return;
+  var d = document, $ = function (id) { return d.getElementById(id); }, esc = Calma.esc;
+  var TANDA = 40;   // con cientos de pedidos se dibujan de a poco
+  var FILTROS = [['activos', 'Activos'], ['listos', 'Listos'], ['historial', 'Historial']];
+  var caja = null, V = null, viejos = null, reloj = 0, enganchado = false;
+
+  function N() { return window.AramoNube; }
+  function ico(n, t) { return Calma.icono(n, { t: t || 20 }); }
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function plano(s) { return norm(s).replace(/[^a-z0-9]/g, ''); }
+
+  function todos() {
+    var C = window.PedidosCola, L = C.lista(), ya = {};
+    L.forEach(function (o) { ya[o.id] = 1; });
+    (viejos || []).forEach(function (o) { if (!ya[o.id] && C.mia(o)) L.push(o); });
+    var R = [];
+    L.forEach(function (o) { try { R.push(C.resumen(o)); } catch (e) {} });   // uno muy viejo al que le falte un dato no tumba la lista
+    return R;
+  }
+  function enFiltro(f, r) { return f === 'activos' ? r.grupo === 'activo' : f === 'listos' ? r.grupo === 'listo' : r.grupo !== 'activo'; }
+  // Por nombre, número de 3 cifras, código largo o teléfono
+  function coincide(r, q) {
+    var t = norm(q); if (!t) return true;
+    if (norm(r.nombre).indexOf(t) >= 0) return true;
+    var p = plano(t), tel = t.replace(/\D/g, '').replace(/^506(?=\d{8}$)/, '');
+    if (/^\d+$/.test(p) && r.num.indexOf(p) === 0) return true;
+    if (p.length >= 3 && plano(r.largo).indexOf(p) >= 0) return true;
+    return tel.length >= 3 && /^[\d\s()+.-]+$/.test(t) && r.tel.indexOf(tel) >= 0;
+  }
+  function ordenar(L, f, q) {
+    var p = plano(q);
+    return L.sort(function (a, b) {
+      var ea = p && a.num === p ? 0 : 1, eb = p && b.num === p ? 0 : 1;
+      if (ea !== eb) return ea - eb;                                    // el número exacto, de primero
+      if (f !== 'historial') return a.rango - b.rango || a.fecha - b.fecha;
+      var la = a.grupo === 'listo' ? 0 : 1, lb = b.grupo === 'listo' ? 0 : 1;
+      return la - lb || b.fecha - a.fecha;                               // lo pendiente de entrega arriba, después lo más reciente
+    });
+  }
+  function fila(r) {
+    var marca = r.antes ? '<i class="pe-ya">URGENTE</i>' : r.tarde && r.grupo !== 'hecho' ? '<i class="pe-ya">Atrasado</i>' : '';
+    var h = '<button type="button" class="pe-mini pe-e-' + r.e.k + (r.antes || (r.tarde && r.grupo !== 'hecho') ? ' pe-urg' : '') + '" data-vm="ver" data-id="' + esc(r.id) + '"' + (V.detalle === r.id ? ' aria-expanded="true"' : '') + '>' +
+      '<b class="pe-mini-num">' + esc(r.num) + '</b><span class="pe-mini-n">' + esc(r.nombre) + (r.prueba ? ' <em class="mo-et">prueba</em>' : '') + '</span><b class="pe-mini-tot">' + esc(r.total) + '</b>' +
+      (r.antes ? '<span class="pe-mini-q">Quién lo recibió: ' + esc(r.recibio || 'Nadie todavía') + '</span>' : '') +
+      '<span class="pe-mini-s"><i class="pe-est">' + esc(r.e.txt) + '</i><small>' + esc(V.trayendo === r.id ? 'Abriendo…' : r.cuando) + '</small>' + marca + (r.falta ? '<i class="pe-mal">' + esc(r.falta) + '</i>' : '') + '</span></button>';
+    if (V.detalle !== r.id) return h;
+    // uno viejo que no se pudo traer: lo que se sabe de él, solo para verlo
+    return h + '<div class="pe-vm-det"><p>Teléfono: <b>' + esc(r.tel || 'sin número') + '</b></p>' + (r.recibio ? '<p>Quién lo recibió: <b>' + esc(r.recibio) + '</b></p>' : '') +
+      '<ul>' + r.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p class="pe-vm-nota">No se pudo abrir completo: revisá el internet.</p></div>';
+  }
+  function pintar() {
+    if (!caja || !V) return;
+    var lista = $('peVmLista'), y = lista.scrollTop;
+    var R = todos().filter(function (r) { return coincide(r, V.q); }), por = {};
+    FILTROS.forEach(function (x) { por[x[0]] = R.filter(function (r) { return enFiltro(x[0], r); }); });
+    $('peVmT').textContent = 'Pedidos · ' + window.PedidosCola.tienda();
+    $('peVmF').innerHTML = FILTROS.map(function (x) { return '<button type="button" data-vm="f" data-f="' + x[0] + '" aria-pressed="' + (V.f === x[0]) + '">' + x[1] + ' <b>' + por[x[0]].length + '</b></button>'; }).join('');
+    var L = ordenar(por[V.f], V.f, V.q), h = L.slice(0, V.n).map(fila).join('');
+    if (!L.length) {
+      h = '<p class="pe-vm-vacio">' + (V.q ? 'No hay ninguno así en este filtro.' : V.f === 'activos' ? 'Nada por aceptar ni alistar.' : V.f === 'listos' ? 'Nada esperando entrega.' : 'Todavía no hay historial.') + '</p>';
+      if (V.q) FILTROS.forEach(function (x) { if (x[0] !== V.f && por[x[0]].length) h += '<button type="button" class="pe-vm-mas" data-vm="f" data-f="' + x[0] + '">Hay ' + por[x[0]].length + ' en ' + x[1] + '</button>'; });
+    }
+    if (L.length > V.n) h += '<button type="button" class="pe-vm-mas" data-vm="tanda">Ver ' + Math.min(TANDA, L.length - V.n) + ' más (quedan ' + (L.length - V.n) + ')</button>';
+    else if (V.f === 'historial' || (V.q && !L.length)) {
+      h += V.aviso ? '<p class="pe-vm-nota">' + esc(V.aviso) + '</p>' : '';
+      if (!viejos) h += '<button type="button" class="pe-vm-mas" data-vm="viejos"' + (V.cargando ? ' disabled' : '') + '>' + (V.cargando ? 'Trayendo los viejos…' : 'Ver más viejos') + '</button>';
+      else if (!V.q) h += '<p class="pe-vm-nota">Ya están todos, hasta los viejos.</p>';
+    }
+    lista.innerHTML = h;
+    lista.scrollTop = y;
+  }
+  function deNuevo() { V.n = TANDA; V.detalle = null; pintar(); $('peVmLista').scrollTop = 0; }
+
+  function traerViejos() {
+    var n = N(), a = {};
+    try { a = (n.authEstadoReal || n.authEstado)() || {}; } catch (e) {}
+    if (n.modo() !== 'nube') { V.aviso = 'Ahora no hay conexión con la nube: aquí se ve lo guardado en este aparato.'; pintar(); return; }
+    if (!a.personal) { V.aviso = 'Para ver pedidos más viejos, este aparato necesita la Cuenta de personal (está en «Más»).'; pintar(); return; }
+    V.cargando = true; V.aviso = ''; pintar();
+    var mia = V;
+    n.historial().then(function (L) { viejos = L; }).catch(function () { mia.aviso = 'No se pudieron traer. Revisá el internet y probá de nuevo.'; })
+      .then(function () { mia.cargando = false; pintar(); });
+  }
+  function abrirUno(id) {
+    var n = N(), mia = V;
+    if (n.get(id)) { window.PedidosCola.abrir(id); return; }
+    if (V.detalle === id) { V.detalle = null; pintar(); return; }
+    V.trayendo = id; pintar();   // uno viejo que ya no está en el aparato: se trae ese solo, sin volver a subirlo
+    n.refrescarPedido(id).catch(function () {}).then(function () {
+      if (V !== mia) return;
+      V.trayendo = null;
+      if (n.get(id)) { V.detalle = null; window.PedidosCola.abrir(id); } else V.detalle = id;
+      pintar();
+    });
+  }
+
+  function armar(mo) {
+    caja = d.createElement('div'); caja.id = 'peVm'; caja.className = 'pe-vm'; caja.hidden = true;
+    caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-modal', 'true'); caja.setAttribute('aria-labelledby', 'peVmT');
+    caja.innerHTML = '<div class="pe-vm-caja"><div class="pe-vm-h"><h2 id="peVmT">Pedidos</h2><button type="button" class="pe-vm-x" data-vm="cerrar">' + ico('cerrar') + '<span>Cerrar</span></button></div>' +
+      '<input type="search" id="peVmQ" class="pe-vm-q" placeholder="Buscar por cliente o número" aria-label="Buscar por cliente, número o teléfono" autocomplete="off" enterkeyhint="search">' +
+      '<div class="pe-vm-f" id="peVmF" role="group" aria-label="Filtrar"></div><div class="pe-vm-lista" id="peVmLista"></div></div>';
+    mo.appendChild(caja);   // adentro de Pedidos: si se cierra Pedidos, esta vista se va con él, y la hoja del pedido queda encima
+    caja.addEventListener('click', function (e) {
+      if (e.target === caja) { cerrar(); return; }   // en la computadora, tocar afuera la cierra
+      var b = e.target.closest && e.target.closest('[data-vm]'); if (!b || !V) return;
+      var a = b.getAttribute('data-vm');
+      if (a === 'cerrar') cerrar();
+      else if (a === 'f') { V.f = b.getAttribute('data-f'); deNuevo(); }
+      else if (a === 'tanda') { V.n += TANDA; pintar(); }
+      else if (a === 'viejos') traerViejos();
+      else if (a === 'ver') abrirUno(b.getAttribute('data-id'));
+    });
+    $('peVmQ').addEventListener('input', function () { if (V) { V.q = this.value; deNuevo(); } });
+    $('peVmLista').addEventListener('scroll', function () {   // al llegar abajo salen los siguientes solos
+      if (V && this.querySelector('[data-vm="tanda"]') && this.scrollTop + this.clientHeight > this.scrollHeight - 200) { V.n += TANDA; pintar(); }
+    });
+  }
+  function abrir(filtro) {
+    var mo = $('mostrador'); if (!mo || !window.PedidosCola) return;
+    if (!caja) armar(mo);
+    if (!enganchado && N()) {
+      enganchado = true;
+      N().on(function () { if (V) { clearTimeout(reloj); reloj = setTimeout(pintar, 400); } });
+    }
+    V = { f: filtro || 'activos', q: '', n: TANDA, detalle: null, trayendo: null, cargando: false, aviso: '' };
+    $('peVmQ').value = ''; caja.hidden = false; pintar(); $('peVmLista').scrollTop = 0;
+  }
+  function cerrar() { if (caja) caja.hidden = true; V = null; clearTimeout(reloj); }
+  d.addEventListener('keydown', function (e) {
+    var sh = $('moSheet');
+    if (V && e.key === 'Escape' && !(sh && sh.classList.contains('open'))) cerrar();
+  }, true);
+  window.PedidosVerMas = { abrir: abrir, cerrar: cerrar };
 })();
