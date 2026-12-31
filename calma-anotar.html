@@ -53,12 +53,15 @@
   var PRE = '(' + function (SEM, TIENDA) {
     var m = {}, k;
     for (k in SEM) m[k] = SEM[k];
+    // La única excepción: el borrador de «Pegar pedido de WhatsApp» sí se guarda en el aparato, para no perderlo si se cierra
+    var R = null; try { R = window.localStorage; } catch (e) {}
+    var wa = function (x) { return R && String(x).indexOf('aramo_feria_wa') === 0; };
     var S = {
       get length() { return Object.keys(m).length; },
       key: function (i) { return Object.keys(m)[i] || null; },
-      getItem: function (x) { return Object.prototype.hasOwnProperty.call(m, x) ? m[x] : null; },
-      setItem: function (x, v) { m[String(x)] = String(v); },
-      removeItem: function (x) { delete m[x]; },
+      getItem: function (x) { return wa(x) ? R.getItem(x) : Object.prototype.hasOwnProperty.call(m, x) ? m[x] : null; },
+      setItem: function (x, v) { if (wa(x)) R.setItem(x, v); else m[String(x)] = String(v); },
+      removeItem: function (x) { if (wa(x)) R.removeItem(x); else delete m[x]; },
       clear: function () { m = {}; }
     };
     try { Object.defineProperty(window, 'localStorage', { configurable: true, get: function () { return S; } }); } catch (e) {}

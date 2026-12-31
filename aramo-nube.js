@@ -396,6 +396,52 @@ async function marcarAbierto(id){
   }catch(e){console.warn('[nube] no se anotó la hora en que se abrió',id,e.message||e);}
   finally{abriendo.delete(id);}
 }
+// ── Correcciones de un pedido ya enviado (dueño, 30 dic 2026: quién las hizo y la versión vigente) ──
+// Quedan en o.correcciones cuando cambian productos, cantidades o unidades: quién, cuándo y antes → después.
+// Lo que el cliente cambia con «Cambiar mi pedido» ya queda en o.cambiosCliente: aquí no se repite. Pesar no es corregir.
+// APARATO no cambia al recargar (DEV sí): sirve para no avisarle a un teléfono de lo que se cambió en él mismo.
+const APARATO=(()=>{let a=read('aramo_aparato','');if(!a){a='a'+Math.random().toString(36).slice(2,9);write('aramo_aparato',a);}return a;})();
+const cantTxt=(q,u)=>(Number.isInteger(+q)?String(+q):String(+(+q).toFixed(2)).replace('.',','))+(u==='kg'?' kg':!u||u==='unid'?' unid.':' '+u.replace('ó',+q===1?'ó':'o')+(+q===1?'':/n$/.test(u)?'es':'s'));
+function llevaTxt(it){
+  if(it.estado==='nohay')return 'no hay';
+  if(it.pide)return cantTxt(it.pide.q,it.pide.u);
+  // en kilos lo que marcó la balanza no es una corrección: cuenta lo que se pidió (q0 lo guarda la caja al pesar)
+  return cantTxt(it.u==='kg'?(+it.q0>0?+it.q0:+it.q||0):(it.qr!=null&&it.qr!==''?+it.qr:+it.q||0),it.u);
+}
+function diferencias(antes,despues){
+  const quedan=[...(antes||[])],L=[];
+  (despues||[]).forEach(d=>{
+    const i=quedan.findIndex(a=>a.k===d.k);
+    if(i<0){L.push({k:d.k,n:d.n,antes:'',despues:llevaTxt(d),...(d.enVezDeN?{enVez:d.enVezDeN}:{})});return;}
+    const a=quedan.splice(i,1)[0],x=llevaTxt(a),y=llevaTxt(d);
+    if(x!==y)L.push({k:d.k,n:d.n,antes:x,despues:y});
+  });
+  quedan.forEach(a=>L.push({k:a.k,n:a.n,antes:llevaTxt(a),despues:''}));
+  return L;
+}
+function anotarCorreccion(cur,o,quien,ev){
+  if(o.ultimoCambio?.at!==cur.ultimoCambio?.at)return;
+  const L=diferencias(cur.items,o.items);if(!L.length)return;
+  const q=quien==='cliente'?'cliente':'tienda',por=q==='cliente'?'':String((ev&&ev.q)||quienToca()||'Tienda');
+  const R=[...(o.correcciones||[])],u=R[R.length-1],at=horaBuena();
+  // tocar varias veces lo mismo en pocos minutos es UNA corrección (y lo que volvió a como estaba no cuenta)
+  if(u&&u.quien===q&&u.por===por&&u.dev===APARATO&&Date.parse(at)-Date.parse(u.at)<3*60e3){
+    const T=u.lineas.map(x=>({...x}));
+    L.forEach(l=>{const t=T.find(x=>x.k===l.k&&x.n===l.n);if(t)t.despues=l.despues;else T.push(l);});
+    const lineas=T.filter(x=>x.antes!==x.despues);
+    if(lineas.length)R[R.length-1]={...u,at,lineas};else R.pop();
+  }else R.push({at,quien:q,por,dev:APARATO,lineas:L});
+  o.correcciones=R.slice(-30);
+}
+// Todo lo que cambió de un pedido (lo del cliente y lo de la tienda), lo más nuevo primero
+function historialCambios(o){
+  const nom=String(o?.cliente?.nombre||'').split(' ')[0];
+  const linea=l=>l.antes===''?`agregó ${l.n} ${l.despues}`+(l.enVez?` (en lugar de ${l.enVez})`:''):l.despues===''?`quitó ${l.n} (${l.antes})`:`${l.n}: ${l.antes} → ${l.despues}`;
+  return [
+    ...(o?.cambiosCliente||[]).map(c=>({at:c.at,quien:'cliente',por:nom,dev:'',lineas:c.lineas||[]})),
+    ...(o?.correcciones||[]).map(c=>({at:c.at,quien:c.quien,por:c.quien==='cliente'?nom:c.por,dev:c.dev,lineas:(c.lineas||[]).map(linea)}))
+  ].sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
+}
 async function cambiar(id,fn,quien,nota){
   const fresco=await leerUno(id);
   if(fresco)take(fresco,true);
@@ -410,6 +456,7 @@ async function cambiar(id,fn,quien,nota){
   if((quien||'tienda')!=='cliente'&&o.estado==='entregado'&&antes!=='entregado'){try{window.AramoPromos?.alEntregar?.(o,Object.values(store));}catch(e){console.warn('[promos] al entregar',e);}}
   // fn puede dejar o._ev={tipo,monto,metodo,q}: queda en la bitácora con la hora y quién lo hizo.
   const ev=o._ev;delete o._ev;
+  anotarCorreccion(cur,o,quien,ev);
   o.v=(cur.v||0)+1;o.updated=now();
   if(antes==='nuevo'&&(quien||'tienda')==='tienda'&&['alistando','listo','entregado'].includes(o.estado)&&!o.acepto)o.acepto={at:o.updated,por:personaAqui()||(quienFn?quienFn():'')};
   if(nota||ev||o.estado!==antes||(o.fase||'')!==(cur.fase||'')){
@@ -424,8 +471,11 @@ async function cambiar(id,fn,quien,nota){
   await envio;
   return o;
 }
+// El enlace que se le manda al cliente no lleva el texto de WhatsApp ni las correcciones: que abrirlo no los borre
+function conPropios(o,viejo){if(!viejo)return o;const x={...o};['textoOriginal','correcciones'].forEach(k=>{if(x[k]===undefined&&viejo[k]!==undefined)x[k]=viejo[k];});return x;}
 function importar(o){
   if(!o?.id)return false;
+  o=conPropios(o,store[o.id]);
   const nuevo=take(o);
   if(nuevo){avisar(o);subirSiSigue(o);}
   if(solo)solo.add(o.id);
@@ -436,7 +486,7 @@ function importar(o){
 async function subirSiSigue(o){
   const f=await leerUno(o.id);
   if(f&&f.borrado&&!isNewer(o,f)){take(f);return;}
-  subir(o);
+  subir(conPropios(o,f));
 }
 // Reiniciar: borra todos los encargos en este equipo y en la nube (los ajustes de la tienda no se tocan).
 // La llave pública no puede borrar filas de la nube: cada una se vacía y queda marcada como borrada,
@@ -722,9 +772,9 @@ async function costoRealUber(id,costo){
 // lo que no cambió guarda su peso; lo cambiado se vuelve a pesar; la cotización o confirmación anterior queda sin efecto;
 // si hay envío, la parte del cliente se recalcula con la regla de siempre (menos de ₡10.000 todo el cliente, desde ahí mitad).
 const puedeCambiar=o=>!!o&&!o.borrado&&['nuevo','alistando'].includes(o.estado)&&!o.comprobante&&!o.cobro&&!['reportado','verificado'].includes(o.pago?.estado);
-function qTxtCamb(it){const q=it.pide?+it.pide.q:+it.q,u=it.pide?it.pide.u:it.u,n=Number.isInteger(q)?String(q):String(+q.toFixed(2)).replace('.',',');
+function qTxtCamb(it,conU){const q=it.pide?+it.pide.q:+it.q,u=it.pide?it.pide.u:it.u,n=Number.isInteger(q)?String(q):String(+q.toFixed(2)).replace('.',',');
   // «tomate~ca» (2 cajas) convive con «tomate» (kilos): aquí siempre se dice la unidad para no confundirlos
-  return n+(u==='kg'?' kg':!String(it.k||'').includes('~')?'':u==='unid'?' unid.':' '+u.replace('ó',q===1?'ó':'o')+(q===1?'':/n$/.test(u)?'es':'s'));}
+  return n+(u==='kg'?' kg':!conU&&!String(it.k||'').includes('~')?'':u==='unid'?' unid.':' '+u.replace('ó',q===1?'ó':'o')+(q===1?'':/n$/.test(u)?'es':'s'));}
 const mismaQ=(a,b)=>Math.abs((+a.q||0)-(+b.q||0))<1e-9&&(a.u||'')===(b.u||'')&&JSON.stringify(a.pide||null)===JSON.stringify(b.pide||null);
 // Aplica el cambio a x (una copia del pedido). Devuelve {hay, txt, lineas}; si no hay diferencias no toca nada.
 function aplicarCambioCliente(x,nuevos){
@@ -738,7 +788,8 @@ function aplicarCambioCliente(x,nuevos){
     if(v.cambio!=='nuevo')nv.qAntes=+v.q;
     if(n.pide)nv.pide=n.pide;else delete nv.pide;
     ['qr','pr','estado','q0','p0','subPropuesta','subAceptada','subRechazada','sub'].forEach(k=>delete nv[k]);
-    cambio.push(v.n+' '+qTxtCamb(v)+' → '+qTxtCamb(n));items.push(nv);
+    const otraU=(v.pide?v.pide.u:v.u)!==(n.pide?n.pide.u:n.u); // si cambió la unidad, se dicen las dos
+    cambio.push(v.n+' '+qTxtCamb(v,otraU)+' → '+qTxtCamb(n,otraU));items.push(nv);
   });
   viejos.forEach(v=>{if(!ks.has(v.k))quito.push('quitó '+v.n);});
   const lineas=[...quito,...cambio,...agrego];
@@ -856,7 +907,11 @@ function unpack(s){
     return JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))));
   }catch{return null;}
 }
-function enlace(pagina,clave,o){return new URL(pagina,location.href).href.split('#')[0]+'#'+clave+'='+pack(o);}
+// Al cliente ('e') no le viaja lo que solo sirve en la tienda: un enlace larguísimo no abre en WhatsApp
+function enlace(pagina,clave,o){
+  let x=o;if(clave==='e'&&o){x={...o};delete x.textoOriginal;delete x.correcciones;}
+  return new URL(pagina,location.href).href.split('#')[0]+'#'+clave+'='+pack(x);
+}
 
 // ── Utilidades compartidas ──
 const rnd=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return [...a];};
@@ -1209,7 +1264,7 @@ window.AramoNube={
   pedirANube,llavePOS,
   nuevoId,nuevoRef,codigo,refLargo,nuevoPin,colones,redondear5,qtyItem,totalDe,esAprox,telCR,numWA,verNum,wa,
   ESTADOS,FASES,faseDe,PAGOS,NIVELES,lealtad,hojasDe,cuentaCliente,historial,telDe,
-  recibioDe,cuandoFue,personaAqui,FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
+  recibioDe,cuandoFue,personaAqui,historialCambios,APARATO,FASES4:PASOS4,paso4De,definitivo,cambiosDe,totalAntesDe,porConfirmar,sincronizar,enviarComprobante,DEV,setQuien:f=>{quienFn=f;},
   authEstado,actualizarCuenta:refrescarAuth,registrarCorreo,entrarCorreo,recuperarCorreo,enviarCodigo,verificarCodigo,salir,direcciones,guardarDireccion,borrarDireccion,
   deAntes,antesDe,antesTit,
   registrarEvento,metricas,enviarReclamo,reclamos,pedidosDeTel,guardarSuscripcion,cupoHorario,subirComprobante,comprobanteUrl,subirFoto,
