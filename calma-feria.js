@@ -246,13 +246,13 @@ Calma.listo(function () {
   // «Precio al pesar» (sin precio todavía) en una línea; el código del pedido (A-XXXXX) nunca se parte
   function detalles(raiz) {
     raiz.querySelectorAll('.pt-p').forEach(function (e) { if (e.textContent.trim() === 'Precio al pesar') e.classList.add('ca-fe-pesar'); });
-    var RF = /(?<![A-Za-z0-9])[A-Z]-[A-Z0-9]{4,6}(?![A-Za-z0-9])/g;
+    var RF = /(^|[^A-Za-z0-9])([A-Z]-[A-Z0-9]{4,6})(?![A-Za-z0-9])/g;
     var w = d.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), L = [], n;
     while ((n = w.nextNode())) { var pe = n.parentNode; RF.lastIndex = 0; if (pe && pe.closest && !pe.closest('script,style,textarea,input,.ca-fe-ref') && RF.test(n.nodeValue) && pe.closest('.franja-cambio,.franja,.ca-fe-sobre,.mp-ref,.cot-kick')) L.push(n); }
     L.forEach(function (t) {
       var p = t.parentNode, s = t.nodeValue, frag = d.createDocumentFragment(), i = 0, m;
       RF.lastIndex = 0;
-      while ((m = RF.exec(s))) { if (m.index > i) frag.appendChild(d.createTextNode(s.slice(i, m.index))); var sp = d.createElement('span'); sp.className = 'ca-fe-ref'; sp.textContent = m[0]; frag.appendChild(sp); i = m.index + m[0].length; }
+      while ((m = RF.exec(s))) { var ini = m.index + m[1].length; if (ini > i) frag.appendChild(d.createTextNode(s.slice(i, ini))); var sp = d.createElement('span'); sp.className = 'ca-fe-ref'; sp.textContent = m[2]; frag.appendChild(sp); i = m.index + m[0].length; }
       if (i < s.length) frag.appendChild(d.createTextNode(s.slice(i)));
       p.replaceChild(frag, t);
     });

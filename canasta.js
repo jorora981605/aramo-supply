@@ -457,7 +457,7 @@ function leerSegmentos(txt){
     .replace(/\(([^()]*)\)/g,(m,x)=>{par.push(x.trim());return ' §'+(par.length-1)+' ';})
     .replace(/(\d),(\d)/g,'$1.$2')   // «1,5 kg»
     // un punto o un signo de pregunta termina la idea (el «1.» de una numeración, no)
-    .replace(/(?<!(?:^|\n)\s*\d{1,2})\.+(?=\s|$)|[!?¡¿]+/g,' ; ')
+    .replace(/((?:^|\n)\s*\d{1,2})?(\.+)(?=\s|$)|[!?¡¿]+/g,(m,num,p)=>num==null?' ; ':num+'.'+(p.length>1?' ; ':''))   // sin «mirar atrás»: los iPhone sin actualizar no lo entienden y no abriría La Feria
     .replace(/\bcilantro(s?)\b/g,'culantro$1').replace(/\bbananas?\b/g,'banano').replace(/\btiquisques?\b/g,'tiquizque')
     .replace(/\b(dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)(?=\s+kilos?\b)/g,(m,n)=>NUMW[n])
     .replace(/(\d+)\s*(?:½|1\/2\b)/g,'$1.5').replace(/½|\b1\/2\b/g,'0.5').replace(/¼|\b1\/4\b/g,'0.25').replace(/¾|\b3\/4\b/g,'0.75')
