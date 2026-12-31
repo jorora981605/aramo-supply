@@ -1,0 +1,44 @@
+/* ARAMO · Revisar una factura y su comparación con el pedido (aramo-lector.js) */
+html.calma .ale-hoja .ui-hoja-cuerpo{display:grid;gap:18px;align-content:start}
+html.calma .ale-s{display:grid;gap:10px;min-width:0}
+html.calma .ale-s[hidden]{display:none}
+html.calma .ale-s h3{margin:0;font:700 17px/1.25 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .ale-ay{margin:0;font:500 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ale-ay:empty,html.calma .ale-err:empty{display:none}
+html.calma .ale-err{margin:0;font:700 15px/1.35 var(--ar-f-ui);color:var(--ar-peligro-tinta)}
+html.calma .ale-fotos{display:flex;gap:10px;overflow-x:auto}
+html.calma .ale-fotos img{flex:none;height:220px;max-width:100%;border-radius:var(--ca-r-dentro);box-shadow:0 0 0 1px var(--ca-linea-2);object-fit:contain;cursor:zoom-in}
+html.calma .ale-fotos img.grande{width:100%;height:auto;cursor:zoom-out}
+html.calma .ale-b{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin:0;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 15px/1.2 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .ale-b[hidden]{display:none}
+html.calma .ale-b[aria-pressed="true"]{background:var(--ar-tinta);color:var(--ar-fondo)}
+html.calma .ale-b:disabled{opacity:.55;cursor:default}
+html.calma .ale-tx{width:100%;min-height:120px;padding:12px 14px;line-height:1.45;resize:vertical}
+html.calma .ale-lin{display:grid;gap:10px}
+html.calma .ale-l{display:grid;gap:8px;padding:12px;border-radius:var(--ca-r-fila);background:var(--ar-sup-2)}
+html.calma .ale-l.duda{background:var(--ar-pendiente-suave)}
+html.calma .ale-l label,html.calma .ale-tot{display:grid;gap:4px;min-width:0}
+html.calma .ale-l label span,html.calma .ale-tot span{font:600 13px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ale-l .ui-campo-in{width:100%;min-width:0;min-height:48px;padding:0 10px}
+html.calma .ale-l4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html.calma .ale-du{display:flex;align-items:center;gap:8px;margin:0;font:600 14px/1.35 var(--ar-f-ui);color:var(--ar-pendiente-tinta)}
+html.calma .ale-du span{flex:1;min-width:0;overflow-wrap:anywhere}
+html.calma .ale-du .ic{flex:none}
+html.calma .ale-du button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:700 14px/1 var(--ar-f-ui);cursor:pointer}
+html.calma .ale-q{justify-self:end;min-height:44px;padding:0 10px;border:0;background:none;color:var(--ar-peligro-tinta);font:700 15px/1 var(--ar-f-ui);cursor:pointer}
+html.calma .ale-comp ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+html.calma .ale-res{margin:0 0 8px;font:700 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .ale-comp li{display:grid;gap:6px;padding:12px 14px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1)}
+html.calma .ale-comp li p{margin:0;font:500 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ale-n{display:flex;align-items:center;justify-content:space-between;gap:10px}
+html.calma .ale-n b{min-width:0;font:700 16px/1.25 var(--ar-f-ui);color:var(--ar-tinta);overflow-wrap:anywhere}
+html.calma .ale-n em{display:inline-flex;align-items:center;gap:4px;flex:none;padding:5px 10px;border-radius:999px;background:var(--ar-sup-2);color:var(--ar-tinta-2);font:700 13px/1 var(--ar-f-ui)}
+html.calma .ale-comp .e-igual .ale-n em{background:var(--ar-hecho-suave)}
+html.calma .ale-comp .e-cambio .ale-n em,html.calma .ale-comp .e-revisar .ale-n em,html.calma .ale-comp .e-demas .ale-n em{background:var(--ar-pendiente-suave);color:var(--ar-pendiente-tinta)}
+html.calma .ale-comp .e-falta .ale-n em{background:var(--ar-peligro-suave);color:var(--ar-peligro-tinta)}
+html.calma .ale-dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+html.calma .ale-dos span{display:grid;gap:2px;font:500 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .ale-dos i{font-style:normal;font-size:13px}
+html.calma .ale-dos b{font:700 16px/1.25 var(--ar-f-ui);font-variant-numeric:tabular-nums;color:var(--ar-tinta)}
+html.calma .ale-dos .ale-nada{color:var(--ar-tinta-3);font-weight:600}
+@media (min-width:700px){html.calma .ale-hoja.ui-hoja{width:min(640px,92vw);max-width:none}html.calma .ale-l4{grid-template-columns:repeat(4,minmax(0,1fr))}}

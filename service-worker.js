@@ -1,8 +1,8 @@
 // REGLA PARA QUIEN PUBLIQUE: en cada publicación, subir el número de CACHE_NAME Y cambiar la frase de CAMBIO.
 // El dueño lleva el control de cada cambio con este número y esta frase en la pantalla 1.
-const CACHE_NAME='aramo-shell-v164-compras-del-local-inversiones';
+const CACHE_NAME='aramo-shell-v165-caja-facturas-fotos-y-pedidos';
 // Qué trae esta versión, en una frase corta en español (sale debajo del número en la pantalla 1).
-const CAMBIO = 'Compras del local en el Inicio e Inversiones en el Control';
+const CAMBIO = 'Efectivo en la caja siempre a la vista, fotos de mercadería y facturas, y pedidos más ordenados';
 const CDN_CACHE = 'aramo-cdn-v1';
 // Las páginas: al instalar se guardan junto con TODOS los archivos que cargan,
 // tal cual los piden (con su ?v=…). Así cada pantalla abre sin esperar a internet.
