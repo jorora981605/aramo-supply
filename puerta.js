@@ -554,7 +554,7 @@ function cierresUrgentes(){
   try{return LOCAL&&CALMA&&window.XPDia?XPDia.urgentes(LOCAL==='todas'?['moravia','angeles']:[LOCAL]).map(d=>({fecha:d.fecha,txt:XPDia.corto(d.dia)})):[];}catch{return[];}
 }
 window.addEventListener('aramo-cierres',()=>{if($('puerta')?.classList.contains('open'))pintarPuerta();});
-window.addEventListener('aramo-compras',()=>{if(localK()==='angeles'&&$('puerta')?.classList.contains('open'))pintarPuerta();});   // «Compras del local»: lo de hoy en su tarjeta
+window.addEventListener('aramo-compras',()=>{if($('puerta')?.classList.contains('open'))pintarPuerta();});   // «Compras del local»: lo de hoy en su tarjeta
 function datosPuerta(){
   const h=new Date().getHours();
   const sr=surtidoResumen();
@@ -627,7 +627,8 @@ function pintarPuerta(){
   // El Control es SOLO de Los Ángeles (LASR): su puerta sale únicamente si la tienda de este aparato es Los Ángeles
   // (en Moravia, o sin tienda escogida —que cuenta como Moravia—, no sale).
   const sinControl=localK()!=='angeles';
-  raiz.querySelectorAll('[data-pu="control"],[data-pu="compras-local"]').forEach(b=>{b.hidden=sinControl;});   // las compras del local van al Control: solo Los Ángeles
+  raiz.querySelectorAll('[data-pu="control"]').forEach(b=>{b.hidden=sinControl;});
+  raiz.querySelectorAll('[data-pu="compras-local"]').forEach(b=>{b.hidden=false;});   // las compras del local: en las dos tiendas, cada una las suyas
   raiz.querySelector('.po6-puertas')?.classList.toggle('sin-control',sinControl);
   if(v!==_portadaMontada){
     _portadaMontada=v;
@@ -2604,7 +2605,7 @@ const ACT={
   surtido(el){entrar('surtido',el);},'cierre-urgente'(el){const f=el?.dataset?.fecha;entrar('surtido',el);if(f)setTimeout(()=>XPDia.irAlCierre(f),60);},canasta(el){entrar('canasta',el);},mostrador(el){entrar('mostrador',el);},pos(el){entrar('pos',el);},'pos-compu'(el){entrar('pos-compu',el);},'pos-celular'(el){entrar('pos-celular',el);},
   puerta(){if(SOLO_PEDIDOS){cerrarSolo();return;}volverAlMenu();},
   // Control: la app de cierres del dueño, por tienda (control.html)
-  'compras-local'(){if(localK()!=='angeles')return;buzz(12);window.CalmaCompras?.abrir();},
+  'compras-local'(){buzz(12);window.CalmaCompras?.abrir();},
   control(){buzz(12);location.href='control.html?suc=angeles';}, // por ahora el Control es solo de Los Ángeles (LASR)
   portada(){M.vista='portada';abrirHoja(window.AramoPortadas.selectorHtml());},
   'portada-usar'(el){window.AramoPortadas.elegir(+el.dataset.v);cerrarHoja();_portadaMontada=0;const r=$('puIn');if(r)r.dataset.v='';pintarPuerta();$('puerta').scrollTop=0;toast('🎨 Portada '+el.dataset.v+' · '+(window.AramoPortadas.LISTA.find(x=>x.n===+el.dataset.v)?.t||''));},

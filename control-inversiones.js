@@ -4,6 +4,8 @@
 //     corrige o se borra en el Control sale para los demás. Una compra = una fila con el mismo id en todos lados: nunca se suma dos veces.
 //   · No hace cuentas propias: cada compra es una entrega de control-compras.js y el motor la suma en Compras, en la ganancia, en la caja
 //     (si la pagó la caja), en la bolsa de los tres y en lo que se debe. Aquí solo se ven aparte, por día, semana o mes.
+//   · v165: las compras de Moravia NUNCA entran (se pide siempre 'angeles'). Las fotos nuevas (`fotos`) viven en AramoFotos: aquí solo
+//     se pintan; no suman nada.
 (function(){
 'use strict';
 if(typeof clComputeWeek!=='function'||!window.Compras||!window.Compras.poner)return;
@@ -19,7 +21,7 @@ function sincronizar(){
   if(window.AramoNuevo&&window.AramoNuevo.limpiando&&window.AramoNuevo.limpiando())return false;
   const marca=Date.parse((PU&&PU.reinicio&&PU.reinicio())||'')||0;   // lo de antes de «dejar en cero» no vuelve a entrar
   let cambio=false;
-  C.todas().forEach(d=>{
+  C.todas('angeles').forEach(d=>{
     if(marca&&(Date.parse(d.at)||0)<=marca)return;
     const v=CO.entrega(d.id);
     if(v&&String(v.mod||'')>=String(d.mod||''))return;
@@ -38,7 +40,7 @@ let bajando=false;const fallo={};
 async function traerFotos(){
   const C=AC();if(!C||!FotosCx||bajando)return;bajando=true;let nuevas=0;
   try{
-    const L=C.lista().filter(d=>{const v=CO.entrega(d.id);return d.foto&&d.fotoMod&&v&&v.fotoLista!==d.fotoMod&&Date.now()-(fallo[d.id]||0)>60000;}).slice(0,8);
+    const L=C.lista('angeles').filter(d=>{const v=CO.entrega(d.id);return d.foto&&d.fotoMod&&v&&v.fotoLista!==d.fotoMod&&Date.now()-(fallo[d.id]||0)>60000;}).slice(0,8);
     for(const d of L){
       const b=await C.foto(d.id);if(!b){fallo[d.id]=Date.now();continue;}
       await FotosCx.guardar('e:'+d.id,b);CO.marcar(d.id,{fotoLista:d.fotoMod});nuevas++;
@@ -47,10 +49,20 @@ async function traerFotos(){
   if(nuevas){save();}
 }
 // lo que se anota, corrige o borra en el Control (foto: Blob nueva · null quitada · sin poner = igual)
-function mandar(e,foto){const C=AC();if(!C)return Promise.resolve(null);const x={...e};delete x.fotoLista;return C.guardar(x,foto).catch(err=>{console.warn('[inversiones]',err);return null;});}
+function mandar(e,foto){const C=AC();if(!C)return Promise.resolve(null);const x={...e,tienda:'angeles'};delete x.fotoLista;return C.guardar(x,foto).catch(err=>{console.warn('[inversiones]',err);return null;});}
 function borrar(id){const C=AC();return C?C.borrar(id):false;}
 window.addEventListener('aramo-compras',()=>{try{sincronizar();}catch(e){console.error(e);}});
 window.addEventListener('aramo-puente',()=>{try{sincronizar();}catch(e){console.error(e);}});
+
+/* ---------- las fotos de AramoFotos: cada <img data-afoto="id"> que se dibuje se llena sola ---------- */
+function llenarFotos(){
+  const F=window.AramoFotos;if(!F)return;
+  document.querySelectorAll('img[data-afoto]:not([data-pedida])').forEach(im=>{
+    im.dataset.pedida='1';
+    F.url(im.dataset.afoto).then(u=>{if(u)im.src=u;else im.alt='Todavía no llega';});
+  });
+}
+if(window.MutationObserver)new MutationObserver(llenarFotos).observe(document.body,{childList:true,subtree:true});
 
 /* ---------- las cuentas de un rango: solo lo que el motor de verdad está sumando ---------- */
 function lista(desde,hasta){

@@ -147,7 +147,7 @@ window.addEventListener('aramo-puente',()=>{try{if(cuadrarSalidas())save();}catc
 /* ---------- la factura: de un renglón del mercado o de una entrega ---------- */
 const esEntrega=id=>/^e:/.test(id);
 function facturaDe(id){
-  if(esEntrega(id)){const e=entregaPor(id.slice(2));return{tiene:!!(e&&e.foto),foto:id,monto:e&&e.facturaMonto!=null?ent(e.facturaMonto):null};}
+  if(esEntrega(id)){const e=entregaPor(id.slice(2)),fotos=e&&e.fotos||[];return{tiene:!!(e&&(e.foto||fotos.length)),vieja:!!(e&&e.foto),fotos,foto:id,monto:e&&e.facturaMonto!=null?ent(e.facturaMonto):null};}
   const x=mapaFact()[id];
   return{tiene:!!x,foto:'f:'+id,monto:x&&x.monto!=null?ent(x.monto):null};
 }
@@ -245,6 +245,15 @@ function detalleItems(items,id){
   if(!items.length)return'';
   return`<div class="cx-detalle"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Monto</th></tr></thead><tbody>${items.map(i=>`<tr><td>${esc(i.t)}</td><td>${qTxt(i.q)}${i.u?' '+esc(i.u):''}</td><td>${fmt(i.precio)}</td><td>${fmt(i.monto)}</td></tr>`).join('')}</tbody></table></div>`;
 }
+// las varias fotos que se sacaron en «Compras del local»: se llenan solas (control-inversiones.js) y se abren en grande al tocarlas
+const fotosNuevas=e=>e&&e.fotos&&e.fotos.length?`<div class="iv-fotos">${e.fotos.map(id=>`<button type="button" class="iv-foto" data-iv-foto aria-label="Ver la foto en grande"><img data-afoto="${esc(id)}" alt="Foto de la factura"></button>`).join('')}</div>`:'';
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('click',ev=>{
+  const b=ev.target.closest&&ev.target.closest('[data-iv-foto]');if(!b)return;
+  const im=b.querySelector('img');if(!im||!im.getAttribute('src'))return;
+  const v=document.createElement('div');v.className='cx-visor';v.setAttribute('role','dialog');v.setAttribute('aria-label','Foto de la factura');
+  v.innerHTML=`<img src="${im.src}" alt="Foto de la factura"><button type="button" class="cx-visor-x" aria-label="Cerrar la foto">✕</button>`;
+  v.addEventListener('click',()=>v.remove());document.body.appendChild(v);
+});
 // la tirita de la factura: si ya la tiene (con su mini foto) o si falta
 function tiraFactura(id,apagada){
   if(apagada)return'';
@@ -252,7 +261,8 @@ function tiraFactura(id,apagada){
   if(fa.tiene){
     const es=esperadoFactura(id),cmp=fa.monto!=null&&es?compararFactura(fa.monto,es.total,es.propio):null;
     const nota=cmp?(cmp.estado==='cuadra'?'<span class="cx-marca bien">Cuadra</span>':cmp.estado==='cuadra-propio'?'<span class="cx-marca bien">Cuadra con lo de esta tienda</span>':`<span class="cx-marca ojo">Dice ${fmt(Math.abs(cmp.dif))} ${cmp.dif>0?'más':'menos'}</span>`):'';
-    return`<div class="cm-fact"><button type="button" class="cm-fact-b" data-cx="cm-factura" data-id="${esc(id)}" aria-label="Ver la factura y su resumen"><span class="cx-mini cm-mini"><img data-foto="${esc(fa.foto)}" alt=""></span><span class="cm-fact-t"><b>Con factura</b><small>Tocá para ver la foto y el resumen</small></span></button>${nota}</div>`;
+    const n=(fa.fotos||[]).length+(fa.vieja?1:0),img=fa.fotos&&fa.fotos.length&&!fa.vieja?`data-afoto="${esc(fa.fotos[0])}"`:`data-foto="${esc(fa.foto)}"`;
+    return`<div class="cm-fact"><button type="button" class="cm-fact-b" data-cx="cm-factura" data-id="${esc(id)}" aria-label="Ver la factura y su resumen"><span class="cx-mini cm-mini"><img ${img} alt=""></span><span class="cm-fact-t"><b>Con factura${n>1?' · '+n+' fotos':''}</b><small>Tocá para ver la foto y el resumen</small></span></button>${nota}</div>`;
   }
   return`<div class="cm-fact"><button type="button" class="cm-fact-b falta" data-cx="cm-factura" data-id="${esc(id)}"><span class="cm-fact-ico" aria-hidden="true">${ic('camara',22)}</span><span class="cm-fact-t"><b>Falta la factura</b><small>Sacale la foto y compará con lo anotado</small></span></button></div>`;
 }
@@ -270,7 +280,8 @@ function avisosProv(a){
 /* ----- una entrega en la tienda: su tarjeta (quién pagó, productos, factura, pagar) ----- */
 function cardEntrega(x){
   const e=x.e,abierta=E.abiertos.has('e:'+e.id),n=(e.items||[]).length,apagada=!x.cuenta;
-  const meta=[hora(e.at),n?`${n} producto${n===1?'':'s'}`:'Solo el total',e.recibio?'la anotó '+e.recibio:'',e.para==='local'?'para usar en el local':''].filter(Boolean).join(' · ');
+  const meta=[hora(e.at),n?`${n} producto${n===1?'':'s'}`:'Solo el total',e.recibio?'la anotó '+e.recibio:'',e.corrigio?'la corrigió '+e.corrigio:'',e.para==='local'?'para usar en el local':''].filter(Boolean).join(' · ');
+  const conComp=!!(e.comparacion&&window.AramoLector),verComp=E.abiertos.has('iv:'+e.id);
   const sal=e.pago==='credito'?`<button type="button" class="cx-segundo cm-pagar" data-cx="cm-pagar" data-id="${esc(e.id)}">${ic('efectivo',18)} Pagar${saldoDe(e)>0?'':' (ya está pagada)'}</button>`:'';
   return`<div class="cm-prov">
     <article class="cx-renglon${apagada?' apagada':''}"><button type="button" class="cx-renglon-b" data-cx="cm-ent" data-id="${esc(e.id)}" aria-label="Corregir la compra a ${esc(e.prov)}">
@@ -282,6 +293,8 @@ function cardEntrega(x){
       ${x.tapada?caja('No se está sumando: esa casilla tiene un número escrito en la hoja completa.','ojo'):''}
       ${n?`<button type="button" class="cx-enlace" data-cx="cm-ent-ver" data-id="${esc(e.id)}" aria-expanded="${abierta}">${abierta?'Ocultar los productos':'Ver '+n+' producto'+(n===1?'':'s')}</button>`:e.para==='local'?'':'<small class="cm-sin-lista">Sin lista de productos: con el detalle se sabe cuánto ganás con cada uno.</small>'}
       ${abierta?detalleItems(e.items||[]):''}
+      ${conComp?`<button type="button" class="cx-enlace" data-cx="iv-comp" data-id="${esc(e.id)}" aria-expanded="${verComp}">${verComp?'Ocultar la comparación':'Comparación con el pedido'+(e.pedidoFecha?' del '+e.pedidoFecha.split('-').reverse().slice(0,2).join('/'):'')}</button>`:''}
+      ${conComp&&verComp?window.AramoLector.tabla(e.comparacion):''}
       ${tiraFactura('e:'+e.id,false)}
       ${sal}
     </div></div>`;
@@ -308,7 +321,7 @@ function quienes(f,P,cierres){
   P.ents.forEach(o=>{
     const e=o.e,x=g(e.prov);x.ents.push(o);
     if(!o.cuenta){x.fuera+=ent(e.total);return;}
-    x.monto+=ent(e.total);if(!e.foto)x.sinFactura++;
+    x.monto+=ent(e.total);if(!e.foto&&!(e.fotos||[]).length)x.sinFactura++;
     if(e.pago==='credito'){const s=saldoDe(e);if(s>0){const d=e.vence?diasEntre(hoyISO(),e.vence):null;x.debe={saldo:(x.debe?x.debe.saldo:0)+s,dias:x.debe&&x.debe.dias!=null&&(d==null||x.debe.dias<d)?x.debe.dias:d};}}
   });
   P.man.concat(P.otrosAuto).forEach(r=>{const x=g(r.tipo==='auto'?r.titulo:(r.nota||CAMPO_NOM[r.campo]||'Otra compra'));x.lineas.push(r);if(r.tipo==='auto'&&(r.fuera||r.tapado))x.fuera+=r.monto;else x.monto+=r.monto;});
@@ -577,7 +590,7 @@ function recibirEntrega(o){
       <span class="cx-error" role="alert"></span></div>
     ${u.chips('como','¿En qué se pagó?',[{v:'efectivo',t:'Efectivo',ic:'efectivo'},{v:'sinpe',t:'SINPE',ic:'sinpe'},{v:'tarjeta',t:'Tarjeta',ic:'tarjeta'}],como,'')}
     ${u.chips('para','¿Para qué es?',[{v:'vender',t:'Para vender',ic:'canasta'},{v:'local',t:'Para usar en el local',ic:'tienda'}],para,'')}
-    <div class="cx-campo" data-campo-de="foto">${u.fotoHTML(r&&r.foto,'Foto de la factura')}<span class="cx-error" role="alert"></span></div>
+    <div class="cx-campo" data-campo-de="foto">${fotosNuevas(r)}${u.fotoHTML(r&&r.foto,'Foto de la factura')}<span class="cx-error" role="alert"></span></div>
     <details class="cm-mas"${r&&(r.factura||r.recibio||r.nota)?' open':''}><summary>Más datos (si querés)</summary>
       <label class="cx-campo"><span class="cx-et">Número de la factura</span><input id="cmNum" class="ui-campo-in" type="text" autocomplete="off" maxlength="30" value="${esc(r&&r.factura||'')}"></label>
       <label class="cx-campo"><span class="cx-et">¿Quién la anotó?</span><input id="cmRec" class="ui-campo-in" type="text" autocomplete="off" maxlength="40" value="${esc(r?r.recibio||'':(u.quien().n||''))}"></label>
@@ -588,20 +601,20 @@ function recibirEntrega(o){
     listo(cuerpo){
       const $=s=>cuerpo.querySelector(s),$$=s=>[...cuerpo.querySelectorAll(s)];
       const prov=$('#cmProv'),tot=$('#cmT'),lista=$('#cmProds'),st=u.atarFoto(cuerpo,r&&'e:'+r.id,r&&r.foto);
-      let totalAuto=false;
+      let totalAuto=false,fijo=!!(r&&r.totalFijo);   // fijo: el monto no es la suma de los productos (lo dice la factura)
       const filas=()=>$$('.cm-prod'),val=row=>({t:row.querySelector('.cm-p-t').value.trim(),q:parseQ(row.querySelector('.cm-p-q').value),u:row.querySelector('.cm-p-u').value,precio:u.leerMonto(row.querySelector('.cm-p-pr'))});
       const atar=row=>{u.atarMonto(row.querySelector('.cm-p-pr'));};
       tot.removeAttribute('data-ui-foco');
       const recalc=()=>{
         let suma=0,hay=false;
         filas().forEach(row=>{const v=val(row),m=v.q>0&&v.precio>0?Math.round(v.q*v.precio):0;row.querySelector('.cm-p-m b').textContent=fmt(m);if(m){suma+=m;hay=true;}});
-        if(hay){tot.value=suma.toLocaleString('es-CR');tot.readOnly=true;totalAuto=true;tot.closest('.cx-campo').classList.add('cm-auto');}
+        if(hay&&!fijo){tot.value=suma.toLocaleString('es-CR');tot.readOnly=true;totalAuto=true;tot.closest('.cx-campo').classList.add('cm-auto');}
         else{if(totalAuto){tot.value='';totalAuto=false;}tot.readOnly=false;tot.closest('.cx-campo').classList.remove('cm-auto');}
         const ay=tot.closest('.cx-campo').querySelector('.cx-ayuda');
-        const txt=hay?'Es la suma de los productos de arriba.':'Sin lista de productos: escribí lo que dice la factura.';
+        const txt=hay&&fijo?'Es lo que dice la factura: los productos suman '+fmt(suma)+'.':hay?'Es la suma de los productos de arriba.':'Sin lista de productos: escribí lo que dice la factura.';
         if(ay)ay.textContent=txt;else tot.closest('.cx-campo').querySelector('.cx-et').insertAdjacentHTML('afterend',`<span class="cx-ayuda">${txt}</span>`);
       };
-      lista.addEventListener('input',e=>{if(e.target.closest('.cm-prod'))recalc();});
+      lista.addEventListener('input',e=>{if(e.target.closest('.cm-prod')){fijo=false;recalc();}});
       lista.addEventListener('change',e=>{
         const row=e.target.closest('.cm-prod');if(!row||!e.target.matches('.cm-p-t'))return;
         const nombre=e.target.value.trim(),pr=row.querySelector('.cm-p-pr'),un=row.querySelector('.cm-p-u');
@@ -614,7 +627,7 @@ function recibirEntrega(o){
       });
       lista.addEventListener('click',e=>{
         const x=e.target.closest('.cm-p-x');if(!x)return;
-        const row=x.closest('.cm-prod');
+        const row=x.closest('.cm-prod');fijo=false;
         if(filas().length>1)row.remove();else{row.querySelectorAll('input').forEach(i=>{i.value='';});row.querySelector('.cm-p-u').value='kg';}
         recalc();
       });
@@ -649,7 +662,7 @@ function recibirEntrega(o){
           if(!(v.precio>0)){er.textContent=`Falta el precio de ${v.t}.`;row.querySelector('.cm-p-pr').focus();return false;}
           items.push({t:v.t,q:v.q,u:v.u,precio:v.precio,monto:Math.round(v.q*v.precio)});
         }
-        const totalE=items.length?items.reduce((t,i)=>t+i.monto,0):u.leerMonto(tot);
+        const sumaI=items.reduce((t,i)=>t+i.monto,0),totalE=items.length&&!fijo?sumaI:u.leerMonto(tot);
         if(!(totalE>0))return fallo(tot.closest('.cx-campo'),'Escribí el total o los productos.');
         let vence='';
         if(pago==='credito'){
@@ -669,7 +682,8 @@ function recibirEntrega(o){
         const num0=$('#cmNum').value.trim();if(num0)e.factura=num0;
         const rec=$('#cmRec').value.trim();if(rec)e.recibio=rec;
         if(r&&r.facturaMonto!=null)e.facturaMonto=r.facturaMonto;
-        if(r)['mod','fotoMod','fotoLista'].forEach(k=>{if(r[k])e[k]=r[k];});
+        if(r)['mod','fotoMod','fotoLista','fotos','lectura','comparacion','pedidoRef','pedidoFecha','corrigio','corrigioAt'].forEach(k=>{if(r[k])e[k]=r[k];});
+        e.totalFijo=!!(items.length&&totalE!==sumaI);
         data.entregas=listaEnt().filter(x=>x.id!==id);data.entregas.push(e);
         recordarProv(nombre);salidaEntrega(e);
         save();mandar(e,conFoto&&st.nueva?st.nueva:st.fuera?null:undefined);
@@ -746,18 +760,19 @@ function facturaVentana(id){
   const fa=facturaDe(id),ent0=esEntrega(id)?entregaPor(id.slice(2)):null;
   const filas=es.sinLista?`<p class="cx-nota">Esta compra se anotó sin lista de productos: solo se puede comparar el total.</p>`:
     `<div class="cm-res">${es.lineas.map(l=>`<div class="cm-res-f${l.falta?' falta':''}"><span><b>${esc(l.t)}</b><small>${qTxt(l.q)}${l.u?' '+esc(l.u):''} × ${l.falta?'sin precio':fmt(l.precio)}${es.total!==es.propio&&l.aqui!==l.monto?` · a esta tienda ${fmt(l.aqui)}`:''}</small></span><b>${fmt(l.monto)}</b></div>`).join('')}</div>`;
+  const nuevas=(fa.fotos||[]).length,vieja=ent0?!!ent0.foto:fa.tiene;   // nuevas: las de «Compras del local» (aquí solo se ven)
   const html=`
-    <div class="cx-campo cm-fact-foto" data-campo-de="foto">${u.fotoHTML(fa.tiene,'Sacar la foto de la factura')}<span class="cx-error" role="alert"></span></div>
+    <div class="cx-campo cm-fact-foto" data-campo-de="foto">${fotosNuevas(ent0)}${u.fotoHTML(vieja,nuevas?'Agregar otra foto':'Sacar la foto de la factura')}<span class="cx-error" role="alert"></span></div>
     <h3 class="cm-h3">Lo que se anotó con ${esc(es.prov)}</h3>
     ${filas}
     <div class="cm-res-t"><span>Total anotado</span><b>${fmt(es.total)}</b></div>
     ${es.total!==es.propio?`<p class="cx-nota">La factura es de todo lo que se le compró a ${esc(es.prov)} en el viaje (las dos tiendas). A Los Ángeles le tocan ${fmt(es.propio)}.</p>`:''}
     ${u.campoMonto('cmFM','¿Cuánto dice la factura?',fa.monto,'Si querés, escribí el total del papel y se compara solo.')}
     <p class="cm-compara" id="cmCmp" aria-live="polite"></p>`;
-  return u.ventana({titulo:'Factura de '+es.prov,sub:fa.tiene?'Tocá la foto de abajo para cambiarla':'Sacale la foto y compará con lo anotado',html,clase:'cm-hoja cm-fact-hoja',si:'Guardar',
-    borrar:fa.tiene?()=>quitarFactura(id,es.prov):null,borrarTexto:'Quitar la factura',
+  return u.ventana({titulo:'Factura de '+es.prov,sub:nuevas?'Tocá una foto para verla grande':fa.tiene?'Tocá la foto de abajo para cambiarla':'Sacale la foto y compará con lo anotado',html,clase:'cm-hoja cm-fact-hoja',si:'Guardar',
+    borrar:fa.tiene&&!nuevas?()=>quitarFactura(id,es.prov):null,borrarTexto:'Quitar la factura',
     listo(cuerpo){
-      const $=s=>cuerpo.querySelector(s),st=u.atarFoto(cuerpo,fa.foto,fa.tiene),inp=$('#cmFM'),cmp=$('#cmCmp');
+      const $=s=>cuerpo.querySelector(s),st=u.atarFoto(cuerpo,fa.foto,vieja),inp=$('#cmFM'),cmp=$('#cmCmp');
       inp.removeAttribute('data-ui-foco');
       const ver=()=>{
         const v=u.leerMonto(inp),c=compararFactura(v,es.total,es.propio);
@@ -766,11 +781,11 @@ function facturaVentana(id){
       };
       inp.addEventListener('input',ver);ver();
       cuerpo.__guardar=async()=>{
-        if(!st.nueva&&!(fa.tiene&&!st.fuera))return fallo($('[data-campo-de="foto"]'),'Sacale la foto a la factura primero.');
+        if(!nuevas&&!st.nueva&&!(vieja&&!st.fuera))return fallo($('[data-campo-de="foto"]'),'Sacale la foto a la factura primero.');
         const v=u.leerMonto(inp);
         const conFoto=await st.guardar(fa.foto);
-        if(!conFoto)return fallo($('[data-campo-de="foto"]'),'No se pudo guardar la foto en este aparato. Probá otra vez.');
-        if(ent0){const e=entregaPor(ent0.id);if(e){e.foto=true;if(v)e.facturaMonto=v;else e.facturaMonto=null;mandar(e,st.nueva||undefined);}}
+        if(!conFoto&&(st.nueva||!nuevas))return fallo($('[data-campo-de="foto"]'),'No se pudo guardar la foto en este aparato. Probá otra vez.');
+        if(ent0){const e=entregaPor(ent0.id);if(e){e.foto=!!conFoto;if(v)e.facturaMonto=v;else e.facturaMonto=null;mandar(e,st.nueva||(st.fuera?null:undefined));}}
         else{const x={at:fa.tiene?(mapaFact()[id]||{}).at||new Date().toISOString():new Date().toISOString()};if(v)x.monto=v;mapaFact()[id]=x;}
         save();
         const c=compararFactura(v,es.total,es.propio);
@@ -795,6 +810,7 @@ u.acciones({
   'cm-ent':d=>{const e=entregaPor(d.id);if(e)recibirEntrega({entrega:e});},
   'cm-ent-ver':d=>{const k='e:'+d.id;E.abiertos.has(k)?E.abiertos.delete(k):E.abiertos.add(k);u.pintar();},
   'cm-factura':d=>facturaVentana(d.id),
+  'iv-comp':d=>{const k='iv:'+d.id;E.abiertos.has(k)?E.abiertos.delete(k):E.abiertos.add(k);u.pintar();},
   'cm-pagar':d=>{const e=entregaPor(d.id);if(e)abonar({entrega:e});},
   'cm-abono':d=>{const m=(data.plata||[]).find(x=>x&&x.id===d.id);if(m)abonar({abono:m});},
   'cm-deudas':()=>u.ir('compras-pagar'),

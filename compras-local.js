@@ -5,12 +5,15 @@
    se conecte todo bien revisado a Control con un departamento que se llame Inversiones.»
 
    Aquí viven los DATOS (sin pantalla): se anotan en el Inicio (calma-compras.js) o en el Control (control-inversiones.js) y son la
-   misma lista en todos los aparatos. El Control las suma UNA vez como entregas (data.entregas) y la caja del POS baja lo que se pagó con ella.
-   Solo Los Ángeles: el Control es solo de Los Ángeles (AGENTS.md, regla 1).
+   misma lista en todos los aparatos de la tienda. La caja del POS baja lo que se pagó con ella.
+   v165: sirve para las DOS tiendas y cada una ve SOLO lo suyo (cada compra lleva su `tienda`; lo anotado antes es de Los Ángeles).
+   De la nube se baja únicamente la tienda en que se está trabajando. El Control sigue siendo solo de Los Ángeles (AGENTS.md, regla 1)
+   y las suma UNA vez como entregas (data.entregas). Nunca entran al Cierre de compras de «Ambos».
 
    En la nube viajan por la tabla que ya existe, aramo_cierres_compras, en filas propias que nadie más lee:
      id 'inv-<id>'      fecha 2001-01-01   datos = la compra
      id 'invfoto-<id>'  fecha 2000-01-01   datos = {foto: 'data:image/jpeg…'}  (aparte, para bajarla solo cuando se va a ver)
+   Las fotos nuevas (varias por factura) van con AramoFotos y aquí solo quedan sus ids en `fotos`; 'invfoto-…' es de lo anotado antes.
    La fecha de verdad va en datos.f. La fecha vieja de la fila es a propósito: los Cierres de compras se buscan por fecha reciente, así
    que ni Inventario ni un aparato con la versión anterior confunden una compra del local con un cierre.
    Borrar no quita la fila (la llave pública no puede): queda con borrada:true. Si dos aparatos corrigen lo mismo, vale lo último (mod).
@@ -21,7 +24,8 @@
 if(window.AramoCompras)return;
 const SUPA_URL='https://gtzkrdefkcbrjzwoehth.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0emtyZGVma2Nicmp6d29laHRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5OTUxMzMsImV4cCI6MjA5NTU3MTEzM30.S32-f2m32VR-oAQaeOLi0XjZZqlBlotJFMQxsOuQh48';
-const TABLA=SUPA_URL+'/rest/v1/aramo_cierres_compras',LLAVE='aramo_compras_local',TIENDA='angeles';
+const TABLA=SUPA_URL+'/rest/v1/aramo_cierres_compras',LLAVE='aramo_compras_local';
+const TIENDAS=['moravia','angeles'];
 const DIA_FILA='2001-01-01',DIA_FOTO='2000-01-01',ATRAS=70,CADA=20000;
 const PAGAN=['caja','bolsa','jefes','roger','joseph','credito'];
 const dos=n=>String(n).padStart(2,'0');
@@ -30,6 +34,21 @@ const hoy=()=>isoDe(Date.now());
 const mas=(f,n)=>{const d=new Date(f+'T12:00:00');d.setDate(d.getDate()+n);return isoDe(d);};
 const ent=n=>Math.round(Number(n)||0);
 const ms=t=>Date.parse(t||'')||0;
+
+/* ---------- de qué tienda ---------- */
+const tiendaDe=x=>x&&x.tienda==='moravia'?'moravia':'angeles';   // lo anotado en la v164 es todo de Los Ángeles
+// Dónde se está trabajando: 'moravia', 'angeles' o 'todas' («Ambos»). En el POS manda la tienda del POS; el Control es solo de
+// Los Ángeles; un aparato sin tienda cuenta como Moravia. Con 'todas' no se muestra ninguna compra y hay que escoger al anotar.
+function tiendaActual(){
+  try{
+    const p=window.POSWEB&&window.POSWEB.tienda&&window.POSWEB.tienda();if(p)return p==='angeles'?'angeles':'moravia';
+    if(/control\.html/.test(location.pathname))return'angeles';
+    const v=String(sessionStorage.getItem('aramo_local_sesion')||localStorage.getItem('aramo_local')||'').replace(/"/g,'');
+    const inicio=document.getElementById('puerta');   // fuera del Inicio, Inventario en «Ambos» también cuenta
+    if(v==='todas'||(inicio&&!inicio.classList.contains('open')&&document.body.dataset.orderScope==='both'))return'todas';
+    return v==='angeles'?'angeles':'moravia';
+  }catch(e){return'moravia';}
+}
 
 /* ---------- lo de este aparato ---------- */
 // {filas:{id:compra}, marca:'…'} · en cada compra, lo que empieza con _ no viaja: _p falta subirla · _fp falta subir su foto
@@ -47,14 +66,18 @@ function escribir(o){
 }
 const avisar=()=>{try{window.dispatchEvent(new Event('aramo-compras'));}catch(e){}};
 const vale=(x,marca)=>!!(x&&x.id&&/^\d{4}-\d{2}-\d{2}$/.test(x.f||'')&&(!marca||ms(x.at)>marca));   // lo de antes de un reinicio general ya no cuenta
-function todas(){const o=leer(),m=ms(o.marca);return Object.values(o.filas).filter(x=>vale(x,m));}
-const lista=()=>todas().filter(x=>!x.borrada).sort((a,b)=>b.f.localeCompare(a.f)||ms(b.at)-ms(a.at));
-const de=f=>lista().filter(x=>x.f===f);
-const total=f=>de(f).reduce((t,x)=>t+ent(x.total),0);
-const una=id=>{const x=leer().filas[id];return x&&!x.borrada?x:null;};
-const pendientes=()=>Object.values(leer().filas).filter(x=>x&&(x._p||x._fp)).length;
+// Los meses viejos que se piden para verlos («Ver más viejas»): solo en memoria, el aparato guarda nada más 75 días
+const archivo={};
+const fila=id=>leer().filas[id]||archivo[id]||null;
+// `tienda` es opcional en todo: si falta, la del aparato
+function todas(tienda){const o=leer(),m=ms(o.marca),t=tienda||tiendaActual();return Object.values({...archivo,...o.filas}).filter(x=>vale(x,m)&&tiendaDe(x)===t);}
+const lista=tienda=>todas(tienda).filter(x=>!x.borrada).sort((a,b)=>b.f.localeCompare(a.f)||ms(b.at)-ms(a.at));
+const de=(f,tienda)=>lista(tienda).filter(x=>x.f===f);
+const total=(f,tienda)=>de(f,tienda).reduce((t,x)=>t+ent(x.total),0);
+const una=id=>{const x=fila(id);return x&&!x.borrada?x:null;};
+const pendientes=tienda=>Object.values(leer().filas).filter(x=>x&&(x._p||x._fp)&&(!tienda||tiendaDe(x)===tienda)).length;
 // las que de verdad se quedaron esperando internet (mientras se están mandando no se dice nada)
-let sinRed=false;const enEspera=()=>sinRed||navigator.onLine===false?pendientes():0;
+let sinRed=false;const enEspera=tienda=>sinRed||navigator.onLine===false?pendientes(tienda):0;
 const red=mal=>{if(sinRed!==mal){sinRed=mal;avisar();}};
 
 const sinGuion=x=>{const y={};Object.keys(x).forEach(k=>{if(k[0]!=='_')y[k]=x[k];});return y;};
@@ -62,37 +85,42 @@ const sigue=antes=>{const a=Date.now(),b=ms(antes);return new Date(a>b?a:b+1).to
 const nuevoId=()=>'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 // Guarda (o corrige) una compra. foto: sin poner = queda como estaba · Blob = la nueva · null = quitarla.
-// Devuelve la compra guardada, o null si el aparato no la pudo guardar.
+// Devuelve la compra guardada, o null si el aparato no la pudo guardar (o no se sabe de qué tienda es).
 async function guardar(d,foto){
   const id=d.id||nuevoId();let hayFoto=null;
   if(foto){hayFoto=await Fotos.poner(id,foto).then(()=>true,()=>false);}
-  const o=leer(),v=o.filas[id]||null,ahora=new Date().toISOString();
-  const x={...(v||{}),...sinGuion(d),id,tienda:TIENDA,at:(v&&v.at)||d.at||ahora,mod:sigue((v&&v.mod)||d.mod),_p:1};
+  const o=leer(),v=fila(id),ahora=new Date().toISOString();
+  const tienda=v?tiendaDe(v):TIENDAS.includes(d.tienda)?d.tienda:tiendaActual();   // una compra nunca cambia de tienda
+  if(!TIENDAS.includes(tienda))return null;
+  const x={...(v||{}),...sinGuion(d),id,tienda,at:(v&&v.at)||d.at||ahora,mod:sigue((v&&v.mod)||d.mod),_p:1};
   delete x.borrada;
   x.total=ent(x.total);x.items=Array.isArray(x.items)?x.items:[];
+  if(x.fotos!==undefined)x.fotos=Array.isArray(x.fotos)?x.fotos.filter(Boolean):[];
   if(hayFoto){x.foto=true;x.fotoMod=x.mod;x._fp=1;}
   else if(foto===null){x.foto=false;x.fotoMod=x.mod;delete x._fp;Fotos.quitar(id);}
   o.filas[id]=x;
   if(!escribir(o))return null;
+  if(archivo[id])archivo[id]=sinGuion(x);
   avisar();subir();
   return{...x,fotoFallo:hayFoto===false};
 }
 function borrar(id){
-  const o=leer(),v=o.filas[id];if(!v)return false;
+  const o=leer(),v=fila(id);if(!v)return false;
   o.filas[id]={...v,borrada:true,mod:sigue(v.mod),_p:1};delete o.filas[id]._fp;
   if(!escribir(o))return false;
+  if(archivo[id])archivo[id]=sinGuion(o.filas[id]);
   avisar();subir();return true;
 }
 // La vuelve a poner después de borrarla («Deshacer»)
 const devolver=x=>guardar(sinGuion(x));
 
-/* ---------- la caja del POS: lo que se sacó del cajón para comprar en ese turno ---------- */
+/* ---------- la caja del POS: lo que se sacó del cajón para comprar en ese turno, en esa tienda ---------- */
 // desde/hasta como los guarda el POS: 'AAAA-MM-DD HH:MM:SS', hora del aparato (hasta vacío = turno abierto).
 // Una compra anotada hoy pero de otro día no salió de este turno: esa la resta el Control en su día.
-function deCaja(desde,hasta){
+function deCaja(desde,hasta,tienda){
   const t=s=>s?new Date(String(s).replace(' ','T')).getTime():NaN,a=t(desde),b=hasta?t(hasta):Infinity;
   if(!(a>0))return 0;
-  return lista().filter(x=>x.pago==='caja'&&isoDe(x.at)===x.f&&ms(x.at)>=a&&ms(x.at)<=b).reduce((s,x)=>s+ent(x.total),0);
+  return lista(tienda).filter(x=>x.pago==='caja'&&isoDe(x.at)===x.f&&ms(x.at)>=a&&ms(x.at)<=b).reduce((s,x)=>s+ent(x.total),0);
 }
 
 /* ---------- las fotos: en este aparato y, aparte, en la nube ---------- */
@@ -140,13 +168,20 @@ function traer(ya){
 }
 async function _traer(){
   let cambio=false;
+  const t=tiendaActual(),aqui=TIENDAS.includes(t)?t:'';
+  // Solo se baja la tienda en que se está. Lo que falta subir de la otra (anotado en «Ambos» o antes de cambiar) se mira por su id.
+  const suyas=Object.values(leer().filas).filter(x=>x&&x._p&&tiendaDe(x)!==aqui).map(x=>encodeURIComponent('inv-'+x.id)).slice(0,40),Q=[];
+  if(aqui)Q.push('?select=id,datos&id=like.inv-*&datos->>tienda=eq.'+aqui+'&datos->>f=gte.'+mas(hoy(),-ATRAS)+'&order=updated_at.desc&limit=600');
+  if(suyas.length)Q.push('?select=id,datos&id=in.('+suyas.join(',')+')');
   try{
-    const r=await pedir('?select=id,datos&id=like.inv-*&datos->>f=gte.'+mas(hoy(),-ATRAS)+'&order=updated_at.desc&limit=600',{});
-    if(!r.ok){red(true);return false;}
-    const filas=await r.json(),o=leer();bien=true;red(false);
-    (Array.isArray(filas)?filas:[]).forEach(f=>{
-      const d=f&&f.datos;if(!d||!d.id||d.tienda!==TIENDA)return;
-      const v=o.filas[d.id];if(v&&String(v.mod||'')>=String(d.mod||''))return;
+    let filas=[];
+    for(const q of Q){const r=await pedir(q,{});if(!r.ok){red(true);return false;}const L=await r.json();if(Array.isArray(L))filas=filas.concat(L);}
+    if(Q.length){bien=true;red(false);}
+    const o=leer();
+    filas.forEach(f=>{
+      const d=f&&f.datos;if(!d||!d.id)return;
+      const v=o.filas[d.id];if(!v&&tiendaDe(d)!==aqui)return;
+      if(v&&String(v.mod||'')>=String(d.mod||''))return;
       o.filas[d.id]={...sinGuion(d),...(v&&v._fm?{_fm:v._fm}:{})};cambio=true;
     });
     if(cambio)escribir(o);
@@ -159,6 +194,26 @@ async function _traer(){
   if(pendientes())await subirYa();
   return cambio;
 }
+/* ---------- los meses más viejos, de a uno (para no bajar todo de una) ---------- */
+async function traerMes(tienda,mes){
+  if(!TIENDAS.includes(tienda))return false;
+  try{
+    const r=await pedir('?select=id,datos&id=like.inv-*&datos->>tienda=eq.'+tienda+'&datos->>f=gte.'+mes+'-01&datos->>f=lte.'+mes+'-31&order=updated_at.desc&limit=1000',{});
+    if(!r.ok)return false;
+    (await r.json()).forEach(f=>{const d=f&&f.datos;if(!d||!d.id||tiendaDe(d)!==tienda)return;const v=archivo[d.id];if(!v||String(v.mod||'')<String(d.mod||''))archivo[d.id]=sinGuion(d);});
+    return true;
+  }catch(e){return false;}
+}
+// la fecha de la compra más vieja que hay en la nube: '' = no hay ninguna · null = no se pudo saber
+async function masVieja(tienda){
+  if(!TIENDAS.includes(tienda))return'';
+  try{
+    const r=await pedir('?select=f:datos->>f&id=like.inv-*&datos->>tienda=eq.'+tienda+'&order=datos->>f.asc&limit=1',{});
+    if(!r.ok)return null;
+    const L=await r.json();return String(L&&L[0]&&L[0].f||'');
+  }catch(e){return null;}
+}
+
 let subiendo=null,otra=false;
 // Antes de subir se mira lo que hay: si otro aparato ya la corrigió después, vale esa y la de aquí no la pisa
 function subir(){if(subiendo){otra=true;return subiendo;}subiendo=(trayendo||traer(true)).then(()=>subirYa()).catch(()=>{red(true);}).finally(()=>{subiendo=null;if(otra){otra=false;subir();}});return subiendo;}
@@ -181,8 +236,7 @@ async function _subir(){
 }
 
 /* ---------- al día solo ---------- */
-const enAngeles=()=>{try{if(window.POSWEB&&window.POSWEB.tienda&&window.POSWEB.tienda())return window.POSWEB.tienda()==='angeles';return String(localStorage.getItem('aramo_local')||'').replace(/"/g,'')==='angeles'||/control\.html/.test(location.pathname);}catch(e){return false;}};
-const ver=ya=>{if(document.hidden||!enAngeles())return;traer(ya);};
+const ver=ya=>{if(document.hidden||(!TIENDAS.includes(tiendaActual())&&!pendientes()))return;traer(ya);};
 window.addEventListener('online',()=>ver(true));
 window.addEventListener('focus',()=>ver());
 document.addEventListener('visibilitychange',()=>ver());
@@ -190,5 +244,5 @@ window.addEventListener('storage',e=>{if(e.key===LLAVE)avisar();});
 setInterval(()=>ver(),60000);
 setTimeout(()=>ver(true),1200);
 
-window.AramoCompras={TIENDA,PAGAN,hoy,lista,todas,de,total,una,guardar,borrar,devolver,deCaja,foto,achicar,traer,subir,pendientes,enEspera};
+window.AramoCompras={PAGAN,TIENDAS,tiendaActual,tiendaDe,hoy,lista,todas,de,total,una,guardar,borrar,devolver,deCaja,foto,achicar,traer,traerMes,masVieja,subir,pendientes,enEspera};
 })();
