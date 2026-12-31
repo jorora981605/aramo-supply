@@ -79,6 +79,8 @@ function quienHace(c,a){
 }
 // Todo lo que escribe pasa por aquí (lo de este aparato y lo que llega por la fila): se hace y queda anotado con nombre
 async function hacerYAnotar(c,a,q){
+  // al cerrar el turno se preguntan primero las compras anotadas en otro aparato: si la caja pagó una hace un momento, no sale como faltante
+  if(c==='caja:cerrar'&&window.AramoCompras)await Promise.race([Promise.resolve(window.AramoCompras.traer(true)).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);
   const R=window.PosRegistro,anota=R&&ESCRIBE.has(c);let f=null;
   if(anota)try{f=R.foto(POS,c,a);}catch(e){}
   const res=await HANDLERS[c]({sender:null,quien:q&&q.quien||'',ap:q&&q.ap||''},...a);

@@ -351,7 +351,7 @@
           (p.cerrado ? '<p class="cco-ojo">Ojo: ese pedido ya tiene Cierre de compras. Si esta factura ya entró ahí, no la anotés otra vez.</p>' : '') +
           '<button type="button" class="cco-otro" data-comparar>Comparar con el pedido' + (p.fecha ? ' del ' + fechaCorta(p.fecha) : '') + '</button></div>';
       }
-      $('[data-ped]').innerHTML = x;
+      var caja = $('[data-ped]'); if (caja.__html !== x) { caja.__html = x; caja.innerHTML = x; }   // redibujar igual se comía el toque en «Comparar»
     };
     var buscarPedido = function () {
       S.sug = null;
@@ -407,6 +407,7 @@
     if (S.vieja) c.foto(r.id).then(function (b) { if (S.cerrada || S.quitarVieja) return; if (b) { S.viejaURL = URL.createObjectURL(b); pintarFotos(); } });
     prov.addEventListener('input', function () { var v = provN(prov.value); B.querySelectorAll('[data-g="prov"] [data-v]').forEach(function (b) { b.setAttribute('aria-pressed', String(!!v && provN(b.dataset.v) === v)); }); });
     prov.addEventListener('change', buscarPedido);
+    var espera; prov.addEventListener('input', function () { clearTimeout(espera); espera = setTimeout(function () { if (!S.cerrada) buscarPedido(); }, 500); });   // el pedido se ofrece sin tener que salir de la casilla
     T.addEventListener('input', function () { if (S.manual != null) { S.manual = leePlata(T); sumar(); } });
     dia.addEventListener('change', function () { if (dia.value) { S.f = dia.value; buscarPedido(); } });
     P.addEventListener('input', function () { S.filasTocadas = true; sumar(); });
