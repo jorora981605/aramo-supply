@@ -317,7 +317,7 @@ const qU=(q,un)=>qTxt(q)+(un?' '+un:'');
 function quienes(f,P,cierres){
   const m=new Map();
   const g=nombre=>{const k=claveProv(nombre);let x=m.get(k);if(!x){x={k,nombre:String(nombre||'').trim()||'Sin nombre',monto:0,fuera:0,lineas:[],ents:[],noLlego:[],sinPrecio:[],cambios:[],sinFactura:0,debe:null,nota:''};m.set(k,x);}return x;};
-  P.mer.forEach(r=>{const x=g(r.titulo);x.lineas.push(r);if(r.fuera||r.tapado)x.fuera+=r.monto;else{x.monto+=r.monto;if(/^c:/.test(r.id)&&!facturaDe(r.id).tiene)x.sinFactura++;}});
+  P.mer.forEach(r=>{const x=g(r.titulo);x.lineas.push(r);if(r.fuera||r.tapado)x.fuera+=r.monto;else{x.monto+=r.monto;if(/^c:/.test(r.id)&&!facturaDe(r.id).tiene&&!window.PedidosRef?.tiene?.(r.id,TIENDA))x.sinFactura++;}});
   P.ents.forEach(o=>{
     const e=o.e,x=g(e.prov);x.ents.push(o);
     if(!o.cuenta){x.fuera+=ent(e.total);return;}
@@ -345,7 +345,7 @@ function paraRevisar(f,G,cierres){
   // La plata del viaje (lo que se llevó y lo que volvió) es de las dos tiendas juntas: es SOLO de «Ambos» (el Cierre de
   // compras de Inventario). Regla del dueño (2026-11-29): no sale ni en Moravia ni en Los Ángeles, así que aquí no va.
   if(f===hoyISO())porPagar().filter(x=>x.dias!=null&&x.dias<=0).forEach(x=>out.push({cl:'mal',ic:'reloj',t:`Pagarle ${fmt(x.saldo)} a ${x.prov}`,d:capital(textoVence(x.dias)),b:{cx:'cm-pagar',id:x.id,t:'Pagar'}}));
-  if(cierres.length>1)out.push({cl:'ojo',ic:'camion',t:`${cierres.length} cierres de compras el mismo día`,d:'Si es la misma compra, dejá uno sin contar.',b:{cx:'cm-dup',t:E.abiertos.has('cm:dup')?'Listo':'Revisar'},dup:true});
+  if(cierres.length>1&&new Set(cierres.map(c=>c.pedido||'')).size<cierres.length)out.push({cl:'ojo',ic:'camion',t:`${cierres.length} cierres de compras el mismo día`,d:'Si es la misma compra, dejá uno sin contar.',b:{cx:'cm-dup',t:E.abiertos.has('cm:dup')?'Listo':'Revisar'},dup:true});
   G.forEach(x=>{
     if(x.sinPrecio.length)out.push({cl:'ojo',ic:'precio',t:`${yLista(x.sinPrecio)} sin precio`,d:`${x.nombre} · vale ₡0 hasta que le pongan el precio en el Cierre de compras`,k:x.k});
     if(x.noLlego.length){
@@ -478,7 +478,7 @@ function vCompras(){
   <button type="button" class="cx-segundo ancho" data-cx="cm-otra">${ic('mas',18)} Anotar otra compra</button>
   <div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="cm-recibir"><span>Anotar compra del local</span>${u.flecha('mas')}</button></div>`;
   const irProd=hay?`<button type="button" class="cm-ir" data-cx="ir" data-v="productos"><span class="cm-ir-i" aria-hidden="true">${ic('canasta',20)}</span><span class="cm-ir-t"><b>¿A dónde fue lo comprado?</b><small>Se vendió, se botó o quedó en la tienda: producto por producto</small></span><span aria-hidden="true">${ic('siguiente',18)}</span></button>`:'';
-  return cab+semanaBarras(f)+u.ranuraDe('compras:arriba')+vacio+(hay?revisarHTML(R,cierres,P):'')+lista+quienPago(f,P,D)+irProd+deudasHTML()+pie;
+  return cab+semanaBarras(f)+u.ranuraDe('compras:arriba')+vacio+(hay?revisarHTML(R,cierres,P):'')+lista+(window.PedidosRef?.htmlControl?.(f,TIENDA)||'')+quienPago(f,P,D)+irProd+deudasHTML()+pie;
 }
 u.vista('compras',vCompras);
 

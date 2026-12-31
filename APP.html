@@ -744,7 +744,7 @@ if(una||!(m==='1'||DEF))return;
 h.classList.add('calma');
 if(L.getItem('aramo_grande')==='1'&&(c=d.querySelector('meta[name=viewport]'))){var a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),o=(screen.orientation||{}).type||'';
 if(a<700){h.classList.add('grande');c.content=c.content.replace(/width=device-width/,'width='+Math.max(320,Math.round((/landscape/.test(o)?b:a)/1.15))).replace(/,\s*(initial|maximum|minimum)-scale=[\d.]+/g,'');}}
-d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="calma-inicio.css"><link rel="stylesheet" href="calma-pedidos.css"><link rel="stylesheet" href="calma-inventario.css"><link rel="stylesheet" href="calma-fotos.css"><link rel="stylesheet" href="calma-lista.css"><link rel="stylesheet" href="calma-aparato.css"><link rel="stylesheet" href="calma-compras.css"><link rel="stylesheet" href="aramo-lector.css"><link rel="stylesheet" href="calma-mercaderia.css"><script defer src="calma.js"><\/script><script defer src="calma-inicio.js"><\/script><script defer src="calma-pedidos.js"><\/script><script defer src="calma-inventario.js"><\/script><script defer src="calma-fotos.js"><\/script><script defer src="calma-lista.js"><\/script><script defer src="calma-aparato.js"><\/script><script defer src="aramo-fotos.js"><\/script><script defer src="aramo-lector.js"><\/script><script defer src="compras-local.js"><\/script><script defer src="calma-compras.js"><\/script><script defer src="mercaderia.js"><\/script><script defer src="calma-mercaderia.js"><\/script>');
+d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="calma-inicio.css"><link rel="stylesheet" href="calma-pedidos.css"><link rel="stylesheet" href="calma-inventario.css"><link rel="stylesheet" href="calma-fotos.css"><link rel="stylesheet" href="calma-lista.css"><link rel="stylesheet" href="calma-aparato.css"><link rel="stylesheet" href="calma-compras.css"><link rel="stylesheet" href="aramo-lector.css"><link rel="stylesheet" href="pedidos-ref.css"><link rel="stylesheet" href="calma-mercaderia.css"><script defer src="calma.js"><\/script><script defer src="calma-inicio.js"><\/script><script defer src="calma-pedidos.js"><\/script><script defer src="calma-inventario.js"><\/script><script defer src="calma-fotos.js"><\/script><script defer src="calma-lista.js"><\/script><script defer src="calma-aparato.js"><\/script><script defer src="aramo-fotos.js"><\/script><script defer src="aramo-lector.js"><\/script><script defer src="compras-local.js"><\/script><script defer src="calma-compras.js"><\/script><script defer src="mercaderia.js"><\/script><script defer src="calma-mercaderia.js"><\/script>');
 }catch(e){}})(document);/* fin Calma */</script>
 </head>
 <body>
@@ -2277,7 +2277,7 @@ function pedidoMarcarDia(p,side,ms){
   const temprano=pedidoEsManana(ms);
   let dia;
   if(antes===hoy||!temprano)dia=antes&&antes>hoy?antes:hoy;
-  else if((LS.get('aramo_cierres',[])||[]).some(x=>x&&(x.fecha||(x.inicio?aramoLocalDate(new Date(x.inicio)):''))===hoy)||pedidoCerrado(ayer))dia=hoy;   // el de hoy ya se cerró
+  else if(pedidoCerrado(ayer))dia=hoy;   // el de hoy ya se cerró
   else if(antes)dia=_pedidoDiaCon(antes,ms);
   // Algo nuevo en la mañana mientras ESA tienda recoge lo de ayer: es del mismo viaje. Cada tienda aparte: si ya se reinició
   // Moravia, lo que se anote en Moravia es el pedido nuevo, aunque Los Ángeles siga con lo de ayer.
@@ -2315,7 +2315,7 @@ function _pedidoLadoViejo(p,side){
   if(!pedidoAlDia()||!pedidoTieneLado(p,side))return false;
   const dia=pedidoDia(p,side),hoy=pedidoDiaDeHora(Date.now());
   if(!dia||dia>=hoy)return false;
-  return dia!==aramoDiaMas(hoy,-1)||pedidoCerrado(dia)||!_pedidoDeNoche(side,dia);
+  return dia!==aramoDiaMas(hoy,-1)||(pedidoCerrado(dia)&&!window.xpPedidoAgregado?.(p,side,dia))||!_pedidoDeNoche(side,dia);
 }
 function _pedidoVista(p){
   let m=_pedMemo.get(p);
@@ -4488,6 +4488,7 @@ if(isIOS && !isInStandalone && !dismissed){
 <script defer src="iconos.js?v=20261122-fase1"></script>
 <script defer src="aramo-ui.js?v=20261123-fase2"></script>
 <script defer src="express.js?v=20261127-cierre2"></script>
+<script defer src="pedidos-ref.js"></script>
 <script defer src="leido.js?v=1"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script defer src="canasta-config.js?v=20261018-seguridad-1"></script>

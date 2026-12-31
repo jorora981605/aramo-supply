@@ -139,7 +139,7 @@ function cierres(){
   (leer('aramo_cierres',[])||[]).forEach(c=>{if(c&&c.id&&!m.has(c.id))m.set(c.id,c);});
   // 2026-11-28 · un cierre que se archivó dos veces (mismo arranque, misma firma, mismo total) es UNA compra
   const vistos=new Set();
-  return[...m.values()].filter(c=>{const k=[c.inicio,c.firma||'',Math.round(+c.total||0),(c.provs||[]).length,(c.gastos||[]).length].join('|');if(vistos.has(k))return false;vistos.add(k);return true;});
+  return[...m.values()].filter(c=>{const k=[c.inicio,c.firma||'',Math.round(+c.total||0),(c.provs||[]).length,(c.gastos||[]).length,c.pedido||''].join('|');if(vistos.has(k))return false;vistos.add(k);return true;});
 }
 // los cierres de compras de un día en los que esa tienda compró algo (tal cual se guardaron)
 function cierresDia(dia,tienda){
