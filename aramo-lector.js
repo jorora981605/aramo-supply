@@ -133,7 +133,8 @@ const EST={igual:['listo','Igual'],cambio:['alerta','Cambió'],revisar:['ojo','R
 function tabla(C){
   if(!C||!C.filas||!C.filas.length)return'';
   const lado=(x,v)=>x?`<b>${x.q?cant(x.q)+' '+esc(x.u||''):'—'}</b>${x.precio?`<small>${col(x.precio)} c/u</small>`:''}`:`<b class="ale-nada">${v}</b>`;
-  const res=[C.iguales&&C.iguales+(C.iguales===1?' igual':' iguales'),C.faltan&&C.faltan+(C.faltan===1?' falta':' faltan'),C.demas&&C.demas+' de más',C.revisar&&C.revisar+' por revisar'].filter(Boolean).join(' · ');
+  const cambios=C.filas.filter(f=>f.estado==='cambio').length;
+  const res=[C.iguales&&C.iguales+(C.iguales===1?' igual':' iguales'),cambios&&cambios+(cambios===1?' cambió':' cambiaron'),C.faltan&&C.faltan+(C.faltan===1?' falta':' faltan'),C.demas&&C.demas+' de más',C.revisar&&C.revisar+' por revisar'].filter(Boolean).join(' · ');
   const orden={revisar:0,falta:1,cambio:2,demas:3,igual:4};
   return `<div class="ale-comp"><p class="ale-res">${esc(res)}</p><ul>${[...C.filas].sort((a,b)=>orden[a.estado]-orden[b.estado]).map(f=>`<li class="e-${f.estado}"><div class="ale-n"><b>${esc((f.pedido||f.leido).t)}</b><em>${ic(EST[f.estado][0],16)}${EST[f.estado][1]}</em></div>
     <div class="ale-dos"><span><i>Pedido</i>${lado(f.pedido,'No se pidió')}</span><span><i>Factura</i>${lado(f.leido,'No viene')}</span></div>${f.notas.length?`<p>${f.notas.map(esc).join(' · ')}</p>`:''}</li>`).join('')}</ul></div>`;
