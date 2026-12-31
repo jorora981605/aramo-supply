@@ -1116,6 +1116,7 @@ function pilaCual(L){
 // El botón grande de la tarjeta completa: el mismo siguiente paso de la hoja del pedido
 function accionPedido(o){
   if(enCelular(o))return{acc:'abrir',txt:'Ver el pedido'};   // lo está cobrando el POS celular: aquí no se toca
+  if(o.estado==='nuevo'&&trasladoAviso(o))return{acc:'abrir',txt:'Ver el pedido'};   // al cliente le queda más cerca la otra tienda: se avisa antes de aceptarlo (después ya no se puede enviar)
   const sg=siguiente(o);
   return sg.acc==='entregar'&&!cobrado(o)?{...sg,txt:sg.txt+' y cobrar'}:sg;
 }
