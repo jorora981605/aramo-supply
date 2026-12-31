@@ -1,0 +1,76 @@
+/* ARAMO · De qué pedido es cada cierre y las facturas (pedidos-ref.js y el Cierre de compras de express.js) */
+
+/* Las hojas y los avisos se abren ENCIMA de la ventana del cierre y de la foto en grande */
+html.calma.ci-abierto .ui-velo{z-index:10085}
+html.calma.ci-abierto .ui-hoja{z-index:10086}
+html.calma.ci-abierto .ui-avisos{z-index:10095}
+html.calma.ci-abierto .ui-hoja-texto{white-space:pre-line}
+
+/* «¿De cuál pedido?» y «Qué se está cerrando» */
+html.calma .cit-cual{margin:14px 0 0;font:700 14px/1.3 var(--ar-f-ui);color:var(--ca-heroe-tinta-2)}
+html.calma .cit-cual + .cit-fechas{margin-top:8px}
+html.calma .pr-que{display:grid;gap:10px;min-width:0}
+html.calma .pr-que h3{margin:0;font:var(--ca-t-seccion);letter-spacing:-.01em;color:var(--ar-tinta)}
+html.calma .pr-datos{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;padding:14px 16px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);font:500 15px/1.4 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .pr-datos dt{color:var(--ar-tinta-2)}
+html.calma .pr-datos dd{margin:0;font-weight:800;overflow-wrap:anywhere}
+html.calma .pr-ojo{margin:0;padding:12px 14px;border-radius:var(--ca-r-dentro);background:var(--ar-pendiente-suave);color:var(--ar-pendiente-tinta);font:700 15px/1.4 var(--ar-f-ui)}
+html.calma .pr-prov{border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:var(--ca-s-1);overflow:hidden}
+html.calma .pr-prov summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;min-height:56px;padding:10px 16px;list-style:none;cursor:pointer;touch-action:manipulation}
+html.calma .pr-prov summary::-webkit-details-marker{display:none}
+html.calma .pr-prov summary b{font:800 17px/1.25 var(--ar-f-ui);color:var(--ar-tinta);overflow-wrap:anywhere}
+html.calma .pr-prov summary em{font:800 13px/1.2 var(--ar-f-ui);font-style:normal;padding:5px 10px;border-radius:999px;background:var(--ar-pendiente-suave);color:var(--ar-pendiente-tinta)}
+html.calma .pr-prov summary em.ok{background:var(--ar-hecho-suave,var(--ar-v50));color:var(--ar-hecho,var(--ar-v800))}
+html.calma .pr-prov summary small{grid-column:1/-1;font:600 14px/1.35 var(--ar-f-ui);color:var(--ar-tinta-2);overflow-wrap:anywhere}
+html.calma .pr-prov>div{margin:0 12px 12px;padding:10px 12px;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2)}
+html.calma .pr-prov>div.moravia{box-shadow:inset 4px 0 0 var(--ar-v600)}
+html.calma .pr-prov>div.angeles{box-shadow:inset 4px 0 0 var(--ar-o500)}
+html.calma .pr-prov h4{margin:0 0 6px;font:800 14px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .pr-prov ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+html.calma .pr-prov li{display:flex;justify-content:space-between;gap:10px;font:500 15px/1.35 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .pr-prov li span{min-width:0;overflow-wrap:anywhere}
+html.calma .pr-prov li b{white-space:nowrap}
+
+/* La ventana del cierre */
+html.calma .ci-prov-h small.pr-ref{color:var(--ar-tinta-3);overflow-wrap:anywhere;white-space:normal}
+html.calma .ci-fin .pr-que{margin-bottom:16px}
+html.calma .ci-fin .pr-que h3{font:800 17px/1.3 var(--ar-f-ui)}
+html.calma .ci-compra button{text-transform:capitalize}
+
+/* Facturas */
+html.calma .pr-cif{display:grid;gap:10px;margin:0 0 16px}
+html.calma .pr-cif h5{margin:0;font:800 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .pr-lista{display:grid;gap:10px}
+html.calma .pr-t{display:grid;gap:8px;margin-top:14px;min-width:0}
+html.calma .pr-t h4{margin:0;font:800 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .pr-fac{display:grid;gap:8px;min-width:0;padding:12px;border-radius:var(--ca-r-fila);background:var(--ar-sup);box-shadow:0 0 0 1px var(--ca-linea-2)}
+html.calma .pr-fac-h{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:0;font:800 16px/1.3 var(--ar-f-ui);color:var(--ar-tinta)}
+html.calma .pr-sub{margin:0;font:500 14px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2);overflow-wrap:anywhere}
+html.calma .pr-est{display:inline-flex;align-items:center;gap:8px;font:700 13px/1.2 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .pr-est em{font-style:normal}
+html.calma .pr-est.error em{color:var(--ar-peligro-tinta)}
+html.calma .pr-est button{min-height:44px;padding:0 14px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-sup-2);color:var(--ar-tinta);font:700 14px/1 var(--ar-f-ui);cursor:pointer}
+html.calma .pr-est button[hidden]{display:none}
+html.calma .pr-fotos{display:flex;flex-wrap:wrap;gap:8px}
+html.calma .pr-mini{position:relative;flex:none;width:64px;height:64px;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--ar-sup-2);box-shadow:0 0 0 1px var(--ca-linea-2);cursor:pointer}
+html.calma .pr-mini img{display:block;width:100%;height:100%;object-fit:cover}
+html.calma .pr-mini img:not([src]){visibility:hidden}
+html.calma .pr-mini.no::after{content:"Todavía no llega";position:absolute;inset:0;display:grid;place-items:center;padding:2px;font:600 11px/1.15 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .pr-add,html.calma .pr-mas{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 14px;border:1.5px dashed var(--ca-linea-2);border-radius:var(--ca-r-dentro);color:var(--ar-tinta);font:700 15px/1.2 var(--ar-f-ui);cursor:pointer}
+html.calma .pr-mas{width:64px;height:64px;padding:0;text-align:center;font-size:13px}
+html.calma .pr-add input,html.calma .pr-mas input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+html.calma .pr-de{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+html.calma .pr-de button{min-height:48px;padding:0 4px;border:0;border-radius:var(--ca-r-dentro);background:var(--ar-sup-2);color:var(--ar-tinta);font:700 14px/1.15 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .pr-de button.on{background:var(--ar-tinta);color:var(--ar-fondo)}
+html.calma .pr-comp summary{display:flex;align-items:center;min-height:44px;font:800 15px/1.2 var(--ar-f-ui);color:var(--ar-tinta);cursor:pointer}
+html.calma .pr-comp .pr-sub{margin:6px 0}
+html.calma .pr-acc{display:grid;gap:6px}
+html.calma .pr-acc button{min-height:52px;padding:6px 12px;border:0;border-radius:var(--ca-r-boton);background:var(--ar-sup-2);color:var(--ar-tinta);font:800 15px/1.2 var(--ar-f-ui);cursor:pointer;touch-action:manipulation}
+html.calma .pr-acc button.p{background:var(--ar-v700);color:#fff}
+html.calma .pr-acc button.q{min-height:44px;background:none;color:var(--ar-peligro-tinta)}
+
+/* La foto en grande */
+html.calma .pr-visor{position:fixed;inset:0;z-index:10090;display:flex;flex-direction:column;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px));background:rgba(8,14,11,.94)}
+html.calma .pr-visor button{align-self:flex-end;min-height:48px;padding:0 20px;border:2px solid rgba(255,255,255,.5);border-radius:999px;background:none;color:#fff;font:800 16px/1 var(--ar-f-ui);cursor:pointer}
+html.calma .pr-visor img{flex:1;min-height:0;width:100%;object-fit:contain}
+html.calma .pr-botar{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:inherit;font:700 14px/1.2 var(--ar-f-ui);text-decoration:underline;cursor:pointer}

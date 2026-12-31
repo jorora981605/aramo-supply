@@ -916,7 +916,7 @@ if(una||!(m==='1'||DEF))return;
 h.classList.add('calma');
 if(L.getItem('aramo_grande')==='1'&&(c=d.querySelector('meta[name=viewport]'))){var a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),o=(screen.orientation||{}).type||'';
 if(a<700){h.classList.add('grande');c.content=c.content.replace(/width=device-width/,'width='+Math.max(320,Math.round((/landscape/.test(o)?b:a)/1.15))).replace(/,\s*(initial|maximum|minimum)-scale=[\d.]+/g,'');}}
-d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="calma-control.css"><link rel="stylesheet" href="aramo-lector.css"><script defer src="calma.js"><\/script><script defer src="calma-control.js"><\/script>');
+d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="calma-control.css"><link rel="stylesheet" href="aramo-lector.css"><link rel="stylesheet" href="pedidos-ref.css"><script defer src="calma.js"><\/script><script defer src="calma-control.js"><\/script>');
 }catch(e){}})(document);/* fin Calma */</script>
 </head>
 <body>
@@ -1404,6 +1404,7 @@ d.write('<link rel="stylesheet" href="calma.css"><link rel="stylesheet" href="ca
 <script src="catalogo-aramo.js?v=20261128-total1"></script>
 <script src="control-puente.js?v=20261130-fiados2"></script>
 <script src="aramo-fotos.js"></script><script src="aramo-lector.js"></script><script src="compras-local.js"></script>
+<script src="pedidos-ref.js"></script>
 <script>
 // ARAMO: un Control por tienda. La tienda sale de ?suc=, o de la que se eligió al entrar a ARAMO.
 const TIENDA='angeles'; // por ahora el Control es solo de Los Ángeles (LASR)

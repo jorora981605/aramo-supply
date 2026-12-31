@@ -1319,50 +1319,59 @@ const CI_PAGO_NOMBRE=Object.fromEntries(CI_PAGOS.map(([k,e,n])=>[k,e+' '+n]));
 const CI_GASTOS=['Carretillero','Gasolina','Parqueo','Comida'];
 const CI_TIENDAS=['moravia','angeles'];
 const CI_PARA={mitad:'½ y ½',moravia:SIDE_ICO.moravia+' '+SIDE_NAME.moravia,angeles:SIDE_ICO.angeles+' '+SIDE_NAME.angeles};   // «mitad» solo existe en cierres viejos
-const CI_VENCE=18*3600e3; // un cierre que nadie toca en 18 horas ya es de otra compra
+const CI_VENCE=18*3600e3; // uno abierto en el que nadie escribió nada se descarta; con algo escrito queda pendiente, nunca se termina solo
 // El cierre se escribe muchas veces mientras se teclea. Mantener el estado en
 // memoria y agrupar el guardado evita bloquear el hilo principal con
 // JSON.stringify + localStorage en cada tecla.
-const CI={st:null,pintado:null,seguro:0,saveTimer:0,patchFrame:0,calc:null,calcSt:null,precios:null,bor:null,hecho:null,pdf:new Map(),fecha:null,abiertos:new Set(),todos:false};
-// ── LA FECHA DEL CIERRE (orden del dueño, 22 dic 2026) ──
-// El pedido se hace un día y se recoge al otro: el pedido del lunes se cierra el martes. Cada cierre lleva su
-// «fecha» (el día que se recoge) y su «pedido» (el día que se hizo). El pedido hecho hoy no se cierra hasta mañana,
-// aunque ya esté en la lista: el cierre de hoy sigue saliendo con lo de ayer (de la lista viva si es de ayer, o de las
-// copias que quedan: la de este teléfono, la de «Reiniciar», la de lo enviado y la del historial de la nube).
+const CI={st:null,pintado:null,seguro:0,saveTimer:0,patchFrame:0,calc:null,calcSt:null,precios:null,bor:null,hecho:null,pdf:new Map(),ped:null,pedVista:null,abiertos:new Set(),todos:false,trayendo:false};
+// ── DE QUÉ PEDIDO ES CADA CIERRE (orden del dueño, 30 dic 2026) ──
+// El cierre se hace a cualquier hora y es DE UN PEDIDO, no de lo que diga el reloj. Cada cierre lleva «pedido» (el día del pedido
+// según ARAMO, pedidoDia: de ahí salen las referencias) y «fecha» (el día que se compró: el siguiente, o el mismo si se cierra ese día;
+// de «fecha»/«inicio» lo acomoda el Control). Hay un cierre por día de pedido y, si hay varios sin cerrar, la persona escoge.
+// Lo pedido sale de la lista viva o de las copias que quedan: la de este teléfono, la de «Reiniciar», la de lo enviado y la del
+// historial de la nube.
 const CI_DIAS_ATRAS=7;            // cuántos días atrás se ofrece cerrar un pedido que quedó sin cierre
 const CI_OTROS='Otros';           // después del último proveedor: lo que se compró por fuera
 const ciHoy=()=>aramoLocalDate();
 const ciFechaDe=x=>x?.fecha||(x?.inicio?auDiaTxt(new Date(x.inicio)):'');
+const ciPedHoy=()=>pedidoDiaDeHora(Date.now());
+// El día del pedido de un cierre (los de antes no lo traían: es el anterior al de la compra).
+const ciPedidoDe=x=>x?.pedido||(ciFechaDe(x)?aramoDiaMas(ciFechaDe(x),-1):'');
 const ciDiaF=f=>new Date(f+'T12:00:00');
 const ciDM=f=>ciDiaF(f).getDate()+'/'+(ciDiaF(f).getMonth()+1);
 const ciDiaCorto=f=>ciDiaF(f).toLocaleDateString('es-CR',{weekday:'long'})+' '+ciDM(f);   // «martes 22/12»
 const ciTitulo=x=>'Cierre del '+ciDiaCorto(ciFechaDe(x));
 const ciTxtPedido=x=>x?.pedido?'Pedido del '+ciDiaCorto(x.pedido):'';
+const ciTxtCual=x=>(x?.pedido?'Pedido del '+ciDM(x.pedido)+' · ':'')+'compra del '+ciDM(ciFechaDe(x));
 const ciPlata=v=>+String(v??'').replace(/\D/g,'')||0; // colones, solo dígitos: "4.500" = 4500
 const ciCant=v=>{const n=parseFloat(String(v??'').replace(',','.'));return n>0?Math.round(n*100)/100:0;};
 const ciNum=n=>String(+(+n||0).toFixed(2));
 const ciId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const ciVacio=v=>String(v??'').trim()==='';
-// «inicio» siempre cae en el día del cierre: de ahí saca la fecha el Control.
-function ciNuevo(fecha){const f=fecha||ciHoy();return{inicio:f===ciHoy()?Date.now():ciDiaF(f).getTime(),fecha:f,pedido:aramoDiaMas(f,-1),toque:f===ciHoy()?0:Date.now(),firma:hojaFirma(),paso:null,llevo:null,regreso:null,provs:{},gastos:[]};}
+// El día de compra que se propone: el siguiente al pedido; si se cierra antes (el mismo día del pedido), hoy.
+const ciFechaCompra=p=>{const h=ciHoy(),s=aramoDiaMas(p,1);return s<h?s:h;};
+// «inicio» siempre cae en el día de la compra: de ahí saca la fecha el Control.
+const ciInicio=f=>f===ciHoy()?Date.now():ciDiaF(f).getTime();
+const ciRef=(prov,s,dia)=>window.PedidosRef?.ref(prov,s,dia)||'';
+function ciNuevo(pedido){const f=ciFechaCompra(pedido);return{inicio:ciInicio(f),fecha:f,pedido,toque:f===ciHoy()?0:Date.now(),firma:hojaFirma(),paso:null,llevo:null,regreso:null,provs:{},gastos:[]};}
 // Un producto "tocado" tiene algo escrito a mano: cantidad (de una tienda) o precio.
 const ciTocado=it=>it.q!=null||it.precio!=null||it.qm!=null||it.qa!=null;
 function ciTieneDatos(st){
-  return st.llevo!=null||st.regreso!=null||st.gastos.length>0||Object.values(st.provs).some(cp=>cp.mas?.length||cp.fotos?.length||Object.values(cp.items).some(ciTocado));
+  return st.llevo!=null||st.regreso!=null||st.gastos.length>0||Object.values(st.provs).some(cp=>cp.mas?.length||cp.fotos?.length||cp.facturas?.length||Object.values(cp.items).some(ciTocado));
 }
 const ciBien=st=>st?.provs&&Array.isArray(st.gastos)?st:null;
 // Un cierre empezado antes de esta versión no traía la fecha: es la del día en que se empezó.
 const ciFechar=st=>{if(st&&!st.fecha){st.fecha=ciFechaDe(st);st.pedido=aramoDiaMas(st.fecha,-1);}return st;};
 function ciLeer(){return ciFechar(ciBien(LS.get('aramo_cierre',null)));}
-// Los cierres a medio llenar de OTRAS fechas esperan aparte (uno por fecha).
-const ciOtros=()=>LS.get('aramo_cierre_otros',{})||{};
+// Los cierres a medio llenar de OTROS pedidos esperan aparte, uno por día de pedido (antes iban por fecha: se acomodan al leerlos).
+const ciOtros=()=>{const o={};Object.values(LS.get('aramo_cierre_otros',{})||{}).forEach(s=>{if(ciBien(s))o[ciPedidoDe(ciFechar(s))]=s;});return o;};
 const ciConCambios=st=>!!st&&(st.edita?!!st.editado:ciTieneDatos(st));
 // LS.set no avisa si la memoria del teléfono está llena; con la plata de un cierre hay que saberlo: true = quedó escrito.
 function ciEscribir(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){console.warn('Cierre: no se pudo guardar',k,e?.message||e);return false;}}
-function ciAparcar(st){if(!ciConCambios(st))return true;const o=ciOtros();o[ciFechaDe(st)]=st;return ciEscribir('aramo_cierre_otros',o);}
+function ciAparcar(st){if(!ciConCambios(st))return true;const o=ciOtros();o[ciPedidoDe(st)]=st;return ciEscribir('aramo_cierre_otros',o);}
 const ciVigente=st=>!!st&&Date.now()-(st.toque||st.inicio)<=CI_VENCE;
-// El cierre que ya se terminó de esa fecha (el más nuevo), si hay.
-const ciGuardadoDe=f=>(LS.get('aramo_cierres',[])||[]).find(x=>x&&x.id&&ciFechaDe(x)===f)||null;
+// El cierre que ya se terminó de ese pedido (el más nuevo guardado), si hay.
+const ciGuardadoDe=p=>(LS.get('aramo_cierres',[])||[]).filter(x=>x&&x.id&&ciPedidoDe(x)===p).sort((a,b)=>(+b.guardado||0)-(+a.guardado||0))[0]||null;
 // Lo guardado vuelve a ser un cierre para corregir. Lo que se cambie y se termine ACTUALIZA ese mismo cierre
 // (mismo id, en el teléfono y en la nube) en vez de hacer otro. Dueño, 2026-11-28: «si hago un cierre y lo
 // termino, después lo que se debería hacer es que se actualice el que ya hice, no hacer uno nuevo».
@@ -1376,44 +1385,113 @@ function ciEstadoDe(x){
     (p.items||[]).forEach((it,i)=>{const k='g'+i+'|'+(it.u||'');items[k]={k,t:it.t,e:'🧾',u:it.u,uni:it.u,pm:+it.pm||0,pa:+it.pa||0,qm:+it.qm||0,qa:+it.qa||0,precio:+it.precio||null,ref:+it.ref||null};});
     st.provs[p.prov]={pago:p.pago||'efectivo',visto:true,items,mas:(p.mas||[]).map(m=>({id:m.id||ciId(),t:m.t||'',q:+m.q||0,u:m.u||'',precio:+m.precio||null,para:m.para||'moravia'})),fotos:[...(p.fotos||[])]};
   });
+  (x.facturas||[]).forEach(f=>{const cp=st.provs[f.prov]||(st.provs[f.prov]={pago:'efectivo',visto:true,items:{},mas:[],fotos:[]});(cp.facturas||(cp.facturas=[])).push(JSON.parse(JSON.stringify(f)));});
   st.fecha=ciFechaDe(x);st.pedido=x.pedido||'';
   return st;
 }
-// Lo que nadie tocó en 18 horas se guarda solo como cierre de SU fecha (como siempre). Se puede seguir corrigiendo.
+// Un cierre abierto en el que nadie escribió nada se descarta a las 18 horas. Lo que tenga algo escrito NUNCA se termina ni se borra
+// solo: queda PENDIENTE hasta que una persona toque «Terminar» (antes se guardaba solo como cierre hecho).
 function ciVencidos(){
   const st=CI.st||ciLeer();
-  if(st&&!ciVigente(st)&&(!ciConCambios(st)||ciArchivar(st))){CI.st=null;LS.set('aramo_cierre',null);}   // si no se pudo guardar, sigue donde estaba
-  const o=ciOtros();let cambio=false;
-  Object.entries(o).forEach(([f,s])=>{if(ciBien(s)&&ciVigente(s))return;if(ciBien(s)&&ciConCambios(s)&&!ciArchivar(s))return;delete o[f];cambio=true;});
+  if(st&&!ciVigente(st)&&!ciConCambios(st)){CI.st=null;LS.set('aramo_cierre',null);}
+  const o=LS.get('aramo_cierre_otros',{})||{};let cambio=false;
+  Object.entries(o).forEach(([k,s])=>{if(ciBien(s)&&(ciConCambios(s)||ciVigente(ciFechar(s))))return;delete o[k];cambio=true;});
   if(cambio)LS.set('aramo_cierre_otros',o);
 }
-// Las fechas que se pueden escoger: pedidos sin cerrar de los últimos días, hoy, y el que se recoge mañana (ese solo se ve).
-function ciOpciones(){
-  const hoy=ciHoy(),idx=ciCopias(),st=CI.st||ciLeer(),otros=ciOtros(),out=[];
-  for(let n=-CI_DIAS_ATRAS;n<=1;n++){
-    const f=aramoDiaMas(hoy,n),pedido=aramoDiaMas(f,-1),guardado=!!ciGuardadoDe(f);
-    const medias=[st,otros[f]].some(x=>x&&ciFechaDe(x)===f&&ciConCambios(x));
-    const provs=n<0&&guardado&&!medias?0:getProvNames().filter(p=>ciLineas(p,pedido,idx).length).length;
-    if(n&&f!==CI.fecha&&!medias&&(n<0?guardado||!provs:!provs))continue;
-    out.push({f,pedido,provs,medias,guardado,nube:!guardado&&!medias&&n<=0&&pedidoCerrado(pedido),hoy:!n,futuro:n>0});
-  }
+// Lo que quedó a medio llenar (con algo escrito), por día de pedido.
+function ciBorradores(){const m=new Map();[...Object.values(ciOtros()),CI.st||ciLeer()].forEach(x=>{if(ciConCambios(x))m.set(ciPedidoDe(x),x);});return m;}
+
+// ── Qué quedó cerrado de cada pedido ──
+// Los cierres de este aparato y los que se sabe que hay en la nube (se guarda un momento: esto se pregunta a cada rato).
+let _ciCl={gen:-1,t:0,l:[]};
+function ciTodosCierres(){
+  if(_ciCl.gen!==_pedGen||Date.now()-_ciCl.t>1500)_ciCl={gen:_pedGen,t:Date.now(),l:[
+    ...(LS.get('aramo_cierres',[])||[]).filter(x=>x&&x.id).map(x=>({x,aqui:true})),...(LS.get('aramo_cierres_nube',[])||[]).filter(x=>x&&x.id).map(x=>({x,aqui:false}))]};
+  return _ciCl.l;
+}
+// Los de un día de pedido (los de antes no decían de cuál pedido eran: igual que pedidoCerrado en APP.html).
+function ciCierresDe(dia){
+  return ciTodosCierres().filter(({x})=>{if(x.pedido)return x.pedido===dia;const f=ciFechaDe(x);return!!f&&(f===dia||aramoDiaMas(f,-1)===dia);});
+}
+// Cuánto hay de una tienda en una lista de renglones: cuántos productos y la suma de cantidades.
+function ciMedida(lineas,s){const k=s==='moravia'?'pm':'pa';let n=0,q=0;lineas.forEach(l=>{const v=+l[k]||0;if(v>0){n++;q+=v;}});return{n,q:Math.round(q*100)/100};}
+// ¿Algún cierre ya incluye lo de ese proveedor y tienda? Los de antes no lo anotaban: cubren todo su día. Si DESPUÉS del cierre se
+// agregaron productos o cantidades, vuelve a quedar pendiente. Quitar algo no reabre nada.
+function ciCubierto(cierres,prov,s,m){
+  return cierres.find(({x})=>{const r=x.pedidoRefs||x.refs;return!r||r.some(z=>z.tienda===s&&z.prov===prov&&!(z.n<m.n)&&!(z.q<m.q-.001));})||null;
+}
+// El id de un cierre de ese pedido que se hizo en otro aparato y aquí todavía no está.
+function ciDeOtroAparato(dia){const aqui=new Set((LS.get('aramo_cierres',[])||[]).map(x=>x?.id));return ciCierresDe(dia).find(({x})=>!aqui.has(x.id))?.x.id||'';}
+function ciLineasDia(dia,idx=ciCopias()){return getProvNames().map(prov=>[prov,ciLineas(prov,dia,idx)]).filter(x=>x[1].length);}
+function ciPendientes(cierres,lineas){const out=[];lineas.forEach(([prov,L])=>CI_TIENDAS.forEach(s=>{const m=ciMedida(L,s);if(m.n&&!ciCubierto(cierres,prov,s,m))out.push({prov,s});}));return out;}
+// ¿Ese pedido ya se le mandó al proveedor? Solo para avisar: nunca impide el cierre.
+function ciEnviado(prov,s,dia,idx){
+  const p=S.pedidos?.[prov];
+  if(p&&idx.vivo.get(prov+'|'+s)?.d===dia)return !!sentFlags(p)[s];
+  const at=+p?.notes?.['__sentSnapshot_'+s]?.at||0;if(at&&pedidoDiaDeHora(at)===dia)return true;
+  if((p?.notes?.['__archive_'+s]||[]).some(r=>r?.dia===dia&&+r.sentAt))return true;
+  return Object.values(historicoCache||{}).some(r=>r.proveedor===prov&&+r.detalle?.sentAt?.[s]&&pedidoDiaDeHora(+r.detalle.sentAt[s])===dia);
+}
+// Cada pedido (proveedor × tienda) de un día, con su referencia: lo usan el cierre y PedidosRef (facturas, compras del local, fotos).
+function ciPedidosDia(dia,idx=ciCopias()){
+  const cierres=ciCierresDe(dia),out=[];
+  ciLineasDia(dia,idx).forEach(([prov,L])=>CI_TIENDAS.forEach(s=>{
+    const k=s==='moravia'?'pm':'pa',m=ciMedida(L,s);if(!m.n)return;
+    const c=ciCubierto(cierres,prov,s,m);
+    out.push({ref:ciRef(prov,s,dia),tienda:s,prov,fecha:dia,
+      items:L.filter(l=>l[k]>0).map(l=>({id:l.pid||l.k,t:l.t,q:l[k],u:l.u,precio:(l.pid&&l.base?+getPrice(prov,l.pid)||0:0)||+l.lista||0})),
+      enviado:ciEnviado(prov,s,dia,idx),cerrado:!!c,cierreId:c?c.x.id:''});
+  }));
   return out;
 }
-// Por defecto, el que toca hoy. Si hoy no hay nada que cerrar: el más nuevo que quedó pendiente, o el de mañana (que solo avisa).
-function ciFechaDefecto(ops=ciOpciones()){
-  const hoy=ops.find(o=>o.hoy);if(hoy&&(hoy.provs&&!hoy.nube||hoy.medias||hoy.guardado))return hoy.f;
-  return(ops.filter(o=>!o.futuro&&!o.hoy&&(o.medias||!o.guardado&&!o.nube)).pop()||ops.find(o=>o.futuro)||hoy).f;
+window.XPRef={lista({tienda,prov,dias=10}={}){
+  const idx=ciCopias(),hoy=ciPedHoy(),lim=aramoDiaMas(hoy,-(dias-1)),set=new Set();
+  for(let n=0;n<dias;n++)set.add(aramoDiaMas(hoy,-n));
+  idx.dias.forEach(x=>{const d=x.split('|')[0];if(d>=lim)set.add(d);});
+  return[...set].sort().reverse().flatMap(d=>ciPedidosDia(d,idx).filter(p=>(!tienda||p.tienda===tienda)&&(!prov||p.prov===prov)));
+}};
+// APP.html pregunta antes de dar por viejo el pedido de ayer: ¿a esa tienda se le agregó algo DESPUÉS del cierre? Si sí (y fue de
+// noche), es el pedido de hoy y no se esconde.
+window.xpPedidoAgregado=(p,side,dia)=>{
+  try{
+    const cierres=ciCierresDe(dia);if(!cierres.length)return false;
+    const prov=Object.keys(S.pedidos||{}).find(k=>S.pedidos[k]===p);if(!prov)return false;
+    const m=ciMedida(ciLineas(prov,dia,{m:new Map(),vivo:new Map([[prov+'|'+side,{l:ciLadoVivo(p,side),d:dia}]]),dias:new Set()}),side);
+    return !!m.n&&!ciCubierto(cierres,prov,side,m);
+  }catch{return false;}
+};
+// Los pedidos que se pueden escoger: los que faltan por cerrar (de la última semana, o a medias) y los ya cerrados de hoy y de ayer.
+function ciOpciones(){
+  const hoy=ciPedHoy(),idx=ciCopias(),bor=ciBorradores(),dias=new Set([ciHoy(),...bor.keys()]);
+  for(let n=0;n<=CI_DIAS_ATRAS;n++)dias.add(aramoDiaMas(hoy,-n));
+  if(CI.ped)dias.add(CI.ped);
+  return[...dias].filter(Boolean).sort().map(p=>{
+    const cierres=ciCierresDe(p),lineas=ciLineasDia(p,idx),pend=ciPendientes(cierres,lineas),medias=bor.has(p);
+    const estado=cierres.length?(pend.length?'despues':'hecho'):lineas.length?'pendiente':'vacio';
+    return{p,provs:lineas.length,cierres,pend,medias,estado,porHacer:medias||estado==='pendiente'||estado==='despues',hoy:p===hoy};
+  }).filter(o=>o.porHacer||(o.estado==='hecho'&&(o.p>=aramoDiaMas(hoy,-1)||o.p===CI.ped)));
 }
-function ciCargar(ops){
+// Cuál sale escogido: el que la persona tocó. Si no tocó, SOLO cuando no hay duda (uno solo sin cerrar; o ninguno: el último cerrado).
+function ciPedidoDefecto(ops=ciOpciones()){
+  if(CI.ped&&ops.some(o=>o.p===CI.ped))return CI.ped;
+  const f=ops.filter(o=>o.porHacer);
+  return f.length===1?f[0].p:f.length||!ops.length?null:ops[ops.length-1].p;
+}
+// Carga el cierre del pedido escogido. Devuelve null si todavía no se sabe cuál es.
+function ciCargar(ops=ciOpciones()){
   ciVencidos();
-  const f=CI.fecha||ciFechaDefecto(ops);
+  // Con la ventana abierta no se cambia de pedido por debajo (a las 7 p. m. o al llegar cambios de otro aparato).
+  const p=CI.st&&$('sxCierre')?.classList.contains('open')?ciPedidoDe(CI.st):ciPedidoDefecto(ops);if(!p)return null;
   let st=CI.st||ciLeer();
-  if(st&&ciFechaDe(st)!==f){if(!ciAparcar(st)){toast('La memoria del teléfono está llena: terminá primero el cierre del '+ciFechaDe(st).split('-').reverse().slice(0,2).join('/'),'err');CI.fecha=ciFechaDe(st);CI.st=st;ciInvalidar();return st;}st=null;LS.set('aramo_cierre',null);}   // se escogió otra fecha: lo empezado espera
-  if(!st){const o=ciOtros();if(ciBien(o[f])){st=o[f];delete o[f];LS.set('aramo_cierre',st);LS.set('aramo_cierre_otros',o);}}
-  // Ya se terminó el cierre de esa fecha y no hay otro a medio llenar: se abre ESE para corregirlo.
-  if(!(st&&(st.edita||ciTieneDatos(st)))){const x=ciGuardadoDe(f);if(x)st=ciEstadoDe(x);}
-  CI.st=st||ciNuevo(f);
-  if(!CI.st.edita)ciSincronizar(CI.st);   // al corregir se respeta lo que quedó guardado (aunque el pedido ya se haya reiniciado)
+  if(st&&ciPedidoDe(st)!==p){if(!ciAparcar(st)){toast('La memoria del teléfono está llena: terminá primero el cierre del pedido del '+ciPedidoDe(st).split('-').reverse().slice(0,2).join('/'),'err');CI.ped=ciPedidoDe(st);CI.st=st;ciInvalidar();return st;}st=null;LS.set('aramo_cierre',null);}   // se escogió otro pedido: lo empezado espera
+  if(!st){const o=ciOtros();if(ciBien(o[p])){st=o[p];delete o[p];LS.set('aramo_cierre',st);LS.set('aramo_cierre_otros',o);}}
+  // Ya se terminó el cierre de ese pedido y no hay otro a medio llenar: se abre ESE para corregirlo.
+  if(!(st&&(st.edita||ciTieneDatos(st)))){const x=ciGuardadoDe(p);if(x)st=ciEstadoDe(x);}
+  st=st||ciNuevo(p);
+  // Sin nada escrito todavía, el día de compra se pone al día (se abrió ayer y se está llenando hoy).
+  if(!st.edita&&!st.diaElegido&&!ciTieneDatos(st)){const f=ciFechaCompra(p);if(st.fecha!==f){st.fecha=f;st.inicio=ciInicio(f);}}
+  CI.st=st;
+  if(st.edita)ciAgregarNuevos(st);else ciSincronizar(st);   // al corregir se respeta lo que quedó guardado (aunque el pedido ya se haya reiniciado)
   if(!CI.st.provs[CI_OTROS])CI.st.provs[CI_OTROS]={pago:ciPagoDe(CI_OTROS),items:{},mas:[]};
   ciInvalidar();
   return CI.st;
@@ -1470,7 +1548,8 @@ function ciCopiaPedidoYa(){
         const d=p?pedidoDia(p,s):'';if(!d||d===dia)delete dias[dia][prov][s];
       }));
     });
-    Object.keys(dias).forEach(d=>{if(d<lim)delete dias[d];});
+    const aMedias=ciBorradores();   // las de un cierre a medio llenar se guardan hasta que se termine
+    Object.keys(dias).forEach(d=>{if(d<lim&&!aMedias.has(d))delete dias[d];});
     if(JSON.stringify(dias)!==antes)LS.set('aramo_pedido_dias',dias);
   }catch(e){console.warn('Cierre: sin copia del pedido',e?.message||e);}
 }
@@ -1549,6 +1628,8 @@ function ciMigrar(it){
 // Trae al cierre lo que se pidió el día de ese pedido. Lo que ya se llenó se respeta aunque el pedido cambie.
 function ciSincronizar(st){
   const vistos=new Set(),idx=ciCopias();
+  // Un cierre a medias de hace más de una semana (o sin copias de su pedido) se deja como está: no se le borran renglones.
+  if(ciTieneDatos(st)&&(st.pedido<aramoDiaMas(ciHoy(),-CI_DIAS_ATRAS)||!ciLineasDia(st.pedido,idx).length))return;
   getProvNames().forEach(prov=>{
     const lineas=ciLineas(prov,st.pedido,idx);if(!lineas.length)return;
     vistos.add(prov);
@@ -1562,7 +1643,23 @@ function ciSincronizar(st){
     if(vistos.has(prov))return;
     const cp=st.provs[prov];
     Object.entries(cp.items).forEach(([k,it])=>{ciMigrar(it);if(!ciTocado(it))delete cp.items[k];else it.fuera=true;});
-    if(!Object.keys(cp.items).length&&!cp.mas?.length&&!cp.fotos?.length)delete st.provs[prov];
+    if(!Object.keys(cp.items).length&&!cp.mas?.length&&!cp.fotos?.length&&!cp.facturas?.length)delete st.provs[prov];
+  });
+}
+// Al actualizar un cierre: lo que se agregó al pedido DESPUÉS de guardarlo entra en ese mismo cierre. Lo ya anotado no se toca.
+function ciAgregarNuevos(st){
+  const x=(LS.get('aramo_cierres',[])||[]).find(z=>z&&z.id===st.edita);if(!x?.pedidoRefs||!st.pedido)return;
+  ciLineasDia(st.pedido).forEach(([prov,L])=>{
+    const faltan=CI_TIENDAS.filter(s=>{const m=ciMedida(L,s);return m.n&&!ciCubierto([{x}],prov,s,m);});if(!faltan.length)return;
+    const cp=st.provs[prov]||(st.provs[prov]={pago:ciPagoDe(prov),items:{},mas:[]});
+    L.forEach(l=>{
+      const pm=faltan.includes('moravia')?l.pm:0,pa=faltan.includes('angeles')?l.pa:0;if(!(pm>0||pa>0))return;
+      const it=Object.values(cp.items).find(v=>hojaClave(v.t)===hojaClave(l.t)&&v.u===l.u);
+      if(!it){cp.items[l.k]={...l,pm,pa,qm:null,qa:null,precio:null,ref:null,nuevo:true};return;}
+      const am=+it.pm||0,aa=+it.pa||0;   // una tienda que antes no lo había pedido: llega lo pedido hasta que se diga otra cosa
+      if(pm>am){it.pm=pm;if(!am)it.qm=null;it.nuevo=true;}
+      if(pa>aa){it.pa=pa;if(!aa)it.qa=null;it.nuevo=true;}
+    });
   });
 }
 // Precio que se propone mientras no se escriba el de hoy: el del producto (misma unidad) o el
@@ -1583,7 +1680,7 @@ function ciCalc(st){
       const pm=+it.pm||0,pa=+it.pa||0,pedido=r2(pm+pa),qm=it.qm??pm,qa=it.qa??pa,q=r2(qm+qa),antes=ciPrecioAntes(prov,it),precio=it.precio??antes;
       const sm=Math.round(qm*precio),sa=Math.round(qa*precio),sub=sm+sa;
       const ref=+it.ref||0,cambio=it.precio!=null&&ref>0&&precio>0?(precio-ref)/ref:0;
-      return{k:it.k,t:it.t,e:it.e,u:it.u,pm,pa,pedido,q,qm,qa,ambas:pm>0&&pa>0,precio,antes:it.precio==null&&antes>0,sub,sm,sa,falta:q>0&&!(precio>0),fuera:!!it.fuera,ref,cambio};
+      return{k:it.k,t:it.t,e:it.e,u:it.u,nuevo:!!it.nuevo,pm,pa,pedido,q,qm,qa,ambas:pm>0&&pa>0,precio,antes:it.precio==null&&antes>0,sub,sm,sa,falta:q>0&&!(precio>0),fuera:!!it.fuera,ref,cambio};
     });
     const mas=(cp.mas||[]).map(x=>{
       const q=+x.q||0,precio=+x.precio||0,sub=Math.round(q*precio),para=CI_PARA[x.para]?x.para:'moravia';
@@ -1594,8 +1691,8 @@ function ciCalc(st){
     const pago=CI_PAGO_NOMBRE[cp.pago]?cp.pago:'efectivo';
     porPago[pago]+=total;
     [['moravia',tm],['angeles',total-tm]].forEach(([s,v])=>{tiendas[s].compras+=v;tiendas[s].pago[pago]+=v;});
-    const fotos=(cp.fotos||[]).slice();
-    return{prov,pago,visto:!!cp.visto,items,mas,total,tm,ta:total-tm,faltan,fotos,...(prov===CI_OTROS?{otros:true}:{}),vacio:!items.length&&!mas.length&&!fotos.length};
+    const fotos=(cp.fotos||[]).slice(),facturas=(cp.facturas||[]).slice();
+    return{prov,pago,visto:!!cp.visto,items,mas,total,tm,ta:total-tm,faltan,fotos,facturas,...(prov===CI_OTROS?{otros:true}:{}),vacio:!items.length&&!mas.length&&!fotos.length&&!facturas.length};
   });
   // Los gastos del viaje se reparten según lo que compró cada tienda (mitad y mitad si no hay compras).
   const compras=provs.reduce((t,p)=>t+p.total,0),parteM=compras?tiendas.moravia.compras/compras:.5;
@@ -1604,7 +1701,13 @@ function ciCalc(st){
   CI_TIENDAS.forEach(s=>{tiendas[s].total=tiendas[s].compras+tiendas[s].gastos;});
   const gastado=gastos.reduce((t,g)=>t+g.monto,0);
   const debe=st.llevo!=null?st.llevo-porPago.efectivo:null,dif=debe!=null&&st.regreso!=null?st.regreso-debe:null;
-  const salida={inicio:st.inicio,fecha:ciFechaDe(st),pedido:st.pedido||'',firma:st.firma,provs,gastos,porPago,tiendas,compras,gastado,total:compras+gastado,llevo:st.llevo,regreso:st.regreso,debe,dif};
+  // A qué pedidos apunta (proveedor × tienda, con cuánto traía cada uno) y sus facturas. Un cierre viejo sin «pedido» sigue sin eso.
+  const dia=st.pedido||'',pedidoRefs=[],facturas=[];
+  provs.forEach(p=>{
+    const con=CI_TIENDAS.filter(s=>{const m=ciMedida(p.items,s);if(m.n&&dia)pedidoRefs.push({ref:ciRef(p.prov,s,dia),tienda:s,prov:p.prov,fecha:dia,...m});return !!m.n;});
+    p.facturas.forEach(f=>{const refs=dia?(f.tiendas||[]).filter(s=>con.includes(s)).map(s=>ciRef(p.prov,s,dia)):[];facturas.push({...f,prov:p.prov,ref:refs.join(' y '),refs});});
+  });
+  const salida={inicio:st.inicio,fecha:ciFechaDe(st),pedido:st.pedido||'',firma:st.firma,provs,gastos,porPago,tiendas,compras,gastado,total:compras+gastado,llevo:st.llevo,regreso:st.regreso,debe,dif,...(dia?{pedidoRefs}:{}),facturas};
   CI.calcSt=st;CI.calc=salida;
   return salida;
 }
@@ -1613,7 +1716,7 @@ function ciCalc(st){
 function ciArchivar(st){
   const c=ciCalc(st),h=LS.get('aramo_cierres',[])||[];
   const i=st.edita?h.findIndex(x=>x&&x.id===st.edita):-1,antes=i>=0?h[i]:null;
-  const ent={...c,id:antes?antes.id:ciId(),guardado:Date.now(),provs:c.provs.filter(p=>!p.vacio).map(({vacio,...p})=>({...p,items:p.items.map(({k,e,antes,fuera,...it})=>it)})),st:ciCopia(st,c)};
+  const ent={...c,id:antes?antes.id:ciId(),guardado:Date.now(),provs:c.provs.filter(p=>!p.vacio).map(({vacio,facturas,...p})=>({...p,items:p.items.map(({k,e,antes,fuera,nuevo,...it})=>it)})),st:ciCopia(st,c)};
   if(antes){ent.creado=antes.creado||antes.guardado;ent.veces=(antes.veces||1)+1;h[i]=ent;ciPdfOlvidar(ent.id);}
   else h.unshift(ent);
   const lim=aramoDiaMas(ciHoy(),-CI_DIAS_ATRAS);h.forEach(x=>{if(x&&x!==ent&&x.st&&ciFechaDe(x)<lim)delete x.st;});   // la copia para corregir solo hace falta unos días
@@ -1626,6 +1729,7 @@ function ciArchivar(st){
 // La copia para corregir: tal cual se llenó, con el precio y las cantidades que contaron (aunque no se hayan escrito a mano).
 function ciCopia(st,c){
   const s=JSON.parse(JSON.stringify(st));delete s.edita;delete s.editado;s.paso=null;
+  Object.values(s.provs).forEach(cp=>Object.values(cp.items||{}).forEach(it=>{delete it.nuevo;}));
   c.provs.forEach(p=>{const cp=s.provs[p.prov];if(!cp)return;p.items.forEach(it=>{const x=cp.items[it.k];if(!x)return;
     if(x.precio==null&&it.precio>0)x.precio=it.precio;if(x.qm==null)x.qm=it.qm;if(x.qa==null)x.qa=it.qa;});});
   return s;
@@ -1655,13 +1759,25 @@ function ciTraerNube(ya){
   _ciNubeT=Date.now();
   const listo=()=>{if(!_ciNubeVista){_ciNubeVista=true;pedidoCambio();xpRefresh();avisa();}},avisa=()=>window.dispatchEvent(new CustomEvent('aramo-cierres'));   // el Inicio también lo muestra
   setTimeout(listo,5000);   // sin internet también se avisa, con lo que sabe este aparato
-  Promise.resolve().then(()=>supa.from('aramo_cierres_compras').select('id,fecha,pedido:datos->>pedido').gte('fecha',aramoDiaMas(ciHoy(),-CI_DIAS_ATRAS-2)).limit(100)).then(r=>{
+  Promise.resolve().then(()=>supa.from('aramo_cierres_compras').select('id,fecha,pedido:datos->>pedido,refs:datos->pedidoRefs').gte('fecha',aramoDiaMas(ciHoy(),-CI_DIAS_ATRAS-2)).limit(100)).then(r=>{
     if(r&&!r.error&&Array.isArray(r.data)){
-      const l=r.data.map(x=>({id:x.id,fecha:x.fecha,pedido:x.pedido||''}));
+      const l=r.data.map(x=>({id:x.id,fecha:x.fecha,pedido:x.pedido||'',refs:Array.isArray(x.refs)?x.refs:null}));
       if(JSON.stringify(l)!==JSON.stringify(LS.get('aramo_cierres_nube',[])||[])){LS.set('aramo_cierres_nube',l);pedidoCambio();if(_ciNubeVista){xpRefresh();avisa();}}
     }
     listo();
   }).catch(listo);
+}
+// Un cierre hecho en otro aparato se trae entero para corregirlo AHÍ MISMO (mismo id): así no sale un segundo cierre del mismo pedido.
+async function ciTraerCierre(id){
+  if(CI.trayendo)return;CI.trayendo=true;toast('Trayendo el cierre…');
+  try{
+    const{data,error}=await supa.from('aramo_cierres_compras').select('datos').eq('id',id).limit(1);
+    const d=data?.[0]?.datos;if(error||!d)throw error||new Error('sin datos');
+    const h=LS.get('aramo_cierres',[])||[];
+    if(!h.some(x=>x&&x.id===id)){h.unshift({...d,id,nube:true});if(!ciEscribir('aramo_cierres',h.slice(0,30)))throw new Error('memoria llena');}
+    pedidoCambio();ciEscogerPedido(ciPedidoDe(d));ciAbrir();
+  }catch(e){console.warn('Cierre: no se pudo traer',e?.message||e);toast('No se pudo traer el cierre. Revisá la señal y tocá otra vez','err');}
+  CI.trayendo=false;
 }
 // ── Costos: el precio que se escribe en el cierre queda como costo del producto con ese proveedor ──
 // Va por el camino de siempre (setPrice → precios), de donde el POS saca el precio de venta. Si el producto
@@ -1686,7 +1802,7 @@ function ciCosto(prov,nombre,uni,precio){
 const ciTxtSub=x=>x.q>0?(x.precio>0?'₡'+fmt(x.sub):'falta precio'):'';
 const ciTxtPidio=(p,q)=>q!==p?`pediste ${fmtQ(p)}`:'';
 const ciTxtMontoT=(it,s)=>{const m=s==='moravia',q=m?it.qm:it.qa;return !(q>0)?'No vino':it.precio>0?'₡'+fmt(m?it.sm:it.sa):'—';};
-function ciTxtPed(it){return[it.fuera?'ya no está en el pedido':'',it.antes?'precio anterior':'',ciCambioTxt(it)].filter(Boolean).join(' · ');}
+function ciTxtPed(it){return[it.nuevo?'se agregó después del cierre':'',it.fuera?'ya no está en el pedido':'',it.antes?'precio anterior':'',ciCambioTxt(it)].filter(Boolean).join(' · ');}
 // Precio que cambió mucho contra el de la vez pasada (desde 10 %): se marca en la fila y en el cierre.
 const CI_CAMBIO=.1;
 const ciSaltoPrecio=it=>Math.abs(+it.cambio||0)>=CI_CAMBIO&&it.q>0;
@@ -1720,34 +1836,59 @@ function ciCuadre(c){
   return c.dif<0?{cls:'falta',txt:`Faltan ₡${fmt(-c.dif)}`}:{cls:'sobra',txt:`Sobran ₡${fmt(c.dif)}`};
 }
 const ciClaseProv=p=>!p.visto?'':p.faltan?'falta':'ok';
-// ¿Se puede abrir esa fecha? Un pedido de ese día, un cierre a medio llenar o uno ya guardado. El de mañana, hasta mañana.
-const ciPuede=o=>!!o&&!o.futuro&&!!(o.provs||o.medias||o.guardado)&&activeOrderSides().length>1;
+// ¿Se puede abrir ese pedido? Con productos, un cierre a medio llenar o uno ya guardado.
+const ciPuede=o=>!!o&&!!(o.provs||o.medias||o.cierres.length)&&activeOrderSides().length>1;
+
+// Antes de cerrar se ve de qué es: tiendas, proveedores, referencia, día del pedido, productos y si ya se cerró.
+function ciQueHtml(dia,compra){
+  const L=ciPedidosDia(dia);if(!L.length)return'';
+  const provs=[...new Set(L.map(x=>x.prov))].sort(ORDEN_ES),tiendas=CI_TIENDAS.filter(s=>L.some(x=>x.tienda===s));
+  const sin=L.filter(x=>!x.enviado&&!x.cerrado);
+  return `<section class="pr-que"><h3>Qué se está cerrando</h3>
+    <dl class="pr-datos"><dt>Pedido</dt><dd>${esc(ciDiaCorto(dia))}, para el ${esc(ciDiaCorto(aramoDiaMas(dia,1)))}</dd><dt>Compra</dt><dd>${esc(ciDiaCorto(compra))}</dd><dt>Tiendas</dt><dd>${tiendas.map(s=>SIDE_NAME[s]).join(' y ')}</dd></dl>
+    ${sin.length?`<p class="pr-ojo">Ojo: todavía no se le ha enviado a ${esc(sin.map(x=>x.prov+' ('+SIDE_NAME[x.tienda]+')').join(', '))}. Se puede cerrar igual.</p>`:''}
+    ${provs.map(prov=>{const P=L.filter(x=>x.prov===prov),n=new Set(P.flatMap(x=>x.items.map(i=>i.t+'|'+i.u))).size,hecho=P.every(x=>x.cerrado),k='det:'+prov;
+      return `<details class="pr-prov" data-ci-det="${esc(k)}"${CI.abiertos.has(k)?' open':''}><summary><b>${esc(prov)}</b><em class="${hecho?'ok':''}">${hecho?'Ya se cerró':'Pendiente'}</em><small>${esc(P.map(x=>x.ref).join(' · '))} · ${plural(n,'producto','productos')} · tocá para verlos</small></summary>
+      ${P.map(x=>`<div class="${x.tienda}"><h4>${SIDE_NAME[x.tienda]} · ${esc(x.ref)}</h4><ul>${x.items.map(i=>`<li><span>${esc(i.t)}</span><b>${fmtQ(i.q)} ${esc(i.u)}</b></li>`).join('')}</ul></div>`).join('')}</details>`;}).join('')}
+  </section>`;
+}
+const ciAnotarAbierto=e=>{const d=e.target;if(!d.matches?.('[data-ci-det]'))return;d.open?CI.abiertos.add(d.dataset.ciDet):CI.abiertos.delete(d.dataset.ciDet);};
 
 // ── Pestaña «Cierre de compras» (Ambos): seguir el cierre de hoy y los cierres guardados ──
 function ciRenderTab(){
   const box=$('cierreBody');if(!box)return;
   ciVencidos();
-  if(CI.fecha&&CI.fechaVista!==ciHoy())CI.fecha=null;   // cambió el día con la app abierta
+  if(CI.ped&&CI.pedVista!==ciPedHoy()&&!$('sxCierre')?.classList.contains('open'))CI.ped=null;   // cambió el día con la app abierta
   let ops=ciOpciones();
-  if(CI.fecha&&!ops.some(o=>o.f===CI.fecha)){CI.fecha=null;ops=ciOpciones();}
-  const st=ciCargar(ops),f=ciFechaDe(st),op=ops.find(o=>o.f===f)||{f,pedido:st.pedido,hoy:f===ciHoy()},fut=!!op.futuro;
-  const c=ciCalc(st),ed=!!st.edita,curso=!fut&&(ed||ciVigente(st)&&ciTieneDatos(st)),hay=ciPuede(op)||curso,hist=LS.get('aramo_cierres',[])||[];
-  const conAlgo=c.provs.filter(p=>!p.vacio&&!(p.otros&&!p.items.length)),n=conAlgo.length,listos=conAlgo.filter(p=>p.visto&&!p.faltan).length,man=ops.find(o=>o.futuro);
-  const deCual=op.hoy?'de hoy':'del '+ciDiaCorto(f);
-  const sub=fut?`Se recoge mañana: ese día se hace el cierre`:op.nube&&!curso?'Ya se hizo en otro aparato: no hace falta repetirlo':ed?'Ya está guardado · lo que cambiés se guarda en ese mismo':curso?`${listos} de ${n} proveedores listos`:n?'Ya viene con lo que pidieron las dos tiendas':man?'El pedido de hoy se cierra mañana':'Todavía no hay pedido para cerrar';
-  const nProd=c.provs.reduce((k,p)=>k+p.items.length+p.mas.length,0);
-  const falta=o=>pedidoAlDia()&&_ciNubeVista&&!o.futuro&&!o.guardado&&!o.nube&&!!(o.provs||o.medias),urge=falta(op);   // sin hacer: urgente
-  const chip=o=>`<button type="button" role="radio" aria-checked="${o.f===f}" class="${o.f===f?'on':''}${o.futuro?' fut':''}${falta(o)?' urge':''}" data-ci-fecha="${o.f}"><b>${o.hoy?'Hoy · ':''}${esc(ciDiaCorto(o.f))}</b><small>${o.futuro?'Hasta mañana':o.guardado&&!o.medias?'✓ Guardado':o.medias?'A medias':o.nube?'✓ Ya se hizo':o.provs?'Sin cerrar':'Sin pedido'}</small></button>`;
+  if(CI.ped&&!ops.some(o=>o.p===CI.ped)){CI.ped=null;ops=ciOpciones();}
+  const st=ciCargar(ops),p=st?ciPedidoDe(st):'',op=ops.find(o=>o.p===p),hist=LS.get('aramo_cierres',[])||[];
+  const c=st?ciCalc(st):null,ed=!!st?.edita,curso=!!st&&(ed||ciTieneDatos(st)),hay=!!st&&(ciPuede(op)||curso),sinCerrar=ops.filter(o=>o.porHacer).length;
+  const conAlgo=c?c.provs.filter(q=>!q.vacio&&!(q.otros&&!q.items.length)):[],n=conAlgo.length,listos=conAlgo.filter(q=>q.visto&&!q.faltan).length;
+  const fuera=st&&!curso&&!ciGuardadoDe(p)?ciDeOtroAparato(p):'';
+  const cual=st?'del pedido del '+ciDiaCorto(p):'';
+  const titulo=!st?(sinCerrar>1?'Escogé cuál pedido vas a cerrar':'Todavía no hay pedido para cerrar'):fuera?'Abrir el cierre que ya se hizo':(ed?'Actualizar':curso?'Seguir':'Empezar')+' el cierre '+cual;
+  const sub=!st?(sinCerrar>1?`Hay ${sinCerrar} sin cerrar: tocá uno arriba`:'Cuando haya un pedido, sale acá')
+    :fuera?(op?.pend.length?'Se agregó pedido después: abrilo y actualizalo':'Se hizo en otro aparato · se corrige ese mismo')
+    :ed?(op?.pend.length?'Se agregó pedido después del cierre: actualizalo':'Ya está guardado · lo que cambiés se guarda en ese mismo')
+    :curso&&op?.cierres.length?'Ojo: ese pedido ya tiene un cierre guardado. Terminar este haría otro'
+    :curso?`A medias, todavía sin guardar · ${listos} de ${n} proveedores listos`:n?'Ya viene con lo que pidieron las dos tiendas':'Todavía no hay pedido para cerrar';
+  const nProd=c?c.provs.reduce((k,q)=>k+q.items.length+q.mas.length,0):0;
+  const con=c?CI_TIENDAS.filter(s=>c.provs.some(q=>ciMedida(q.items,s).n)).map(s=>SIDE_NAME[s]).join(' y '):'';   // las tiendas que de verdad pidieron
+  const falta=o=>pedidoAlDia()&&_ciNubeVista&&o.p<ciPedHoy()&&o.porHacer&&o.estado!=='hecho';   // sin hacer: urgente
+  const urge=!!op&&falta(op);
+  const chip=o=>`<button type="button" role="radio" aria-checked="${o.p===p}" class="${o.p===p?'on':''}${falta(o)?' urge':''}" data-ci-ped="${o.p}"><b>${o.hoy?'Hoy · ':''}${esc(ciDiaCorto(o.p))}</b><small>${o.medias?'A medias':o.estado==='hecho'?'✓ Ya se hizo':o.estado==='despues'?'Se agregó después':'Sin cerrar'}</small></button>`;
   box.innerHTML=`<div class="cit">
     <section class="cit-hoy${hay?'':' vacio'}${urge?' urge':''}">
       ${urge?`<p class="cit-urge" role="alert">${ico('alerta')}Urgente: falta este cierre</p>`:''}
       <p class="cit-kick">${ico('recibo')}Cierre de compras</p>
-      <h2 class="cit-fecha">${esc(ciTitulo(st))}</h2>
-      ${st.pedido?`<p class="cit-pedido">${esc(ciTxtPedido(st))}</p>`:''}
-      ${ops.length>1?`<div class="cit-fechas" role="radiogroup" aria-label="¿Cuál pedido vas a cerrar?">${ops.map(chip).join('')}</div>`:''}
+      <h2 class="cit-fecha">${esc(st?'Pedido del '+ciDiaCorto(p):sinCerrar>1?'¿Cuál pedido?':'Sin pedido para cerrar')}</h2>
+      ${st?`<p class="cit-pedido">Compra del ${esc(ciDiaCorto(ciFechaDe(st)))}${con?' · '+con:''}</p>`:''}
+      ${ops.length?`<p class="cit-cual">Pedidos (tocá el que vas a cerrar)</p><div class="cit-fechas" role="radiogroup" aria-label="¿Cuál pedido vas a cerrar?">${ops.map(chip).join('')}</div>`:''}
       ${n?`<div class="cit-chips${curso?'':' dos'}"><div><b>${n}</b><span>${n===1?'proveedor':'proveedores'}</span></div>${curso?`<div><b>${listos}</b><span>${listos===1?'listo':'listos'}</span></div><div><b>₡${fmt(c.total)}</b><span>${ed?'guardado':'hasta ahora'}</span></div>`:`<div><b>${nProd}</b><span>${nProd===1?'producto':'productos'}</span></div>`}</div>`:''}
-      <button type="button" class="cit-cta" data-ci="abrir"${hay?'':' disabled'}><span class="cit-cta-i">${ico('recibo')}</span><span class="cit-cta-t"><b>${fut?'Se cierra mañana':(ed?'Actualizar':curso?'Seguir':'Empezar')+' el cierre '+esc(deCual)}</b><small>${esc(sub)}</small></span><span class="cit-cta-f">${ico('flecha')}</span></button>
+      <button type="button" class="cit-cta" data-ci="${fuera?'traer':'abrir'}"${fuera?` data-ci-id="${esc(fuera)}"`:''}${hay?'':' disabled'}><span class="cit-cta-i">${ico('recibo')}</span><span class="cit-cta-t"><b>${esc(titulo)}</b><small>${esc(sub)}</small></span><span class="cit-cta-f">${ico('flecha')}</span></button>
+      ${curso&&(!ed||st.editado)?`<button type="button" class="pr-botar" data-ci="botar">${ed?'Descartar los cambios sin guardar':'Borrar lo que quedó a medias'}</button>`:''}
     </section>
+    ${st?ciQueHtml(p,ciFechaDe(st)):''}
     <section class="cit-lista">
       <h3>Cierres guardados${hist.length?` <b>${hist.length}</b>`:''}</h3>
       ${hist.length?ciOrdenados(hist).slice(0,CI.todos?99:8).map(([x,j])=>ciTarjetaGuardado(x,j,hist)).join(''):`<p class="cit-nada">Cuando termines un cierre, queda guardado acá con su PDF.</p>`}
@@ -1769,7 +1910,8 @@ function ciBotonesWa(act,j){
 // Comprimido: solo la fecha. Al tocarla se abre (dueño, 22 dic 2026).
 function ciTarjetaGuardado(x,j,hist=[]){
   const cu=ciCuadre(x),t=x.tiendas,f=ciFechaDe(x),rep=hist.filter(z=>z&&ciFechaDe(z)===f).length>1;
-  const otroDia=f<ciHoy()&&x.st&&f>=aramoDiaMas(ciHoy(),-CI_DIAS_ATRAS),facs=(x.provs||[]).filter(p=>p.fotos?.length);
+  const corregible=x.st&&f>=aramoDiaMas(ciHoy(),-CI_DIAS_ATRAS),facs=(x.provs||[]).filter(p=>p.fotos?.length),refs=(x.pedidoRefs||[]).map(r=>r.ref).filter(Boolean);
+  const nuevas=window.PedidosRef?CI_TIENDAS.map(s=>{const L=(x.facturas||[]).filter(q=>q.tiendas?.includes(s));return L.length?`<div class="pr-t"><h4>Facturas · ${SIDE_NAME[s]}</h4>${PedidosRef.htmlFacturas(L.map(q=>({...q,pedido:x.pedido||''})),s)}</div>`:'';}).join(''):'';
   return `<details class="cit-g" data-ci-g-id="${esc(x.id||j)}"${CI.abiertos.has(String(x.id||j))?' open':''}>
     <summary><b>${esc(capital(ciDiaCorto(f)))}</b>${rep?`<small>${esc(new Date(x.guardado||x.inicio).toLocaleTimeString('es-CR',{hour:'numeric',minute:'2-digit'}))}</small>`:''}<i class="cit-g-f" aria-hidden="true"></i></summary>
     <div class="cit-g-c">
@@ -1777,25 +1919,39 @@ function ciTarjetaGuardado(x,j,hist=[]){
     <div class="cit-g-n">${t?CI_TIENDAS.map(s=>`<div class="${s}"><small>${SIDE_NAME[s]}</small><b>₡${fmt(t[s].total)}</b></div>`).join(''):''}<div class="tot"><small>Total</small><b>₡${fmt(x.total)}</b></div></div>
     <div class="cit-g-b"><button type="button" class="pdf" data-ci="pdf-ver" data-ci-h="${j}">${ico('pdf')}Ver en PDF</button></div>
     <div class="ci-wa3 chico"><p class="ci-wa3-t">${ico('mensaje')}Mandar el PDF a mi WhatsApp</p>${ciBotonesWa('wa',j)}</div>
-    ${facs.length?`<div class="cit-g-fac"><p>Facturas</p>${facs.map(p=>`<div><span>${esc(p.prov)}</span>${p.fotos.map(id=>cfMini(id,p.prov,'fac-mirar')).join('')}</div>`).join('')}</div>`:''}
-    ${otroDia?`<button type="button" class="cit-g-corr" data-ci="corregir" data-ci-h="${j}">${ico('lapiz')}Corregir este cierre</button>`:''}
+    ${refs.length?`<p class="pr-sub">${esc(refs.join(' · '))}</p>`:''}
+    ${nuevas}
+    ${facs.length?`<div class="cit-g-fac"><p>Fotos de antes</p>${facs.map(p=>`<div><span>${esc(p.prov)}</span>${p.fotos.map(id=>cfMini(id,p.prov,'fac-mirar')).join('')}</div>`).join('')}</div>`:''}
+    ${corregible?`<button type="button" class="cit-g-corr" data-ci="corregir" data-ci-h="${j}">${ico('lapiz')}Corregir este cierre</button>`:''}
     </div>
   </details>`;
 }
-$('cierreBody')?.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.cit-g'))return;d.open?CI.abiertos.add(d.dataset.ciGId):CI.abiertos.delete(d.dataset.ciGId);if(d.open)cfPintar(d);},true);
+$('cierreBody')?.addEventListener('toggle',ciAnotarAbierto,true);
+$('cierreBody')?.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.cit-g'))return;d.open?CI.abiertos.add(d.dataset.ciGId):CI.abiertos.delete(d.dataset.ciGId);if(d.open){cfPintar(d);window.PedidosRef?.pintar(d);}},true);
 $('cierreBody')?.addEventListener('click',e=>{
-  const fe=e.target.closest('[data-ci-fecha]');
-  if(fe){ciEscogerFecha(fe.dataset.ciFecha);ciRenderTab();return;}
+  const fe=e.target.closest('[data-ci-ped]');
+  if(fe){ciEscogerPedido(fe.dataset.ciPed);ciRenderTab();return;}
   const b=e.target.closest('[data-ci]');if(!b||b.disabled)return;
   const a=b.dataset.ci;
   if(a==='abrir')return ciAbrir();
+  if(a==='traer')return ciTraerCierre(b.dataset.ciId);
+  if(a==='botar')return ciBotar();
   if(a==='todos'){CI.todos=true;return ciRenderTab();}
   if(a==='fac-mirar')return cfVer(b.dataset.fac,b.dataset.facT);
   const x=(LS.get('aramo_cierres',[])||[])[+b.dataset.ciH];if(!x)return;
   if(a==='pdf-ver')ciPdfVer(x);else if(a==='wa')ciPdfWhatsApp(x,b.dataset.solo||'');
-  else if(a==='corregir'){ciEscogerFecha(ciFechaDe(x));ciAbrir();}
+  else if(a==='corregir'){ciEscogerPedido(ciPedidoDe(x));ciAbrir();}
 });
-function ciEscogerFecha(f){ciGuardarSiHay();CI.fecha=f;CI.fechaVista=ciHoy();}
+function ciEscogerPedido(p){ciGuardarSiHay();CI.ped=p;CI.pedVista=ciPedHoy();}
+async function ciBotar(){
+  const st=CI.st;if(!st)return;
+  const ok=await AramoUI.confirmar({titulo:st.edita?'¿Descartar los cambios?':'¿Borrar lo que quedó a medias?',
+    texto:st.edita?'El cierre guardado queda como estaba.':'Se borra lo que anotaste en este cierre. El pedido no se toca y el cierre sigue pendiente.',si:st.edita?'Descartar':'Borrar',peligro:true});
+  if(!ok||CI.st!==st)return;
+  clearTimeout(CI.saveTimer);CI.saveTimer=0;CI.st=null;LS.set('aramo_cierre',null);ciInvalidar();
+  ciSoltarFotos(Object.values(st.provs).flatMap(cp=>(cp.facturas||[]).flatMap(f=>f.fotos)));
+  xpRefresh();ciRenderTab();
+}
 function ciGuardarSiHay(){if(CI.saveTimer)ciGuardarAhora();}
 
 // ── La foto de la factura de cada proveedor (dueño, 22 dic 2026) ──
@@ -1854,7 +2010,7 @@ async function cfAgregar(input){
 }
 // Ver una factura en grande. «quitar» solo mientras se llena el cierre.
 async function cfVer(id,prov,quitar){
-  const u=await CF.url(id);
+  const u=(await CF.url(id))||(window.AramoFotos?await AramoFotos.url(id):'');
   if(!u){toast('Esa foto está en el teléfono donde se tomó','err');return;}
   let v=$('ciFoto');
   if(!v){v=document.createElement('div');v.id='ciFoto';v.className='ci-foto';document.body.appendChild(v);
@@ -1866,9 +2022,11 @@ async function cfVer(id,prov,quitar){
 }
 function cfCerrar(){$('ciFoto')?.classList.remove('open');}
 async function cfQuitar(id){
-  const st=CI.st,cp=st?.provs[st.paso];if(!cp?.fotos?.includes(id))return cfCerrar();
+  const st=CI.st,cp=st?.provs[st.paso],f=cp?.facturas?.find(x=>x.fotos.includes(id));if(!cp?.fotos?.includes(id)&&!f)return cfCerrar();
   if(!await AramoUI.confirmar({titulo:'¿Quitar esta foto?',si:'Quitar',peligro:true}))return;
-  cp.fotos=cp.fotos.filter(x=>x!==id);if(st.edita)st.editado=true;   // la foto se borra del teléfono en la próxima limpieza
+  if(f){f.fotos=f.fotos.filter(x=>x!==id);if(!f.fotos.length)cp.facturas=cp.facturas.filter(x=>x!==f);ciSoltarFotos([id]);}
+  else cp.fotos=cp.fotos.filter(x=>x!==id);   // la foto se borra del teléfono en la próxima limpieza
+  if(st.edita)st.editado=true;
   ciInvalidar();ciGuardarAhora();cfCerrar();ciPintar();toast('Foto quitada');
 }
 // Una vez por apertura: borra las fotos que ya no son de ningún cierre (con más de un día).
@@ -1884,6 +2042,119 @@ function cfLimpiar(){
       for(const id of ids||[])if(!usadas.has(id)&&(parseInt(String(id).slice(1,9),36)||0)<lim)await CF.borrar(id);
     }catch{}
   },6000);
+}
+
+// ── Facturas ligadas al pedido (30 dic 2026) ──
+// Cada foto nueva va por AramoFotos (se guarda y se sube sola) y queda con sus tiendas, proveedor y referencia. Las de antes
+// siguen en la base del teléfono (CF) y se ven igual; la limpieza de arriba no toca las nuevas.
+const ciFotosNuevas=()=>!!window.AramoFotos&&!!window.PedidosRef&&document.documentElement.classList.contains('calma');
+const ciQuien=()=>window.CalmaEntrada?.nombre()||CI.st?.firma||'';
+const ciFactura=id=>CI.st?.provs[CI.st.paso]?.facturas?.find(f=>f.id===id)||null;
+const ciTiendasProv=p=>CI_TIENDAS.filter(s=>ciMedida(p.items,s).n||p.mas.some(x=>x.para===s||x.para==='ambas'));
+// Lo pedido a ese proveedor por las tiendas de la factura (si es de las dos, la suma, con lo de cada una aparte).
+function ciLineasFactura(cp,prov,tiendas){
+  return Object.entries(cp.items).map(([k,it])=>{
+    const pm=tiendas.includes('moravia')?+it.pm||0:0,pa=tiendas.includes('angeles')?+it.pa||0:0;
+    return{id:it.pid||'',k,t:it.t,u:it.u,q:Math.round((pm+pa)*100)/100,pm,pa,precio:+it.ref||ciPrecioAntes(prov,it)||0};
+  }).filter(x=>x.q>0);
+}
+function ciFacturasHtml(p,cp){
+  if(!ciFotosNuevas())return cfFila(p);
+  const dos=ciTiendasProv(p).length>1;
+  const tarjeta=(f,i)=>{
+    const de=f.tiendas.length>1?'ambas':f.tiendas[0],pedido=ciLineasFactura(cp,p.prov,f.tiendas).length>0,k='fac:'+f.id;
+    return `<article class="pr-fac" data-ci-fac="${esc(f.id)}">
+      <p class="pr-fac-h"><b>Factura${p.facturas.length>1?' '+(i+1):''}</b>${PedidosRef.estadoFotos(f.fotos)}</p>
+      <div class="pr-fotos">${f.fotos.map(id=>PedidosRef.mini(id,`data-ci="fac-foto" data-fac="${esc(id)}"`)).join('')}${f.fotos.length<CF_MAX?`<label class="pr-mas">${CF_CAM}<span>Otra foto</span><input type="file" accept="image/*" multiple data-ci-factura="${esc(f.id)}" aria-label="Otra foto de esta factura"></label>`:''}</div>
+      ${dos?`<p class="pr-sub">¿De cuál tienda es?</p><div class="pr-de" role="radiogroup" aria-label="De cuál tienda es la factura">${[['moravia','Moravia'],['angeles','Los Ángeles'],['ambas','Las dos']].map(([v,n])=>`<button type="button" role="radio" aria-checked="${de===v}" class="${de===v?'on':''}" data-ci="fac-de" data-ci-para="${v}">${n}</button>`).join('')}</div>`:''}
+      ${f.comparacion&&window.AramoLector?`<details class="pr-comp" data-ci-det="${esc(k)}"${CI.abiertos.has(k)?' open':''}><summary>Comparación con el pedido</summary>${AramoLector.tabla(f.comparacion)}${f.tiendas.length>1?f.tiendas.map(s=>PedidosRef.porTienda(f.comparacion,s)).join(''):''}</details>`:f.lectura?'<p class="pr-sub">Ya se revisó lo que dice.</p>':''}
+      <div class="pr-acc"><button type="button" class="p" data-ci="fac-comparar">${pedido?'Comparar con el pedido':'Revisar lo que dice'}</button>${f.comparacion?'<button type="button" data-ci="fac-pasar">Pasar cantidades y precios al cierre</button>':''}<button type="button" class="q" data-ci="fac-quitar">Quitar factura</button></div>
+    </article>`;
+  };
+  return `<div class="pr-cif"><h5>Facturas</h5>${p.facturas.map(tarjeta).join('')}
+    ${p.fotos.length?`<div class="ci-fac con"><span class="ci-fac-t">Fotos de antes (en este teléfono)</span><div>${p.fotos.map(id=>cfMini(id,p.prov,'fac-ver')).join('')}</div></div>`:''}
+    <label class="pr-add">${CF_CAM}<span>${p.facturas.length?'Otra factura':'Agregar factura'}</span><input type="file" accept="image/*" multiple data-ci-factura="" aria-label="Agregar la factura de ${esc(p.prov)}"></label></div>`;
+}
+function ciFacturaCambio(st,cp){
+  if(CI.st!==st)return;
+  cp.visto=true;if(st.edita)st.editado=true;ciInvalidar();ciGuardarAhora();
+  if(!CI.hecho&&$('sxCierre')?.classList.contains('open'))ciPintar();
+}
+async function ciFacturaAgregar(input){
+  const st=CI.st,prov=st.paso,cp=st.provs[prov],fs=[...(input.files||[])],de=input.dataset.ciFactura;input.value='';if(!cp||!fs.length)return;
+  let f=de?cp.facturas?.find(x=>x.id===de):null;
+  const caben=fs.slice(0,CF_MAX-(f?f.fotos.length:0));if(!caben.length)return toast(`Una factura aguanta ${CF_MAX} fotos`,'err');
+  const p=ciCalc(st).provs.find(x=>x.prov===prov),con=p?ciTiendasProv(p):[],tiendas=f?f.tiendas:con.length?con:[...CI_TIENDAS];
+  toast(caben.length>1?'Guardando las fotos…':'Guardando la foto…');
+  const ids=[];
+  for(const a of caben){try{ids.push(await AramoFotos.poner(a,{de:'cierre',tienda:tiendas.length===1?tiendas[0]:''}));}catch(err){console.warn('Factura:',err?.message||err);}}
+  if(!ids.length){toast('No se pudo guardar la foto en este aparato','err');return;}
+  if(!f){f={id:'fac'+ciId(),fotos:[],tiendas,prov,ref:'',lectura:null,comparacion:null,por:ciQuien(),at:Date.now()};(cp.facturas||(cp.facturas=[])).push(f);}
+  f.fotos.push(...ids);
+  ciFacturaCambio(st,cp);
+  toast(ids.length>1?`✓ ${ids.length} fotos guardadas`:'✓ Factura guardada','ok');
+}
+function ciFacturaDe(id,para){
+  const st=CI.st,cp=st.provs[st.paso],f=ciFactura(id);if(!f)return;
+  const t=para==='ambas'?[...CI_TIENDAS]:[para];if(t.join()===f.tiendas.join())return;
+  f.tiendas=t;f.comparacion=null;   // era contra otro pedido
+  ciFacturaCambio(st,cp);
+}
+// Una foto solo se borra de verdad si ningún cierre guardado la usa.
+function ciSoltarFotos(ids){
+  if(!window.AramoFotos)return;
+  const usadas=new Set();(LS.get('aramo_cierres',[])||[]).forEach(x=>(x?.facturas||[]).forEach(f=>(f.fotos||[]).forEach(i=>usadas.add(i))));
+  ids.filter(i=>!usadas.has(i)).forEach(i=>AramoFotos.quitar(i).catch(()=>{}));
+}
+async function ciFacturaQuitar(id){
+  const st=CI.st,cp=st.provs[st.paso],f=ciFactura(id);if(!f)return;
+  if(!await AramoUI.confirmar({titulo:'¿Quitar esta factura?',texto:'Se quitan sus fotos y lo que se revisó de ella. Las cantidades del cierre no cambian.',si:'Quitar',peligro:true}))return;
+  cp.facturas=(cp.facturas||[]).filter(x=>x!==f);ciSoltarFotos(f.fotos);ciFacturaCambio(st,cp);
+}
+// Comparar solo guarda el análisis: no cambia montos, no cierra ni marca entregas.
+async function ciComparar(id){
+  const st=CI.st,prov=st.paso,cp=st.provs[prov],f=ciFactura(id);if(!f||!window.AramoLector)return;
+  const items=ciLineasFactura(cp,prov,f.tiendas),dia=ciPedidoDe(st);
+  const refs=st.pedido?f.tiendas.filter(s=>items.some(x=>x[s==='moravia'?'pm':'pa']>0)).map(s=>ciRef(prov,s,dia)):[];
+  const r=await AramoLector.ventana({titulo:'Factura de '+prov,
+    sub:!items.length?'Sin pedido con qué comparar':f.tiendas.length>1?'Contra el pedido de las dos tiendas sumado':'Contra el pedido de '+SIDE_NAME[f.tiendas[0]],
+    fotos:f.fotos,texto:f.lectura?.texto||'',lineas:f.lectura?.lineas||[],total:f.lectura?.total||0,
+    pedido:items.length?{ref:refs.join(' y '),tienda:f.tiendas.length===1?f.tiendas[0]:'',prov,fecha:dia,items}:null});
+  if(!r||CI.st!==st||!cp.facturas?.includes(f))return;
+  f.lectura={texto:r.texto,lineas:r.lineas,total:r.total,por:ciQuien(),at:Date.now()};f.comparacion=r.comparacion;
+  CI.abiertos.add('fac:'+f.id);ciFacturaCambio(st,cp);
+  toast('Revisión guardada. Las cantidades del cierre no cambiaron','ok');
+}
+// Pasar lo de la factura al cierre: aparte, mostrando cada cambio y solo si la persona dice que sí.
+async function ciPasar(id){
+  const st=CI.st,prov=st.paso,cp=st.provs[prov],f=ciFactura(id);if(!f?.comparacion||!window.AramoLector)return;
+  const uni=u=>String(AramoLector.unidad(u)||u||'').toLowerCase(),cambios=[],texto=[],quedan=[];
+  f.comparacion.filas.forEach(x=>{
+    const P=x.pedido,L=x.leido;
+    if(!P){quedan.push(L.t+' (no estaba en el pedido)');return;}
+    if(!L){quedan.push(P.t+' (no viene en la factura)');return;}
+    const it=cp.items[P.k];if(!it){quedan.push(P.t+' (ya no está en el cierre)');return;}
+    if(L.u&&uni(L.u)!==uni(it.u)){quedan.push(it.t+' (viene en '+L.u+')');return;}
+    const c={k:P.k};
+    const pm=f.tiendas.includes('moravia')?+it.pm||0:0,pa=f.tiendas.includes('angeles')?+it.pa||0:0;
+    if(+L.q>0&&(pm>0||pa>0)){
+      const[m,a]=ciReparto(+L.q,pm,pa);
+      if(pm>0&&m!==(it.qm??(+it.pm||0))){c.qm=m;texto.push(`Moravia · ${it.t}: ${fmtQ(it.qm??it.pm)} → ${fmtQ(m)} ${it.u}`);}
+      if(pa>0&&a!==(it.qa??(+it.pa||0))){c.qa=a;texto.push(`Los Ángeles · ${it.t}: ${fmtQ(it.qa??it.pa)} → ${fmtQ(a)} ${it.u}`);}
+    }
+    const hay=it.precio??ciPrecioAntes(prov,it);
+    if(+L.precio>0&&Math.round(L.precio)!==hay){c.precio=Math.round(L.precio);texto.push(`${it.t}: precio ₡${fmt(hay)} → ₡${fmt(c.precio)}`);}
+    if(c.qm!=null||c.qa!=null||c.precio)cambios.push(c);
+  });
+  if(!cambios.length)return toast('La factura no cambia nada de lo que ya está anotado');
+  if(quedan.length)texto.push('','No se toca: '+quedan.join(', '));
+  if(!await AramoUI.confirmar({titulo:'¿Pasar al cierre?',texto:texto.join('\n'),si:'Sí, pasar'})||CI.st!==st)return;
+  cambios.forEach(c=>{
+    const it=cp.items[c.k];if(!it)return;
+    if(c.qm!=null)it.qm=c.qm;if(c.qa!=null)it.qa=c.qa;
+    if(c.precio){if(it.precio==null&&it.ref==null){const r=ciPrecioAntes(prov,it);if(r>0)it.ref=r;}it.precio=c.precio;ciAnotarPrecio(prov,c.k,it);}
+  });
+  ciFacturaCambio(st,cp);toast('✓ Pasado al cierre. Revisalo antes de terminar','ok');
 }
 
 // ── Ventana del cierre ──
@@ -1926,11 +2197,12 @@ function ciFormNuevo(){
 }
 function ciPasoProv(p){
   const cp=CI.st.provs[p.prov],form=CI.bor&&CI.bor.prov===p.prov;
+  const refs=CI.st.pedido?CI_TIENDAS.filter(s=>ciMedida(p.items,s).n).map(s=>ciRef(p.prov,s,CI.st.pedido)).filter(Boolean):[];
   return `<section class="ci-prov" style="--c:${sxColor(p.prov)}">
-    <div class="ci-prov-h"><span class="sx-av" aria-hidden="true">${esc(p.prov.charAt(0).toUpperCase())}</span><div><h4>${esc(p.prov)}</h4><small data-ci-v="pfaltan">${ciTxtFaltan(p)}</small></div><b class="ci-prov-tot" data-ci-v="ptot">₡${fmt(p.total)}</b></div>
+    <div class="ci-prov-h"><span class="sx-av" aria-hidden="true">${esc(p.prov.charAt(0).toUpperCase())}</span><div><h4>${esc(p.prov)}</h4><small data-ci-v="pfaltan">${ciTxtFaltan(p)}</small>${refs.length?`<small class="pr-ref">${esc(refs.join(' · '))}</small>`:''}</div><b class="ci-prov-tot" data-ci-v="ptot">₡${fmt(p.total)}</b></div>
     <div class="ci-prov-tiendas">${CI_TIENDAS.map(s=>`<span class="${s}"><i aria-hidden="true"></i><span>${SIDE_NAME[s]}</span><b data-ci-v="pt:${s}">₡${fmt(s==='moravia'?p.tm:p.ta)}</b></span>`).join('')}</div>
     <div class="ci-pago"><span id="ciPagoT">Le pagué con</span><div role="radiogroup" aria-labelledby="ciPagoT">${CI_PAGOS.map(([k,e,n])=>`<button type="button" role="radio" aria-checked="${k===p.pago}" class="${k}${k===p.pago?' on':''}" data-ci-pago="${k}"><span aria-hidden="true">${e}</span>${n}</button>`).join('')}</div></div>
-    ${cfFila(p)}
+    ${ciFacturasHtml(p,cp)}
     <ul class="ci-items">${p.items.map(ciFila).join('')}${p.mas.map(ciFilaMas).join('')}</ul>
     <button type="button" class="ci-reclamo${cp?.avisado?' hecho':''}" data-ci="reclamo"${ciFaltantes(p).length?'':' hidden'}>${ico('mensaje')}<span>${ciTxtReclamo(p,cp)}</span><em data-ci-v="nreclamo">${ciFaltantes(p).length}</em></button>
     ${form?ciFormNuevo():`<button type="button" class="ci-add" data-ci="mas-add">＋ ${p.otros?'Agregar un producto':'Algo que no estaba en el pedido'}</button>`}
@@ -1941,11 +2213,13 @@ const ciFilaGasto=g=>`<li class="ci-g" data-ci-g="${esc(g.id)}"><input data-ci-g
 const ciTiendasHtml=c=>`<div class="ci-tiendas">${CI_TIENDAS.map(s=>{const t=c.tiendas[s];return`<div class="ci-td ${s}"><span>${SIDE_NAME[s]}</span><strong data-ci-v="t:${s}">₡${fmt(t.total)}</strong><small data-ci-v="tc:${s}">Compras ₡${fmt(t.compras)}</small><small data-ci-v="tg:${s}">${ciTxtGastos(t)}</small><small class="ci-td-p" data-ci-v="tp:${s}">${ciTxtPagos(t.pago)}</small></div>`;}).join('')}</div>`;
 function ciPasoCierre(c,st){
   const n=c.provs.filter(p=>!p.vacio).length,cu=ciCuadre(c),faltan=c.provs.map((p,j)=>p.faltan?j:-1).filter(j=>j>=0);
+  const ped=ciPedidoDe(st),compra=ciFechaDe(st),dias=[...new Set([ped,aramoDiaMas(ped,1),compra])].filter(d=>d&&d<=ciHoy()).sort();
   return `<section class="ci-fin">
     <div class="ci-hero">
       <small>Total de compras${c.gastado?' y gastos':''}</small><strong data-ci-v="total">₡${fmt(c.total)}</strong>
       <div class="ci-tres">${CI_PAGOS.map(([k,e,nm])=>`<div class="${k}"><span>${e} ${nm}</span><b data-ci-v="pp:${k}">₡${fmt(c.porPago[k])}</b></div>`).join('')}</div>
     </div>
+    ${st.pedido?ciQueHtml(st.pedido,compra):''}
     <div class="ci-tiendas-w">
       <h4>Lo que gastó cada tienda</h4>
       ${ciTiendasHtml(c)}
@@ -1968,6 +2242,7 @@ function ciPasoCierre(c,st){
     </div>
     ${(cambios=>cambios.length?`<div class="ci-cambios"><h4>📈 Precios que cambiaron <small>desde 10 % contra la vez pasada</small></h4><ul>${cambios.map(it=>`<li class="${it.cambio>0?'sube':'baja'}"><span class="ci-cb-n"><span aria-hidden="true">${esc(it.e)}</span> <b>${esc(it.t)}</b> <small>${esc(it.prov)}</small></span><span class="ci-cb-p">₡${fmt(it.ref)} → <b>₡${fmt(it.precio)}</b> <em>${it.cambio>0?'▲':'▼'} ${ciCambioPct(it)}</em></span></li>`).join('')}</ul></div>`:'')(ciCambios(c))}
     ${n?`<div class="ci-lista"><h4>Por proveedor</h4>${c.provs.map((p,j)=>p.vacio?'':`<button type="button" class="ci-lp${p.faltan?' falta':''}" data-ci-ir="${j}" style="--c:${sxColor(p.prov)}"><span class="sx-av" aria-hidden="true">${esc(p.prov.charAt(0).toUpperCase())}</span><span class="ci-lp-t"><b>${esc(p.prov)}</b><small>${CI_PAGO_NOMBRE[p.pago]}${p.faltan?' · falta precio':''}</small><span class="ci-lp-s"><i class="moravia">Moravia ₡${fmt(p.tm)}</i><i class="angeles">Los Ángeles ₡${fmt(p.ta)}</i></span></span><em>₡${fmt(p.total)}</em></button>`).join('')}</div>`:''}
+    <div class="sx-pdf-firma ci-firma ci-compra"><span id="ciCompraT">¿Qué día se compró?</span><div role="radiogroup" aria-labelledby="ciCompraT">${dias.map(d=>`<button type="button" role="radio" aria-checked="${d===compra}" class="${d===compra?'on':''}" data-ci-compra="${d}">${esc(capital(ciDiaCorto(d)))}</button>`).join('')}</div></div>
     <div class="sx-pdf-firma ci-firma"><span id="ciFirmaT">¿Quién hizo las compras?</span><div role="radiogroup" aria-labelledby="ciFirmaT">${HOJA_FIRMAS.map(f=>`<button type="button" role="radio" aria-checked="${f===st.firma}" class="${f===st.firma?'on':''}" data-ci-firma="${f}">${f}</button>`).join('')}</div></div>
   </section>`;
 }
@@ -2011,7 +2286,7 @@ function ciPintar(){
     <footer class="ci-pie">
       <button type="button" class="ci-ant" data-ci="ant"${i?'':' disabled'} aria-label="Anterior">‹</button>
       ${p?`<button type="button" class="ci-sig" data-ci="sig"><span>${i<n-1?`Siguiente: <b>${esc(c.provs[i+1].prov)}</b>`:'<b>Ver el cierre</b>'}</span><i aria-hidden="true">›</i></button>`
-        :`<button type="button" class="ci-sig guardar" data-ci="guardar"${hayAlgo||c.gastos.length?'':' disabled'}><span><b>${st.edita?'✓ Actualizar el cierre':'✓ Terminar y guardar'}</b><small>${esc(ciDiaCorto(ciFechaDe(st)))}</small></span></button>`}
+        :`<button type="button" class="ci-sig guardar" data-ci="guardar"${hayAlgo||c.gastos.length?'':' disabled'}><span><b>${st.edita?'✓ Actualizar el cierre':'✓ Terminar y guardar'}</b><small>${esc(ciTxtCual(st))}</small></span></button>`}
     </footer>
   </div>`;
   CI.pintado=st.paso;CI.seguro=0;
@@ -2046,7 +2321,12 @@ function ciPatch(){
 }
 function ciAbrir(){
   const st0=ciCargar();
-  if(ciFechaDe(st0)>ciHoy()){toast(`${ciTxtPedido(st0)}: se recoge mañana y ese día se hace el cierre`,'err');return;}
+  if(!st0){   // hay varios sin cerrar (o ninguno): no se adivina, se escoge en la pestaña
+    if($('view-cierre')?.classList.contains('active'))ciRenderTab();else switchView('cierre',true);
+    toast(ciOpciones().some(o=>o.porHacer)?'Escogé cuál pedido vas a cerrar':'Todavía no hay pedido para cerrar','err');return;
+  }
+  CI.ped=ciPedidoDe(st0);CI.pedVista=ciPedHoy();
+  if(!st0.edita&&!ciTieneDatos(st0)&&!ciGuardadoDe(CI.ped)){const otro=ciDeOtroAparato(CI.ped);if(otro)return ciTraerCierre(otro);}
   ciSubirNube();   // sube los cierres viejos que todavía no tienen copia en la nube
   let h=$('sxCierre');
   if(!h){
@@ -2055,6 +2335,7 @@ function ciAbrir(){
     h.addEventListener('input',e=>ciEntrada(e.target));
     h.addEventListener('change',ciCambio);
     h.addEventListener('keydown',ciTecla);
+    h.addEventListener('toggle',ciAnotarAbierto,true);
     h.addEventListener('submit',e=>e.preventDefault());
     // Al entrar a un número se marca entero: se escribe encima sin borrar.
     h.addEventListener('focusin',e=>{const t=e.target;if(t.matches?.('input[inputmode]'))setTimeout(()=>{try{if(document.activeElement===t)t.select();}catch{}},0);});
@@ -2069,7 +2350,7 @@ function ciCerrar(guardar=true){
   if(guardar&&!CI.hecho)ciGuardarAhora();
   if(h.contains(document.activeElement))document.activeElement.blur(); // guarda el precio que se estaba escribiendo
   h.classList.remove('open');document.documentElement.classList.remove('ci-abierto');cfCerrar();
-  if(CI.hecho)CI.fecha=null;   // ese ya quedó guardado: la pestaña vuelve a la fecha que toca
+  if(CI.hecho)CI.ped=null;   // ese ya quedó guardado: la pestaña vuelve a mostrar lo que falta
   CI.hecho=null;CI.bor=null;
   sxRenderTablero();xpRefresh();
   if($('view-cierre')?.classList.contains('active'))ciRenderTab();
@@ -2108,7 +2389,10 @@ function ciClick(e){
     st.firma=fi.dataset.ciFirma;ciGuardar();
     h.querySelectorAll('[data-ci-firma]').forEach(b=>{b.classList.toggle('on',b===fi);b.setAttribute('aria-checked',b===fi);});return;
   }
+  const co=e.target.closest('[data-ci-compra]');
+  if(co){st.fecha=co.dataset.ciCompra;st.inicio=ciInicio(st.fecha);st.diaElegido=true;ciGuardar();ciPintar();return;}
   const bt=e.target.closest('[data-ci]'),a=bt?.dataset.ci;if(!a)return;
+  const fac=e.target.closest('[data-ci-fac]')?.dataset.ciFac;
   const gid=e.target.closest('[data-ci-g]')?.dataset.ciG,g=st.gastos.find(x=>x.id===gid);
   if(a==='cerrar')ciCerrar();
   else if(a==='ant'||a==='sig')ciIr(ciIndice(ciCalc(st))+(a==='sig'?1:-1));
@@ -2125,7 +2409,11 @@ function ciClick(e){
     bt.parentElement.querySelectorAll('[data-ci="bu"]').forEach(b=>{const on=b===bt;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
     const sf=h.querySelector('[data-ci-nuevo] .ci-p small');if(sf)sf.textContent='por '+CI.bor.u;
   }
-  else if(a==='fac-ver')cfVer(bt.dataset.fac,st.paso,true);
+  else if(a==='fac-ver'||a==='fac-foto')cfVer(bt.dataset.fac,st.paso,true);
+  else if(a==='fac-de')ciFacturaDe(fac,bt.dataset.ciPara);
+  else if(a==='fac-comparar')ciComparar(fac);
+  else if(a==='fac-pasar')ciPasar(fac);
+  else if(a==='fac-quitar')ciFacturaQuitar(fac);
   else if(a==='mas-nueva'&&cp)ciMasGuardar(bt.dataset.ciPara);
   else if(a==='mas-del'&&cp){
     const id=e.target.closest('[data-ci-mas]')?.dataset.ciMas;cp.mas=cp.mas.filter(x=>x.id!==id);ciGuardar();ciPintar();
@@ -2185,6 +2473,7 @@ function ciCambio(e){
   if(!CI.st)return;
   const t=e.target,st=CI.st,prov=st.paso;
   if(t.matches('[data-ci-fac-in]'))return cfAgregar(t);
+  if(t.matches('[data-ci-factura]'))return ciFacturaAgregar(t);
   if(t.matches('[data-ci-mt],[data-ci-mp]')){   // algo agregado: su precio también es costo
     const x=st.provs[prov]?.mas.find(m=>m.id===t.closest('[data-ci-mas]')?.dataset.ciMas);
     if(x?.precio>0&&String(x.t||'').trim()){const prod=ciCosto(prov,x.t,x.u||'kg',x.precio);if(prod)x.u=normUnit(prod.unit);ciGuardar();}
@@ -2196,6 +2485,9 @@ function ciCambio(e){
   if(t.matches('[data-ci-qm],[data-ci-qa]')){t.value=ciNum(t.matches('[data-ci-qm]')?calc.qm:calc.qa);return;}
   t.value=calc.precio>0?calc.precio:'';
   if(!(it.precio>0))return;
+  ciAnotarPrecio(prov,k,it);
+}
+function ciAnotarPrecio(prov,k,it){
   const m=ciPrecios();m[prov+'|'+k]=it.precio;LS.set('aramo_cierre_precios',m);
   if(it.pid){if(it.base&&String(it.precio)!==String(getPrice(prov,it.pid)))setPrice(prov,it.pid,String(it.precio));}
   else ciCosto(prov,it.t,it.uni||'kg',it.precio);   // algo que se pidió como «extra»: se vuelve producto del proveedor
@@ -2210,9 +2502,9 @@ function ciTecla(e){
   if(sig){sig.focus();sig.scrollIntoView({block:'nearest'});}else t.blur();
 }
 function ciTerminar(btn){
-  if(ciFechaDe(CI.st)>ciHoy()){toast('Ese pedido se recoge mañana: el cierre se hace mañana','err');return;}
+  if(!CI.st)return;
   // Se toca dos veces para no cerrarlo sin querer.
-  if(Date.now()-CI.seguro>4000){CI.seguro=Date.now();btn.classList.add('seguro');btn.innerHTML=`<span><b>${CI.st?.edita?'¿Actualizar?':'¿Terminar?'} Tocá otra vez</b></span>`;buzz(12);return;}
+  if(Date.now()-CI.seguro>4000){CI.seguro=Date.now();btn.classList.add('seguro');btn.innerHTML=`<span><b>${CI.st.edita?'¿Actualizar?':'¿Terminar?'} Tocá otra vez</b><small>${esc((!CI.st.edita&&ciCierresDe(ciPedidoDe(CI.st)).length?'Ojo: ya hay otro cierre de ese pedido · ':'')+ciTxtCual(CI.st))}</small></span>`;buzz(12);return;}
   ciGuardarAhora();
   const e=ciArchivar(CI.st);
   if(!e){CI.seguro=0;ciPintar();toast('No se guardó: la memoria del teléfono está llena. Lo que llenaste sigue aquí; borrá fotos o archivos y tocá Terminar otra vez','err');return;}
@@ -2862,32 +3154,34 @@ let _xpDias={gen:-1,t:0,k:'',l:[]};
 function xpDias(sides=activeOrderSides()){
   const k=sides.join();
   if(_xpDias.gen===_pedGen&&_xpDias.k===k&&Date.now()-_xpDias.t<4000)return _xpDias.l;
-  const hoy=pedidoDiaDeHora(Date.now()),idx=ciCopias(),otros=ciOtros(),st=CI.st||ciLeer(),l=[],dias=new Set();
+  const hoy=ciPedHoy(),idx=ciCopias(),bor=ciBorradores(),l=[],dias=new Set();
   for(let n=1;n<=CI_DIAS_ATRAS;n++)dias.add(aramoDiaMas(hoy,-n));
   idx.dias.forEach(x=>{const[d,s]=x.split('|');if(d<hoy&&sides.includes(s))dias.add(d);});   // uno más viejo que todavía está en la lista: no se pierde
+  bor.forEach((x,d)=>{if(d&&d<hoy)dias.add(d);});   // uno a medias, tampoco
   [...dias].sort().reverse().forEach(dia=>{
-    let provs=0,items=0;const fecha=aramoDiaMas(dia,1);
-    getProvNames().forEach(p=>{const n=ciLineas(p,dia,idx).filter(x=>(sides.includes('moravia')&&x.pm>0)||(sides.includes('angeles')&&x.pa>0)).length;if(n){provs++;items+=n;}});
-    const medias=[st,otros[fecha]].some(x=>x&&ciFechaDe(x)===fecha&&!x.edita&&ciConCambios(x));
+    let provs=0,items=0;const fecha=aramoDiaMas(dia,1),lineas=ciLineasDia(dia,idx);
+    lineas.forEach(([,L])=>{const n=L.filter(x=>(sides.includes('moravia')&&x.pm>0)||(sides.includes('angeles')&&x.pa>0)).length;if(n){provs++;items+=n;}});
+    const medias=!!bor.get(dia)&&!bor.get(dia).edita;
     if(!provs&&!medias)return;
     let vivo=false,visible=false;
     Object.values(S.pedidos||{}).forEach(p=>sides.forEach(s=>{if(pedidoTieneLado(p,s)&&pedidoDia(p,s)===dia){vivo=true;if(!pedidoLadoViejo(p,s))visible=true;}}));
-    l.push({dia,fecha,provs,items,cerrado:pedidoCerrado(dia),medias,vivo,visible});
+    const cierres=ciCierresDe(dia),despues=cierres.length>0&&ciPendientes(cierres,lineas).some(p=>sides.includes(p.s));   // se pidió algo más después del cierre
+    l.push({dia,fecha,provs,items,cerrado:cierres.length>0&&!despues,despues,medias,vivo,visible});
   });
   _xpDias={gen:_pedGen,t:Date.now(),k,l};return l;
 }
-// Los cierres que faltan (el pedido se recoge al día siguiente: desde ese día es urgente). Los de más de una semana ya no se pueden hacer.
+// Los cierres que faltan (desde el día siguiente al pedido es urgente). Uno de más de una semana solo sigue si quedó a medias.
 function xpCierresPendientes(sides=activeOrderSides()){
   if(!pedidoAlDia()||!(_ciYa||_ciNubeVista&&window._aramoPedidoListo))return[];
   const hoy=ciHoy(),lim=aramoDiaMas(hoy,-CI_DIAS_ATRAS);
-  return xpDias(sides).filter(d=>!d.cerrado&&d.fecha<=hoy&&d.fecha>=lim);
+  return xpDias(sides).filter(d=>!d.cerrado&&d.fecha<=hoy&&(d.fecha>=lim||d.medias));
 }
 function xpAlertaCierre(chica){
   const l=xpCierresPendientes();if(!l.length)return'';
   const quien=d=>`${chica?'Pedido del':'Del'} ${ciDiaCorto(d.dia)}`;
   if(chica){const d=l[l.length-1];return `<button type="button" class="ca-urge chica" role="alert" data-pd="cierre" data-dia="${d.fecha}">${ico('alerta')}<span><b>Urgente: ${l.length===1?'falta el cierre':`faltan ${l.length} cierres`}</b><small>${esc(l.length===1?quien(d):l.map(x=>ciDiaCorto(x.dia)).reverse().join(' · '))}</small></span><i aria-hidden="true">›</i></button>`;}
   return `<section class="ca-urge" role="alert"><header>${ico('alerta')}<b>Urgente: ${l.length===1?'falta hacer un cierre':`faltan ${l.length} cierres`}</b></header>
-    ${l.slice().reverse().map(d=>`<div class="ca-urge-f"><button type="button" class="ca-urge-v" data-pd="ver-dia" data-dia="${d.dia}"><b>${esc(quien(d))}</b><small>${d.medias?'Quedó a medias':plural(d.provs,'proveedor','proveedores')+' · '+plural(d.items,'producto','productos')}</small></button><button type="button" class="ca-urge-b" data-pd="cierre" data-dia="${d.fecha}">${d.medias?'Terminar':'Hacer'} el cierre</button></div>`).join('')}</section>`;
+    ${l.slice().reverse().map(d=>`<div class="ca-urge-f"><button type="button" class="ca-urge-v" data-pd="ver-dia" data-dia="${d.dia}"><b>${esc(quien(d))}</b><small>${d.medias?'Quedó a medias':d.despues?'Se agregó pedido después del cierre':plural(d.provs,'proveedor','proveedores')+' · '+plural(d.items,'producto','productos')}</small></button><button type="button" class="ca-urge-b" data-pd="cierre" data-dia="${d.fecha}">${d.medias?'Terminar':d.despues?'Actualizar':'Hacer'} el cierre</button></div>`).join('')}</section>`;
 }
 function xpGuardadosHtml(){
   if(!pedidoAlDia())return'';
@@ -2947,7 +3241,7 @@ function xpSeguirCon(dia){
 // Al cierre de ese día. El cierre es de las dos tiendas: desde una sola, primero pide la contraseña de «Las dos» (regla del dueño).
 let _irCierre='';
 function xpIrAlCierre(fecha){
-  if(scopeSide()==='both'){ciEscogerFecha(fecha);switchView('cierre',fecha);return;}
+  if(scopeSide()==='both'){ciEscogerPedido(aramoDiaMas(fecha,-1));switchView('cierre',fecha);return;}   // «fecha» llega como el día siguiente al pedido
   _irCierre=fecha;setTimeout(()=>{_irCierre='';},120000);
   openScopePicker();document.querySelector('#scopePicker [data-order-scope="both"]')?.click();
 }
@@ -3161,7 +3455,7 @@ window.switchView=function(name,fechaCierre){
   const resetMenu=$('inventoryResetMenu'),resetBtn=$('inventoryResetBtn');if(resetMenu)resetMenu.hidden=true;if(resetBtn)resetBtn.setAttribute('aria-expanded','false');
   window.scrollTo(0,0);
   if(name==='pedido'){_pdEntrar=true;xpRenderPedido();xpPedidoUndo();}
-  if(name==='cierre'){if(!fechaCierre)CI.fecha=null;ciRenderTab();}
+  if(name==='cierre'){if(!fechaCierre)CI.ped=null;ciRenderTab();}
   if(name==='proveedores')xpRenderProveedores();
   xpRenderBadge();
 };
