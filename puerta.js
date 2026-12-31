@@ -1387,7 +1387,9 @@ function pintarEncargo(){
   const sinpeBox=o.pago?.metodo==='sinpe'&&!pagado(o)&&(o.estado==='listo'||(o.estado==='alistando'&&N.definitivo(o)))&&fase!=='confirmacion'
     ?`${comprobanteHtml(o)}<button type="button" class="mo-btn o w" data-mo="pagado" style="margin-bottom:8px">📲 Confirmar SINPE de ${$c(tot)}${o.pago.estado==='reportado'&&!CALMA?' (el cliente dice que pagó)':''}</button>`:'';
   const uc=o.ultimoCambio,hayCambio=!!uc&&['nuevo','alistando'].includes(o.estado)&&(!o.cotizacion||uc.at>o.cotizacion.at);
-  const cambioBox=hayCambio?`<div class="mo-cambio" id="moCambio"><b>✏️ ${esc(nom1)} cambió su pedido · ${esc(fh(uc.at))}</b><ul>${(uc.lineas||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul><small>Total ${$c(uc.totalAntes)} → ${$c(uc.total)}${uc.envioAntes!==uc.envio?` · envío del cliente ${$c(uc.envioAntes)} → ${$c(uc.envio)} (es el mismo Uber)`:''}. Pesá solo lo marcado: lo que no cambió guarda su peso.</small></div>`:'';
+  // Si el cambio del cliente llegó ya preparando, se marca en su propia caja; lo demás que no se ha visto va en otro aviso
+  const sinVer=cambiosSinVer(o),ucNuevo=hayCambio&&sinVer.some(c=>c.at===uc.at),otrosCambios=sinVer.filter(c=>!(hayCambio&&c.at===uc.at));
+  const cambioBox=hayCambio?`<div class="mo-cambio" id="moCambio"><b>✏️ ${esc(nom1)} cambió su pedido${ucNuevo?' mientras lo alistaban':''} · ${esc(fh(uc.at))}</b><ul>${(uc.lineas||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul><small>Total ${$c(uc.totalAntes)} → ${$c(uc.total)}${uc.envioAntes!==uc.envio?` · envío del cliente ${$c(uc.envioAntes)} → ${$c(uc.envio)} (es el mismo Uber)`:''}. Pesá solo lo marcado: lo que no cambió guarda su peso.</small>${ucNuevo&&!otrosCambios.length?botonVisto():''}</div>`:'';
   const waBtn=txt=>`<button type="button" class="mo-btn w" data-mo="wa">💬 ${txt}</button>`;
   const tiendaBox=o.recibidoTienda&&!o.recibidoCliente&&o.estado==='listo'?`<div class="mo-acc-nota"><b>📍 Marcaste que ya lo recibió</b><br>Esperando que ${esc(nom1)} lo confirme en La Feria (Sí / No).</div>`:'';
   const gran=(acc,txt)=>`<button type="button" class="mo-gran" data-mo="${acc}">${txt}</button>`;
@@ -1467,19 +1469,23 @@ function pintarEncargo(){
     const llamar=`<div class="pd-llamar">${telA}<button type="button" class="mo-btn" data-mo="wa" aria-label="WhatsApp">💬 WhatsApp</button></div>`;
     const notaCli=o.nota?`<div class="mo-blk pd-nota-cli"><div class="mo-s">📝 ${esc(o.nota)}</div></div>`:'';
     const pre=o.estado==='nuevo'?o.items.map(i=>`${esc(pidio(i))} ${esc(i.n)}`).join(' · '):o.items.slice(0,3).map(i=>esc(i.n)).join(', ')+(n>3?` y ${n-3} más`:'');
-    const prod=sec('prod','Productos',`${n} · ${tot>0?(N.esAprox(o)?'~':'')+$c(tot):'sin precio'}`,`${o.items.map((it,i)=>filaProd(it,i,edit&&!enCel)).join('')}${totales}${r<n&&SUST[o.sust]?`<p class="pd-nota">Si algo no hay: ${SUST[o.sust].replace(/^\S+ /,'').toLowerCase()}</p>`:''}`,hayCambio,'pd-prod',pre);
+    const prod=sec('prod','Productos',`${n} · ${tot>0?(N.esAprox(o)?'~':'')+$c(tot):'sin precio'}`,`${o.items.map((it,i)=>filaProd(it,i,edit&&!enCel)).join('')}${totales}${r<n&&SUST[o.sust]?`<p class="pd-nota">Si algo no hay: ${SUST[o.sust].replace(/^\S+ /,'').toLowerCase()}</p>`:''}`,hayCambio||sinVer.length>0,'pd-prod',pre);
     const cuando=activo?`<span class="pd-cuando${atrasado(o)?' tarde':''}">${esc(fdia(o.retiro.at))} ${esc(fh(o.retiro.at).replace(/ /g,'\u00a0'))}</span>`:paraCuando(o),filaHora=activo?`<div class="pd-fila"><span>${o.retiro.envio?'Sale':'Lo recoge'}</span><b>${esc(falta(o.retiro.at))}</b></div>`:'';
     const env1=o.retiro.envio,uberV=env1?(+env1.costoUber||N.propuestaUber(o)||+env1.uberEst||0):0;
     const entrega=env1?sec('entrega','Envío',`${uberV?'Uber '+$c(uberV)+' · ':''}${cuando}`,filaHora+envioCalma(o,sg.acc),sinUber(o)&&!espera&&activo,'pd-envio')
       :sec('entrega','Retiro',`${o.retiro.carro?'Al carro · ':''}${cuando}`,`${filaHora}<div class="pd-fila"><span>Tienda</span><b>${esc(sucNom(o.sucursal))}</b></div><div class="pd-fila"><span>${o.retiro.carro?'Al carro':'Dónde'}</span><b>${o.retiro.carro?esc(o.retiro.placa||'Sin placa'):'Adentro'}</b></div>`,false,'pd-retiro');
     const pg=pagoCalma(o,P,tot,sinpeBox),pago=sec('pago','Pago',pg.res,pg.html,!!sinpeBox,'pd-pago');
     const fac=o.factura?sec('factura','Factura electrónica','La pidió',`<div class="pd-fila"><span>A nombre de</span><b>${esc(o.factura.nombre||o.cliente.nombre)}</b></div><div class="pd-fila"><span>${esc(facTipo(o.factura))}</span><b>${esc(o.factura.cedula||'pendiente')}</b></div><div class="pd-fila"><span>Correo</span><b>${esc(o.factura.correo||'sin correo')}</b></div>${o.items.some(i=>i.cabys)?'':'<p class="pd-nota">Ningún producto tiene código CABYS todavía: se llena en Vitrina → producto.</p>'}`,false):'';
+    const hist=N.historialCambios?.(o)||[];
+    const cambios=hist.length?sec('cambios','Cambios del pedido',`${hist.length} ${hist.length===1?'vez':'veces'} · ${esc(hist[0].quien==='cliente'?'cliente':hist[0].por||'Tienda')}`,cambiosHtml(hist),false):'';
+    const wsp=o.textoOriginal?sec('whatsapp','Pedido pegado de WhatsApp','Lo que escribió',`<p class="pd-nota" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(o.textoOriginal)}</p><p class="pd-nota">Solo para consultar: lo que vale es la lista de productos.</p>`,false):'';
     const masC=`<details class="mo-mas-d"${M.masD?' open':''}><summary>Más</summary><div class="mo-mas-in">${mas?`<div class="mo-mas-btns">${mas}</div>`:''}${lealtadHtml(o)}${o.cliente.correo?`<div class="pd-fila"><span>Correo</span><b>${esc(o.cliente.correo)}</b></div>`:''}${bitacoraHtml(o).replace(' open>','>')}</div></details>`;
     abrirHoja(`<div class="mo-banda" style="--c:${COLBANDA[o.estado]||COLBANDA.cancelado}"><small>${esc(etq)}${o.prueba?' · prueba':''}</small><h2>${esc(o.cliente.nombre)}</h2><p>Pedido ${esc(o.ref)}${M.suc==='todas'?' · '+esc(s?.zona||''):''}</p>${cronoHtml(o,true)}${enviadoHtml(o)}${o.estado==='nuevo'||!N.recibioDe(o)?'':`<p class="pd-recibio">Lo recibió <b>${esc(recibioTxt(o))}</b></p>`}</div><div class="mo-cuerpo">
-      ${llamar}${sigue}${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
+      ${llamar}${enCel?'':cambioPrepHtml(otrosCambios)}${sigue}${F.length?`<div class="mo-faltas">${F.map(x=>`<i class="mo-falta">${esc(x)}</i>`).join('')}</div>`:''}
       ${cambioBox}${enCel?'':draftBox}${notas}${notaCli}${window.PedidosPromos?.aviso?.(o)||''}
-      ${sinpeBox?pago:''}${prod}${entrega}${sinpeBox?'':pago}${fac}${masC}
+      ${sinpeBox?pago:''}${prod}${entrega}${sinpeBox?'':pago}${fac}${cambios}${wsp}${masC}
     </div><div class="mo-pie" style="--c:${COLBOTON[o.estado]||COLBOTON.cancelado}">${pie}<div class="mo-pie-q">${qs}</div></div>`);
+    if(!enCel)avisarCambio(o,sinVer);
     // lo que la persona abre o cierra se respeta aunque la hoja se vuelva a pintar
     $('moSheet').querySelectorAll('.pd-sec > summary').forEach(x=>x.addEventListener('click',()=>{const dt=x.parentNode;M.sec={...(M.sec?.id===o.id?M.sec:{}),id:o.id,[dt.dataset.sec]:!dt.open};}));
     const ci=$('moUberReal'),env0=o.retiro.envio;
@@ -1601,7 +1607,7 @@ const sePesa=o=>o?.estado==='alistando'&&N.faseDe?.(o)!=='confirmacion'&&!enCelu
 function pintarPesarCalma(o0){
   if(!sePesa(o0)){M.vista='encargo';M.pk=null;return pintarEncargo();}
   const o=pzO(o0),P=pkSync(o)||(pzIr(primerPendiente(o0)),M.pk),it=o.items[P.i],{r,n}=avance(o),kgU=it.u==='kg',nom1=esc(o.cliente.nombre.split(' ')[0]);
-  const foco=document.activeElement?.id==='pzBusca',falta=n-r;
+  const foco=document.activeElement?.id==='pzBusca',falta=n-r,sinVer=cambiosSinVer(o0);
   let cen='',pie='',tit=`${nom1} · Pedido ${esc(o.ref)}`,sub=`Producto ${P.i+1} de ${n}`;
   if(P.modo==='lista'){
     tit=falta?`Falta${falta>1?'n':''} ${falta} de ${n}`:'Ya está todo';sub=`${nom1} · Pedido ${esc(o.ref)}`;
@@ -1632,7 +1638,8 @@ function pintarPesarCalma(o0){
   }
   $('moSheet').classList.add('ancho','pz-on');
   abrirHoja(`<div class="pz-cab"><button type="button" class="pz-x" data-mo="pk-atras" aria-label="Volver">${ICO('atras',26)}</button><div><b>${tit}</b><small>${sub}${cronoHtml(o)}</small></div>${P.modo?'':`<button type="button" class="pz-ver" data-mo="pk-lista">Ver todo</button>`}</div>
-    ${pzRaya(o,P.modo==='lista'?-1:P.i)}<div class="pz-cen ${P.modo?'m-'+P.modo:'m-uno'}">${cen}</div>${pie?`<div class="ca-fijo pz-pie">${pie}</div>`:''}`);
+    ${pzRaya(o,P.modo==='lista'?-1:P.i)}${sinVer.length?'<div class="mo-acc-nota mal"><b>⚠️ Cambió el pedido. Aquí ya está como quedó.</b><button type="button" class="mo-btn w" data-mo="cambios-ver">Ver qué cambió</button></div>':''}<div class="pz-cen ${P.modo?'m-'+P.modo:'m-uno'}">${cen}</div>${pie?`<div class="ca-fijo pz-pie">${pie}</div>`:''}`);
+  avisarCambio(o0,sinVer);
   const b=$('pzBusca');
   if(b){b.addEventListener('input',()=>{M.pk.busca=b.value;$('pzOps').innerHTML=pzOpciones(o,it,b.value);});if(foco){b.focus();b.setSelectionRange(b.value.length,b.value.length);}}
 }
@@ -2915,6 +2922,41 @@ async function escanear(o){
     };loop();
   }catch{toast('No se pudo abrir la cámara; usá el código');}
 }
+// ══ Cambios del pedido y mensaje de WhatsApp (solo la hoja del pedido y la pesada) ══
+// (dueño, 30 dic 2026) queda quién corrigió un pedido ya enviado y qué; quien lo alista ve siempre lo vigente y se entera si cambió.
+// El historial lo arma aramo-nube.js (historialCambios). Aquí solo se muestra y se recuerda, en este aparato, hasta dónde se vio.
+function cambiosSinVer(o){
+  if(!['alistando','listo'].includes(o?.estado)||!N.historialCambios)return[];
+  const desde=Date.parse(o.tiempos?.prep||o.acepto?.at||'')||0;if(!desde)return[];
+  const visto=Date.parse(LS.get('aramo_cambios_vistos',{})[o.id]||'')||0;
+  // los de este mismo aparato no se le avisan: los acaba de hacer quien está mirando
+  return N.historialCambios(o).filter(c=>c.dev!==N.APARATO&&(Date.parse(c.at)||0)>Math.max(desde-60e3,visto));
+}
+function cambiosVistos(id){
+  const h=N.historialCambios?.(N.get(id))[0];if(!h)return;
+  const V=LS.get('aramo_cambios_vistos',{});delete V[id];V[id]=h.at;
+  LS.set('aramo_cambios_vistos',Object.fromEntries(Object.entries(V).slice(-100)));
+}
+function cambiosHtml(L){
+  return L.map(c=>`<p class="pd-nota"><b>${esc(c.quien==='cliente'?(c.por||'El cliente')+' (cliente)':c.por||'Tienda')} · ${esc(fdia(c.at))} ${esc(fh(c.at))}</b>${c.lineas.map(l=>'<br>'+esc(l)).join('')}</p>`).join('');
+}
+function botonVisto(){return '<button type="button" class="mo-btn w" data-mo="cambios-visto">Entendido, ya vi los cambios</button>';}
+function cambioPrepHtml(L){return L.length?`<div class="mo-acc-nota mal"><b>⚠️ El pedido cambió mientras lo alistaban</b>${cambiosHtml(L)}${botonVisto()}</div>`:'';}
+// Ventana encima de la pesada o de la hoja, una sola vez por cada cambio nuevo
+function avisarCambio(o,L){
+  const marca=L.length?o.id+'|'+L[0].at:'';
+  if(!marca||M.cvAvisado===marca||!window.AramoUI?.hoja)return;M.cvAvisado=marca;
+  const h=AramoUI.hoja({titulo:'Cambió el pedido',sub:`${o.cliente.nombre.split(' ')[0]} · Pedido ${o.ref}`,clase:'ui-hoja--dialogo'});
+  h.cuerpo.innerHTML=cambiosHtml(L);
+  const b=document.createElement('button');b.type='button';b.className='ui-btn ui-btn--primario ui-btn--l ui-crece';b.textContent='Entendido';
+  b.addEventListener('click',()=>{cambiosVistos(o.id);h.cerrar();if(M.abierto===o.id&&['encargo','pesar'].includes(M.vista))repintar(pintarEncargo);});
+  h.pie.appendChild(b);
+}
+Object.assign(ACT,{
+  'cambios-visto'(){cambiosVistos(M.abierto);repintar(pintarEncargo);},
+  'cambios-ver'(){const o=N.get(M.abierto);if(!o)return;M.cvAvisado='';avisarCambio(o,cambiosSinVer(o));}
+});
+
 function pararCamara(){clearTimeout(_scan);if(_stream){_stream.getTracks().forEach(t=>t.stop());_stream=null;}}
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-pu],[data-mo]');if(!el||el.disabled)return;

@@ -64,7 +64,7 @@ const C={
   mis:LS.get('cn_mis',[]),
   personas:LS.get('cn_personas',4),
   premio:LS.get('cn_premio',null),
-  cambio:LS.get('cn_cambio',null),authEmail:'',authPassword:'',direcciones:[],installReady:false,
+  cambio:LS.get('cn_cambio',null),wa:LS.get('aramo_wa_envio',null),authEmail:'',authPassword:'',direcciones:[],installReady:false,
   animGrid:true,toque:null,
 };
 // "Al carro" es lo mismo que recoger en tienda: ya no es una opción aparte
@@ -76,6 +76,8 @@ function guardar(){
   LS.set('cn_consent',C.consent);
   LS.set('cn_info_open',C.infoOpen);
   LS.set('cn_cambio',C.cambio);
+  if(C.wa&&!C.cambio&&!Object.keys(C.cesta).length)C.wa=null;   // canasta vacía: el mensaje pegado ya no es de este pedido
+  LS.set('aramo_wa_envio',C.wa);
 }
 
 // ══════════════ Vitrina ══════════════
@@ -352,6 +354,12 @@ const NUMW={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8
 const UNITW={kg:'kg',kgs:'kg',kilo:'kg',kilos:'kg',kilogramo:'kg',kilogramos:'kg',unidad:'unid',unidades:'unid',und:'unid',rollo:'rollo',rollos:'rollo',mazo:'rollo',mazos:'rollo',rollito:'rollo',rollitos:'rollo',paquete:'paquete',paquetes:'paquete',docena:'docena',docenas:'docena',carton:'cartón',cartones:'cartón',bolsa:'bolsa',bolsas:'bolsa',bolsita:'bolsita',bolsitas:'bolsita',frasco:'frasco',botella:'botella'};
 const UNITX={caja:'caja',cajas:'caja',cajita:'caja',cajitas:'caja',racimo:'racimo',racimos:'racimo'};
 const VACIAS=new Set(['de','del','la','las','el','los','y','con','para','por','favor','porfa','quiero','ocupo','necesito','me','manda','mandame','traeme','agrega','agregame','pone','poneme','tambien','mas','unos','unas','bien']);
+// Saludos y muletillas de un mensaje: nunca son un producto
+const SALUDOS=new Set(['hola','buenas','buenos','buen','dia','dias','tardes','noches','gracias','muchas','saludos','porfis','plis','pliss','ok','quisiera','podria','podrian','puede','pueden','mandar','mandarme','enviar','envian','pedido','lista','hacer','siguiente','este','esta','vieras','disculpe','vecino','vecina','amigo','amiga','feliz','nos','le','les','hoy','manana','tarde','temprano','ahora']);
+// Cómo lo quiere («bien maduros», «sin raíz», «para jugo»): va de nota, salvo que sea parte del nombre («plátano maduro»)
+const NOTA_INI=new Set(['bien','muy','para','sin','no','que','ojala']);
+const ADJ=/^(madur[oa]s?|maduritos?|verdes?|verdecit[oa]s?|grandes?|grandot[ea]s?|pequen[oa]s?|chiquit[oa]s?|median[oa]s?|roj[oa]s?|rojit[oa]s?|amarill[oa]s?|fresc[oa]s?|fresquit[oa]s?|pinton(es)?|suaves?|dur[oa]s?|tiern[oa]s?|sazon(es)?|gordit[oa]s?|gord[oa]s?|delgad[oa]s?|firmes?|bonit[oa]s?|buen[oa]s?)$/;
+const GRAMOS=/^(g|gr|grs|gramos?)$/;
 function emparejar(nombre){
   const w=nombre.split(' ').map(t=>t.replace(/(es|s)$/,'')).filter(t=>t.length>1);
   if(!w.length)return null;
@@ -366,25 +374,122 @@ function emparejar(nombre){
   });
   return sc>=4?best:null;
 }
-function leerLista(txt){
-  const t=norm(txt)
-    .replace(/(\d+)\s*(?:½|1\/2)/g,'$1.5').replace(/½|\b1\/2\b/g,'0.5').replace(/¼|\b1\/4\b/g,'0.25').replace(/¾|\b3\/4\b/g,'0.75')
-    .replace(/(un |1 )?kilo y medio/g,'1.5 kg').replace(/medio kilo/g,'0.5 kg').replace(/(\d+) y medio/g,'$1.5')
-    .replace(/(\d)\s*(kg|k)\b/g,'$1 kg');
-  const segs=t.split(/[,;\n•]+|\s+y\s+(?=\d|un\b|una\b|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|media docena)|\s+(?=\d+(?:[.,]\d+)?\s)/);
+// «tomates» y «tomate», «limones» y «limón» son lo mismo
+const raizP=w=>w.replace(/(es|s)$/,'').replace(/e$/,'');
+// «huevos (cartón 30)»: ese 30 es el tamaño del cartón, no cuántos quiere
+const conCarton=s=>s.replace(/\(?\s*cart[oó]n(?:es)?\s+(?:de\s+)?(15|30)\b\s*\)?/g,' carton$1 ');
+const palabras=s=>conCarton(String(s).toLowerCase()).split(/[^a-z0-9ñáéíóúü]+/).map(norm).filter(w=>w&&!['de','del','en','la','el','con'].includes(w));
+// El producto del catálogo que de verdad dice el texto: uno solo → {p}; varios posibles → {opciones}; ninguno → {}
+function buscarNombre(W){
+  const s=W.map(raizP);if(!s.length)return{};
+  const L=cat().map(p=>({p,w:palabras(p.n).map(raizP)}));
+  const igual=L.filter(x=>x.w.length===s.length&&s.every(t=>x.w.includes(t))||x.w.join('')===s.join(''));
+  const R=igual.length?igual:L.filter(x=>s.every(t=>x.w.includes(t)));
+  if(R.length===1)return{p:R[0].p};
+  return R.length?{opciones:R.map(x=>x.p).sort((a,b)=>!!a.agotado-!!b.agotado||a.n.length-b.n.length)}:{};
+}
+const limpiarTok=w=>w.startsWith('§')?w:w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');
+// ¿La palabra i dice «cuántos»? (un número, o «dos», «un kilo»…). Los gramos no: pueden ser parte del nombre
+function esCuanto(T,i){
+  const n=norm(T[i]),sig=norm(T[i+1]||'');
+  if(/^\d+(\.\d+)?$/.test(n))return !GRAMOS.test(sig);
+  if(n==='un'||n==='una')return !!UNITW[sig];
+  return NUMW[n]>1;
+}
+function esDeNombre(w){
+  const n=norm(w);
+  return !w.startsWith('§')&&!/^\d/.test(n)&&NUMW[n]==null&&!UNITW[n]&&!UNITX[n]&&!GRAMOS.test(n)&&!VACIAS.has(n)&&!SALUDOS.has(n)&&!NOTA_INI.has(n)&&!ADJ.test(n);
+}
+// Un trozo sin comas puede traer varios productos («2 tomates 3 cebollas» o «tomate 2 kg cebolla 3»): se corta donde empieza cada uno
+function partirPorNumero(c){
+  const T=c.split(/\s+/).map(limpiarTok).filter(Boolean),out=[];
+  let cur=[],num=false,nombre=false,despues=false,enNota=false; // despues: el número venía DESPUÉS del nombre («tomate 2 kg»)
+  const cortar=()=>{if(cur.length)out.push(cur.join(' '));cur=[];num=nombre=despues=enNota=false;};
+  T.forEach((w,i)=>{
+    const cuanto=esCuanto(T,i);
+    if(cuanto&&cur.length){
+      if(num)cortar();
+      else if(nombre){
+        // ¿el número es de lo anterior («tomate 2 kg») o empieza lo que sigue («tomate 2 cebollas»)?
+        let j=i+1,otro=false;
+        while(j<T.length&&!esCuanto(T,j)&&!NOTA_INI.has(norm(T[j]))){if(esDeNombre(T[j]))otro=true;j++;}
+        if(otro&&j>=T.length)cortar();else despues=true;
+      }
+    }else if(despues&&!enNota&&esDeNombre(w))cortar();
+    cur.push(w);
+    if(cuanto){num=true;enNota=false;}
+    else if(NOTA_INI.has(norm(w))&&nombre)enNota=true;
+    else if(esDeNombre(w))nombre=true;
+  });
+  cortar();return out;
+}
+// «chile dulce y cebolla» sin números son dos productos, si cada lado es uno del catálogo y junto no es ninguno
+function partirPorY(seg){
+  const partes=seg.split(/\s+y\s+/);if(partes.length<2)return[seg];
+  const hay=x=>{const r=buscarNombre(x.split(' ').filter(esDeNombre).map(norm));return !!(r.p||r.opciones);};
+  return !hay(seg)&&partes.every(hay)?partes:[seg];
+}
+// Lee un texto y devuelve TODOS sus pedazos: los productos y también lo que no lo es (texto:true), para que nada se pierda
+function leerSegmentos(txt){
+  const par=[];
+  const t=conCarton(String(txt||'').toLowerCase().replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u20E3\u200D*_~§]/gu,' '))
+    .replace(/\(([^()]*)\)/g,(m,x)=>{par.push(x.trim());return ' §'+(par.length-1)+' ';})
+    .replace(/(\d),(\d)/g,'$1.$2')   // «1,5 kg»
+    .replace(/(\d+)\s*(?:½|1\/2\b)/g,'$1.5').replace(/½|\b1\/2\b/g,'0.5').replace(/¼|\b1\/4\b/g,'0.25').replace(/¾|\b3\/4\b/g,'0.75')
+    .replace(/\btres cuartos?( de)?( kilo| kg)\b/g,'0.75 kg').replace(/\b(un )?cuarto( de)? (kilo|kg)\b/g,'0.25 kg')
+    .replace(/(\d+)\s*(?:kilos?|kgs?|k)\s+y\s+medio/g,'$1.5 kg').replace(/(\d+)\s*(?:kilos?|kgs?|k)\s+y\s+cuarto/g,'$1.25 kg')
+    .replace(/(un |1 )?kilo y medio/g,'1.5 kg').replace(/(un |1 )?kilo y cuarto/g,'1.25 kg').replace(/medio kilo/g,'0.5 kg').replace(/(\d+) y medio/g,'$1.5')
+    .replace(/(\d)\s*x\b/g,'$1 ').replace(/\bx\s*(\d)/g,' $1')   // «x2», «2x»
+    .replace(/(\d)\s*(kg|k)\b/g,'$1 kg').replace(/(\d)\s*(grs|gr|g)\b/g,'$1 g')
+    .replace(/(\d+(?:\.\d+)?|\bun|\buna|\bmedia|\bdos|\btres|\bcuatro|\bcinco)\s*(?:libras?|lbs?)\b/g,(m,n)=>Math.round((NUMW[n]??+n)*46)/100+' kg §lb')   // una libra ≈ 460 g
+    .replace(/(\p{L})\s*[=:]\s*/gu,'$1 ').replace(/(\p{L})-(\d)/gu,'$1 $2');
+  const segs=[];
+  t.split(/[,;\n•]+|\s\+\s|\s+y\s+(?=\d|un\b|una\b|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|media docena)/).forEach(c=>segs.push(...partirPorNumero(c)));
   const out=[];
-  segs.forEach(seg=>{
-    seg=seg.trim();if(!seg)return;
-    let q=null,u=null,ux=null;const resto=[];
-    seg.replace(/media docena/,'6 unidad').split(/\s+/).forEach(tok=>{
-      if(/^\d+([.,]\d+)?$/.test(tok)){if(q==null)q=parseFloat(tok.replace(',','.'));}
-      else if(NUMW[tok]!=null&&q==null)q=NUMW[tok];
-      else if(UNITW[tok])u=UNITW[tok];
-      else if(!VACIAS.has(tok)){resto.push(tok);if(UNITX[tok])ux=UNITX[tok];}
+  segs.flatMap(partirPorY).forEach(seg=>{
+    let q=null,u=null,ux=null,lb=false,gramos=null,enNota=false;const W=[],nota=[];
+    const T=seg.replace(/media docena/,'6 unidad').split(' ');
+    T.forEach((w,i)=>{
+      const n=norm(w);
+      if(w.startsWith('§')){if(w==='§lb')lb=true;else if(par[+w.slice(1)])nota.push(par[+w.slice(1)]);return;}
+      if(/^\d+(\.\d+)?$/.test(n)){
+        if(GRAMOS.test(norm(T[i+1]||'')))gramos=+n;else if(q==null)q=parseFloat(n);else nota.push(w);
+        return;
+      }
+      if(GRAMOS.test(n)&&gramos!=null)return;
+      if(NUMW[n]!=null&&q==null&&!enNota){q=NUMW[n];return;}
+      if(UNITW[n]&&!enNota){u=UNITW[n];return;}
+      if(NOTA_INI.has(n)&&W.length)enNota=true;
+      if(enNota){nota.push(w);return;}
+      if(VACIAS.has(n)||SALUDOS.has(n)||NOTA_INI.has(n))return;
+      W.push({w,n});if(UNITX[n])ux=UNITX[n];
     });
-    const nombre=resto.join(' ');if(!nombre)return;
-    let p=emparejar(nombre);
-    if(ux&&p){const sin=resto.filter(t=>!UNITX[t]);if(sin.length&&!sin.every(t=>norm(p.n).includes(t.replace(/(es|s)$/,''))))p=emparejar(sin.join(' '))||p;}   // «2 cajas tomate» es tomate, no un producto que se llame «caja»
+    const texto=seg.replace(/§lb/g,'').replace(/§(\d+)/g,(m,i)=>'('+par[+i]+')').replace(/\s+/g,' ').trim();
+    if(!texto)return;
+    if(!W.length&&q==null&&gramos==null){out.push({txt:texto,texto:true,nombre:'',nota:nota.join(' ')});return;}
+    const nom=L=>L.map(x=>x.n).filter(n=>n!=='en');
+    const sin=W.filter(x=>!UNITX[x.n]),base=sin.length?sin:W;   // «2 cajas tomate» es tomate, no un producto que se llame «caja»
+    let r=buscarNombre(nom(W)),adj=[];
+    if(!r.p&&!r.opciones&&base.length<W.length)r=buscarNombre(nom(base));
+    const sinAdj=base.filter(x=>!ADJ.test(x.n));
+    if(!r.p&&!r.opciones&&sinAdj.length&&sinAdj.length<base.length){
+      const r2=buscarNombre(nom(sinAdj));
+      if(r2.p||r2.opciones){r=r2;adj=base.filter(x=>ADJ.test(x.n));}
+    }
+    // la unidad que dijo puede ser parte del nombre: «30 canela en rollo» es la Canela rollo
+    if(r.opciones&&(u||ux)){const U=r.opciones.filter(p=>palabras(p.n).some(x=>(UNITW[x]||UNITX[x])===(u||ux)));if(U.length===1)r={p:U[0]};}
+    let p=r.p||null,sug=false;
+    if(!p){
+      const g=emparejar(nom(sinAdj.length?sinAdj:base).join(' '));
+      if(!r.opciones){p=g;sug=!!g;if(g&&sinAdj.length&&sinAdj.length<base.length)adj=base.filter(x=>ADJ.test(x.n));}
+      else p=g&&r.opciones.includes(g)?g:r.opciones[0]; // el buscador de siempre propone uno; el borrador pide escoger
+    }
+    // gramos: parte del nombre («miel 500 g») o la cantidad («500 g de fresa»)
+    if(gramos!=null){
+      const conEse=(r.opciones||[p]).filter(x=>x&&palabras(x.n).includes(String(gramos)));
+      if(!conEse.length){q=(q??1)*gramos/1000;u='kg';}
+      else if(conEse.length===1){p=conEse[0];r={p};}
+    }
     const uDijo=u&&u!=='docena'?u:ux;
     if(u==='docena'){q=(q||1)*12;u=null;}
     const dijoCuanto=q!=null;   // «tomate» solo = 1 en su unidad de siempre; «3 tomates» = 3 tomates
@@ -396,17 +501,20 @@ function leerLista(txt){
     if(p){const us=unidadesDe(p);
       if((u==='kg'||u==='unid')&&u!==p.u&&us.includes(u))uu=u;
       else if(!u&&dijoCuanto&&p.u==='kg'&&us.includes('unid')&&Number.isInteger(q))uu='unid';}
-    const qb=p?(uu?aBase(p,q,uu):Math.max(p.s,+(Math.round(q/p.s)*p.s).toFixed(2))):q;
-    out.push({txt:seg,p,q:uu?limpiaQ(q,uu):qb,u:uu||(p?p.u:null),qb,on:!!(p&&!p.agotado),dijo});
+    const paso=p?pasoU(p,p.u):1;
+    const qb=p?(uu?aBase(p,q,uu):Math.max(paso,+(Math.round(q/paso)*paso).toFixed(2))):q;
+    out.push({txt:texto,nombre:nom(base).join(' '),p,opciones:r.opciones||null,sug,lb,nota:[...adj.map(x=>x.w),...nota].join(' '),q:uu?limpiaQ(q,uu):qb,u:uu||(p?p.u:null),qb,on:!!(p&&!p.agotado),dijo});
   });
   return out;
 }
+const leerLista=txt=>leerSegmentos(txt).filter(x=>!x.texto&&x.nombre);
 // La Feria respeta la unidad que escribió la persona aunque no tenga precio («2 cajas tomate» son 2 cajas, no 2 kilos)
 const FAM_BOLSA=['bolsa','bolsita','paquete'];
+const enElNombre=(p,u)=>norm(p.n).split(/\s+/).some(t=>(UNITW[t]||UNITX[t])===u); // «canela en rollo»: el rollo es parte del nombre
 function listaParaRevisar(txt){
   return leerLista(txt).map(x=>{
     const p=x.p,u=x.dijo.u;if(!p)return x;
-    if(u&&norm(p.n).split(/\s+/).some(t=>(UNITW[t]||UNITX[t])===u)){ // «30 canela en rollo»: el rollo es parte del nombre, son 30 unidades
+    if(u&&enElNombre(p,u)){ // «30 canela en rollo» son 30 unidades
       return p.u==='kg'&&x.dijo.cuanto&&Number.isInteger(x.dijo.q)&&esLibre(p,'unid')?{...x,u:'unid',q:limpiaQ(x.dijo.q,'unid'),qb:null}:x;
     }
     if(u&&esLibre(p,u)&&!(FAM_BOLSA.includes(u)&&FAM_BOLSA.includes(p.u)))return{...x,u,q:limpiaQ(x.dijo.q,u),qb:null};
@@ -414,10 +522,206 @@ function listaParaRevisar(txt){
     return !u&&x.dijo.cuanto&&(x.u||p.u)==='kg'?{...x,duda:true}:x;
   });
 }
-// Un mensaje copiado de WhatsApp: los renglones pasan a comas (la casilla es de un solo renglón) y se le quita la fecha y el nombre
-function limpiarPegado(t){
-  return String(t||'').split(/\r?\n/).map(r=>r.replace(/^\s*\[?\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?,?[^\]:]*:\d{2}[^\]:\-]*(?:\]|-)\s*[^:]{1,40}:\s*/,'').replace(/^[\s\-*•·]+/,'').trim()).filter(Boolean).join(', ');
+// Un mensaje copiado de WhatsApp, renglón por renglón y sin la fecha, la hora, el nombre ni las viñetas
+const limpiarLinea=r=>r.replace(/^\s*\[[^\]]*\d{1,2}:\d{2}[^\]]*\]\s*[^:]{1,40}:\s*/,'').replace(/^\s*\[?\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?,?[^\]:]*:\d{2}[^\]:\-]*(?:\]|-)\s*[^:]{1,40}:\s*/,'').replace(/^[\s\-*•·>]+/,'').trim();
+function lineasPegadas(t){
+  let L=String(t||'').split(/\r?\n/).map(limpiarLinea).filter(Boolean);
+  // «1. tomate  2. cebolla»: esos números son la numeración de la lista, no cuántos quiere
+  const n=L.map(r=>+(r.match(/^(\d{1,2})[.)]\s+/)||[])[1]||0).filter(Boolean);
+  if(n.length>1&&n.every((x,i)=>x===i+1))L=L.map(r=>r.replace(/^\d{1,2}[.)]\s+/,''));
+  return L;
 }
+// Para la casilla de buscar, que es de un solo renglón
+const limpiarPegado=t=>lineasPegadas(t).join(', ');
+
+// ══════════════ Pegar pedido de WhatsApp ══════════════
+// (dueño, 30 dic 2026) se pega el mensaje y sale un BORRADOR: se revisa, se corrige y recién pasa a la canasta. Pegar nunca envía nada.
+// El borrador queda guardado en el aparato, uno por tienda (en «Anotar un pedido», uno por cliente), hasta que pasa a la canasta.
+const claveWA=()=>'aramo_feria_wa_'+(C.retiro.suc||'tienda')+(window.__ARAMO_ANOTAR?'_'+telDig(C.perfil.tel):'');
+const leerBorradorWA=()=>{const b=LS.get(claveWA(),null);return b&&Date.now()-(+b.at||0)<7*864e5?b:null;};
+const borrarWA=(k=claveWA())=>{try{localStorage.removeItem(k);}catch{}};
+let WA=null,_waHoja=null;
+function guardarWA(){if(!WA)return;WA.at=Date.now();if(WA.texto.trim()||WA.filas.length)LS.set(claveWA(),WA);else borrarWA();}
+const icoWA=n=>window.icono?window.icono(n,{t:20}):'';
+// La unidad con la que arranca un renglón: la que escribió; si no, «3 tomates» son 3 tomates cuando se puede; si no, la de siempre
+function unidadDicha(p,d){
+  const u=d.u&&!enElNombre(p,d.u)?d.u:null;
+  if(u){if(unidadesDe(p).includes(u))return u;if(FAM_BOLSA.includes(u)&&FAM_BOLSA.includes(p.u))return p.u;return esLibre(p,u)?u:p.u;}
+  if(d.cuanto&&Number.isInteger(d.q)&&p.u==='kg'&&(unidadesDe(p).includes('unid')||(d.u&&esLibre(p,'unid'))))return 'unid';
+  return p.u;
+}
+// Pone el producto en el renglón y anota qué falta confirmar
+function escogerWA(f,p){
+  const d=f.dijo;
+  f.k=p.k;f.motivo='';f.u=unidadDicha(p,d);
+  f.q=limpiaQ(d.q,f.u)||pasoU(conUnidad(p,f.u),f.u);
+  f.sinQ=!d.cuanto;
+  // sin unidad y con más de una posible, una unidad que no existe para ese producto, o «medio» de algo que va por unidad
+  f.duda=(!d.u&&(unidadesDe(p).length>1||(d.cuanto&&f.u==='kg')))||(!!d.u&&d.u!==f.u&&!enElNombre(p,d.u))||(f.u!=='kg'&&!Number.isInteger(d.q));
+}
+const sinDecir=()=>({q:1,u:null,cuanto:false});
+// El mensaje → renglones del borrador. Ningún pedazo del texto se pierde
+function filasDe(texto){
+  const L=[];let n=0;
+  leerSegmentos(lineasPegadas(texto).join('\n')).forEach(s=>{
+    const prev=L.filter(f=>!f.texto).pop();
+    // «bien maduros» en su propio renglón es la nota del producto de arriba
+    if(prev&&s.nombre&&!s.dijo.cuanto&&s.nombre.split(' ').every(w=>ADJ.test(w))){prev.nota=[prev.nota,s.txt].filter(Boolean).join(' · ');return;}
+    if(s.texto){L.push({id:++n,txt:s.txt,texto:true,nombre:'',k:'',op:[],nota:'',dijo:sinDecir()});return;}
+    const f={id:++n,txt:s.txt,nombre:s.nombre,k:'',op:[],u:'',q:s.dijo.q,dijo:s.dijo,nota:s.nota,lb:s.lb};
+    if(s.opciones){f.op=s.opciones.slice(0,6).map(p=>p.k);f.motivo='varios';}
+    else if(s.sug){f.op=[s.p.k];f.motivo='parecido';}
+    else if(s.p)escogerWA(f,s.p);
+    else f.motivo='no';
+    L.push(f);
+  });
+  return L;
+}
+const MOTIVO_WA={varios:'Hay varios parecidos: tocá cuál es',parecido:'No está igual en la lista: ¿es este?',no:'No lo encontramos en la lista'};
+function avisoWA(f,p){
+  if(!p)return MOTIVO_WA[f.motivo]||MOTIVO_WA.no;
+  if(p.agotado)return 'Agotado hoy: no va';
+  const L=[];
+  if(f.lb)L.push('Dijo libras: lo pasamos a kilos');
+  if(f.sinQ)L.push('No dijo cuánto');
+  else if(f.duda)L.push('Revisá la unidad y la cantidad');
+  return L.join(' · ');
+}
+function filaWA(f){
+  const p=f.k?prod(f.k):null;
+  if(f.quitado)return `<div class="wa-r quitado"><span>Quitado: <b>${esc(p?p.n:f.txt)}</b></span><button type="button" class="wa-mini" data-wa="volver" data-id="${f.id}">Volver a poner</button></div>`;
+  const av=avisoWA(f,p),ops=p?[]:(f.op||[]).map(prod).filter(Boolean);
+  return `<div class="wa-r${av?' revisar':''}">
+    <div class="wa-cab"><span class="wa-f" aria-hidden="true">${p?foto(p.k,p.e):'?'}</span><span class="wa-t"><b>${p?esc(p.n):'¿Cuál es?'}</b>${f.txt?`<small>Escribió: «${esc(f.txt)}»</small>`:''}</span><button type="button" class="wa-x" data-wa="quitar" data-id="${f.id}" aria-label="Quitar ${esc(p?p.n:f.txt)}">${icoWA('cerrar')||'✕'}</button></div>
+    ${av?`<p class="wa-av">${esc(av)}</p>`:''}
+    ${ops.length?`<div class="wa-ops">${ops.map(o=>`<button type="button" data-wa="op" data-id="${f.id}" data-k="${esc(o.k)}">${esc(o.n)}${o.agotado?' (agotado)':''}</button>`).join('')}</div>`:''}
+    ${p&&!p.agotado?`<div class="pl-uni" role="group" aria-label="Unidad de ${esc(p.n)}">${unidadesEditar(p,f.u).map(u=>`<button type="button" class="${u===f.u?'on':''}" aria-pressed="${u===f.u}" data-wa="u" data-id="${f.id}" data-v="${u}">${NOM_U[u]||fu(u,2)}</button>`).join('')}</div>
+    <div class="wa-cant"><div class="step-q pl-q"><button type="button" data-wa="menos" data-id="${f.id}" aria-label="Menos">−</button><label><input type="text" inputmode="${f.u==='kg'?'decimal':'numeric'}" maxlength="6" autocomplete="off" data-wa-q="${f.id}" value="${esc(numTxt(f.q))}" aria-label="Cantidad de ${esc(p.n)}"><small>${esc(fu(f.u,f.q))}</small></label><button type="button" data-wa="mas" data-id="${f.id}" aria-label="Más">+</button></div>${av?`<button type="button" class="wa-mini" data-wa="ok" data-id="${f.id}">Está bien así</button>`:''}</div>
+    ${esLibre(p,f.u)?'<p class="pl-nota">La tienda confirma el precio antes de que se pague.</p>':''}
+    <input class="wa-nota" data-wa-nota="${f.id}" value="${esc(f.nota||'')}" placeholder="Nota: maduros, bien verdes…" maxlength="120" autocomplete="off" aria-label="Nota de ${esc(p.n)}">`:''}
+    <button type="button" class="wa-mini" data-wa="prod" data-id="${f.id}">${p?'Cambiar producto':'Buscar en la lista'}</button>
+  </div>`;
+}
+const listasWA=()=>(WA?.filas||[]).filter(f=>{const p=!f.texto&&!f.quitado&&f.k&&prod(f.k);return p&&!p.agotado&&f.q>0;});
+function cuerpoWA(){
+  if(WA.fase!=='revisar')return `<p class="wa-intro">Copiá el mensaje en WhatsApp y pegalo aquí. Armamos la lista para que la revisés: <b>todavía no se envía nada</b>.</p>
+    ${navigator.clipboard?.readText?`<button type="button" class="wa-grande" data-wa="portapapeles">${icoWA('copiar')}Pegar lo que copié</button>`:''}
+    <textarea class="wa-caja" data-wa-texto rows="9" maxlength="4000" placeholder="Por ejemplo:&#10;2 kg de tomate&#10;3 cebollas&#10;1 lechuga&#10;6 plátanos maduros" aria-label="Mensaje de WhatsApp">${esc(WA.texto)}</textarea>`;
+  const prods=WA.filas.filter(f=>!f.texto),sueltos=WA.filas.filter(f=>f.texto&&!f.quitado),pend=prods.filter(f=>!f.quitado&&avisoWA(f,f.k?prod(f.k):null)).length;
+  return `<p class="wa-resumen${pend?' revisar':''}">${pend?`${pend} ${pend===1?'renglón por revisar':'renglones por revisar'}`:'Revisá la lista y pasala a la canasta'}<small>Todavía no se envía nada.</small></p>
+    <details class="wa-orig"><summary>Ver el mensaje pegado</summary><p>${esc(WA.texto)}</p></details>
+    <div class="wa-filas">${prods.map(filaWA).join('')}</div>
+    ${sueltos.length?`<details class="wa-orig"><summary>Esto no lo tomamos como producto (${sueltos.length})</summary>${sueltos.map(f=>`<div class="wa-suelto"><span>«${esc(f.txt)}»</span><button type="button" class="wa-mini" data-wa="prod" data-id="${f.id}">Sí es un producto</button></div>`).join('')}</details>`:''}
+    <button type="button" class="wa-grande" data-wa="agregar">${icoWA('mas')}Agregar un producto</button>`;
+}
+function pintarPieWA(){
+  const h=_waHoja;if(!h||!WA)return;
+  const n=listasWA().length;
+  h.pie.innerHTML=WA.fase!=='revisar'?`<button type="button" class="ui-btn ui-btn--primario ui-btn--l ui-crece" data-wa="leer"${WA.texto.trim()?'':' disabled'}>Leer el pedido</button>`
+    :`<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-wa="otro">Borrar</button><button type="button" class="ui-btn ui-btn--primario ui-btn--l ui-crece" data-wa="pasar"${n?'':' disabled'}>${C.cambio?`Sumar ${n} al pedido`:`Pasar ${n} a la canasta`}</button>`;
+}
+function pintarWA(){
+  const h=_waHoja;if(!h||!WA)return;
+  const y=h.cuerpo.scrollTop;h.cuerpo.innerHTML=cuerpoWA();h.cuerpo.scrollTop=y;pintarPieWA();
+}
+function abrirWA(){
+  if(!window.AramoUI?.hoja||_waHoja)return;
+  asegurarRetiro();
+  WA=leerBorradorWA()||{texto:'',fase:'pegar',filas:[]};
+  const h=_waHoja=AramoUI.hoja({titulo:'Pegar pedido de WhatsApp',sub:sucursalCorta(suc(C.retiro.suc)),clase:'wa-hoja',foco:'titulo',alCerrar:()=>{guardarWA();_waHoja=null;render();}});
+  h.hoja.addEventListener('click',e=>{const el=e.target.closest('[data-wa]');if(el&&!el.disabled&&WA){e.preventDefault();accionWA(el);}});
+  h.hoja.addEventListener('input',e=>{
+    const t=e.target;if(!WA)return;
+    if(t.hasAttribute('data-wa-texto')){WA.texto=t.value;guardarWA();const b=h.pie.querySelector('[data-wa="leer"]');if(b)b.disabled=!t.value.trim();return;}
+    const id=t.dataset.waQ||t.dataset.waNota,f=id&&WA.filas.find(x=>x.id===+id);if(!f)return;
+    if(t.dataset.waNota)f.nota=t.value;
+    else{const v=parseFloat(String(t.value).replace(',','.'));if(!(v>0))return;f.q=limpiaQ(v,f.u);f.sinQ=f.duda=f.lb=false;t.nextElementSibling.textContent=fu(f.u,f.q);}
+    guardarWA();
+  });
+  // al salir de la casilla queda lo que de verdad se guardó (sin volver a pintar: se perdería el toque siguiente)
+  h.hoja.addEventListener('change',e=>{const id=e.target.dataset?.waQ,f=id&&WA?.filas.find(x=>x.id===+id);if(f)e.target.value=numTxt(f.q);});
+  pintarWA();
+}
+function accionWA(el){
+  const a=el.dataset.wa,f=WA.filas.find(x=>x.id===+el.dataset.id);
+  if(a==='portapapeles'){
+    const noDejo=()=>toast('El teléfono no dejó pegar solo: mantené apretado en la caja y tocá «Pegar»');
+    navigator.clipboard.readText().then(t=>{if(!WA)return;if(!t.trim()){noDejo();return;}WA.texto=t.slice(0,4000);guardarWA();pintarWA();}).catch(noDejo);return;
+  }
+  if(a==='leer'){
+    const L=filasDe(WA.texto);
+    if(!L.length){toast('No encontramos productos en ese texto');return;}
+    WA.filas=L;WA.fase='revisar';guardarWA();pintarWA();_waHoja.cuerpo.scrollTop=0;return;
+  }
+  if(a==='otro'){AramoUI.confirmar({titulo:'¿Borrar este borrador?',texto:'Se borra el mensaje pegado y lo que corregiste.',si:'Borrar',peligro:true}).then(ok=>{if(!ok||!WA)return;WA={texto:'',fase:'pegar',filas:[]};borrarWA();pintarWA();});return;}
+  if(a==='pasar'){pasarWA();return;}
+  if(a==='agregar'){escogerProductoWA(null);return;}
+  if(!f)return;
+  if(a==='prod'){escogerProductoWA(f);return;}
+  if(a==='quitar')f.quitado=true;
+  else if(a==='volver')f.quitado=false;
+  else if(a==='op'){const p=prod(el.dataset.k);if(p)escogerWA(f,p);}
+  else if(a==='ok')f.duda=f.sinQ=f.lb=false;
+  else{
+    const p=prod(f.k);if(!p)return;
+    if(a==='u'){const u=el.dataset.v;if(u!==f.u){f.u=u;f.q=limpiaQ(f.q,u)||pasoU(conUnidad(p,u),u);}f.duda=f.lb=false;}
+    else{const s=pasoU(conUnidad(p,f.u),f.u),v=+(f.q+(a==='mas'?s:-s)).toFixed(2);if(!(v>0)||(a==='menos'&&v<Math.min(s,1)-1e-9))return;f.q=limpiaQ(v,f.u);f.sinQ=f.duda=f.lb=false;}
+  }
+  guardarWA();pintarWA();
+}
+// Escoger (o cambiar) el producto de un renglón buscando en la lista de esta tienda
+function escogerProductoWA(f){
+  const h=AramoUI.hoja({titulo:f?'¿Cuál producto es?':'Agregar un producto',sub:f?.txt?'«'+f.txt+'»':'',clase:'wa-hoja'});
+  h.cuerpo.innerHTML='<input type="search" class="wa-busca" placeholder="Buscar: tomate, lechuga…" aria-label="Buscar producto" autocomplete="off"><div class="wa-lista"></div>';
+  const q=h.cuerpo.querySelector('input'),lista=h.cuerpo.querySelector('.wa-lista');
+  const pintar=()=>{
+    const w=norm(q.value).split(/\s+/).filter(t=>t&&!VACIAS.has(t)).map(raizP);
+    lista.innerHTML=cat().filter(p=>{const n=norm(p.n);return w.every(t=>n.includes(t));}).slice(0,60)
+      .map(p=>`<button type="button" class="wa-p" data-k="${esc(p.k)}"><span class="wa-f">${foto(p.k,p.e)}</span><span><b>${esc(p.n)}</b><small>${p.agotado?'Agotado hoy':porU(p)}</small></span></button>`).join('')||'<p class="wa-intro">No hay ninguno con ese nombre.</p>';
+  };
+  q.value=f?.nombre||'';pintar();if(!lista.querySelector('.wa-p')){q.value='';pintar();}
+  q.addEventListener('input',pintar);
+  lista.addEventListener('click',e=>{
+    const b=e.target.closest('.wa-p'),p=b&&prod(b.dataset.k);if(!p||!WA)return;
+    let x=f;
+    if(!x){x={id:1+Math.max(0,...WA.filas.map(y=>y.id)),txt:'',nombre:'',op:[],nota:'',dijo:sinDecir()};WA.filas.push(x);}
+    const suelto=x.texto;x.texto=false;x.quitado=false;escogerWA(x,p);
+    if(!f||suelto)x.sinQ=x.duda=false;   // lo agregó o lo convirtió a mano: no hay nada que confirmar
+    guardarWA();h.cerrar();pintarWA();
+  });
+}
+// Del borrador a la canasta. No envía nada: de ahí sigue el pedido de siempre
+async function pasarWA(){
+  const listas=listasWA();if(!listas.length)return;
+  const vivos=WA.filas.filter(f=>!f.texto&&!f.quitado),sin=vivos.filter(f=>!f.k||!prod(f.k)).length,duda=listas.filter(f=>f.duda||f.sinQ||f.lb).length,agot=vivos.length-sin-listas.length;
+  if(sin||duda){
+    const v=await AramoUI.elegir({titulo:'Quedan cosas por revisar',texto:[sin?`${sin} sin producto: no ${sin===1?'va':'van'}`:'',duda?`${duda} con la cantidad o la unidad por confirmar`:''].filter(Boolean).join(' · '),opciones:[{v:'revisar',t:'Revisar primero'},{v:'seguir',t:'Pasar así',sub:`${listas.length} ${listas.length===1?'producto':'productos'}, como están`}],cancelar:false});
+    if(v!=='seguir'){_waHoja?.cuerpo.querySelector('.wa-r.revisar')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
+  }
+  let modo='sumar';
+  if(!C.cambio&&cestaN()){
+    modo=await AramoUI.elegir({titulo:'Ya hay cosas en la canasta',texto:`Hay ${cestaN()} ${cestaN()===1?'producto':'productos'}.`,opciones:[{v:'sumar',t:'Sumar a lo que ya hay'},{v:'reemplazar',t:'Reemplazar',sub:'Se quita lo que había'}]});
+    if(!modo)return;
+  }
+  if(!WA)return;
+  const clave=claveWA(),borrador=JSON.stringify(WA),antes={cesta:JSON.parse(JSON.stringify(C.cesta)),wa:C.wa},enCambio=C.cambio?.id||'';
+  if(modo==='reemplazar')C.cesta={};
+  listas.forEach(f=>{
+    const p=prod(f.k);sumarEn(p.k,f.q,f.u);
+    const c=C.cesta[claveDe(p,f.u)],nota=String(f.nota||'').trim();
+    if(c&&nota&&!String(c.nota||'').includes(nota))c.nota=[c.nota,nota].filter(Boolean).join(' · ').slice(0,120);
+  });
+  // el texto queda pegado a este pedido (como referencia en la tienda)
+  C.wa={cambio:enCambio,texto:[modo==='sumar'&&antes.wa&&(antes.wa.cambio||'')===enCambio?antes.wa.texto:'',WA.texto].filter(Boolean).join('\n\n').slice(-4000)};
+  WA=null;borrarWA(clave);_waHoja?.cerrar();
+  C.q='';C.parse=null;C.pulso=true;guardar();buzz([20,30,20]);ir('canasta');
+  toast(`${listas.length} en ${enCambio?'el pedido':'la canasta'}${agot?' (lo agotado no va)':''}. Todavía no se envió.`,{txt:'Deshacer',fn:()=>{C.cesta=antes.cesta;C.wa=antes.wa;try{localStorage.setItem(clave,borrador);}catch{}guardar();ir('canasta');}});
+}
+// El texto que acompaña al pedido: sin teléfonos ni signos raros, y corto
+const textoParaPedido=t=>String(t||'').replace(/[<>]/g,' ').replace(/[\u0000-\u0008\u000B-\u001F]/g,'').replace(/\b\d{4}[- ]?\d{4}\b/g,'····').trim().slice(0,2000);
+// En «Tu canasta» y en la pantalla de cambios: de dónde salió la lista
+const waNotaHtml=()=>C.wa&&(C.wa.cambio||'')===(C.cambio?.id||'')?`<details class="wa-orig"><summary>Viene del mensaje de WhatsApp que pegaste</summary><p>${esc(C.wa.texto)}</p></details>`:'';
+const botonWA=()=>CALMA()&&!MINI?`<button type="button" class="wa-grande wa-boton" data-act="wa-pegar">${icoWA('mensaje')}${leerBorradorWA()?'Seguir con el pedido de WhatsApp':'Pegar pedido de WhatsApp'}</button>`:'';
 
 // ══════════════ Recetas ══════════════
 function escalar(p,q4,personas){
@@ -568,6 +872,7 @@ function entrarCambio(o,suma){
 }
 function salirCambio(volver){
   const c=C.cambio;if(!c)return;
+  if(C.wa?.cambio===c.id)C.wa=null;
   C.cesta=c.prev?.cesta||{};if(c.prev?.suc)C.retiro.suc=c.prev.suc;_cat=null;C.cambio=null;guardar();
   if(volver&&c.id&&N.get(c.id))ver(c.id);else ir('armar');
 }
@@ -586,7 +891,8 @@ async function enviarCambios(op={}){
   const btn=$('tlEnviarCambios');if(btn){btn.disabled=true;btn.textContent='Enviando…';}
   const firma=L=>(L||[]).map(i=>i.k+'|'+(+i.q)).sort().join(';');
   let aplicado=false;
-  const x=await N.cambiar(o.id,y=>{if(!N.puedeCambiar(y))return;aplicado=N.aplicarCambioCliente(y,nuevos).hay;if(aplicado){y.subacciones={accion:'cambiar'};y._ev={tipo:'cambiado',monto:N.totalDe(y)};}},'cliente',sim.txt);
+  const wa=C.wa&&(C.wa.cambio===c.id||(op.unir&&!C.wa.cambio))?C.wa:null;
+  const x=await N.cambiar(o.id,y=>{if(!N.puedeCambiar(y))return;aplicado=N.aplicarCambioCliente(y,nuevos).hay;if(aplicado){if(wa){y.origen=y.origen||'whatsapp';y.textoOriginal=[y.textoOriginal,textoParaPedido(wa.texto)].filter(Boolean).join('\n\n').slice(-2000);}y.subacciones={accion:'cambiar'};y._ev={tipo:'cambiado',monto:N.totalDe(y)};}},'cliente',sim.txt);
   if(!x||!aplicado){toast('Tu pedido ya avanzó: escribile a la tienda para cambiarlo');salirCambio(true);return;}
   // La nube dijo que no (ya pagó, ya avanzó, cantidad no válida…): se vuelve a lo que dice la nube y se explica por qué
   const rz=N.rechazo?.(o.id);
@@ -599,6 +905,7 @@ async function enviarCambios(op={}){
     if(!ok){await N.restaurarDeNube?.(o.id);toast(N.ultimoError?'No se pudo cambiar: '+N.ultimoError:'La tienda no pudo recibir tus cambios. Probá de nuevo en un momento.');if(btn){btn.disabled=false;btn.textContent='Enviar cambios a la tienda';}return;}
   }
   const pendiente=N.estadoEnvio?.(o.id)==='pendiente';
+  if(wa||C.wa?.cambio===c.id)C.wa=null;
   C.cesta=op.unir?{}:(c.prev?.cesta||{});if(c.prev?.suc)C.retiro.suc=c.prev.suc;_cat=null;C.cambio=null;C.aparte=false;guardar();
   buzz([30,40,30]);fiesta(['✏️','✅']);
   if(op.unir){toast(pendiente?'⏳ Lo sumamos a tu pedido '+o.ref+' · se envía apenas haya señal':'✅ Lo sumamos a tu pedido '+o.ref+(o.retiro?.envio?' · mismo Uber, sin otro envío':' · lo recogés todo junto'));ver(o.id);return;}
@@ -612,6 +919,7 @@ function mesaArmar(){
   <h2 class="ini-t">La Feria</h2>
   <div class="buscar" id="tlBuscar">
     <form class="ask" id="tlAsk" autocomplete="off" role="search"><svg class="lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="tlQ" type="search" enterkeyhint="search" placeholder="Buscá o escribí tu lista" value="${esc(C.q)}" aria-label="Buscar un producto o escribir tu lista"><button type="button" class="limpiar" id="tlLimpiar" data-act="limpiar-q" aria-label="Borrar"${C.q?'':' hidden'}>✕</button></form>
+    ${botonWA()}
   </div>
   <div id="tlMenu"${buscando?' hidden':''}>
     ${!buscando&&!C.cambio?window.FeriaPromos?.promesa?.()||'':''}
@@ -737,6 +1045,7 @@ function mesaCanasta(){
     ${bloque('datos','#c9621a',svgI('persona'),'Tus datos',datSub,datDer,'datos',!!fD)}
   </div>
   ${it.length?`<div class="grupo cesta canasta-preview" aria-label="Productos en la canasta">${it.map(lineaHtml).join('')}</div>`:''}
+  ${waNotaHtml()}
   ${unirA?'':window.FeriaPromos?.canasta?.()||''}
   ${unirHtml}<section class="bq-hondo" id="tlPagar"><small>${unirA?'Se suma a tu pedido (aprox.)':'Total aproximado'}</small><b class="bq-tot" id="tlTotal">${tot>0?'≈ '+$c(unirA?tot:totalPagar()):'Al pesar'}</b><p class="bq-nota">${unirA?'Sin otro envío. La tienda pesa y te confirma el total nuevo de '+esc(unirA.ref)+'.':'La tienda pesa y te confirma el total. '+(CALMA()&&C.pago.metodo!=='sinpe'&&N.PAGOS[C.pago.metodo]?N.PAGOS[C.pago.metodo].txt:'Pagás por SINPE después.')}</p>${eP&&!unirA?(gratis?`<p class="bq-nota">🎁 Envío gratis: el Uber lo pone ARAMO.</p>`:`<p class="bq-nota">Envío Uber: entre <b>${$c(eP.rango.min)}</b> y <b>${$c(eP.rango.max)}</b> (te confirmamos el monto exacto con el total)</p>`):''}<button type="button" class="bq-pagar" id="tlSellar" data-act="pedir">${unirA?'Agregar a mi pedido '+esc(unirA.ref):'Enviar pedido'}</button>${fl?`<p class="bq-aviso" role="status">${esc(fl.b||fl.m)}</p>`:''}</section>
   <div class="resumen quieto"><div><span>Productos</span><b>${$t(tot)}</b></div>${env?`<div><span>Envío con Uber · tu parte</span><b>${gratis?'🎁 Gratis':eP?'≈ '+$c(eP.costo):ee?'fuera de zona':'elegí ubicación'}</b></div>${eP&&!gratis?`<p class="reparte-r">${reparteTxt(eP)}</p>`:''}`:''}${pr?`<div class="desc"><span>🎁 ${esc(pr.n)}</span><b>−${$c(pr.valor)}</b></div>`:''}${L.activa&&c?`<div class="gana"><span>🍃 Con este pedido ganás</span><b>~${hojasEstimadas()} ${hojasEstimadas()===1?'hoja':'hojas'}${dobles?' 🔥':''}</b></div>`:''}${CALMA()?'':`<p>${sp?`${sp} ${sp===1?'producto va':'productos van'} con precio al pesar. `:''}Es un monto aproximado: la tienda pesa, ve qué hay y qué no hay, y te confirma el total antes de que pagués.</p>`}</div>
@@ -754,6 +1063,7 @@ function mesaCambio(){
   <div class="franja-cambio" id="tlFranjaCambio"><span><b>Pedido ${esc(o.ref)}</b><small>Es el mismo pedido y el mismo Uber: no se cobra otro envío.</small></span></div>
   <div class="grupo cesta" id="tlSecCesta">${it.map(lineaHtml).join('')||'<p class="nota cambio-vacio">Quitaste todo. Dejá al menos un producto o volvé atrás.</p>'}
     <button type="button" class="agregar-mas" data-act="ir" data-p="armar">＋ Agregar productos</button></div>
+  ${waNotaHtml()}
   ${quit.length?`<p class="grupo-h">Lo que quitaste</p><div class="grupo">${quit.map(i=>`<div class="g-fila cambio-quitado"><span class="t"><b>${esc(i.n)}</b><small>${esc(N.qTxt?N.qTxt(i):qtxt(+i.q,i.u))}</small></span><button type="button" class="link" data-act="cambio-poner" data-k="${esc(i.k)}">Volver a poner</button></div>`).join('')}</div>`:''}
   <section class="cambio-res" id="tlCambioRes">${sim.hay?`<p class="grupo-h">Lo que le vas a avisar a la tienda</p><ul>${sim.lineas.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:'<p class="cr-vacio">Todavía no cambiaste nada.</p>'}
     <div class="cr-tot"><span>Total aproximado</span><b>≈ ${$c(sim.total)}</b></div>
@@ -1351,6 +1661,7 @@ async function hacerPedidoYa(){
   // costo = lo que paga el cliente (suma en el total); uberEst = lo que se estima que cuesta el Uber; tienda = lo que pone ARAMO
   const envio=ee?{...C.retiro.ubi,senas:(C.retiro.senas||'').trim(),costo:ee.costo,uberEst:ee.uber,tienda:ee.tienda,pct:ee.pct,km:ee.km==null?null:+(+ee.km).toFixed(2),estimado:true,rango:N.rangoEnvio(ee,cestaTotal())}:null;
   const itemData=items.map(itemDe);
+  const wa=C.wa&&!C.wa.cambio?C.wa:null;   // lista pegada de WhatsApp: el pedido lleva el texto para consultarlo
   // Igual que la nube: cuentan todos los pedidos de hoy, también los cancelados (menos los que la nube nunca recibió)
   const pedidosHoy=misPedidos().filter(o=>!o.borrado&&!o.rechazoNube&&fechaClave(new Date(o.created||0))===fechaClave()).length;
   if(pedidosHoy>=5){toast('Ya llegaste al máximo de 5 pedidos por día.');return;}
@@ -1359,6 +1670,7 @@ async function hacerPedidoYa(){
   const pp=window.FeriaPromos?.alPedir?.(envio)||null;
   const o=N.crear({
     ...(pp?.promos?.length?{promos:pp.promos}:{}),...(pp?.reponer?.length?{reponer:pp.reponer}:{}),
+    ...(wa?{origen:'whatsapp',textoOriginal:textoParaPedido(wa.texto)}:{}),
     id:N.nuevoId(),ref:N.nuevoRef(),pin:N.nuevoPin(),estado:'nuevo',sucursal:s.k,
     cliente:{nombre:C.perfil.nombre.trim(),tel:telDig(C.perfil.tel),correo:C.perfil.correo||N.authEstado?.().email||''},
     retiro:{modo:C.retiro.modo,at:h.toISOString(),entrega:C.retiro.entrega,carro:C.retiro.entrega==='carro',placa:C.retiro.entrega==='carro'?C.retiro.placa.trim():'',envio},
@@ -1379,7 +1691,7 @@ async function hacerPedidoYa(){
   const enviado=await N.esperarEnvio(o.id);
   // La nube no lo aceptó (5 pedidos hoy, tienda cerrada, cantidad no válida…): la canasta vuelve y se dice por qué
   const rz=N.rechazo?.(o.id);
-  if(rz){C.cesta=cestaDeItems(o.items).cesta;C.paso='canasta';guardar();toast('La tienda no recibió el pedido: '+rz);buzz([60,40,60]);render();return;}
+  if(rz){C.cesta=cestaDeItems(o.items).cesta;C.wa=wa;C.paso='canasta';guardar();toast('La tienda no recibió el pedido: '+rz);buzz([60,40,60]);render();return;}
   if(enviado)fiesta(o.items.map(i=>i.e));sellado(o.ref,enviado?'¡Pedido enviado!':'Pedido guardado en este teléfono',enviado);buzz([30,40,30]);toast(enviado?'✅ Pedido '+o.ref+' enviado a ARAMO · la tienda ya lo recibió':'⏳ Pedido '+o.ref+' guardado · sincronizando con la tienda');
   ver(o.id);
 }
@@ -1611,11 +1923,12 @@ const ACT={
   // empezar de cero: vacía la canasta y vuelve al inicio (con Deshacer)
   reiniciar(){
     if(!cestaN())return;
-    const antes={cesta:JSON.parse(JSON.stringify(C.cesta)),nota:C.nota,paso:C.paso};
+    const antes={cesta:JSON.parse(JSON.stringify(C.cesta)),nota:C.nota,paso:C.paso,wa:C.wa};
     C.cesta={};C.nota='';C.parse=null;C.q='';guardar();buzz([20,30,20]);
     ir('armar');
-    toast('🧺 Empezamos de cero',{txt:'Deshacer',fn:()=>{C.cesta=antes.cesta;C.nota=antes.nota;guardar();ir(antes.paso==='armar'||antes.paso==='cat'?antes.paso:'canasta');}});
+    toast('🧺 Empezamos de cero',{txt:'Deshacer',fn:()=>{C.cesta=antes.cesta;C.nota=antes.nota;C.wa=antes.wa;guardar();ir(antes.paso==='armar'||antes.paso==='cat'?antes.paso:'canasta');}});
   },
+  'wa-pegar'(){abrirWA();},
   info(el){abrirProd(el.dataset.k);},
   // un cuadro de La Feria abre su categoría (← de la banda vuelve al Inicio)
   pasillo(el){
@@ -1909,7 +2222,7 @@ if(!MINI){
     // Versión nueva publicada: se recarga sola en cuanto el cliente está en el inicio sin nada
     // abierto, o cuando deja la app en segundo plano. Nunca a mitad de un pedido.
     let habia=!!navigator.serviceWorker.controller,nueva=false;   // la primera vez que se abre, el primer cambio es solo la instalación; los demás son versiones nuevas
-    const recargar=()=>{if(nueva&&(document.visibilityState==='hidden'||((C.paso==='armar'||C.paso==='cat')&&!C.actual&&!H&&!C.q&&!C.parse)))location.reload();};
+    const recargar=()=>{if(nueva&&(document.visibilityState==='hidden'||((C.paso==='armar'||C.paso==='cat')&&!C.actual&&!H&&!C.q&&!C.parse&&!_waHoja)))location.reload();};
     navigator.serviceWorker.addEventListener('controllerchange',()=>{if(habia){nueva=true;recargar();}habia=true;});
     document.addEventListener('visibilitychange',recargar);
     document.addEventListener('click',()=>setTimeout(recargar,0),true);
