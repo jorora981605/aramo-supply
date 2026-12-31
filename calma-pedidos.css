@@ -1603,6 +1603,11 @@ html.calma .pe-pila{display:block;min-width:0;isolation:isolate}   /* los z-inde
 html.calma .pe-abierta{position:relative;z-index:41;box-sizing:border-box;border:2.5px solid var(--pe-c);border-radius:var(--ca-r-tarjeta);background:var(--ar-sup);box-shadow:var(--ca-s-2)}
 html.calma .pe-abierta .mo-card.lc{width:100%;min-height:0;margin:0;padding:16px 16px 8px;border-radius:var(--ca-r-tarjeta) var(--ca-r-tarjeta) 0 0;background:transparent;box-shadow:none}
 html.calma .pe-abierta .mo-card.lc.marcado{box-shadow:inset 0 0 0 2px var(--pe-azul-f)}
+/* el latido de «acaba de entrar» va en la tarjeta entera, no solo en la mitad de arriba (tapaba el borde) */
+html.calma .pe-abierta .mo-card.lc:is(.nuevo-flash,.marcado){animation:none}
+html.calma .pe-abierta:has(.mo-card:is(.nuevo-flash,.marcado)){animation:pePilaLate 1.4s var(--ca-ease) 2}
+@keyframes pePilaLate{50%{box-shadow:var(--ca-s-2),0 0 0 6px color-mix(in srgb,var(--pe-c) 28%,transparent)}}
+@media (prefers-reduced-motion:reduce){html.calma .pe-abierta:has(.mo-card){animation:none}}
 html.calma .pe-pie{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:0 14px 14px}
 html.calma .pe-est{display:inline-flex;align-items:center;gap:6px;flex:none;max-width:100%;padding:3px 10px 3px 8px;border-radius:999px;background:color-mix(in srgb,var(--pe-c) 16%,var(--ar-sup));color:var(--ar-tinta);font:800 13px/1.35 var(--ar-f-ui);font-style:normal}
 html.calma .pe-est::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--pe-c)}
