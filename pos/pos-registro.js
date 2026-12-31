@@ -33,6 +33,7 @@ function foto(POS,c,a){
   if(c==='caja:cerrar')return una(POS,'SELECT id,usuario,encargado,fecha_apertura FROM cajas WHERE id=?',[a[0]]);
   if(c==='facturas:quitar')return una(POS,'SELECT fe.receptor_nombre,v.numero FROM facturas_electronicas fe JOIN ventas v ON v.id=fe.venta_id WHERE fe.id=?',[a[0]]);
   if(c==='fiados:anular_pago')return una(POS,'SELECT * FROM fiado_pagos WHERE id=?',[a[0]]);
+  if(c==='efectivo:anular_salida')return una(POS,'SELECT monto,motivo FROM caja_efectivo WHERE id=?',[a[0]]);
   if(c==='inventario:ajustar')return una(POS,'SELECT nombre,stock FROM productos WHERE id=?',[a[0]&&a[0].producto_id]);
   if(c==='config:guardar'){const o={};Object.keys(a[0]||{}).forEach(k=>{const r=una(POS,'SELECT valor FROM configuracion WHERE clave=?',[k]);o[k]=r?String(r.valor):'';});return o;}
   if(c==='ventas:crear'){const o={};(a[0]&&a[0].items||[]).forEach(i=>{if(i.producto_id)o[i.producto_id]=una(POS,'SELECT precio,unidad,precios_unidad FROM productos WHERE id=?',[i.producto_id]);});return o;}
@@ -94,6 +95,8 @@ function anotar(POS,c,a,r,f,q){
   else if(c==='ventas:anular')p({que:'venta',detalle:`Anuló la factura ${corto(f&&f.numero)} de ${col(f&&f.total)}${d.motivo?' · '+d.motivo:''}`,aut:d.cajeroNombre||'',ref:'venta:'+a[0]+':anular'});
   else if(c==='ventas:devolver_item')p({que:'venta',detalle:`Devolvió ${f&&f.nombre||'un producto'} de ${col(f&&f.subtotal)} (factura ${corto(f&&f.numero)})`,aut:a[2]&&a[2].autorizo||'',ref:'venta:'+a[0]+':devolver'});
   else if(c==='fiados:anular_pago')p({que:'fiado',detalle:`Anuló un pago de fiado de ${f&&f.cliente||''}: ${col(f&&f.monto)}${d.motivo?' · '+d.motivo:''}`,aut:d.quien||''});
+  else if(c==='efectivo:salida')p({que:'caja',detalle:`Anotó una salida de efectivo de ${col(r.monto)} · ${{gasto:'gasto',guardado:'se guardó o entregó plata',cliente:'devolución a un cliente',otro:'otro'}[r.tipo]||r.tipo} · ${r.motivo}`,ref:'efectivo:'+r.id});
+  else if(c==='efectivo:anular_salida')p({que:'caja',detalle:`Anuló una salida de efectivo de ${col(f&&f.monto)}${f&&f.motivo?' · '+f.motivo:''}`,aut:a[1]&&a[1].autorizo||'',ref:'efectivo:'+a[0]+':anular'});
   else if(c==='config:guardar'){const k=Object.keys(x).filter(k=>f&&String(x[k])!==f[k]);if(k.length)p({que:'ajuste',detalle:'Cambió '+[...new Set(k.map(y=>AJUSTES[y]||'un ajuste del POS'))].join(', ')});}
   else if(c==='cajeros:crear')p({que:'persona',detalle:'Agregó a '+(x.nombre||'')+(x.rol==='administrador'?' como administrador':'')});
   else if(c==='cajeros:actualizar')p({que:'persona',detalle:'Cambió los datos de '+(f&&f.nombre||d.nombre||'')+(d.pin?' (PIN nuevo)':'')});

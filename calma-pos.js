@@ -310,9 +310,10 @@
   /* Lo que la caja pagó de «Compras del local» (solo Los Ángeles) ya viene restado del efectivo: aquí se dice aparte */
   function sinCompras(efv) {
     var e = null; try { e = window.POSWEB && window.POSWEB.efectivoCaja ? window.POSWEB.efectivoCaja() : null; } catch (x) {}
-    if (!e || !(e.compras > 0)) return efv;
+    if (!e || !(e.compras > 0 || e.devoluciones > 0 || e.salidas > 0)) return efv;
     var f = function (v) { return '₡' + (Math.round(v * 100) / 100).toLocaleString('es-CR'); };
-    return f(e.ventas) + ' − compras del local ' + f(e.compras);
+    var menos = function (t, v) { return v > 0 ? ' − ' + t + ' ' + f(v) : ''; };
+    return f(e.ventas) + (e.fiados > 0 ? ' + fiados ' + f(e.fiados) : '') + menos('devoluciones', e.devoluciones) + menos('compras del local', e.compras) + menos('salidas', e.salidas);
   }
 
   /* ---- Caja: cuánto debe haber, cuánto se vendió y lo demás en una lista corta ---- */

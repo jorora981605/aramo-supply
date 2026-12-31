@@ -417,6 +417,13 @@ async function initDB() {
   )`);
   db.run('CREATE INDEX IF NOT EXISTS registro_fecha ON registro (fecha)');
   db.run('CREATE TABLE IF NOT EXISTS precio_notas (pid INTEGER PRIMARY KEY, datos TEXT NOT NULL)');
+  // Migración (2026-12-30) — la plata que SALE del cajón (punto 1 del dueño): las salidas anotadas a mano y, solas, las devoluciones y
+  // anulaciones en efectivo. `entro` y `venta_caja`: cuándo y en qué turno había entrado esa plata, así un turno ya cerrado no cambia.
+  db.run(`CREATE TABLE IF NOT EXISTS caja_efectivo (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, fecha TEXT DEFAULT (datetime('now','localtime')), caja_id INTEGER, venta_caja INTEGER,
+    venta_id INTEGER, entro TEXT DEFAULT '', tipo TEXT DEFAULT 'otro', monto REAL NOT NULL, motivo TEXT DEFAULT '', quien TEXT DEFAULT '',
+    aut TEXT DEFAULT '', estado TEXT DEFAULT 'ok', anulada_por TEXT DEFAULT '', anulada_fecha TEXT DEFAULT ''
+  )`);
   // Migración (2026-12-03) — artículo ya devuelto: no se devuelve dos veces ni vuelve al stock otra vez al anular la venta
   try { db.run('ALTER TABLE venta_items ADD COLUMN devuelto INTEGER DEFAULT 0'); } catch(e) {}
 
@@ -728,15 +735,85 @@ function sumarFiado(v, cajaId) {
   v.efectivo = (+v.efectivo || 0) + ab.efectivo; v.sinpe = (+v.sinpe || 0) + ab.sinpe; v.tarjeta = (+v.tarjeta || 0) + ab.tarjeta;
   return v;
 }
-// web · lo que salió del cajón para pagar compras del local en ese turno (Inicio → «Compras del local», punto 105; solo Los Ángeles)
+// web · lo que salió del cajón para pagar compras del local en ese turno (Inicio → «Compras del local»), cada tienda lo suyo
 function comprasCaja(cajaId) {
   try {
-    if (!window.AramoCompras || !window.POSWEB || window.POSWEB.tienda() !== 'angeles') return 0;
+    const C = window.AramoCompras, t = window.POSWEB && window.POSWEB.tienda();
+    if (!C || !t) return 0;
+    // un módulo de una sola tienda no mira cuál se le pide y contestaría con lo de Los Ángeles: Moravia nunca resta compras ajenas
+    if (t !== 'angeles' && C.lista(t).some(x => (x.tienda || 'angeles') !== t)) return 0;
     const c = prepare('SELECT fecha_apertura, fecha_cierre FROM cajas WHERE id = ?').get([cajaId]);
-    return c ? window.AramoCompras.deCaja(c.fecha_apertura, c.fecha_cierre) : 0;
+    return c ? C.deCaja(c.fecha_apertura, c.fecha_cierre, t) : 0;
   } catch (e) { return 0; }
 }
 window.posComprasCaja = comprasCaja;
+
+// ──────────────────────────────────────────────
+// web · EL EFECTIVO DEL TURNO: la ÚNICA cuenta de «Debe haber en caja». La usan la barra, el cierre, la pantalla de Caja, el relevo
+// y el resumen del día. Fondo + lo que entró (neto, ya sin el vuelto) − devoluciones − compras del local − salidas.
+// ──────────────────────────────────────────────
+const SALIDA_TIPOS = ['gasto', 'guardado', 'cliente', 'otro'];   // las que anota una persona; las demás (devolucion, anulacion, pago) salen solas
+const efectivoDe = id => +prepare(`SELECT ${SQL_EFECTIVO} AS e FROM ventas WHERE id = ? AND estado = 'completada'`).get([id])?.e || 0;
+const turnoAbierto = () => prepare(`SELECT * FROM cajas WHERE estado = 'abierta' ORDER BY id DESC LIMIT 1`).get() || null;
+// Se devolvió plata que ya había entrado: sale del turno abierto AHORA. Sin turno abierto no se le resta a ninguno (se cuenta al abrir).
+function anotarReverso(o) {
+  const monto = Math.round((+o.monto || 0) * 100) / 100;
+  if (!(monto > 0)) return;
+  const c = turnoAbierto();
+  prepare(`INSERT INTO caja_efectivo (caja_id, venta_caja, venta_id, entro, tipo, monto, motivo, quien, aut) VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run([c ? c.id : null, o.caja ?? null, o.venta ?? null, o.entro || '', o.tipo, monto, String(o.motivo || '').slice(0, 120),
+      String(o.quien || o.aut || (c && (c.encargado || c.usuario)) || '').slice(0, 60), String(o.aut || '').slice(0, 60)]);
+}
+function efectivoTurno(cajaId) {
+  const c = prepare('SELECT * FROM cajas WHERE id = ?').get([cajaId]);
+  if (!c) return null;
+  const vivas = +prepare(`SELECT COALESCE(SUM(${SQL_EFECTIVO}),0) AS t FROM ventas WHERE caja_id = ? AND estado = 'completada'`).get([cajaId])?.t || 0;
+  // lo de este turno que después se devolvió o anuló se vuelve a sumar: ese día sí entró (y sale en el turno en que se devolvió)
+  const volvio = {};
+  prepare(`SELECT tipo, COALESCE(SUM(monto),0) AS t FROM caja_efectivo WHERE venta_caja = ? AND estado = 'ok' GROUP BY tipo`).all([cajaId]).forEach(r => { volvio[r.tipo] = +r.t || 0; });
+  const salio = {};
+  prepare(`SELECT tipo, COALESCE(SUM(monto),0) AS t FROM caja_efectivo WHERE caja_id = ? AND estado = 'ok' GROUP BY tipo`).all([cajaId]).forEach(r => { salio[r.tipo] = +r.t || 0; });
+  const r2 = n => Math.round(n * 100) / 100;
+  const fondo = +c.monto_apertura || 0;
+  const ventas = r2(vivas + (volvio.devolucion || 0) + (volvio.anulacion || 0));
+  const fiados = r2(abonosCaja(cajaId).efectivo + (volvio.pago || 0));
+  const devoluciones = r2((salio.devolucion || 0) + (salio.anulacion || 0) + (salio.pago || 0) + (salio.cliente || 0));
+  const salidas = r2((salio.gasto || 0) + (salio.guardado || 0) + (salio.otro || 0));
+  const compras = comprasCaja(cajaId);
+  return { fondo, ventas, fiados, devoluciones, compras, salidas, total: r2(fondo + ventas + fiados - devoluciones - compras - salidas) };
+}
+window.posEfectivoTurno = efectivoTurno;
+// en el historial: lo que se devolvió en OTRO turno no le baja el efectivo al turno que lo cobró
+const devueltoDespues = id => +prepare(`SELECT COALESCE(SUM(monto),0) AS t FROM caja_efectivo WHERE venta_caja = ? AND caja_id IS NOT ? AND estado = 'ok'`).get([id, id])?.t || 0;
+
+// Lo que pinta la barra «Debe haber en caja»
+ipcMain.handle('efectivo:estado', () => {
+  const c = turnoAbierto();
+  if (!c) return { abierta: false };
+  const movimientos = prepare('SELECT id, fecha, tipo, monto, motivo, quien, estado, anulada_por FROM caja_efectivo WHERE caja_id = ? ORDER BY id DESC').all([c.id]);
+  return { abierta: true, caja_id: c.id, usuario: c.encargado || c.usuario || '', desde: c.fecha_apertura, ...efectivoTurno(c.id), movimientos };
+});
+ipcMain.handle('efectivo:salida', (ev, d) => {
+  const monto = Math.round(+d?.monto || 0), motivo = String(d?.motivo || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!(monto > 0)) return { ok: false, error: 'El monto tiene que ser mayor que cero.' };
+  if (!SALIDA_TIPOS.includes(d.tipo)) return { ok: false, error: 'Escogé qué clase de salida es.' };
+  if (!motivo) return { ok: false, error: 'Falta el motivo.' };
+  const c = turnoAbierto();
+  if (!c) return { ok: false, error: 'La caja no está abierta.' };
+  const quien = String((ev && ev.quien) || c.encargado || c.usuario || '').slice(0, 60);
+  const r = prepare('INSERT INTO caja_efectivo (caja_id, tipo, monto, motivo, quien) VALUES (?,?,?,?,?)').run([c.id, d.tipo, monto, motivo, quien]);
+  return { ok: true, id: r.lastInsertRowid, monto, tipo: d.tipo, motivo, quien };
+});
+// Nunca se borra: queda «anulada» con el nombre del administrador. Solo del turno abierto (un turno cerrado no cambia).
+ipcMain.handle('efectivo:anular_salida', (_, id, aut) => {
+  if (!aut?.autorizo) return { ok: false, error: 'Hace falta el PIN de administrador para anular.' };
+  const m = prepare('SELECT * FROM caja_efectivo WHERE id = ?').get([id]);
+  if (!m || m.estado !== 'ok' || !SALIDA_TIPOS.includes(m.tipo)) return { ok: false, error: 'Esa salida ya no está.' };
+  const c = turnoAbierto();
+  if (!c || c.id !== m.caja_id) return { ok: false, error: 'Ese turno ya se cerró: no se puede cambiar.' };
+  prepare(`UPDATE caja_efectivo SET estado = 'anulada', anulada_por = ?, anulada_fecha = datetime('now','localtime') WHERE id = ?`).run([String(aut.autorizo).slice(0, 60), id]);
+  return { ok: true };
+});
 function conFiado(filas) { return filas.map(f => sumarFiado(f, f.id)); }
 // Un «fiado» a un cliente que se llama «Desechos» no es una venta ni una deuda: es lo que se botó (igual que en pos-dia.js).
 const esClienteDesechos = (metodo, nombre) => String(metodo || '').toLowerCase() === 'fiado' &&
@@ -790,10 +867,13 @@ ipcMain.handle('fiados:abonar', (_, d) => {
   const c = fiadosTodo().find(x => x.clave === claveCliente(d.cliente, d.tel));
   return { ok: true, id: r.lastInsertRowid, monto, metodo, debe: c ? c.debe : 0, aFavor: c ? c.aFavor : 0, caja_id: caja ? caja.id : null, fecha: prepare('SELECT fecha FROM fiado_pagos WHERE id = ?').get([r.lastInsertRowid])?.fecha };
 });
-ipcMain.handle('fiados:anular_pago', (_, id, d) => {
+ipcMain.handle('fiados:anular_pago', (ev, id, d) => {
   const p = prepare('SELECT * FROM fiado_pagos WHERE id = ?').get([id]);
   if (!p || p.estado !== 'ok') return { ok: false, error: 'Ese pago ya no está.' };
-  prepare(`UPDATE fiado_pagos SET estado = 'anulado', notas = ? WHERE id = ?`).run([(String(p.notas || '') + ' · anulado: ' + String(d?.motivo || '') + (d?.quien ? ' (' + d.quien + ')' : '')).slice(0, 200), id]);
+  transaction(() => {
+    prepare(`UPDATE fiado_pagos SET estado = 'anulado', notas = ? WHERE id = ?`).run([(String(p.notas || '') + ' · anulado: ' + String(d?.motivo || '') + (d?.quien ? ' (' + d.quien + ')' : '')).slice(0, 200), id]);
+    if ((p.metodo || 'efectivo') === 'efectivo') anotarReverso({ tipo: 'pago', monto: p.monto, caja: p.caja_id, entro: p.fecha, motivo: 'Fiado de ' + p.cliente, quien: ev && ev.quien, aut: d?.quien });
+  })();
   return { ok: true };
 });
 // Para el resumen del día (Control): lo vendido al fiado ese día y lo que se cobró de fiados
@@ -836,7 +916,7 @@ ipcMain.handle('caja:historial', () =>
       GROUP BY caja_id
     ) v ON v.caja_id = c.id
     ORDER BY c.id DESC LIMIT 50
-  `).all())
+  `).all()).map(f => ({ ...f, efectivo: f.efectivo + devueltoDespues(f.id) }))
 );
 
 ipcMain.handle('caja:abrir', (_, d) => {
@@ -860,14 +940,9 @@ ipcMain.handle('caja:abrir', (_, d) => {
 });
 
 ipcMain.handle('caja:cerrar', (_, id, d) => {
-  // web: el efectivo de las ventas en dos partes también cuenta, y los pagos de fiado en efectivo entran al cajón
-  const tv = prepare(`
-    SELECT COALESCE(SUM(${SQL_EFECTIVO}),0) AS total FROM ventas
-    WHERE caja_id = ? AND estado = 'completada'
-  `).get([id]);
-  const ab = abonosCaja(id);
-
-  const calculado = (d.monto_apertura||0) + (tv?.total||0) + ab.efectivo - comprasCaja(id);
+  // web: la misma cuenta de la barra «Debe haber en caja»
+  const ef = efectivoTurno(id);
+  const calculado = ef ? ef.total : (d.monto_apertura||0);
   const diferencia = (d.monto_cierre_real||0) - calculado;
 
   prepare(`
@@ -914,7 +989,10 @@ ipcMain.handle('caja:resumen', (_, id) => {
   ventas.desechos = prepare(`SELECT COALESCE(SUM(total),0) AS t FROM ventas WHERE caja_id = ? AND estado = 'desecho'`).get([id]).t;
   ventas.sinpe_destinos = sinpePorDestino('caja_id = ?', [id]);
   sumarFiado(ventas, id);
-  ventas.compras_caja = comprasCaja(id); ventas.efectivo -= ventas.compras_caja;   // «Debe haber» = apertura + efectivo, ya sin lo que pagó la caja
+  // «Debe haber» = apertura + efectivo. Aquí `efectivo` queda neto (sin devoluciones, compras ni salidas) porque la pantalla
+  // compilada de la compu solo suma esas dos cosas; el detalle va en `cajon`
+  const ef = efectivoTurno(id);
+  if (ef) { ventas.cajon = ef; ventas.compras_caja = ef.compras; ventas.efectivo = ef.total - ef.fondo; }
   const denominaciones = prepare(
     'SELECT * FROM arqueo_detalle WHERE caja_id = ? ORDER BY tipo, tipo_denominacion DESC, denominacion DESC'
   ).all([id]);
@@ -1091,7 +1169,7 @@ ipcMain.handle('ventas:cajeros', () =>
   `).all().map(r => r.n)
 );
 
-ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId, aut) => {   // aut.autorizo: el administrador que puso su PIN (lo pide pos-web.js)
+ipcMain.handle('ventas:devolver_item', (ev, ventaId, itemId, aut) => {   // aut.autorizo: el administrador que puso su PIN (lo pide pos-web.js)
   return transaction(() => {
     const item = prepare('SELECT * FROM venta_items WHERE id = ? AND venta_id = ?').get([itemId, ventaId]);
     if (!item) return { ok: false, error: 'Artículo no encontrado' };
@@ -1099,7 +1177,8 @@ ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId, aut) => {   // aut.a
     if (!vEstado || vEstado.estado !== 'completada') return { ok: false, error: 'Esa venta ya no está vigente' };
     if (+item.devuelto) return { ok: false, error: 'Ese artículo ya se devolvió' };
     // lo que de verdad se cobró por ese artículo: con su parte del descuento de la venta
-    const venta = prepare('SELECT total, subtotal FROM ventas WHERE id = ?').get([ventaId]);
+    const venta = prepare('SELECT total, subtotal, caja_id, fecha, numero FROM ventas WHERE id = ?').get([ventaId]);
+    const antes = efectivoDe(ventaId);
     const cobrado = +venta?.subtotal > 0 ? Math.round(item.subtotal * (+venta.total || 0) / venta.subtotal * 100) / 100 : item.subtotal;
     prepare('UPDATE venta_items SET devuelto = 1 WHERE id = ?').run([itemId]);
 
@@ -1129,11 +1208,15 @@ ipcMain.handle('ventas:devolver_item', (_, ventaId, itemId, aut) => {   // aut.a
     const nota = ((v?.notas || '') + `\n[DEV] ${item.nombre} x${item.cantidad}`).trim();
     prepare('UPDATE ventas SET notas = ? WHERE id = ?').run([nota, ventaId]);
 
+    // lo que hay que sacar del cajón es lo que bajó la parte en efectivo de esa venta
+    anotarReverso({ tipo: 'devolucion', monto: antes - efectivoDe(ventaId), caja: venta.caja_id, venta: ventaId, entro: venta.fecha,
+      motivo: `${item.nombre} · factura ${String(venta.numero || '').replace(/^.*-/, '')}`, quien: ev && ev.quien, aut: aut && aut.autorizo });
+
     return { ok: true };
   })();
 });
 
-ipcMain.handle('ventas:anular', (_, id, data = {}) => {
+ipcMain.handle('ventas:anular', (ev, id, data = {}) => {
   const venta = prepare('SELECT * FROM ventas WHERE id = ?').get([id]);
   if (!venta || (venta.estado !== 'completada' && venta.estado !== 'desecho')) return { ok: false };
   const ahora = new Date().toISOString();
@@ -1166,8 +1249,11 @@ ipcMain.handle('ventas:anular', (_, id, data = {}) => {
         });
       }
     }
+    const antes = efectivoDe(id);
     prepare(`UPDATE ventas SET estado='anulada', anulado_por=?, anulado_fecha=?, anulado_motivo=? WHERE id=?`)
       .run([data.cajeroNombre || 'Administrador', ahora, data.motivo || '', id]);
+    anotarReverso({ tipo: 'anulacion', monto: antes, caja: venta.caja_id, venta: id, entro: venta.fecha,
+      motivo: 'Factura ' + String(venta.numero || '').replace(/^.*-/, '') + (data.motivo ? ' · ' + data.motivo : ''), quien: ev && ev.quien, aut: data.cajeroNombre });
   })();
   return { ok: true };
 });

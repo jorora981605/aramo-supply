@@ -40,7 +40,7 @@ const ESCRIBE=new Set(['productos:crear','productos:actualizar','productos:elimi
   'promociones:crear','promociones:actualizar','promociones:eliminar','caja:abrir','caja:cerrar','ventas:crear','ventas:anular','ventas:devolver_item',
   'config:guardar','facturas:crear','facturas:actualizar_estado','facturas:pedir','facturas:marcar','facturas:quitar','cajeros:crear','cajeros:actualizar','cajeros:eliminar','cajeros:guardarPermisos',
   'inventario:ajustar','inventario:entrada','backup:restaurar','backup:ejecutar','fiados:abonar','fiados:anular_pago',
-  'caja:relevo','precios:resolver','registro:nota']);
+  'caja:relevo','precios:resolver','registro:nota','efectivo:salida','efectivo:anular_salida']);
 
 // ── Quién entró a ARAMO (dueño, 24 dic 2026: «no se debe poner la contraseña de nuevo para entrar a los pos porque ya la pusieron») ──
 // Es la persona del paso «¿Quién entra?» del Inicio (calma-inicio.js), y SOLO si entró a ESTA tienda o a «Las dos» (dueño: «con solo que se
@@ -129,6 +129,7 @@ async function invocar(solo,c,a){
     const conFe=c==='ventas:crear'&&a[0]&&window.PosElectronica;if(conFe)a=[conFe.enVenta(a[0]),...a.slice(1)];   // «Factura electrónica» tocada en la ventana de cobro
     // devolver: primero el PIN de un administrador (así, si va por la fila, ya va autorizado; el PIN no sale de este aparato)
     if(c==='ventas:devolver_item'&&!(soloLectura&&!COLA.lista)){const au=await autorizarDevolucion(a[0],a[1]);if(!au.ok)return au;a=[a[0],a[1],{autorizo:au.nombre}];}
+    if(c==='efectivo:anular_salida'&&!(soloLectura&&!COLA.lista)){const au=await autorizarAnularSalida(a[0]);if(!au.ok)return au;a=[a[0],{autorizo:au.nombre}];}
     if(soloLectura&&ESCRIBE.has(c)&&COLA.lista&&!NO_COLA.has(c)){
       return colaEncargar(c,a,solo||quienHace(c,a));
     }
@@ -139,7 +140,9 @@ async function invocar(solo,c,a){
     if(!HANDLERS[c])throw new Error('Esta función no está disponible en la web: '+c);
     const result=await hacerYAnotar(c,a,{quien:solo||quienHace(c,a),ap:solo?'':aparatoPos()});
     if(conFe&&a[0].fe)conFe.hecha();
-    if(/^(ventas|caja|fiados|precios):/.test(c)&&ESCRIBE.has(c))guardarLocal();   // la plata se guarda en el aparato de una vez, sin esperar el rato de siempre (si se cierra la página ya está)
+    if(/^(ventas|caja|fiados|precios|efectivo):/.test(c)&&ESCRIBE.has(c))guardarLocal();   // la plata se guarda en el aparato de una vez, sin esperar el rato de siempre (si se cierra la página ya está)
+    // la barra «Debe haber en caja» se vuelve a contar después de cada movimiento (un instante después, con la pantalla ya al día)
+    if(/^(ventas|caja|fiados|efectivo):/.test(c)&&ESCRIBE.has(c))setTimeout(()=>{try{window.dispatchEvent(new CustomEvent('pos-efectivo'));}catch{}},0);
     if(ESCRIBE.has(c)&&window.PosDia){try{window.PosDia.cambio(c,a,result);const p=window.PosDia.enviar&&window.PosDia.enviar();if(p&&p.catch)p.catch(e=>console.warn('[pos] publicar resumen',e));}catch(e){console.warn('[pos] resumen del día',e);}}
     if(c==='ventas:crear'||c==='ventas:anular'||c==='ventas:devolver_item'||c==='fiados:abonar'||c==='fiados:anular_pago'){
       const fecha=result?.fecha?String(result.fecha).slice(0,10):posFechaISO();
@@ -149,7 +152,7 @@ async function invocar(solo,c,a){
 }
 window.POSWEB={
   tienda:()=>SUC,
-  efectivoCaja:()=>{const c=cajaAbierta(),v=c&&(HANDLERS['caja:resumen']({sender:null},c.id)||{}).ventas;return v?{ventas:(+v.efectivo||0)+(+v.compras_caja||0),compras:+v.compras_caja||0}:null;},   // lo del turno abierto: lo vendido en efectivo y lo que la caja pagó de compras del local
+  efectivoCaja:()=>{const c=cajaAbierta();return c?window.posEfectivoTurno(c.id):null;},   // el turno abierto: {fondo, ventas, fiados, devoluciones, compras, salidas, total}
   invoke:(c,...a)=>invocar('',c,a),
   aCargo:()=>aCargo(),
   debe:()=>{const c=cajaAbierta(),r=c&&HANDLERS['caja:resumen']({sender:null},c.id);return c?(+c.monto_apertura||0)+(+(r&&r.ventas||{}).efectivo||0):0;},   // lo que debe haber en el cajón ahora
@@ -779,6 +782,13 @@ async function autorizarDevolucion(venta,item){
     verificar:async pin=>{const r=await HANDLERS['cajeros:verificarAdmin']({sender:null},String(pin||''));if(r&&r.ok){quien=r.nombre||'Administrador';return r;}return null;}});
   return quien?{ok:true,nombre:quien}:{ok:false,cancelado:true,error:'Hace falta el PIN de administrador para devolver.'};
 }
+// Anular una salida de efectivo pide el PIN de un administrador, como las otras anulaciones
+async function autorizarAnularSalida(id){
+  let quien='',m=null;try{m=POS.prepare('SELECT monto,motivo FROM caja_efectivo WHERE id=?').get([id]);}catch(e){}
+  await (window.posPedirPin||pinCompu)({titulo:'Anular la salida'+(m?' de ₡'+Math.round(+m.monto||0).toLocaleString('es-CR'):''),sub:'PIN de administrador para anularla.',boton:'Anular',
+    verificar:async pin=>{const r=await HANDLERS['cajeros:verificarAdmin']({sender:null},String(pin||''));if(r&&r.ok){quien=r.nombre||'Administrador';return r;}return null;}});
+  return quien?{ok:true,nombre:quien}:{ok:false,cancelado:true,error:'Hace falta el PIN de administrador para anular.'};
+}
 function envolverDevolucion(){
   const dev=HANDLERS['ventas:devolver_item'];
   HANDLERS['ventas:devolver_item']=(ev,venta,item,aut)=>aut&&aut.autorizo?dev(ev,venta,item,aut):{ok:false,error:'Hace falta el PIN de administrador para devolver.'};
@@ -787,7 +797,7 @@ function envolverDevolucion(){
 function pinCompu(o){
   return new Promise(fin=>{
     const v=document.createElement('div');v.className='pw-pin';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label',o.titulo);
-    v.innerHTML=`<form class="pw-pin-c" autocomplete="off"><h2>${esc(o.titulo)}</h2><p id="pwPinS">${esc(o.sub)}</p><input id="pwPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN de administrador" aria-describedby="pwPinS"><div><button type="button">Cancelar</button><button type="submit">Devolver</button></div></form>`;
+    v.innerHTML=`<form class="pw-pin-c" autocomplete="off"><h2>${esc(o.titulo)}</h2><p id="pwPinS">${esc(o.sub)}</p><input id="pwPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN de administrador" aria-describedby="pwPinS"><div><button type="button">Cancelar</button><button type="submit">${esc(o.boton||'Devolver')}</button></div></form>`;
     document.body.appendChild(v);
     const i=v.querySelector('input'),s=v.querySelector('p');let ocupado=false;
     const cerrar=r=>{v.remove();fin(r);};
