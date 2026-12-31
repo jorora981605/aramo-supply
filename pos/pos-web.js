@@ -148,6 +148,8 @@ async function invocar(solo,c,a){
     return result;
 }
 window.POSWEB={
+  tienda:()=>SUC,
+  efectivoCaja:()=>{const c=cajaAbierta(),v=c&&(HANDLERS['caja:resumen']({sender:null},c.id)||{}).ventas;return v?{ventas:(+v.efectivo||0)+(+v.compras_caja||0),compras:+v.compras_caja||0}:null;},   // lo del turno abierto: lo vendido en efectivo y lo que la caja pagó de compras del local
   invoke:(c,...a)=>invocar('',c,a),
   aCargo:()=>aCargo(),
   debe:()=>{const c=cajaAbierta(),r=c&&HANDLERS['caja:resumen']({sender:null},c.id);return c?(+c.monto_apertura||0)+(+(r&&r.ventas||{}).efectivo||0):0;},   // lo que debe haber en el cajón ahora

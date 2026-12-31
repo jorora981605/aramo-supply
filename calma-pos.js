@@ -307,6 +307,14 @@
     return '<dl class="ca-po-lista">' + hay + (cero.length ? '<div class="ca-po-cero">Sin movimiento: ' + esc(cero.join(', ')) + '</div>' : '') + '</dl>';
   }
 
+  /* Lo que la caja pagó de «Compras del local» (solo Los Ángeles) ya viene restado del efectivo: aquí se dice aparte */
+  function sinCompras(efv) {
+    var e = null; try { e = window.POSWEB && window.POSWEB.efectivoCaja ? window.POSWEB.efectivoCaja() : null; } catch (x) {}
+    if (!e || !(e.compras > 0)) return efv;
+    var f = function (v) { return '₡' + (Math.round(v * 100) / 100).toLocaleString('es-CR'); };
+    return f(e.ventas) + ' − compras del local ' + f(e.compras);
+  }
+
   /* ---- Caja: cuánto debe haber, cuánto se vendió y lo demás en una lista corta ---- */
   function caja(p) {
     var T = {}, contenedores = [];
@@ -327,7 +335,7 @@
     var sp = T['SINPE por destinatario'];
     if (sp) $$(':scope > div:not(.stat-label):not(.stat-sub)', sp.c).forEach(function (x) { filas.push(['SINPE a ' + de(x.firstElementChild), de(x.lastElementChild), false, 'ca-po-dentro']); });
     filas.push(['Fiado', fiado ? fiado[1] : '₡0', !fiado], ['Desechos', des ? des[1] : '₡0', !des], ['Descuentos dados', dcto, !cifra(dcto)]);
-    var h = '<div class="ca-po-heroe"><small>Debe haber en la caja</small><b>' + esc(ef.v) + '</b><span>Fondo ' + esc(fondo) + ' + efectivo ' + esc(efv) + '</span></div>' +
+    var h = '<div class="ca-po-heroe"><small>Debe haber en la caja</small><b>' + esc(ef.v) + '</b><span>Fondo ' + esc(fondo) + ' + efectivo ' + esc(sinCompras(efv)) + '</span></div>' +
       '<div class="ca-po-grande"><span>' + esc(n) + (n === '1' ? ' venta' : ' ventas') + '</span><b>' + esc(tv.v || '₡0') + '</b></div>' + renglones(filas);
     var caj = $(':scope > .ca-po-caja-l', m) || m.appendChild(hacer('div', 'ca-po-caja-l'));
     pinta(caj, h);
@@ -359,7 +367,7 @@
     });
     var cab = $(':scope > .ca-po-cab', L);
     if (!cab) { cab = hacer('div', 'ca-po-cab'); L.insertBefore(cab, L.firstChild); }
-    pinta(cab, '<small>Debe haber en la caja</small><b>' + esc(esperado) + '</b><span>Fondo ' + esc(fondo) + ' + ventas en efectivo ' + esc(efec) + '</span>');
+    pinta(cab, '<small>Debe haber en la caja</small><b>' + esc(esperado) + '</b><span>Fondo ' + esc(fondo) + ' + ventas en efectivo ' + esc(sinCompras(efec)) + '</span>');
     pliegue(L, 'ventas', 'Ventas del turno', total, [ventas]);
     pliegue(L, 'turno', 'Datos del turno', quien, [info]);
     [K[0], K[2], K[4], K[5]].forEach(function (x) { pon(x, 'data-ca-orig', ''); });

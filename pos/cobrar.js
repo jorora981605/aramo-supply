@@ -1314,7 +1314,7 @@ async function verVenta(id){
 V.caja=()=>{
   const r=S.resumen,c=r&&r.caja,v=r&&r.ventas||{};if(!c)return barra({izq:bVolver('Volver')})+'<div class="cb-cuerpo"><p class="cb-vacio">No hay caja abierta.</p></div>';
   const debe=(+c.monto_apertura||0)+(+v.efectivo||0);
-  const fAp=`<div><span>Sencillo con que empezó</span><b>${col(c.monto_apertura)}</b></div><div><span>Ventas en efectivo</span><b>${col(v.efectivo)}</b></div>`,
+  const fAp=`<div><span>Sencillo con que empezó</span><b>${col(c.monto_apertura)}</b></div><div><span>Ventas en efectivo</span><b>${col((+v.efectivo||0)+(+v.compras_caja||0))}</b></div>${v.compras_caja?`<div><span>Compras del local que pagó la caja</span><b>−${col(v.compras_caja)}</b></div>`:''}`,
     fOtros=`<div><span>Ventas por SINPE</span><b>${col(v.sinpe)}</b></div>
       ${(v.sinpe_destinos||[]).map(x=>`<div class="sub"><span>↳ ${esc(x.destino)}</span><b>${col(x.monto)}</b></div>`).join('')}
       <div><span>Ventas con tarjeta</span><b>${col(v.tarjeta)}</b></div>${v.abonos_n?`<div class="sub"><span>↳ incluye pagos de fiados</span><b>${col((v.abonos_efectivo||0)+(v.abonos_sinpe||0)+(v.abonos_tarjeta||0))}</b></div>`:''}${v.fiado?`<div><span>Vendido al fiado (no entra plata)</span><b>${col(v.fiado)}</b></div>`:''}<div><span>Descuentos dados</span><b>${col(v.descuentos)}</b></div>`,
@@ -1710,6 +1710,7 @@ function quizasRecargar(ya){
 }
 try{if('serviceWorker' in navigator){let tenia=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(tenia)S.nueva=true;tenia=true;});}}catch{}
 setInterval(()=>quizasRecargar(false),4000);
+window.addEventListener('aramo-compras',async()=>{try{if(vista()==='caja'&&S.caja&&hojaEl.hidden){S.resumen=await window.db.caja.resumen(S.caja.id);pintar();}}catch{}});   // una compra del local pagada con la caja baja lo que debe haber
 setInterval(()=>{if(S.est.k==='lee'&&D.visibilityState==='visible')try{window.POSWEB.latido();}catch{}},10000); // mirando: pregunta más seguido si hay algo nuevo
 
 // el alto de verdad (con el teclado del teléfono abierto, lo de abajo queda encima del teclado)

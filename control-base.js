@@ -84,7 +84,7 @@ function ponerSalida(f,o){
   const viejo=salidaDe(o.enlace);
   quitarSalida(o.enlace);
   if(monto<=0)return null;
-  const e0=clDailyRaw(f),r={id:(viejo&&viejo.id)||uid(),amount:monto,concept:String(o.motivo||'').trim()||'Pago',at:(viejo&&viejo.fecha===f&&viejo.at)||hora(),foto:!!o.foto,enlace:o.enlace};
+  const e0=clDailyRaw(f),r={id:(viejo&&viejo.id)||uid(),amount:monto,concept:String(o.motivo||'').trim()||'Pago',at:(viejo&&viejo.fecha===f&&viejo.at)||o.hora||hora(),foto:!!o.foto,enlace:o.enlace};
   data.closureDaily=data.closureDaily||{};
   const d0={...e0};delete d0.compras;
   data.closureDaily[f]={...d0,cajaRetiros:[...(e0.cajaRetiros||[]),r]};

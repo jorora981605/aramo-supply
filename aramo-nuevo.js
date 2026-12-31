@@ -36,7 +36,7 @@ const POS_BORRA=/^pos_(cat_pub_|precios_diag_|sinpe_ultimo|sinpe_firma_|notas_pr
 const FERIA=/^cn_(cambio|cesta|consent|cot_vistas|factura|info_open|mis|nota|origen|origen_visto|pago|perfil|personas|premio|raspadas|reav_vistos|reclamos|ref_code|ref_from|retiro|sust|theme)$/;
 const esDeAramo=k=>/^aramo/.test(k)||POS_BORRA.test(k)||FERIA.test(k);
 const seBorra=k=>esDeAramo(k)&&!SE_QUEDA.some(r=>r.test(k));
-const FOTOS=['aramo_control_fotos_angeles','aramo_control_fotos_moravia','aramo_cierre_facturas'];   // fotos de gastos y de facturas de compra
+const FOTOS=['aramo_control_fotos_angeles','aramo_control_fotos_moravia','aramo_cierre_facturas','aramo_compras_fotos'];   // fotos de gastos y de facturas de compra
 
 const _set=Storage.prototype.setItem;
 const get=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};

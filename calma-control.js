@@ -12,7 +12,7 @@
   'use strict';
   if (!window.Calma) return;
   var d = document;
-  var GRANDES = ['caja', 'ingresos', 'compras', 'gastos'];   // los 4 cuadros que más se usan
+  var GRANDES = ['caja', 'ingresos', 'compras', 'inversiones', 'gastos'];   // los cuadros que más se usan (Inversiones: punto 105 del dueño)
 
   function q(el, s) { return el ? el.querySelector(s) : null; }
   function qa(el, s) { return el ? Array.prototype.slice.call(el.querySelectorAll(s)) : []; }
@@ -486,6 +486,7 @@
     caja: '.cx-cab,.ca-cx-a,.cx-turno',
     ingresos: '.cx-cab,.cv-pos,.cv-traer,.cm-sem',
     compras: '.cx-cab,.cm-sem,[data-cx="cm-otra"]',
+    inversiones: '.cx-cab,.iv-per,.iv-dos,.cm-sem,.cm-pg,.iv-pr',
     gastos: '.cx-cab,.cg-reparto,.ca-cx-pl-como',
     fijos: '.cx-cab,.cg-reparto,.ca-cx-pl-como',
     bolsa: '.cx-cab,.ca-cx-pl,.cb-socios',
@@ -565,6 +566,7 @@
       else if (v === 'caja') { sinCifra(pag); caja(pag); }
       else if (v === 'ingresos') { diaAbierto(pag); ventas(pag); }
       else if (v === 'compras') { diaAbierto(pag); compras(pag); }
+      else if (v === 'inversiones') diaAbierto(pag);
       else if (v === 'gastos' || v === 'fijos') gastos(pag);
       else if (v === 'productos') productos(pag);
       else if (v === 'desechos') desechos(pag);

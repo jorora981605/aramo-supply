@@ -25,7 +25,7 @@ const qTxt=q=>(Math.round(num(q)*100)/100).toLocaleString('es-CR');
 // a qué casilla de compras va una entrega: si se debe, "a crédito"; si no, según en qué se pagó (con la caja siempre es efectivo)
 const campoDeEntrega=e=>e.pago==='credito'?'comprasCredito':({sinpe:'comprasSinpe',tarjeta:'comprasTarjeta'}[e.pago==='caja'?'efectivo':e.como]||'comprasEfectivo');
 function lineaDeEntrega(e){
-  return{id:'e:'+e.id,campo:campoDeEntrega(e),monto:ent(e.total),titulo:e.prov,origen:'Entrega en la tienda',hora:Date.parse(e.at)||0,firma:'',
+  return{id:'e:'+e.id,campo:campoDeEntrega(e),monto:ent(e.total),titulo:e.prov,origen:'Compra del local',hora:Date.parse(e.at)||0,firma:'',
     items:(e.items||[]).map(i=>({t:i.t,q:num(i.q),u:i.u||'',precio:num(i.precio),monto:ent(i.monto)})),pago:e.pago,foto:!!e.foto,fotoId:'e:'+e.id};
 }
 window.ControlFuentes.push(f=>{const L=listaEnt();const out=[];for(let i=0;i<L.length;i++){const e=L[i];if(e&&e.f===f&&ent(e.total)>0)out.push(lineaDeEntrega(e));}return out;});
@@ -62,7 +62,7 @@ function costos(desde,hasta){
       });
     });
     entregasDe(f).forEach(e=>{
-      if(fuera['e:'+e.id])return;
+      if(fuera['e:'+e.id]||e.para==='local')return;   // lo que es para usar en el local (bolsas, limpieza…) no es costo de ningún producto
       (e.items||[]).forEach(it=>{const mo=ent(it.monto);if(!mo)return;out.push({f,prov:e.prov,t:it.t||'',u:it.u||'',q:num(it.q),precio:num(it.precio),monto:mo,origen:'entrega'});});
     });
   }
@@ -75,7 +75,8 @@ function total(desde,hasta){
   return Math.round(t);
 }
 // lo comprado que todavía no tiene su lista de productos (entregas "solo el total", gastos del viaje, compras anotadas)
-const sinDetalle=(desde,hasta)=>Math.max(0,total(desde,hasta)-costos(desde,hasta).reduce((t,x)=>t+x.monto,0));
+const paraLocal=(desde,hasta)=>listaEnt().filter(e=>e&&e.para==='local'&&e.f>=desde&&e.f<=hasta&&!(data.autoFuera||{})['e:'+e.id]).reduce((t,e)=>t+ent(e.total),0);
+const sinDetalle=(desde,hasta)=>Math.max(0,total(desde,hasta)-paraLocal(desde,hasta)-costos(desde,hasta).reduce((t,x)=>t+x.monto,0));
 
 // Lo que vale la pena avisar de un Cierre de compras, por proveedor (solo la parte de Los Ángeles)
 function analizarCierre(c){
@@ -116,9 +117,11 @@ const hayFuera=(id)=>!!(data.autoFuera||{})[id];
 // efectivo por su cuenta (la plata de los tres sin empezar y sin las ventas exactas del POS), la entrega ya baja lo
 // que debe haber en el cajón como compra en efectivo: poner también la salida lo restaría dos veces.
 const necesitaSalida=f=>{let x=false;try{x=!!clIntocable(f)||clCajaTransactionsFor(f).length>0;}catch(e){x=true;}return x;};
+// a qué hora salió la plata del cajón: la de la compra (puede llegar de otro teléfono un rato después), para que la baje el turno que la pagó
+const horaCompra=e=>{const d=new Date(e.at||'');return !isNaN(d)&&clDateISO(d)===e.f?d.toLocaleTimeString('es-CR',{hour:'2-digit',minute:'2-digit'}):'';};
 function salidaEntrega(e){
   if(!CC)return;
-  if(e.pago==='caja'&&necesitaSalida(e.f))CC.ponerSalida(e.f,{enlace:'e:'+e.id,monto:ent(e.total),motivo:'Entrega de '+e.prov,foto:false});
+  if(e.pago==='caja'&&necesitaSalida(e.f))CC.ponerSalida(e.f,{enlace:'e:'+e.id,monto:ent(e.total),motivo:'Compra a '+e.prov,foto:false,hora:horaCompra(e)});
   else CC.quitarSalida('e:'+e.id);
 }
 function salidaAbono(m,prov){
@@ -167,7 +170,21 @@ function esperadoFactura(id){
   return l?{prov:l.titulo,total:ent(l.monto),propio:ent(l.monto),lineas:(l.items||[]).map(i=>({...i,aqui:ent(i.monto)})),sinLista:!(l.items||[]).length}:null;
 }
 
+// Poner o quitar una compra que llegó de otro aparato (control-inversiones.js). No guardan: quien las llama hace save().
+function ponerEntrega(d){
+  const v=entregaPor(d.id),e={...(v||{}),...d};
+  if(abonosDe(d.id).length&&e.pago!=='credito'){e.pago='credito';e.como='';e.vence=e.vence||(v&&v.vence)||'';}   // ya tiene pagos anotados: sigue siendo una deuda
+  data.entregas=listaEnt().filter(x=>x&&x.id!==d.id);data.entregas.push(e);salidaEntrega(e);
+  return e;
+}
+function quitarEntrega(id){
+  if(CC){CC.quitarSalida('e:'+id);abonosDe(id).forEach(m=>CC.quitarSalida('a:'+m.id));}
+  data.entregas=listaEnt().filter(x=>x&&x.id!==id);data.plata=(data.plata||[]).filter(m=>!(m&&m.t==='abono'&&m.entrega===id));
+}
+const mandar=(e,foto)=>{if(window.Inversiones)window.Inversiones.mandar(e,foto);};   // para que la vean los demás aparatos
+
 window.Compras={
+  poner:ponerEntrega,quitar:quitarEntrega,marcar:(id,x)=>{const e=entregaPor(id);if(e)Object.assign(e,x);},todas:()=>listaEnt().filter(Boolean),
   campoDeEntrega,entregas:f=>entregasDe(f).map(e=>({...e})),entrega:id=>{const e=entregaPor(id);return e?{...e}:null;},
   abonos:abonosDe,pagado:id=>pagadoDe(id),saldo:id=>{const e=entregaPor(id);return e?saldoDe(e):0;},
   porPagar,debeTotal,costos,total,sinDetalle,analizarCierre,cuadreCierre,compararFactura,facturaDe,esperadoFactura,
@@ -253,17 +270,17 @@ function avisosProv(a){
 /* ----- una entrega en la tienda: su tarjeta (quién pagó, productos, factura, pagar) ----- */
 function cardEntrega(x){
   const e=x.e,abierta=E.abiertos.has('e:'+e.id),n=(e.items||[]).length,apagada=!x.cuenta;
-  const meta=[hora(e.at),n?`${n} producto${n===1?'':'s'}`:'Solo el total',e.recibio?'la recibió '+e.recibio:''].filter(Boolean).join(' · ');
+  const meta=[hora(e.at),n?`${n} producto${n===1?'':'s'}`:'Solo el total',e.recibio?'la anotó '+e.recibio:'',e.para==='local'?'para usar en el local':''].filter(Boolean).join(' · ');
   const sal=e.pago==='credito'?`<button type="button" class="cx-segundo cm-pagar" data-cx="cm-pagar" data-id="${esc(e.id)}">${ic('efectivo',18)} Pagar${saldoDe(e)>0?'':' (ya está pagada)'}</button>`:'';
   return`<div class="cm-prov">
-    <article class="cx-renglon${apagada?' apagada':''}"><button type="button" class="cx-renglon-b" data-cx="cm-ent" data-id="${esc(e.id)}" aria-label="Corregir la entrega de ${esc(e.prov)}">
+    <article class="cx-renglon${apagada?' apagada':''}"><button type="button" class="cx-renglon-b" data-cx="cm-ent" data-id="${esc(e.id)}" aria-label="Corregir la compra a ${esc(e.prov)}">
       <span class="cx-ico" aria-hidden="true">${ic('tienda',20)}</span>
       <span class="cx-renglon-t"><b>${esc(e.prov)}</b><small>${esc(meta)}</small>${e.nota?`<small>${esc(e.nota)}</small>`:''}</span>
       <span class="cx-renglon-m">${pagoMarca(e)}<b>${apagada?'<s>'+fmt(e.total)+'</s>':fmt(e.total)}</b></span></button></article>
     <div class="cm-extra">
       <span class="cm-pago ${e.pago==='credito'&&saldoDe(e)>0?(e.vence&&diasEntre(hoyISO(),e.vence)<0?'mal':'ojo'):''}">${pagoLinea(e)}</span>
       ${x.tapada?caja('No se está sumando: esa casilla tiene un número escrito en la hoja completa.','ojo'):''}
-      ${n?`<button type="button" class="cx-enlace" data-cx="cm-ent-ver" data-id="${esc(e.id)}" aria-expanded="${abierta}">${abierta?'Ocultar los productos':'Ver '+n+' producto'+(n===1?'':'s')}</button>`:'<small class="cm-sin-lista">Sin lista de productos: con el detalle se sabe cuánto ganás con cada uno.</small>'}
+      ${n?`<button type="button" class="cx-enlace" data-cx="cm-ent-ver" data-id="${esc(e.id)}" aria-expanded="${abierta}">${abierta?'Ocultar los productos':'Ver '+n+' producto'+(n===1?'':'s')}</button>`:e.para==='local'?'':'<small class="cm-sin-lista">Sin lista de productos: con el detalle se sabe cuánto ganás con cada uno.</small>'}
       ${abierta?detalleItems(e.items||[]):''}
       ${tiraFactura('e:'+e.id,false)}
       ${sal}
@@ -341,7 +358,7 @@ function loNormal(f,val){
 }
 window.Compras.loNormal=loNormal;
 // Las mismas piezas para la pantalla Ventas (control-ventas.js): que las dos se vean y se lean igual.
-window.CMPiezas={loNormal:(f,val)=>loNormal(f,val),comparaHTML:(t,n)=>comparaHTML(t,n),semanaBarras:(f,val,et)=>semanaBarras(f,val,et),revisarHTML:R=>revisarHTML(R,[],{mer:[]})};
+window.CMPiezas={loNormal:(f,val)=>loNormal(f,val),comparaHTML:(t,n)=>comparaHTML(t,n),semanaBarras:(f,val,et)=>semanaBarras(f,val,et),tarjeta:x=>cardEntrega(x),deudas:()=>deudasHTML(),revisarHTML:R=>revisarHTML(R,[],{mer:[]})};
 
 /* ----- piezas de la pantalla ----- */
 function comparaHTML(t,normal){
@@ -428,7 +445,7 @@ function quienPago(f,P,D){
     <div class="cm-pg-bar" aria-hidden="true">${L.map(([k,v])=>`<i class="${cl(k)}" style="flex:${Math.round(v)}"></i>`).join('')}</div>
     <ul class="cm-pg-l">${L.map(([k,v])=>`<li class="${cl(k)}"><i aria-hidden="true"></i><span>${esc(pagaTxt(k))}${k!=='caja'&&k!=='bolsa'&&k!=='credito'&&u.plataActiva(f)?' <small>(la bolsa se lo devuelve)</small>':''}</span><b>${fmt(v)}</b></li>`).join('')}</ul>
     ${med.length?`<p class="cm-pg-m">${med.map(([t,k])=>`${t} ${fmt(D.manual[k])}`).join(' · ')}</p>`:''}
-    ${u.plataActiva(f)?'':'<p class="cm-pg-m">Por ahora aquí solo cuentan las entregas.</p>'}
+    ${u.plataActiva(f)?'':'<p class="cm-pg-m">Por ahora aquí solo cuentan las compras del local.</p>'}
   </section>`;
 }
 function deudasHTML(){
@@ -442,11 +459,11 @@ function vCompras(){
   const futuro=f>hoyISO(),R=futuro?[]:paraRevisar(f,G,cierres),t=Math.round(num(D.comprasTotal));
   const hay=G.length>0||cierres.length>0,max=Math.max(1,...G.map(x=>x.monto));
   const cab=u.barra()+u.tiraDias()+u.cabeza(u.diaLargo(f),'Compras',col(D.comprasTotal),comparaHTML(t,loNormal(f)),'com');
-  const vacio=hay?'':u.vacio(futuro?'Este día todavía no llega.':'Ninguna compra este día. Las del Cierre de compras llegan solas; las que traen los proveedores se anotan con «Recibir una entrega».');
+  const vacio=hay?'':u.vacio(futuro?'Este día todavía no llega.':'Ninguna compra este día. Las del Cierre de compras llegan solas; las que se hacen en el local se anotan aquí abajo o en el Inicio, en «Compras del local».');
   const lista=G.length?`<h2 class="cx-h2">¿A quién se le compró? <span>${G.length}</span></h2><div class="cm-qs">${G.map(x=>filaQuien(x,max)).join('')}</div>`:'';
   const pie=`${u.ranuraDe('compras:abajo')}
   <button type="button" class="cx-segundo ancho" data-cx="cm-otra">${ic('mas',18)} Anotar otra compra</button>
-  <div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="cm-recibir"><span>Recibir una entrega</span>${u.flecha('mas')}</button></div>`;
+  <div class="cx-pie" data-ui-abajo><button type="button" class="cx-accion" data-cx="cm-recibir"><span>Anotar compra del local</span>${u.flecha('mas')}</button></div>`;
   const irProd=hay?`<button type="button" class="cm-ir" data-cx="ir" data-v="productos"><span class="cm-ir-i" aria-hidden="true">${ic('canasta',20)}</span><span class="cm-ir-t"><b>¿A dónde fue lo comprado?</b><small>Se vendió, se botó o quedó en la tienda: producto por producto</small></span><span aria-hidden="true">${ic('siguiente',18)}</span></button>`:'';
   return cab+semanaBarras(f)+u.ranuraDe('compras:arriba')+vacio+(hay?revisarHTML(R,cierres,P):'')+lista+quienPago(f,P,D)+irProd+deudasHTML()+pie;
 }
@@ -463,7 +480,7 @@ function vPagar(){
       <div class="cm-deuda-c"><span class="cx-ico" aria-hidden="true">${ic('reloj',20)}</span>
         <span class="cx-renglon-t"><b>${esc(x.prov)}</b><small>Llegó ${esc(u.diaCorto(x.f))} (${textoHace(diasEntre(x.f,h))}) · total ${fmt(x.total)}${x.pagado?' · ya pagó '+fmt(x.pagado):''}</small></span>
         <span class="cx-renglon-m">${marca}<b>${fmt(x.saldo)}</b></span></div>
-      <div class="cm-deuda-acc"><button type="button" class="cx-segundo" data-cx="cm-pagar" data-id="${esc(x.id)}">${ic('efectivo',18)} Pagar</button><button type="button" class="cx-enlace" data-cx="cm-ent" data-id="${esc(x.id)}">Ver la entrega</button></div>
+      <div class="cm-deuda-acc"><button type="button" class="cx-segundo" data-cx="cm-pagar" data-id="${esc(x.id)}">${ic('efectivo',18)} Pagar</button><button type="button" class="cx-enlace" data-cx="cm-ent" data-id="${esc(x.id)}">Ver la compra</button></div>
       ${ab.length?`<div class="cm-abonos">${ab.map(m=>`<button type="button" class="cx-enlace" data-cx="cm-abono" data-id="${esc(m.id)}">Pagó ${fmt(m.monto)} el ${esc(u.diaCorto(m.f))} · ${esc(m.de==='caja'?'con la caja':m.de==='bolsa'?'con la bolsa':'lo pagó '+N(m.de))}</button>`).join('')}</div>`:''}
       ${e&&e.vence?`<small class="cm-vence">Para pagar el ${esc(u.diaCorto(e.vence))}</small>`:''}
     </article>`;
@@ -472,7 +489,7 @@ function vPagar(){
     <p class="cx-sobre">Lo que se debe</p><h1 class="cx-tit">Por pagar</h1>
     <p class="cx-cifra cx-t-com">${col(t)}</p>
     <p class="cx-cab-pie">${window.Calma?'Ya llegaron y falta pagarlas. Pagar no cambia la ganancia.':'Compras que ya llegaron y todavía no se han pagado. Cada una contó como compra el día que llegó; pagarla solo mueve plata, no cambia la ganancia.'}</p></div>
-  ${L.length?`<div class="cx-lista">${L.map(tarj).join('')}</div>`:u.vacio('Nada por pagar. Cuando recibás una entrega y escojás «Se debe», aparece aquí hasta que se pague.')}
+  ${L.length?`<div class="cx-lista">${L.map(tarj).join('')}</div>`:u.vacio('Nada por pagar. Cuando anotés una compra y escojás «Se debe», aparece aquí hasta que se pague.')}
   ${pagadas.length?`<h2 class="cx-h2">Ya pagadas <span>${pagadas.length}</span></h2><div class="cx-lista">${pagadas.map(e=>`<article class="cx-renglon"><button type="button" class="cx-renglon-b" data-cx="cm-ent" data-id="${esc(e.id)}"><span class="cx-ico" aria-hidden="true">${ic('listo',20)}</span><span class="cx-renglon-t"><b>${esc(e.prov)}</b><small>Llegó ${esc(u.diaCorto(e.f))}</small></span><span class="cx-renglon-m"><span class="cx-marca bien">Pagada</span><b>${fmt(e.total)}</b></span></button></article>`).join('')}</div>`:''}
   `;
 }
@@ -541,32 +558,33 @@ function recibirEntrega(o){
   let pago=r?r.pago:(activa?'bolsa':'caja'),como=r&&r.como?r.como:(pago==='caja'||pago==='bolsa'?'efectivo':'sinpe'),comoTocado=!!(r&&r.como);
   const tieneAbonos=r?abonosDe(r.id).length>0:false;
   const prevItems=r?(r.items||[]):[];
-  let venceOp='8',venceFecha='';
+  let venceOp='8',venceFecha='',para=r&&r.para||'vender';
   if(r&&r.vence){const d=diasEntre(r.f,r.vence);if(d===8||d===15)venceOp=String(d);else{venceOp='otra';venceFecha=r.vence;}}
   const conocidos=provConocidos().slice(0,8);
   const html=`
     <datalist id="cmCat">${nombresProductos().map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>
-    ${conocidos.length?u.chips('provc','¿Quién entregó?',conocidos.map(n=>({v:n,t:n})),r?r.prov:null,''):''}
-    <label class="cx-campo" data-campo-de="provt">${conocidos.length?'':'<span class="cx-et">¿Quién entregó?</span>'}<input id="cmProv" class="ui-campo-in" type="text" autocomplete="off" maxlength="60" placeholder="${conocidos.length?'O escribí un proveedor nuevo':'Nombre del proveedor'}" value="${esc(r?r.prov:'')}" ${conocidos.length?'aria-label="Proveedor nuevo"':''}><span class="cx-error" role="alert"></span></label>
-    <div class="cx-campo cm-prods-c" data-campo-de="prods"><span class="cx-et">¿Qué trajo?</span>
+    ${conocidos.length?u.chips('provc','¿A quién se le compró?',conocidos.map(n=>({v:n,t:n})),r?r.prov:null,''):''}
+    <label class="cx-campo" data-campo-de="provt">${conocidos.length?'':'<span class="cx-et">¿A quién se le compró?</span>'}<input id="cmProv" class="ui-campo-in" type="text" autocomplete="off" maxlength="60" placeholder="${conocidos.length?'O escribí un proveedor nuevo':'Nombre del proveedor'}" value="${esc(r?r.prov:'')}" ${conocidos.length?'aria-label="Proveedor nuevo"':''}><span class="cx-error" role="alert"></span></label>
+    <div class="cx-campo cm-prods-c" data-campo-de="prods"><span class="cx-et">¿Qué se compró?</span>
       <span class="cx-ayuda">${window.Calma?'Si no tenés el detalle, poné solo el total abajo.':'Con el detalle de cada producto se sabe cuánto se gana con él. Si no lo tenés a mano, escribí solo el total más abajo.'}</span>
       <div id="cmProds">${(prevItems.length?prevItems:[null]).map(filaProd).join('')}</div>
       <button type="button" class="cx-segundo cm-otro" id="cmAdd">${ic('mas',18)} Agregar otro producto</button></div>
-    ${u.campoMonto('cmT','Total de la entrega',r?r.total:'','')}
+    ${u.campoMonto('cmT','Total de la compra',r?r.total:'','')}
     ${u.chips('pago','¿Cómo se pagó?',opsPago(f,pago).concat([{v:'credito',t:'Se debe',ic:'reloj'}]),pago,activa?'Si fue de su bolsillo, la bolsa se lo devuelve completo.':'')}
     <div class="cx-campo" data-campo-de="vence"><span class="cx-et">¿Para cuándo hay que pagarla?</span>
       <div class="cx-chips" role="group" aria-label="Para cuándo" data-grupo="venceop">${[['8','En 8 días'],['15','En 15 días'],['otra','Otra fecha']].map(([v,t])=>`<button type="button" class="cx-chip" data-op="${v}" aria-pressed="${v===venceOp}"><span>${t}</span></button>`).join('')}</div>
       <input id="cmVence" class="ui-campo-in cm-fecha" type="date" min="${f}" value="${esc(venceFecha)}" aria-label="Fecha para pagar" ${venceOp==='otra'?'':'hidden'}>
       <span class="cx-error" role="alert"></span></div>
     ${u.chips('como','¿En qué se pagó?',[{v:'efectivo',t:'Efectivo',ic:'efectivo'},{v:'sinpe',t:'SINPE',ic:'sinpe'},{v:'tarjeta',t:'Tarjeta',ic:'tarjeta'}],como,'')}
+    ${u.chips('para','¿Para qué es?',[{v:'vender',t:'Para vender',ic:'canasta'},{v:'local',t:'Para usar en el local',ic:'tienda'}],para,'')}
     <div class="cx-campo" data-campo-de="foto">${u.fotoHTML(r&&r.foto,'Foto de la factura')}<span class="cx-error" role="alert"></span></div>
     <details class="cm-mas"${r&&(r.factura||r.recibio||r.nota)?' open':''}><summary>Más datos (si querés)</summary>
       <label class="cx-campo"><span class="cx-et">Número de la factura</span><input id="cmNum" class="ui-campo-in" type="text" autocomplete="off" maxlength="30" value="${esc(r&&r.factura||'')}"></label>
-      <label class="cx-campo"><span class="cx-et">¿Quién la recibió?</span><input id="cmRec" class="ui-campo-in" type="text" autocomplete="off" maxlength="40" value="${esc(r?r.recibio||'':(u.quien().n||''))}"></label>
+      <label class="cx-campo"><span class="cx-et">¿Quién la anotó?</span><input id="cmRec" class="ui-campo-in" type="text" autocomplete="off" maxlength="40" value="${esc(r?r.recibio||'':(u.quien().n||''))}"></label>
       <label class="cx-campo"><span class="cx-et">Mensaje</span><input id="cmNota" class="ui-campo-in" type="text" autocomplete="off" maxlength="120" value="${esc(r&&r.nota||'')}" placeholder="Ej.: faltó una caja de tomate"></label>
     </details>`;
-  return u.ventana({titulo:r?'Corregir la entrega':'Recibir una entrega',sub:u.diaLargo(f),html,clase:'cm-hoja',si:'Guardar',
-    borrar:r?()=>borrarEntrega(r):null,borrarTexto:'Borrar esta entrega',
+  return u.ventana({titulo:r?'Corregir la compra':'Anotar una compra del local',sub:u.diaLargo(f),html,clase:'cm-hoja',si:'Guardar',
+    borrar:r?()=>borrarEntrega(r):null,borrarTexto:'Borrar esta compra',
     listo(cuerpo){
       const $=s=>cuerpo.querySelector(s),$$=s=>[...cuerpo.querySelectorAll(s)];
       const prov=$('#cmProv'),tot=$('#cmT'),lista=$('#cmProds'),st=u.atarFoto(cuerpo,r&&'e:'+r.id,r&&r.foto);
@@ -608,6 +626,7 @@ function recibirEntrega(o){
         if(g==='provc'){prov.value=ev.detail;}
         else if(g==='pago'){pago=ev.detail;pagoVista();}
         else if(g==='como'){como=ev.detail;comoTocado=true;}
+        else if(g==='para')para=ev.detail;
         else if(g==='venceop'){venceOp=ev.detail;$('#cmVence').hidden=venceOp!=='otra';if(venceOp==='otra')$('#cmVence').focus();}
       });
       const pagoVista=()=>{
@@ -620,7 +639,7 @@ function recibirEntrega(o){
       // guardar
       cuerpo.__guardar=async()=>{
         const nombre=prov.value.trim();
-        if(!nombre)return fallo($('[data-campo-de="provt"]'),'Escribí quién entregó.');
+        if(!nombre)return fallo($('[data-campo-de="provt"]'),'Escribí a quién se le compró.');
         const items=[];
         for(const row of filas()){
           const v=val(row),vacia=!v.t&&!v.q&&!v.precio;if(vacia)continue;
@@ -645,15 +664,16 @@ function recibirEntrega(o){
         if(!(await permiso(f)))return false;
         const id=r?r.id:uid();
         const conFoto=await st.guardar('e:'+id);
-        const e={id,f,prov:nombre,items,total:totalE,pago,como:pago==='credito'?'':(pago==='caja'?'efectivo':como),at:r?r.at:new Date().toISOString(),foto:!!conFoto,nota:$('#cmNota').value.trim()};
+        const e={id,f,prov:nombre,items,total:totalE,pago,como:pago==='credito'?'':(pago==='caja'?'efectivo':como),at:r?r.at:new Date().toISOString(),foto:!!conFoto,nota:$('#cmNota').value.trim(),para};
         if(vence)e.vence=vence;
         const num0=$('#cmNum').value.trim();if(num0)e.factura=num0;
         const rec=$('#cmRec').value.trim();if(rec)e.recibio=rec;
         if(r&&r.facturaMonto!=null)e.facturaMonto=r.facturaMonto;
+        if(r)['mod','fotoMod','fotoLista'].forEach(k=>{if(r[k])e[k]=r[k];});
         data.entregas=listaEnt().filter(x=>x.id!==id);data.entregas.push(e);
         recordarProv(nombre);salidaEntrega(e);
-        save();
-        aviso(`${r?'Corregido':'Anotado'}: entrega de ${nombre} por ${fmt(totalE)}${pago==='credito'?` · se debe, para el ${u.diaCorto(vence)}`:pago==='caja'?' · pagó la caja':pago==='bolsa'?' · pagó la bolsa':` · lo pagó ${N(pago)}`}.`);
+        save();mandar(e,conFoto&&st.nueva?st.nueva:st.fuera?null:undefined);
+        aviso(`${r?'Corregida':'Anotada'}: compra a ${nombre} por ${fmt(totalE)}${pago==='credito'?` · se debe, para el ${u.diaCorto(vence)}`:pago==='caja'?' · pagó la caja':pago==='bolsa'?' · pagó la bolsa':` · lo pagó ${N(pago)}`}.`);
       };
     },
     guardar:cuerpo=>cuerpo.__guardar()});
@@ -666,11 +686,12 @@ function borrarEntrega(e){
     if(CC){CC.quitarSalida('e:'+e.id);ab.forEach(m=>CC.quitarSalida('a:'+m.id));}
     data.entregas=listaEnt().filter(x=>x.id!==e.id);
     data.plata=(data.plata||[]).filter(m=>!(m&&m.t==='abono'&&m.entrega===e.id));
+    if(window.Inversiones)window.Inversiones.borrar(e.id);
     save();
     let deshecho=false;
-    aviso(`Borrada: la entrega de ${e.prov} (${fmt(e.total)})${ab.length?` y ${ab.length===1?'su pago':'sus '+ab.length+' pagos'}`:''}.`,{deshacer(){
+    aviso(`Borrada: la compra a ${e.prov} (${fmt(e.total)})${ab.length?` y ${ab.length===1?'su pago':'sus '+ab.length+' pagos'}`:''}.`,{deshacer(){
       deshecho=true;data.entregas=JSON.parse(antes.ent);data.plata=JSON.parse(antes.plata);data.closureDaily=data.closureDaily||{};
-      antes.dias.forEach(([d,j])=>{if(j)data.closureDaily[d]=JSON.parse(j);else delete data.closureDaily[d];});save();}});
+      antes.dias.forEach(([d,j])=>{if(j)data.closureDaily[d]=JSON.parse(j);else delete data.closureDaily[d];});mandar(e);save();}});
     setTimeout(()=>{if(!deshecho){if(e.foto)Fotos_borrar('e:'+e.id);ab.forEach(m=>{if(m.foto)Fotos_borrar(m.id);});}},9000);
   })();
 }
@@ -749,7 +770,7 @@ function facturaVentana(id){
         const v=u.leerMonto(inp);
         const conFoto=await st.guardar(fa.foto);
         if(!conFoto)return fallo($('[data-campo-de="foto"]'),'No se pudo guardar la foto en este aparato. Probá otra vez.');
-        if(ent0){const e=entregaPor(ent0.id);if(e){e.foto=true;if(v)e.facturaMonto=v;else delete e.facturaMonto;}}
+        if(ent0){const e=entregaPor(ent0.id);if(e){e.foto=true;if(v)e.facturaMonto=v;else e.facturaMonto=null;mandar(e,st.nueva||undefined);}}
         else{const x={at:fa.tiene?(mapaFact()[id]||{}).at||new Date().toISOString():new Date().toISOString()};if(v)x.monto=v;mapaFact()[id]=x;}
         save();
         const c=compararFactura(v,es.total,es.propio);
@@ -760,10 +781,10 @@ function facturaVentana(id){
 function quitarFactura(id,prov){
   const fa=facturaDe(id),ent0=esEntrega(id)?entregaPor(id.slice(2)):null;
   const antes=ent0?{foto:ent0.foto,fm:ent0.facturaMonto}:{x:mapaFact()[id]};
-  if(ent0){ent0.foto=false;delete ent0.facturaMonto;}else delete mapaFact()[id];
+  if(ent0){ent0.foto=false;ent0.facturaMonto=null;mandar(ent0,null);}else delete mapaFact()[id];
   save();let deshecho=false;
   aviso(`Se quitó la factura de ${prov}.`,{deshacer(){deshecho=true;
-    if(ent0){const e=entregaPor(ent0.id);if(e){e.foto=antes.foto;if(antes.fm!=null)e.facturaMonto=antes.fm;}}else if(antes.x)mapaFact()[id]=antes.x;save();}});
+    if(ent0){const e=entregaPor(ent0.id);if(e){e.foto=antes.foto;if(antes.fm!=null)e.facturaMonto=antes.fm;u.Fotos.blob('e:'+e.id).then(b=>mandar(e,b||undefined));}}else if(antes.x)mapaFact()[id]=antes.x;save();}});
   setTimeout(()=>{if(!deshecho)Fotos_borrar(fa.foto);},9000);
 }
 

@@ -131,6 +131,7 @@ function calcular(POS,tienda,fecha){
     if(!cerrada){   // abierta (o cerrada a la fuerza): apertura + el efectivo que entró en ese turno
       let ef=0;POS.prepare(`SELECT total,metodo_pago,pago_tarjeta,pago_sinpe FROM ventas WHERE caja_id = ? AND estado = 'completada'`).all([c.id]).forEach(v=>{ef+=partir(v).efectivo;});
       try{ef+=rd(POS.prepare(`SELECT COALESCE(SUM(monto),0) AS t FROM fiado_pagos WHERE caja_id = ? AND estado = 'ok' AND metodo = 'efectivo'`).get([c.id]).t);}catch(e){} // pagos de fiado (POS celular)
+      try{ef-=rd(window.posComprasCaja?window.posComprasCaja(c.id):0);}catch(e){}   // compras del local que pagó la caja
       calculado=rd(c.monto_apertura)+ef;
     }
     d.cajas.push({id:c.id,usuario:c.encargado||c.usuario||'',abrio:c.usuario||'',cerro:c.cerro||'',abre:isoCR(c.fecha_apertura),cierra:isoCR(c.fecha_cierre),

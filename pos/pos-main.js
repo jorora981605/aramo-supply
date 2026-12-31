@@ -728,6 +728,15 @@ function sumarFiado(v, cajaId) {
   v.efectivo = (+v.efectivo || 0) + ab.efectivo; v.sinpe = (+v.sinpe || 0) + ab.sinpe; v.tarjeta = (+v.tarjeta || 0) + ab.tarjeta;
   return v;
 }
+// web · lo que salió del cajón para pagar compras del local en ese turno (Inicio → «Compras del local», punto 105; solo Los Ángeles)
+function comprasCaja(cajaId) {
+  try {
+    if (!window.AramoCompras || !window.POSWEB || window.POSWEB.tienda() !== 'angeles') return 0;
+    const c = prepare('SELECT fecha_apertura, fecha_cierre FROM cajas WHERE id = ?').get([cajaId]);
+    return c ? window.AramoCompras.deCaja(c.fecha_apertura, c.fecha_cierre) : 0;
+  } catch (e) { return 0; }
+}
+window.posComprasCaja = comprasCaja;
 function conFiado(filas) { return filas.map(f => sumarFiado(f, f.id)); }
 // Un «fiado» a un cliente que se llama «Desechos» no es una venta ni una deuda: es lo que se botó (igual que en pos-dia.js).
 const esClienteDesechos = (metodo, nombre) => String(metodo || '').toLowerCase() === 'fiado' &&
@@ -858,7 +867,7 @@ ipcMain.handle('caja:cerrar', (_, id, d) => {
   `).get([id]);
   const ab = abonosCaja(id);
 
-  const calculado = (d.monto_apertura||0) + (tv?.total||0) + ab.efectivo;
+  const calculado = (d.monto_apertura||0) + (tv?.total||0) + ab.efectivo - comprasCaja(id);
   const diferencia = (d.monto_cierre_real||0) - calculado;
 
   prepare(`
@@ -905,6 +914,7 @@ ipcMain.handle('caja:resumen', (_, id) => {
   ventas.desechos = prepare(`SELECT COALESCE(SUM(total),0) AS t FROM ventas WHERE caja_id = ? AND estado = 'desecho'`).get([id]).t;
   ventas.sinpe_destinos = sinpePorDestino('caja_id = ?', [id]);
   sumarFiado(ventas, id);
+  ventas.compras_caja = comprasCaja(id); ventas.efectivo -= ventas.compras_caja;   // «Debe haber» = apertura + efectivo, ya sin lo que pagó la caja
   const denominaciones = prepare(
     'SELECT * FROM arqueo_detalle WHERE caja_id = ? ORDER BY tipo, tipo_denominacion DESC, denominacion DESC'
   ).all([id]);

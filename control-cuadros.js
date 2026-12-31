@@ -133,6 +133,7 @@ const Fotos=(()=>{
     t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);}));
   return{
     guardar(id,blob){urls.delete(id);return tx('readwrite',s=>s.put(blob,id));},
+    blob:id=>tx('readonly',s=>s.get(id)).catch(()=>null),
     borrar(id){urls.delete(id);return tx('readwrite',s=>s.delete(id)).catch(()=>{});},
     async url(id){if(urls.has(id))return urls.get(id);let b=null;try{b=await tx('readonly',s=>s.get(id));}catch(e){}
       if(!b)return'';const u=URL.createObjectURL(b);urls.set(id,u);return u;}
@@ -897,7 +898,7 @@ function vCaja(){
     </article>`;
   };
   const sobres=socio&&(toc||W.perDay.some(d=>plataActiva(d.date)))?W.perDay.filter(d=>entregaDe(d.date)).map(d=>({d,e:entregaDe(d.date)})):[];
-  const deDonde=r=>/^e:/.test(r.enlace)?{t:'Pagó una entrega',v:'compras',b:'Ver en Compras'}:/^a:/.test(r.enlace)?{t:'Pagó algo que se debía',v:'compras',b:'Ver en Compras'}:{t:'Pagó un gasto',v:'fijos',b:'Ver en Gastos'};
+  const deDonde=r=>/^e:/.test(r.enlace)?{t:'Pagó una compra del local',v:'inversiones',b:'Ver en Inversiones'}:/^a:/.test(r.enlace)?{t:'Pagó algo que se debía',v:'compras',b:'Ver en Compras'}:{t:'Pagó un gasto',v:'fijos',b:'Ver en Gastos'};
   const listaRetiros=ret.length?ret.map(r=>r.enlace?`<article class="cx-renglon resta"><div class="cx-renglon-b"><span class="cx-ico" aria-hidden="true">${ic('efectivo',20)}</span><span class="cx-renglon-t"><b>${esc(r.concept)}</b><small>${deDonde(r).t} · salió del cajón${r.at?' · '+esc(r.at):''}</small></span><span class="cx-renglon-m"><span class="cx-marca auto">Ya está anotado</span><b>−${fmt(r.amount)}</b></span></div>
       <button type="button" class="cx-enlace cx-cobro" data-cx="ir" data-v="${deDonde(r).v}">${deDonde(r).b}</button></article>`:`<article class="cx-renglon resta"><button type="button" class="cx-renglon-b" data-cx="retiro" data-id="${esc(r.id)}"><span class="cx-ico" aria-hidden="true">${ic('efectivo',20)}</span><span class="cx-renglon-t"><b>${esc(r.concept)}</b><small>Salió del cajón${r.at?' · '+esc(r.at):''}</small></span><span class="cx-renglon-m"><b>−${fmt(r.amount)}</b></span></button>
       ${r.foto?miniFoto(r.id):''}</article>`).join(''):'';
