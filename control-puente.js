@@ -230,9 +230,11 @@ function cajaMovs(fecha,tienda){
 // por su hora. Solo «Gasto» baja la ganancia. Las compras del local no vienen aquí: esas ya entran por Inversiones.
 const SALIDAS_POS={gasto:'Gasto',guardado:'Se guardó o entregó plata',cliente:'Devolución a un cliente',otro:'Salida de efectivo',
   devolucion:'Devolvieron un producto',anulacion:'Factura anulada',pago:'Pago de fiado anulado'};
+// «23:26» → «11:26 p. m.», como salen las demás salidas del Control
+const hora12=t=>{const x=/^(\d{1,2}):(\d{2})/.exec(String(t||''));if(!x)return'';const h=+x[1];return(h%12||12)+':'+x[2]+(h<12?' a. m.':' p. m.');};
 function salidas(fecha,tienda){
   const p=posDia(fecha,tienda);if(!p||!Array.isArray(p.salidas))return[];
-  return p.salidas.filter(x=>x&&(+x.t||0)>0).map(x=>({id:'pos:'+fecha+':'+x.id,enlace:'pos:'+fecha+':'+x.id,pos:true,gasto:x.tipo==='gasto',amount:+x.t,at:x.h||'',
+  return p.salidas.filter(x=>x&&(+x.t||0)>0).map(x=>({id:'pos:'+fecha+':'+x.id,enlace:'pos:'+fecha+':'+x.id,pos:true,gasto:x.tipo==='gasto',amount:+x.t,at:hora12(x.h),
     concept:(SALIDAS_POS[x.tipo]||'Salida de efectivo')+(x.motivo?' · '+x.motivo:'')+(x.c?' ('+x.c+')':'')}));
 }
 // los pagos de fiado que el POS recibió ese día (no son ventas: es plata de ventas de otros días)
