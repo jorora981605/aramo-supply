@@ -400,7 +400,8 @@ async function marcarAbierto(id){
 // Quedan en o.correcciones cuando cambian productos, cantidades o unidades: quién, cuándo y antes → después.
 // Lo que el cliente cambia con «Cambiar mi pedido» ya queda en o.cambiosCliente: aquí no se repite. Pesar no es corregir.
 // APARATO no cambia al recargar (DEV sí): sirve para no avisarle a un teléfono de lo que se cambió en él mismo.
-const APARATO=(()=>{let a=read('aramo_aparato','');if(!a){a='a'+Math.random().toString(36).slice(2,9);write('aramo_aparato',a);}return a;})();
+// (la clave es propia: 'aramo_aparato' es el permiso del aparato de calma-aparato.js y no se toca ni se manda a ningún lado)
+const APARATO=(()=>{let a=read('aramo_marca_aparato','');if(typeof a!=='string'||!a){a='a'+Math.random().toString(36).slice(2,9);write('aramo_marca_aparato',a);}return a;})();
 const cantTxt=(q,u)=>(Number.isInteger(+q)?String(+q):String(+(+q).toFixed(2)).replace('.',','))+(u==='kg'?' kg':!u||u==='unid'?' unid.':' '+u.replace('ó',+q===1?'ó':'o')+(+q===1?'':/n$/.test(u)?'es':'s'));
 function llevaTxt(it){
   if(it.estado==='nohay')return 'no hay';
