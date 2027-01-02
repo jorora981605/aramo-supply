@@ -1908,18 +1908,22 @@ html.calma.ca-po body:has(.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.e
 html.calma.ca-po body:has(.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.ent-overlay,.ca-hoja) .pw-notas,
 html.calma.ca-po body:has(.pm-overlay,.bm-overlay,.modal-overlay,.adj-overlay,.ent-overlay,.ca-hoja) .pp-boton{display:none!important}
 
+/* con la ventana de productos abierta: «Pedidos» ya va en su encabezado y los precios esperan; si hay algo que saber (sin internet), la ventana le deja su lugar */
+html.calma.ca-po[data-ca-ventana] body .pw-notas,html.calma.ca-po[data-ca-ventana] body .pp-boton,html.calma.ca-po[data-ca-ventana] body .pw-pill.ok[title$="Guardado"]{display:none!important}
+html.calma.ca-po[data-ca-ventana] body:has(.pw-pill.off,.pw-pill.sube) .pos-left{bottom:calc(66px + var(--ef-alto,0px))!important}
+
 /* Punto de Venta: el total y «Cobrar» son lo más grande */
 html.calma.ca-po[data-ca-venta] .total-row.total-final > span:last-child{font-size:46px}
 html.calma.ca-po[data-ca-venta] .pos-cobrar > .btn-cobrar{min-height:76px;font-size:22px!important}
 
-/* la ventana de productos empieza después de la barra: «Inicio» nunca queda tapado */
-html.calma.ca-po[data-ca-ventana] .pos-left{left:calc(var(--ca-po-ancho) + 10px);top:10px}
-html.calma.ca-po[data-ca-ventana] body:not(.cb-body) .pos-left{left:calc(var(--ca-po-ancho) + 10px);bottom:calc(10px + var(--ef-alto,0px))!important}   /* ya no flota nada ahí abajo */
+/* la ventana de productos sigue igual de ancha (ocho o más por fila); «Inicio» queda encima, en su mismo lugar, y el título de la ventana empieza después */
+html.calma.ca-po[data-ca-ventana] .pos-left{top:10px;left:10px}
+html.calma.ca-po[data-ca-ventana] body:not(.cb-body) .pos-left{left:10px;bottom:calc(10px + var(--ef-alto,0px))!important}   /* ya no flota nada ahí abajo */
+html.calma.ca-po[data-ca-ventana] .ca-vt{padding:2px 14px 6px calc(var(--ca-po-ancho) - 2px);min-height:60px;box-sizing:border-box}
 html.calma.ca-po[data-ca-ventana] .pos-left > [data-ca-cats]{gap:6px}
 html.calma.ca-po[data-ca-ventana] .pos-left > [data-ca-cats] > button{padding:0 12px!important}
 html.calma.ca-po[data-ca-ventana] .product-card > div:first-child{display:flex;align-items:center;justify-content:center;height:52px}
 html.calma.ca-po[data-ca-ventana] .product-card[data-ca-foto] > div:first-child{height:52px}
-html.calma.ca-po[data-ca-ventana] .product-grid{grid-template-columns:repeat(auto-fill,minmax(106px,1fr))}
 
 /* Cobrar: ventana ancha (en pantallas bajitas, los seis modos en un renglón) */
 html.calma.ca-po .pm-modal{max-width:600px;width:calc(100vw - 32px);max-height:calc(100dvh - 20px)}
@@ -1942,6 +1946,11 @@ html.calma.ca-po .modal[data-ca-conteo]{width:calc(100vw - 32px)!important;max-w
 @media (min-width:1100px){
 html.calma.ca-po .modal[data-ca-conteo]{max-width:1140px!important}
 html.calma.ca-po .modal[data-ca-conteo] > div[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr) 670px!important}
+/* dos columnas angostas: la pieza y los botones se achican para que lo sumado de cada renglón se lea completo */
+html.calma.ca-po .modal[data-ca-conteo] .pco-f{grid-template-columns:76px minmax(0,1fr) 44px 52px 44px;column-gap:4px}
+html.calma.ca-po .modal[data-ca-conteo] .pco-billete{width:72px}
+html.calma.ca-po .modal[data-ca-conteo] .pco-b{width:44px}
+html.calma.ca-po .modal[data-ca-conteo] input.pco-n{width:52px}
 }
 @media (min-width:821px) and (max-height:820px){
 html.calma.ca-po .apertura-card[data-ca-conteo] > div:nth-child(1){display:none}
