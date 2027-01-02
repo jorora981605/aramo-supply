@@ -17,7 +17,7 @@ const MONEDAS=[5,10,25,50,100,500],BILLETES=[1000,2000,5000,10000,20000];
 const TODAS=MONEDAS.concat(BILLETES);
 const MAXIMO=9999;   // más que eso en una sola denominación es un dedazo
 const miles=n=>String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
-const col=n=>'₡'+miles(n);
+const col=n=>'₡'+Math.round(+n||0).toLocaleString('es-CR');   // los montos, como en el resto de los POS
 const tipoDe=d=>d>=1000?'billete':'moneda';
 const entero=v=>{const n=Math.floor(+v||0);return n>0?Math.min(MAXIMO,n):0;};
 

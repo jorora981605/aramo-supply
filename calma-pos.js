@@ -106,7 +106,7 @@
   d.addEventListener('click', function (e) {
     if (!TEL.matches || !e.target.closest) return;
     var cab = e.target.closest('.pos-cart-header');
-    if (cab) { cerrarV(true); h.classList.toggle('ca-po-carrito'); cab.setAttribute('aria-expanded', h.classList.contains('ca-po-carrito') ? 'true' : 'false'); }
+    if (cab) { cerrarV(true); h.classList.toggle('ca-po-carrito'); setTimeout(repasar, 0); cab.setAttribute('aria-expanded', h.classList.contains('ca-po-carrito') ? 'true' : 'false'); }
   });
   window.addEventListener('hashchange', function () { h.classList.remove('ca-po-carrito'); });
   function cabecera() {
@@ -894,7 +894,7 @@
       vigilar(q); vigilar(izq); vigilar(ar);
     }
     pedidos();
-    var bus = buscadorV(); if (bus) pon(bus, 'placeholder', 'Buscar o escanear');
+    var bus = buscadorV(); if (bus && !TEL.matches) pon(bus, 'placeholder', 'Buscar o escanear');   // en el teléfono lo acorta cabecera()
     /* categorías: «Todos» de primero y las demás en orden alfabético, cada una con su dibujo */
     var cats = null, K = izq.children, titulo = '';
     for (var j = 0; j < K.length; j++) if (!/(^| )(ca-|pos-|alert)/.test(K[j].className) && K[j].id !== 'caQuien' && $(':scope > button', K[j])) cats = K[j];
@@ -908,6 +908,14 @@
         if (/255, 255, 255/.test(b.style.color)) titulo = t;
         pon(b, 'aria-pressed', vAb ? (/255, 255, 255/.test(b.style.color) ? 'true' : 'false') : false);
       });
+      /* en el teléfono las categorías van en una tira: la que está abierta queda a la vista */
+      var sel = vAb && TEL.matches && $(':scope > button[aria-pressed="true"]', cats);
+      if (sel && cats.__sel !== titulo) {
+        cats.__sel = titulo;
+        var r = sel.getBoundingClientRect(), R = cats.getBoundingClientRect();
+        if (r.left < R.left + 12 || r.right > R.right - 12) cats.scrollLeft += r.left - R.left - (R.width - r.width) / 2;
+      }
+      if (!vAb) cats.__sel = '';
     }
     /* precio por kilo escrito como por kilo */
     var T = programa(), act = T && (T.tickets.filter(function (t) { return t.id === T.activeId; })[0] || T.tickets[0]);
@@ -1105,7 +1113,8 @@
     var tot = de($(':scope > .pos-totales .total-final > span:last-child', der));
     var varios = T && T.tickets.length > 1 ? 'Tiquete ' + (T.tickets.indexOf(act) + 1) + ' de ' + T.tickets.length : '';
     escribe(ct.firstChild, n ? n + (n === 1 ? ' producto' : ' productos') + (tot ? ' · ' + tot : '') : 'Carrito vacío');
-    escribe(ct.lastChild, Date.now() - ultimo.t < 4000 ? ultimo.txt : (act && act.nombre) || varios || (n ? 'Tocá para verlo' : 'Tocá un producto'));
+    var abierto = h.classList.contains('ca-po-carrito');
+    escribe(ct.lastChild, Date.now() - ultimo.t < 4000 ? ultimo.txt : (act && act.nombre) || varios || (abierto ? 'Tocá aquí para cerrarlo' : n ? 'Tocá para verlo' : 'Tocá un producto'));
     /* «Otro tiquete» (dueño: siempre a la mano): cuando el programa todavía no dibuja su barra de tiquetes */
     var pie = $(':scope > .pos-cobrar', der), o = pie && $(':scope > .ca-po-otro', pie);
     if (pie && !o) { o = hacer('button', 'ca-po-otro'); o.innerHTML = ico('mas', 18) + '<span>Otro tiquete</span>'; o.addEventListener('click', function () { tiqNuevo(); }); pie.appendChild(o); }
