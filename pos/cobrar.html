@@ -31,7 +31,7 @@ if(una||!(m==='1'||DEF))return;
 h.classList.add('calma');
 if(L.getItem('aramo_grande')==='1'&&(c=d.querySelector('meta[name=viewport]'))){var a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),o=(screen.orientation||{}).type||'';
 if(a<700){h.classList.add('grande');c.content=c.content.replace(/width=device-width/,'width='+Math.max(320,Math.round((/landscape/.test(o)?b:a)/1.15))).replace(/,\s*(initial|maximum|minimum)-scale=[\d.]+/g,'');}}
-d.write('<link rel="stylesheet" href="../calma.css"><link rel="stylesheet" href="../calma-cobrar.css"><script defer src="../calma.js"><\/script><script defer src="../calma-cobrar.js"><\/script>');
+d.write('<link rel="stylesheet" href="../calma.css"><link rel="stylesheet" href="../calma-cobrar.css"><script defer src="../calma.js"><\/script><script defer src="../calma-fotos.js"><\/script><script defer src="../calma-cobrar.js"><\/script>');
 }catch(e){}})(document);/* fin Calma */</script>
     <script src="./pos-entrada.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0"></script><script>window.supabase||document.write('<script src="../supabase-2.117.0.min.js"><\/script>')</script>

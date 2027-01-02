@@ -6,7 +6,7 @@
      del banano…); La Feria las dibuja con su código de siempre.
    · El nombre del producto se resuelve con ARAMO_CAT.idDe(nombre). Las fotos nuevas NO están en el service worker:
      se guardan solas la primera vez que se ven. Este archivo se genera con un guion (9_generar_calma_fotos.py, en la carpeta de trabajo de fotos), no se edita a mano.
-   (19 dic 2026, a mano: la foto «limon» es de limón mandarino; el limón persa y el mesino se quedan con su dibujito hasta tener foto propia.)
+   · Las dos cajas (pos/) piden la miniatura con window.CalmaFotos.src(nombre).
    Datos: POR_ARCHIVO = archivo → productos que lo usan (ids de catalogo-aramo.js); FERIA = id → clave de La Feria. */
 (function () {
   'use strict';
@@ -16,6 +16,11 @@
   var FERIA={"agua_pipa_pequena":"agua_pipa","aguacate":"aguacate","ajo":"ajo","albahaca":"albahaca","apio":"apio","arracache":"arracache","arroz":"arroz","ayote_sazon":"ayote","banano":"banano","berenjena":"berenjena","brocoli":"brocoli","camote":"camote","cas":"cas","cebolla":"cebolla","cebollino":"cebollino","chayote":"chayote","chile_dulce":"chile_dulce","chile_picante":"chile_picante","coliflor":"coliflor","culantro":"culantro","elote":"elote","espinaca":"espinaca","fresa":"fresa","frijol_negro":"frijoles","guanabana":"guanabana","hierbabuena":"hierbabuena","hongo_blanco":"hongos","huevo_30":"huevos","jengibre":"jengibre","kiwi":"kiwi","lechuga":"lechuga","limon_mandarino":"limon","mandarina":"mandarina","mango":"mango","mani":"mani","manzana":"manzana","maracuya":"maracuya","melon":"melon","mora":"mora","nampi":"nampi","naranja":"naranja","oregano":"oregano","papa":"papa","papaya":"papaya","pepino":"pepino","pera":"pera","perejil":"perejil","pina":"pina","pipa":"pipa","platano_maduro":"platano","platano_verde_suelto":"platano_verde","queso_tierno":"queso","rabano":"rabano","remolacha":"remolacha","repollo_verde_normal":"repollo","romero":"romero","sandia":"sandia","tiquisque":"tiquizque","tomate":"tomate","tortilla":"tortillas","uva":"uva","vainica":"vainica","yuca":"yuca","zanahoria":"zanahoria","zucchini":"zucchini","culantro_coyote":"culantro_coyote","miel_abeja":"miel"};
   var FOTO = {};
   Object.keys(POR_ARCHIVO).forEach(function (a) { POR_ARCHIVO[a].forEach(function (id) { FOTO[id] = a; }); });
+
+  // ── La foto de un producto por su nombre (la usan Inventario y las dos cajas) ──
+  function idDe(n) { try { return window.ARAMO_CAT ? window.ARAMO_CAT.idDe(n) : ''; } catch (e) { return ''; } }
+  function archivoDe(nombre) { var t = String(nombre || '').replace(/\s+/g, ' ').trim(); return t ? FOTO[idDe(t)] || null : null; }
+  window.CalmaFotos = { archivoDe: archivoDe, src: function (n) { var a = archivoDe(n); return a ? 'fotos/mini/' + a + '.webp' : ''; } };
 
   // ── La Feria: ya trae su mapa de fotos; solo se le suman las que faltan ──
   if (window.ARAMO_FOTOS && typeof window.ARAMO_FOTOS === 'object') {
@@ -37,10 +42,6 @@
   }
 
   // ── Inventario: cambia el dibujito por la foto ──
-  function idDe(n) { try { return window.ARAMO_CAT ? window.ARAMO_CAT.idDe(n) : ''; } catch (e) { return ''; } }
-  function archivoDe(nombre) { var t = String(nombre || '').replace(/\s+/g, ' ').trim(); return t ? FOTO[idDe(t)] || null : null; }
-  window.CalmaFotos = { archivoDe: archivoDe, src: function (n) { var a = archivoDe(n); return a ? 'fotos/mini/' + a + '.webp' : ''; } };
-
   // [dónde está el dibujito, dónde está el nombre del producto]
   function q(e, s) { return e && e.parentNode ? e.parentNode.querySelector(s) : null; }
   var REGLAS = [

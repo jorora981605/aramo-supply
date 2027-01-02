@@ -61,7 +61,9 @@ function emojiDe(n,cat){
   return EMO_CAT[norm(cat)]||'🧺';
 }
 const COLORES=/\b(morad|verde|roj|amarill|blanc|negr|rosad)/;
-function fotoDe(n){
+function fotoDe(n,nombre){
+  // primero la miniatura del producto (calma-fotos.js, la misma de Inventario); si no, la de La Feria por el nombre
+  const mini=window.CalmaFotos&&window.CalmaFotos.src(nombre);if(mini)return'../'+mini;
   const F=window.ARAMO_FOTOS||{},de=k=>F[k]&&F[k].f?'../'+F[k].f:'';
   let f=de(n.replace(/ /g,'_'));if(f)return f;
   if(COLORES.test(n))return ''; // un repollo morado no se dibuja con la foto del verde
@@ -70,11 +72,11 @@ function fotoDe(n){
 }
 function plato(p,clase){
   const c=/^#[0-9a-f]{3,8}$/i.test(p._col||'')?p._col:'#4CAF50';
-  return `<span class="cb-plato ${clase||''}" style="--c:${c}">${p._f?`<img src="${esc(p._f)}" alt="" decoding="async">`:`<i>${esc(p._e||'🧺')}</i>`}</span>`;
+  return `<span class="cb-plato ${clase||''}" style="--c:${c}">${p._f?`<img src="${esc(p._f)}" alt="" loading="lazy" decoding="async">`:`<i>${esc(p._e||'🧺')}</i>`}</span>`;
 }
 // como suena: «repoyo» = «repollo», «sanaoria» = «zanahoria», «bainica» = «vainica»
 const fon=s=>s.replace(/ll/g,'y').replace(/v/g,'b').replace(/z/g,'s').replace(/c(?=[ei])/g,'s').replace(/qu/g,'k').replace(/c/g,'k').replace(/h/g,'').replace(/(.)\1/g,'$1');
-function preparar(p){p._n=norm(p.nombre);p._fo=fon(p._n);p._c=norm(p.codigo);p._e=p.emoji||emojiDe(p._n,p.categoria_nombre);p._f=fotoDe(p._n);p._col=p.categoria_color||'#4CAF50';return p;}
+function preparar(p){p._n=norm(p.nombre);p._fo=fon(p._n);p._c=norm(p.codigo);p._e=p.emoji||emojiDe(p._n,p.categoria_nombre);p._f=fotoDe(p._n,p.nombre);p._col=p.categoria_color||'#4CAF50';return p;}
 
 // ── Promociones (las mismas reglas del POS) ──
 function promoDe(p){
