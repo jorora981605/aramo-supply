@@ -44,5 +44,21 @@ Estas reglas las pidió el dueño varias veces. Valen para cualquier asistente (
 - Se vacía únicamente cuando una persona toca «Reiniciar» en Inventario (una tienda por vez), confirma, y queda copia (regla 2).
 - Al cambiar de día solo se avisa que el pedido anterior sigue guardado (`xpDailyRollover` en `express.js`).
 - Orden del dueño del 24 dic 2026: «si no hay pedido ese día esa parte de la app queda limpia porque eso es un pedido guardado, y si no se hizo el cierre aparece una alerta… que indique es urgente de hacerlo». La pantalla de Pedido muestra SOLO el pedido de hoy (lo hecho ayer después de las 7 p. m. cuenta como de hoy, hasta su cierre). Eso es solo la vista: el pedido anterior NO se borra, se abre desde «Pedidos guardados», y pasa a la copia recién cuando una persona anota algo nuevo a ese mismo proveedor y tienda (`pedidoVer` y `pedidoEstrenar` en `APP.html`).
+- Orden del dueño del 1 ene 2027 (cambia una parte de la del 24 dic): «el urgente cierre no debe salir en inventario… los únicos que les van a salir son a los perfiles autorizados» y «solo quiero que sea diario para no hacer enredos con el pedido». El aviso del cierre que falta sale SOLO en el cuadrito «Cierre de compras» del Inicio y solo a perfiles autorizados; en Inventario no sale ninguna alerta. La pantalla de Pedido muestra únicamente el pedido del día (enviados y por enviar de ese día); a las 7 p. m. lo anterior pasa a «Pedidos guardados», sin borrarse.
 - Excepción de UNA sola vez, orden del dueño del 28 dic 2026: «quiero que reinicies y borres todo tipo de pedidos, todo tipo de información guardada… como si fuese nueva a excepción de los usuarios… tampoco elimines los productos pero sí los precios… tampoco quites los proveedores de sus respectivos productos». Lo hace el dueño pegando el archivo `8-DEJAR-ARAMO-COMO-NUEVO.sql` (deja copia); cada aparato y cada caja se limpian una vez (`aramo-nuevo.js`, `comoNueva` en `pos/pos-dia.js`). No es un proceso automático ni se repite.
 - Por qué: el 2 dic 2026 a las 8:31 pm un aparato que no se abría desde el 30 nov creyó que era «día nuevo» y borró el pedido de las 7 pm en todos los teléfonos.
+
+## 7. Perfiles (orden del dueño del 1 ene 2027)
+
+- Roger es el **líder**: ve todo y es el único que decide el perfil de cada persona (Ajustes → Personas y permisos).
+- **Autorizado**: usa todo ARAMO, menos decidir perfiles.
+- **Empleado**: vende en los dos POS, atiende pedidos, La Feria y el cierre de caja. En Inventario ve ÚNICAMENTE «Mandar fotos» y en la barra solo Inicio y Proveedores; no puede hacer el pedido ni ver el Control, Compras del local, precios ni Ajustes.
+- La única regla está en `aramo-perfiles.js` (`AramoPerfil.puede(...)`): ninguna pantalla inventa otra.
+- «Este teléfono es nuevo» no vuelve: con el nombre y la contraseña el aparato queda conectado solo (archivo 9 de la nube).
+
+## 8. La Feria del cliente (orden del dueño del 1 ene 2027)
+
+- El botón «Menú» lo ve solo el personal de ARAMO. El cliente ve La Feria y su barra: Inicio, Mis pedidos, Mi perfil.
+- En el inicio de La Feria sale una sola tarjeta de pedido.
+- Las condiciones se aceptan una única vez, al crear la cuenta; nunca al hacer el pedido.
+- Todos los productos van en orden alfabético.
