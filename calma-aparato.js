@@ -1,13 +1,16 @@
 /* ═════════════════════════════════════════════════════════════════════════════
-   ARAMO · «Calma» · calma-aparato.js   (24 dic 2026)
-   Lo de ESTE aparato, una sola vez y para siempre. Tres cosas que pidió el dueño:
-     1 · «Deben de llegar aunque la app esté cerrada»: el teléfono del personal queda anotado para los avisos de SU tienda (Web Push). El texto
-         del aviso lo arma service-worker.js; quién recibe qué lo decide la nube (archivo 6). Moravia y Los Ángeles nunca se mezclan.
-     2 · «Con solo que se coloque la contraseña ya es suficiente» (27 dic 2026): un aparato nuevo queda conectado con el nombre y la contraseña de
-         la pantalla 1 (archivo 7 de la nube: aramo_aparato_entrar). Con eso recibe pedidos, avisos y el POS sin escribir nada más. El número que
-         tocaba otro aparato queda solo de respaldo: si la nube todavía no tiene el archivo 7 o hubo demasiadas contraseñas malas seguidas.
+   ARAMO · «Calma» · calma-aparato.js   (24 dic 2026 · v166, 1 ene 2027)
+   Lo de ESTE aparato. Nada de esto pide trámites: pasa solo y por detrás.
+     1 · CONECTARSE (v166, «que todo funcione desde mi app… mucho más simple y sencillo… sin tanto burocratismo»): con el nombre y la contraseña
+         de la pantalla 1 el aparato queda conectado (nube: aramo_aparato_entrar, archivo 9). Si no había internet, se conecta solo cuando
+         vuelva; un aparato que ya había entrado antes se conecta solo al abrir, sin escribir nada. Ya no hay ventana de «teléfono nuevo»,
+         ni número, ni «otro teléfono tiene que dar permiso».
+     2 · «Deben de llegar aunque la app esté cerrada»: el teléfono queda anotado para los avisos de SU tienda (Web Push). El texto del aviso lo
+         arma service-worker.js; quién recibe qué lo decide la nube (archivo 6). Moravia y Los Ángeles nunca se mezclan. El permiso del
+         teléfono se pide UNA vez, justo después de entrar.
      3 · El POS abierto directo desde su ícono viene aquí a decir quién entra (?volver=…, pos/pos-entrada.js) y vuelve solo.
-   Todo se queda callado si la nube no tiene el archivo 6 (aramo_aparatos_listo): la app sigue exactamente como estaba.
+     4 · Los perfiles (líder, autorizado, empleado) bajan de la nube a aramo-perfiles.js; cambiarlos los revisa la nube (solo el líder).
+   Sin el archivo 9 en la nube la app sigue igual que antes, sin ninguna ventana: la hoja «Quién entró» solo dice que todavía no está conectado.
    En la pantalla 1 no sale NADA de esto (regla del dueño), y dentro del POS (?solo=pedidos) no corre.
    ═════════════════════════════════════════════════════════════════════════════ */
 (function () {
@@ -21,7 +24,9 @@
   function js(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function quien() { try { var q = JSON.parse(sessionStorage.getItem('aramo_quien_sesion') || 'null'); return q && q.nombre ? q : null; } catch (e) { return null; } }
   function enPantalla1() { var L = d.getElementById('loc'); return !!(L && L.classList.contains('open')); }
-  function personal() { var n = N(); try { return !!(n && (n.authEstadoReal || n.authEstado)().personal); } catch (e) { return false; } }
+  function estadoNube() { var n = N(); try { return (n.authEstadoReal || n.authEstado)() || {}; } catch (e) { return {}; } }
+  function personal() { return !!estadoNube().personal; }
+  function usuario() { return estadoNube().user || null; }
   // ¿de verdad no es del personal? La sesión puede estar todavía acomodándose (o sin señal): se pregunta unas veces antes de decir que no
   function esPersonal(veces) {
     if (personal()) return Promise.resolve(true);
@@ -29,11 +34,18 @@
     return new Promise(function (r) { setTimeout(r, 500); }).then(function () { return esPersonal(veces - 1); });
   }
   var NOM = { moravia: 'Moravia', angeles: 'Los Ángeles', todas: 'las dos tiendas' };
-  var K = { apar: 'aramo_aparato', listo: 'aramo_aparatos_listo', siete: 'aramo_entra_con_clave', av: 'aramo_avisos_tienda', veces: 'aramo_avisos_preguntas' };
+  var K = { listo: 'aramo_aparatos_listo', siete: 'aramo_entra_con_clave', av: 'aramo_avisos_tienda', ofrecido: 'aramo_avisos_ofrecido',
+    llave: 'aramo_entrada_llave', salio: 'aramo_entrada_salio', mala: 'aramo_entrada_mala', cuenta: 'aramo_aparato_cuenta',
+    propias: 'aramo_claves_propias', propiaOk: 'aramo_claves_propias_ok', perf: 'aramo_perfiles_nube', visto: 'aramo_perfiles_visto' };
+  var APARATO = /@aparatos\.invalid$/;
   function nube(fn, args) { var n = N(); return n && n.pedirANube ? n.pedirANube(fn, args) : Promise.reject(new Error('sin nube')); }
+  function conTope(p, ms) { return new Promise(function (si, no) { var t = setTimeout(function () { no(new Error('la nube no respondió')); }, ms); Promise.resolve(p).then(function (v) { clearTimeout(t); si(v); }, function (e) { clearTimeout(t); no(e); }); }); }
+  function noEsta(e) { return /could not find|schema cache|does not exist/i.test(String(e && e.message || e)); }
+  function norm(t) { return String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
   function repintar() { try { var P = window.AramoPuerta; if (P && P.pintarPuerta && !enPantalla1()) P.pintarPuerta(); } catch (e) {} }   // el Inicio, donde sale el renglón (tira)
+  function entrada() { return window.CalmaEntrada || null; }
 
-  /* ── ¿la nube ya tiene el archivo 6? Un «sí» se recuerda; un «no» se vuelve a preguntar al rato ── */
+  /* ── ¿la nube ya tiene el archivo 6 (avisos)? Un «sí» se recuerda; un «no» se vuelve a preguntar al rato ── */
   var LISTO = jl(K.listo) === true ? true : null, preguntando = null, noHasta = 0;
   function hayNube() {
     if (LISTO) return Promise.resolve(true);
@@ -71,7 +83,7 @@
     });
   }
   function ponerAV(e) { if (AV.estado !== e) { AV.estado = e; repintar(); } }
-  // Deja este aparato anotado en su tienda (o lo saca). Corre sola al entrar, al volver a la app y al tocar la campana.
+  // Deja este aparato anotado en su tienda (o lo saca). Corre sola al entrar, al conectarse, al volver a la app y al tocar la campana.
   function avisos() {
     var q = quien(); if (!q || AV.ocupado || !personal()) return Promise.resolve();
     AV.ocupado = true;
@@ -99,11 +111,18 @@
     js(K.av, null);
     return nube('aramo_avisos_tienda_apagar', { p_endpoint: v.ep }).then(null, function () { js(K.av, v); });
   }
-  // El permiso del teléfono solo se puede pedir con un toque: se aprovecha el de «Entrar» (como mucho dos veces; después queda el renglón del Inicio)
-  function preguntarAlEntrar() {
-    if (soporte() !== 'ok' || permiso() !== 'default' || !LISTO || !sonidoOn()) return;
-    var n = +jl(K.veces) || 0; if (n >= 2) return;
-    js(K.veces, n + 1); pedirPermiso().then(function () { avisos(); });
+  // El permiso del teléfono solo se puede pedir con un toque: una sola vez, un cuadro corto, justo después de entrar (nunca en la pantalla 1).
+  // Si ya lo dio, no se pregunta nada: avisos() lo anota solo. En el iPhone sin el ícono queda el renglón del Inicio con los pasos.
+  function ofrecerAvisos(n) {
+    if (jl(K.ofrecido) || !personal() || !quien() || enPantalla1() || soporte() !== 'ok' || permiso() !== 'default' || !sonidoOn()) return;
+    hayNube().then(function (si) {
+      if (!si || jl(K.ofrecido) || !quien() || enPantalla1() || permiso() !== 'default') return;
+      if (d.querySelector('.ca-hoja,.mo-sheet.open,#moSheet.open,.ui-hoja')) { if ((n || 0) < 20) setTimeout(function () { ofrecerAvisos((n || 0) + 1); }, 1500); return; }
+      js(K.ofrecido, true);
+      C.hoja('¿Te avisamos los pedidos?', '<div class="cap"><p class="cap-tx">' + (equipo() === 'Computadora' ? 'Esta computadora' : 'Este teléfono') + ' va a sonar cuando entre un pedido, aunque ARAMO esté cerrado.</p>' +
+        '<button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-cap="avisar-si">' + ic('aviso', 20) + 'Sí, avisarme</button>' +
+        '<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cap="avisar-no">Ahora no</button></div>', { clase: 'cap-hoja' });
+    });
   }
   function prenderTocando() {
     var s = soporte();
@@ -113,7 +132,7 @@
     (permiso() === 'default' ? pedirPermiso() : Promise.resolve(permiso())).then(function (p) {
       if (p === 'denied') { ponerAV('negado'); return hojaNegado(); }
       return avisos();
-    }).then(function () { if (d.querySelector('.cae-hoja') && window.CalmaEntrada) window.CalmaEntrada.hojaPersona(); });
+    }).then(function () { if (d.querySelector('.cae-hoja') && entrada()) entrada().hojaPersona(); });
   }
   function hojaIos() {
     C.hoja('Avisos con la app cerrada', '<div class="cap"><p class="cap-tx">En el iPhone hace falta tener ARAMO en la pantalla de inicio. Se hace una sola vez:</p>' +
@@ -123,56 +142,174 @@
     C.hoja('Los avisos están bloqueados', '<div class="cap"><p class="cap-tx">Este aparato tiene bloqueados los avisos de ARAMO. Se prenden en los ajustes del teléfono: <b>Notificaciones → ARAMO</b> (o tocando el candado al lado de la dirección) → <b>Permitir</b>.</p></div>', { clase: 'cap-hoja' });
   }
 
-  /* ═══ 2 · EL TELÉFONO NUEVO PIDE PERMISO ═══ */
-  var PED = null, sondeo = 0, hojaMia = null;                                  // {id, secreto, numero, vence, k, nombre, estado}
-  var LLAVE = null, ENTRADA = null, TOPE = false;                              // LLAVE {k, nombre, h}: la contraseña que se acaba de escribir (su huella), solo en memoria
-  var HAY7 = jl(K.siete) === true ? true : null;
-  function tieneSesion() { try { return !!localStorage.getItem('aramo-nube-auth'); } catch (e) { return false; } }
-  function usuario() { var n = N(); try { return (n.authEstadoReal || n.authEstado)().user || null; } catch (e) { return null; } }
-  function siete(v) { HAY7 = v; js(K.siete, v ? true : null); return v; }
-  function noEsta(e) { return /could not find|schema cache|does not exist/i.test(String(e && e.message || e)); }
-  // ¿la nube ya deja entrar con la contraseña? (sin datos contesta «tienda»; si no existe, da error)
-  function hay7() {
+  /* ═══ 2 · EL APARATO SE CONECTA SOLO ═══
+     La llave es {k tienda, nombre, h huella de la contraseña}: la que se acaba de escribir, la guardada de la última entrada o, en un aparato
+     que entró antes de la v166, la que ya había comprobado (la de su tienda, o 1234). La contraseña misma nunca se guarda. */
+  var LLAVE = null, ESCRITA = null, VUELO = null, FRENO = 0, NECESITA = false, sinSieteAt = 0, antesCon = '';
+  var HAY7 = jl(K.siete) === true ? true : null;                                // ¿la nube ya deja conectar con la contraseña? (archivo 9)
+  function siete(v) { HAY7 = v; js(K.siete, v ? true : null); if (v === false) sinSieteAt = Date.now(); return v; }
+  function hay7() {                                                             // sin datos contesta «tienda»; si no existe, da error
     if (HAY7 != null) return Promise.resolve(HAY7);
     return nube('aramo_aparato_entrar', { p_sucursal: '', p_nombre: '', p_huella: '', p_secreto: '', p_equipo: '' }).then(function (r) { return siete(!!(r && r.motivo)); }, function (e) { return noEsta(e) ? siete(false) : null; });
   }
-  // Manda la contraseña a la nube. true = entró · false = no es · 'tope' = muchas malas · null = no se pudo saber (sin internet o sin archivo 7)
-  var VUELO = null, vueloDe = null;                                            // la misma contraseña no se manda dos veces a la vez
-  function entrarConLlave() {
-    var L = LLAVE, sec = secreto(); if (!L || HAY7 === false) return Promise.resolve(null);
-    if (VUELO && vueloDe === L) return VUELO;
-    var fin = function (r) { if (vueloDe === L) { VUELO = null; vueloDe = null; } return r; }; vueloDe = L;
-    return VUELO = nube('aramo_aparato_entrar', { p_sucursal: L.k, p_nombre: L.nombre, p_huella: L.h, p_secreto: sec, p_equipo: equipo() }).then(function (r) {
+  function equipo() { var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Computadora'; }
+  function secreto() { var a = new Uint8Array(32); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
+  function conexion() {
+    if (personal()) return 'conectado';
+    if (VUELO) return 'conectando';
+    if (navigator.onLine === false) return 'sin-internet';
+    if (HAY7 === false) return 'sin-nube';
+    if (NECESITA) return 'clave';
+    if (FRENO > Date.now()) return 'tope';
+    return 'falta';
+  }
+  function contar() {                                                           // la hoja «Quién entró» y el Inicio se ponen al día solos
+    var c = conexion(); if (c === antesCon) return; antesCon = c;
+    try { window.dispatchEvent(new CustomEvent('aramo-conexion', { detail: c })); } catch (e) {}
+    repintar();
+  }
+  function propiasLocal() { var l = jl(K.propias); return Array.isArray(l) ? l : []; }
+  function tienePropia(nombre) { return propiasLocal().indexOf(norm(nombre)) >= 0; }
+  function propiaGuardada(nombre) { return (jl(K.propiaOk) || {})[norm(nombre)] || ''; }
+  function guardarPropia(nombre, h) { var o = jl(K.propiaOk) || {}; if (h) o[norm(nombre)] = h; else delete o[norm(nombre)]; js(K.propiaOk, o); }
+  function derivar() {
+    var E = entrada(); if (!E || !E.huellaDe) return Promise.resolve(null);
+    var q = quien(), k = q && q.k, nombre = q && q.nombre;
+    if (!q) {                                                                   // en la pantalla 1: el último que entró en este aparato
+      var en = E.entradas() || {}, ult = '';
+      Object.keys(en).forEach(function (x) { if (en[x] && en[x].quien && (!ult || en[x].at > en[ult].at)) ult = x; });
+      if (!ult) return Promise.resolve(null); k = ult; nombre = en[ult].quien;
+    }
+    if (tienePropia(nombre)) { var c = propiaGuardada(nombre); return Promise.resolve(c ? { k: k, nombre: nombre, h: c } : null); }
+    return E.huellaDe(k).then(function (h) { return { k: k, nombre: nombre, h: h }; });
+  }
+  function llaveGuardada() {
+    if (LLAVE) return Promise.resolve(LLAVE);
+    var s = jl(K.salio);                                                        // «Salir», o le quitaron el permiso: hasta que alguien vuelva a entrar
+    if (s) { if (s === 'quitado') NECESITA = true; return Promise.resolve(null); }
+    var g = jl(K.llave);
+    return (g && g.h ? Promise.resolve(g) : derivar()).then(function (x) {
+      var m = jl(K.mala);
+      if (x && m && m.k === x.k && m.h === x.h) { NECESITA = true; return null; }   // esa ya dijo la nube que no es: no se insiste
+      return x;
+    });
+  }
+  function laMala(L) {
+    js(K.mala, { k: L.k, h: L.h }); var g = jl(K.llave); if (g && g.h === L.h) js(K.llave, null);
+    if (LLAVE && LLAVE.h === L.h) LLAVE = null;
+    NECESITA = true;
+    // tiene contraseña propia y adentro está con otra: sale y se le pide la suya
+    var q = quien(), E = entrada();
+    if (q && E && E.otraVez && tienePropia(L.nombre) && norm(q.nombre) === norm(L.nombre) && !enPantalla1()) E.otraVez(q.k, q.nombre, q.nombre + ' tiene contraseña propia. Escribila.');
+  }
+  function yaConectado(L) {
+    js(K.cuenta, null); js(K.mala, null); js(K.llave, L); NECESITA = false; FRENO = 0; LLAVE = null;
+    try { N().sincronizar(true); } catch (e) {}
+    llaves(); traerPerfiles(true);
+    if (quien() && !enPantalla1()) setTimeout(function () { despues(false); }, 50);
+    return true;
+  }
+  // A este teléfono le quitaron el permiso (se perdió, ya no trabaja aquí): se le borra también la entrada al POS. Solo si la nube dice que NO; sin señal no se toca nada.
+  function soltar(L, fresca) {                                                  // 'libre' · 'ya' (sí era del personal) · 'no' (no se toca) · 'red'
+    var n = N(), u = usuario(); if (!u) return Promise.resolve('libre');
+    return nube('aramo_es_personal').then(function (r) {
+      if (r === true) return Promise.resolve(n.actualizarCuenta && n.actualizarCuenta()).then(function () { return 'ya'; });
+      if (r !== false) return 'red';
+      var deAparato = APARATO.test(u.email || '');
+      if (deAparato) ['moravia', 'angeles'].forEach(function (k) { js('pos_clave_' + k, null); js('aramo_llave_ok_' + k, null); });
+      else if (!fresca) return 'no';                                            // una cuenta con correo puesta a mano no se quita por detrás
+      return Promise.resolve(n.salir()).then(function () {
+        if (deAparato && !fresca) { js(K.llave, null); js(K.salio, 'quitado'); LLAVE = null; NECESITA = true; return 'no'; }   // quitado: hasta que escriba la contraseña otra vez
+        return 'libre';
+      });
+    }).then(null, function () { return 'red'; });
+  }
+  function conPendiente(L) {                                                    // quedó creada la cuenta y no se alcanzó a entrar (se cortó el internet)
+    var c = jl(K.cuenta), n = N(); if (!c || !c.correo) return Promise.resolve(undefined);
+    return Promise.resolve(n.entrarCorreo(c.correo, c.sec)).then(function () { return esPersonal(8); }).then(function (si) {
+      if (si) return yaConectado(L);
+      js(K.cuenta, null); return undefined;
+    }, function (e) { if (/incorrect|invalid/i.test(String(e && e.message || e))) { js(K.cuenta, null); return undefined; } return null; });
+  }
+  function crear(L) {
+    var n = N(), sec = secreto();
+    return conTope(nube('aramo_aparato_entrar', { p_sucursal: L.k, p_nombre: L.nombre, p_huella: L.h, p_secreto: sec, p_equipo: equipo() }), 12000).then(function (r) {
       siete(true);
-      if (r && r.ok && r.correo) { LLAVE = null; TOPE = false; PED = { estado: 'entrando', nombre: L.nombre, k: L.k, secreto: sec }; ENTRADA = conectar(r.correo, true); return true; }
-      var m = r && r.motivo; if (m === 'clave') { LLAVE = null; return false; }
-      if (m === 'tope') { TOPE = true; return 'tope'; }
+      if (r && r.ok && r.correo) {
+        js(K.cuenta, { correo: r.correo, sec: sec });
+        return Promise.resolve(n.entrarCorreo(r.correo, sec)).then(function () { return esPersonal(8); }).then(function (si) { return si ? yaConectado(L) : null; });
+      }
+      var m = r && r.motivo;
+      if (m === 'clave') { if (r.propia && !tienePropia(L.nombre)) js(K.propias, propiasLocal().concat([norm(L.nombre)])); laMala(L); return false; }
+      if (m === 'tope') { FRENO = Date.now() + 5 * 60e3; return 'tope'; }
       return null;
-    }, function (e) { if (noEsta(e)) siete(false); return null; }).then(fin);
+    }).then(null, function (e) { if (noEsta(e)) siete(false); else try { console.warn('[aparato] conectar', e && e.message || e); } catch (x) {} return null; });
+  }
+  // 'ya' (ya estaba) · true (se conectó) · false (esa contraseña no es) · 'tope' · null (no se pudo saber: se reintenta solo)
+  function intento(L, fresca) {
+    var n = N(); if (!n) return Promise.resolve(null);
+    if (!L) return Promise.resolve(personal() ? 'ya' : null);
+    var lista = estadoNube().disponible ? Promise.resolve() : Promise.resolve(n.conectar()).then(null, function () {});
+    return lista.then(function () { return esPersonal(usuario() ? 6 : 0); }).then(function (si) {   // sin cuenta puesta no hay nada que esperar: la nube contesta antes de que se entre
+      if (si) { LLAVE = null; return 'ya'; }
+      if (navigator.onLine === false) return null;
+      if (HAY7 === false && Date.now() - sinSieteAt < 5 * 60e3) return null;
+      if (FRENO > Date.now()) return 'tope';
+      return soltar(L, fresca).then(function (s) {
+        if (s === 'ya') { LLAVE = null; return 'ya'; }
+        if (s !== 'libre') return null;
+        return conPendiente(L).then(function (r) { return r === undefined ? crear(L) : r; });
+      });
+    });
+  }
+  function conectarCon(L, fresca) {                                             // la misma llave no se manda dos veces a la vez
+    if (VUELO) return L && VUELO.h === L.h ? VUELO.p : VUELO.p.then(function () { return conectarCon(L, fresca); });
+    var v = { h: L ? L.h : '' };
+    v.p = intento(L, fresca).then(null, function () { return null; }).then(function (r) { if (VUELO === v) VUELO = null; contar(); return r; });
+    if (L) { VUELO = v; setTimeout(contar, 0); }
+    return v.p;
+  }
+  // ¿Este aparato ya es de la tienda? Si no, lo conecta con la llave que haya. Devuelve true/false.
+  function asegurar(fresca) {
+    return llaveGuardada().then(function (L) { return conectarCon(L, fresca); }).then(function (r) { return r === true || r === 'ya' || personal(); });
+  }
+
+  /* ── La contraseña propia (opcional): quien la tiene entra con ella, no con la de la tienda ── */
+  var propiasAt = 0;
+  function traerPropias(ya) {
+    if (!ya && Date.now() - propiasAt < 5 * 60e3) return Promise.resolve();
+    propiasAt = Date.now();
+    return nube('aramo_claves_propias').then(function (l) { if (Array.isArray(l)) js(K.propias, l); }, function (e) { if (noEsta(e)) js(K.propias, null); });
+  }
+  function propia(nombre) {
+    var fin = function () { return tienePropia(nombre); };
+    return navigator.onLine === false ? Promise.resolve(fin()) : conTope(traerPropias(true), 2500).then(fin, fin);
+  }
+  function revisarPropia(k, nombre, h) {                                        // true · false · 'tope' · 'sin' (sin internet y sin haberla probado aquí) · null (ya no tiene)
+    var sinRed = function () { var c = propiaGuardada(nombre); return c ? c === h : 'sin'; };
+    return conTope(nube('aramo_clave_revisar', { p_sucursal: k, p_nombre: nombre, p_huella: h }), 7000).then(function (r) {
+      if (r && r.ok) { if (r.propia !== false) guardarPropia(nombre, h); return true; }
+      if (r && r.motivo === 'tope') return 'tope';
+      if (r && r.propia === false) { js(K.propias, propiasLocal().filter(function (x) { return x !== norm(nombre); })); guardarPropia(nombre, ''); return null; }
+      return r && r.motivo === 'clave' ? false : sinRed();
+    }, sinRed);
   }
   // La pantalla 1 (calma-inicio.js) pregunta aquí antes de revisar la contraseña en el aparato. null = que la revise ella, como siempre.
   function conClave(k, nombre, h) {
-    LLAVE = { k: k, nombre: nombre, h: h };
-    var n = N(); if (!n || personal() || tieneSesion() || HAY7 === false || navigator.onLine === false) return Promise.resolve(null);
-    return Promise.race([Promise.resolve(n.conectar()).then(null, function () {}).then(function () { return personal() || usuario() ? null : entrarConLlave(); }), new Promise(function (r) { setTimeout(function () { r(null); }, 12000); })]);
+    var L = ESCRITA = { k: k, nombre: nombre, h: h };
+    if (tienePropia(nombre)) return revisarPropia(k, nombre, h);
+    if (!N() || navigator.onLine === false) return Promise.resolve(null);
+    if (personal()) return propia(nombre).then(function (es) { return es ? revisarPropia(k, nombre, h) : null; });
+    // aparato sin conectar: la nube revisa la contraseña (también la propia) y de una vez lo conecta
+    return conTope(conectarCon(L, true), 12000).then(function (r) { return r === true ? true : r === false ? false : r === 'tope' ? 'tope' : null; }, function () { return null; });
   }
-  // ¿Este aparato ya es de la tienda? Si no, y se acaba de escribir la contraseña, lo conecta con ella.
-  function asegurar() {
-    var n = N(); if (!n) return Promise.resolve(false);
-    return Promise.resolve(ENTRADA).then(function () {
-      if (personal()) return true;
-      return Promise.resolve(n.conectar()).then(null, function () {}).then(function () { return esPersonal(usuario() ? 6 : 1); });   // con una cuenta puesta se espera a que conteste
-    }).then(function (si) {
-      if (si) return si; if (!LLAVE) return ENTRADA ? ENTRADA.then(personal) : false;
-      return quitado().then(entrarConLlave).then(function (r) { return r === true ? ENTRADA.then(personal) : false; });
-    });
-  }
-  function pedirClave() { var q = quien(); if (window.CalmaEntrada) window.CalmaEntrada.irAPaso((V && V.suc) || (q && q.k) || undefined); }
+
+  function pedirClave() { var q = quien(); if (entrada()) entrada().irAPaso((V && V.suc) || (q && q.k) || undefined); }
   // La contraseña cambiada en otro aparato llega a este (y al revés, desde Ajustes)
   var clavesAt = 0;
   function traerClaves() {
     if (!personal() || HAY7 === false || Date.now() - clavesAt < 60e3) return; clavesAt = Date.now();
-    nube('aramo_claves_leer').then(function (o) { if (o && window.CalmaEntrada && window.CalmaEntrada.ponerClaves) window.CalmaEntrada.ponerClaves(o); }, function () {});
+    nube('aramo_claves_leer').then(function (o) { if (o && entrada() && entrada().ponerClaves) entrada().ponerClaves(o); }, function () {});
   }
   // true = cambió para todos · false = la de ahora no es · 'red' = sin internet · null = la nube no la lleva (queda en este aparato, como antes)
   function cambiarClave(k, actual, nueva) {
@@ -180,122 +317,58 @@
     return hay7().then(function (si) {
       if (si === false) return null; if (si == null) return 'red';
       var q = quien();
-      return nube('aramo_clave_cambiar', { p_sucursal: k, p_actual: actual, p_nueva: nueva, p_quien: q ? q.nombre : '' }).then(function (r) { return r && r.ok ? true : r && r.motivo === 'clave' ? false : 'red'; }, function () { return 'red'; });
+      return nube('aramo_clave_cambiar', { p_sucursal: k, p_actual: actual, p_nueva: nueva, p_quien: q ? q.nombre : '' }).then(function (r) {
+        if (r && r.ok) { var g = jl(K.llave); if (g && g.k === k && g.h === actual) { g.h = nueva; js(K.llave, g); } js(K.mala, null); return true; }
+        return r && r.motivo === 'clave' ? false : 'red';
+      }, function () { return 'red'; });
     });
-  }
-  function equipo() { var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Computadora'; }
-  function secreto() { var a = new Uint8Array(32); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
-  function pedir(abrir) {
-    var q = quien(); if (!q || personal()) return Promise.resolve();
-    var g = jl(K.apar);
-    if (g && g.id && g.vence > Date.now() + 20e3 && g.k === q.k && g.nombre === q.nombre) { PED = g; PED.estado = 'espera'; seguir(); if (abrir) hojaPermiso(); repintar(); return Promise.resolve(); }
-    PED = { estado: 'pidiendo', k: q.k, nombre: q.nombre }; if (abrir) hojaPermiso();
-    var sec = secreto();
-    return nube('aramo_aparato_pedir', { p_sucursal: q.k, p_nombre: q.nombre, p_secreto: sec, p_equipo: equipo() }).then(function (r) {
-      if (r && r.ok) { PED = { id: r.id, secreto: sec, numero: r.numero, vence: r.vence_ms, k: q.k, nombre: q.nombre, estado: 'espera' }; js(K.apar, PED); seguir(); }
-      else PED.estado = r && r.motivo === 'tope' ? 'tope' : 'error';
-    }, function () { PED.estado = 'error'; }).then(function () { pintarPermiso(); repintar(); });
-  }
-  function seguir() { clearTimeout(sondeo); sondeo = setTimeout(preguntar, 3000); }
-  var entrando = false;
-  function preguntar() {
-    clearTimeout(sondeo);
-    if (!PED || !PED.id || PED.estado !== 'espera') return;
-    if (d.visibilityState !== 'visible') { sondeo = setTimeout(preguntar, 4000); return; }
-    nube('aramo_aparato_estado', { p_id: PED.id, p_secreto: PED.secreto }).then(function (r) {
-      var e = r && r.estado;
-      if (e === 'si' && r.correo) return conectar(r.correo);
-      if (e === 'espera') return seguir();
-      PED.estado = e === 'no' ? 'no' : 'vencido'; js(K.apar, null); pintarPermiso(); repintar();
-    }, function () { seguir(); });
-  }
-  // Ya le dieron el permiso: entra con la cuenta propia de este aparato (el secreto nunca salió de aquí) y baja todo
-  function conectar(correo, sola) {                                            // sola: entró con la contraseña; no hay ventana ni nada que tocar
-    if (entrando) return Promise.resolve(); entrando = true;
-    PED.estado = 'entrando'; pintarPermiso();
-    var n = N();
-    return Promise.resolve(n.entrarCorreo(correo, PED.secreto)).then(function () { return esPersonal(8); }).then(function (si) {
-      if (!si) throw new Error('la cuenta entró sin permiso');
-      js(K.apar, null); PED = { estado: 'listo', nombre: PED.nombre, k: PED.k };
-      try { n.sincronizar(true); } catch (e) {}
-      pintarPermiso(); repintar();
-      return llaves().then(function () {
-        if (sola) { PED = null; repintar(); return; }
-        if (V) return irAlPOS(V.suc);
-        setTimeout(function () { if (PED && PED.estado === 'listo') { PED = null; cerrarMia(); repintar(); preguntarAlEntrar(); avisos(); } }, 1700);
-      });
-    }).then(null, function (e) {
-      try { console.warn('[aparato] entrar', e && e.message || e); } catch (x) {}
-      PED.estado = 'error'; js(K.apar, null); pintarPermiso(); repintar();
-    }).then(function () { entrando = false; });
   }
   // La llave del POS: la de la tienda en la que se está (con «Las dos», las dos)
   function llaves() {
     var n = N(), q = quien(); if (!n || !n.llavePOS || !q || !personal()) return Promise.resolve();
     return Promise.all((q.k === 'todas' ? ['moravia', 'angeles'] : [q.k]).map(function (k) { return n.llavePOS(k); })).then(null, function () {});
   }
-  function cuerpoPermiso() {
-    var e = PED ? PED.estado : 'error', nom = esc((PED && PED.nombre) || ''), t = NOM[PED && PED.k] || '';
-    if (e === 'listo') return '<div class="cap-ok">' + ic('ok', 44) + '<b>Listo, ' + nom + '</b><span>Este teléfono ya quedó conectado. No te vuelve a pedir nada.</span></div>';
-    if (e === 'pidiendo' || e === 'entrando') return '<div class="cap-espera"><i class="cap-gira" aria-hidden="true"></i><b>' + (e === 'entrando' ? 'Conectando…' : 'Un momento…') + '</b></div>';
-    if (e === 'espera') return '<p class="cap-tx">En otro aparato que ya use ARAMO en ' + esc(t) + ' sale «<b>' + nom + ' quiere entrar</b>». Que toquen este número:</p>' +
-      '<div class="cap-num" role="status" aria-label="Número ' + PED.numero + '">' + PED.numero + '</div>' +
-      '<p class="cap-esp"><i class="cap-gira" aria-hidden="true"></i>Esperando… se conecta solo</p>' +
-      '<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cap="despues">Usar ARAMO mientras tanto</button>' + otros();
-    var m = e === 'no' ? 'No le dieron permiso a este teléfono.' : e === 'vencido' ? 'Se acabó el tiempo sin que nadie contestara.' : e === 'tope' ? 'Hay muchos permisos esperando. Probá en un rato.' : 'No se pudo pedir el permiso. Revisá el internet.';
-    return '<p class="cap-mal" role="alert">' + ic('alerta', 20) + '<span>' + m + '</span></p><button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-cap="otra-vez">Pedirlo otra vez</button>' + otros();
-  }
-  function otros() {
-    return '<div class="cap-otros">' + (V ? '<button type="button" data-cap="clave">Escribir la contraseña del POS</button>' : '') + '<button type="button" data-cap="cuenta">No hay otro aparato: usar mi cuenta</button></div>';
-  }
-  function hojaPermiso() {
-    if (!PED || enPantalla1()) return;
-    hojaMia = C.hoja('Este teléfono es nuevo', '<div class="cap cap--permiso">' + cuerpoPermiso() + '</div>', { clase: 'cap-hoja', alCerrar: function () { hojaMia = null; } });
-  }
-  function pintarPermiso() { var x = hojaMia && hojaMia.querySelector('.cap--permiso'); if (x) x.innerHTML = cuerpoPermiso(); }
-  function cerrarMia() { if (hojaMia) C.cerrar(); }
 
-  /* ═══ 3 · QUIEN YA ESTÁ ADENTRO DA EL PERMISO ═══ */
-  var esperan = [], hojaDar = null, contestando = false, vistos = {};
-  function revisar(forzar) {
-    if (LLAVE && !personal() && !entrando && quien() && !enPantalla1() && !V && d.visibilityState === 'visible') { entro(false); return Promise.resolve(); }   // no había internet al entrar: se conecta solo apenas vuelve
-    if (!quien() || enPantalla1() || !personal() || (d.visibilityState !== 'visible' && !forzar)) return Promise.resolve();
-    return hayNube().then(function (si) {
-      if (!si) return;
-      return nube('aramo_aparatos_pedidos', { p_sucursal: quien() ? quien().k : 'moravia' }).then(function (L) {
-        esperan = Array.isArray(L) ? L : [];
-        repintar();
-        var x = esperan.filter(function (p) { return forzar || !vistos[p.id]; })[0];
-        if (hojaDar) { if (!esperan.some(function (p) { return p.id === hojaDar.__id; }) && !contestando) C.cerrar(); return; }
-        var esc1 = d.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(d.activeElement.tagName);
-        if (x && !esc1 && !d.querySelector('.ca-hoja,.mo-sheet.open,#moSheet.open,.ui-hoja')) abrirDar(x);   // nunca encima de algo que se está haciendo: queda el renglón del Inicio
-        else if (forzar && !x) C.hoja('Teléfono nuevo', '<div class="cap"><p class="cap-tx">Nadie está pidiendo permiso en este momento.</p></div>', { clase: 'cap-hoja' });
-      });
-    }).then(null, function () {});
+  /* ═══ 3 · PERFILES (quién es líder, autorizado o empleado) ═══ */
+  var PERF = jl(K.perf) === true ? true : null, perfAt = 0;                     // ¿la nube ya guarda los perfiles? (archivo 9)
+  function traerPerfiles(ya) {
+    if (!personal() || (!ya && Date.now() - perfAt < 60e3)) return Promise.resolve();
+    perfAt = Date.now();
+    return nube('aramo_perfiles_leer').then(function (o) {
+      var antes = PERF; PERF = true; js(K.perf, true);
+      var P = window.AramoPerfil;
+      if (P && o && Object.keys(o).some(function (c) { return o[c] === 'lider'; })) {   // sin líder no se toca nada: nadie se queda afuera por una respuesta rara
+        var g = jl('aramo_perfiles') || {}, igual = g.nube && JSON.stringify(ordenar(g.m)) === JSON.stringify(ordenar(o));
+        if (!igual) { P.guardar(o, true); repintar(); return; }
+      }
+      if (antes !== true) repintar();
+    }, function (e) { if (noEsta(e)) { PERF = false; js(K.perf, null); } });
   }
-  function abrirDar(p) {
-    vistos[p.id] = 1;
-    hojaDar = C.hoja(p.nombre + ' quiere entrar', '<div class="cap"><p class="cap-tx">Es un <b>' + esc(p.equipo || 'teléfono') + '</b> nuevo en <b>' + esc(NOM[p.sucursal] || '') + '</b>. ¿Qué número sale en ese teléfono?</p>' +
-      '<div class="cap-nums">' + p.opciones.map(function (n) { return '<button type="button" data-cap="num" data-n="' + (+n) + '">' + (+n) + '</button>'; }).join('') + '</div>' +
-      '<p class="cap-chico">Con esto va a ver los pedidos y a usar el POS. Si no sabés quién es, tocá «No dejar entrar».</p>' +
-      '<p class="cap-mal" role="alert" hidden></p>' +
-      '<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cap="negar">No dejar entrar</button></div>', { clase: 'cap-hoja', alCerrar: function () { hojaDar = null; } });
-    hojaDar.__id = p.id; hojaDar.__nombre = p.nombre;
+  function ordenar(m) { var r = {}; Object.keys(m || {}).sort().forEach(function (c) { r[c] = m[c]; }); return r; }
+  function miHuella(q) {
+    if (tienePropia(q.nombre)) return Promise.resolve(propiaGuardada(q.nombre));
+    var E = entrada(); return E && E.huellaDe ? E.huellaDe(q.k) : Promise.resolve('');
   }
-  function contestar(n) {
-    if (!hojaDar || contestando) return; contestando = true;
-    var h = hojaDar, id = h.__id, nom = h.__nombre, q = quien();
-    h.querySelectorAll('button[data-cap]').forEach(function (b) { b.disabled = true; });
-    nube('aramo_aparato_contestar', { p_id: id, p_numero: n, p_quien: q ? q.nombre : '' }).then(function (r) {
-      esperan = esperan.filter(function (p) { return p.id !== id; });
-      var ok = r && r.ok && n != null, m = ok ? nom + ' ya puede usar ARAMO' : n == null ? 'No se le dio permiso a ' + nom : r && r.motivo === 'numero' ? 'Ese no era el número: no se le dio permiso. Que lo pida otra vez.' : r && r.motivo === 'ya' ? 'Alguien ya contestó' : 'Ese permiso ya se venció';
-      C.cerrar(); repintar();
-      if (window.AramoUI) window.AramoUI.aviso(m, { id: 'moToast', arriba: true, icono: false });
-    }, function () {
-      h.querySelectorAll('button[data-cap]').forEach(function (b) { b.disabled = false; });
-      var e = h.querySelector('.cap-mal'); if (e) { e.hidden = false; e.innerHTML = ic('alerta', 20) + '<span>No se pudo. Revisá el internet y tocá otra vez.</span>'; }
-    }).then(function () { contestando = false; });
+  function falla(e) { return { ok: false, motivo: noEsta(e) ? 'sin-nube' : 'red' }; }
+  function cambiarPerfil(sucursal, nombre, perfil) {                            // lo revisa la nube: quién es y su contraseña
+    var q = quien(); if (!q || !personal()) return Promise.resolve({ ok: false, motivo: 'sin-conexion' });
+    return miHuella(q).then(function (h) {
+      return nube('aramo_perfil_cambiar', { p_sucursal: sucursal, p_nombre: nombre, p_perfil: perfil, p_tienda: q.k, p_quien: q.nombre, p_huella: h });
+    }).then(function (r) { return r && r.ok ? traerPerfiles(true).then(function () { return r; }) : r || { ok: false }; }, falla);
   }
+  // Ponerse (o quitarse, con nueva '') la contraseña propia
+  function ponerPropia(actual, nueva) {
+    var q = quien(), E = entrada(); if (!q || !personal() || !E) return Promise.resolve({ ok: false, motivo: 'sin-conexion' });
+    return Promise.all([E.huella(actual), nueva ? E.huella(nueva) : Promise.resolve('')]).then(function (H) {
+      return nube('aramo_clave_propia', { p_tienda: q.k, p_quien: q.nombre, p_actual: H[0], p_nueva: H[1] }).then(function (r) {
+        if (!r || !r.ok) return r || { ok: false };
+        var l = propiasLocal().filter(function (x) { return x !== norm(q.nombre); }); if (H[1]) l.push(norm(q.nombre)); js(K.propias, l);
+        guardarPropia(q.nombre, H[1]); js(K.mala, null);
+        return (H[1] ? Promise.resolve(H[1]) : E.huellaDe(q.k)).then(function (h) { js(K.llave, { k: q.k, nombre: q.nombre, h: h }); return r; });
+      }, falla);
+    });
+  }
+
   // Los teléfonos con permiso (hoja de la persona → «Teléfonos con permiso»)
   function hojaLista() {
     var h = C.hoja('Teléfonos con permiso', '<div class="cap"><p class="cap-tx">Un momento…</p></div>', { clase: 'cap-hoja' }), c = h.querySelector('.cap');
@@ -304,7 +377,7 @@
       c.innerHTML = L.length ? '<ul class="cap-lista">' + L.map(function (x) {
         var f = new Date(x.desde_ms).toLocaleDateString('es-CR', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '');
         return '<li><span><b>' + esc(x.nombre) + (x.este ? ' (este)' : '') + '</b><small>' + esc([x.equipo, NOM[x.sucursal], f].filter(Boolean).join(' · ')) + '</small></span>' + (x.este ? '' : '<button type="button" class="ui-btn ui-btn--secundario" data-cap="quitar" data-id="' + esc(x.id) + '" data-nom="' + esc(x.nombre) + '">Quitar</button>') + '</li>';
-      }).join('') + '</ul><p class="cap-chico">Si se pierde un teléfono o alguien ya no trabaja aquí, tocá «Quitar»' + (HAY7 ? ' y cambiá la contraseña de entrada en Ajustes' : '') + '.</p>' : '<p class="cap-tx">Todavía no se le ha dado permiso a ningún teléfono nuevo.</p>';
+      }).join('') + '</ul><p class="cap-chico">Si se pierde un teléfono o alguien ya no trabaja aquí, tocá «Quitar» y cambiá la contraseña de entrada en Ajustes.</p>' : '<p class="cap-tx">Todavía no hay teléfonos en la lista.</p>';
     }, function () { c.innerHTML = '<p class="cap-tx">No se pudo ver la lista. Revisá el internet.</p>'; });
   }
 
@@ -327,82 +400,85 @@
     if (V) {
       if (vale(V.suc)) {
         if (!V.permiso) return irAlPOS(V.suc);
-        return asegurar().then(function (si) {
+        return asegurar(false).then(function (si) {
           if (!V) return;
           if (si) return llaves().then(function () { irAlPOS(V.suc, 1); });
-          return hay7().then(function (s) { if (!V) return; if (s === false || TOPE) return pedir(true); esperarInicio(pedirClave); });
+          if (NECESITA) return esperarInicio(pedirClave);
+          irAlPOS(V.suc, 1);                                                    // sin conexión todavía: el POS abre igual que siempre
         });
       }
       // la pantalla 1 con la tienda ya escogida: solo falta quién y su contraseña
       var n = 0; (function paso() {
         var b = V && V.suc && d.querySelector('#loc.open .loc-in [data-loc="' + V.suc + '"]');
         if (b) { b.click(); return; }
-        if (V && V.suc && !enPantalla1() && n === 10 && window.CalmaEntrada) { window.CalmaEntrada.irAPaso(V.suc); return; }
+        if (V && V.suc && !enPantalla1() && n === 10 && entrada()) { entrada().irAPaso(V.suc); return; }
         if (V && V.suc && ++n < 60) setTimeout(paso, 100);
       })();
       return;
     }
     if (quien() && !enPantalla1()) entro(false);
+    else setTimeout(revisar, 1500);                                             // en la pantalla 1 se conecta callado, sin que se vea nada
   }
-  // A este teléfono le quitaron el permiso (se perdió, ya no trabaja aquí): se le borra también la entrada al POS. Solo si la nube dice que NO; sin señal no se toca nada.
-  function quitado() {
-    var n = N(), u = null; try { u = (n.authEstadoReal || n.authEstado)().user; } catch (e) {}
-    if (!u || !/@aparatos\.invalid$/.test(u.email || '')) return Promise.resolve(false);
-    return nube('aramo_es_personal').then(function (r) {
-      if (r !== false) return false;
-      ['moravia', 'angeles'].forEach(function (k) { js('pos_clave_' + k, null); js('aramo_llave_ok_' + k, null); });
-      return Promise.resolve(n.salir()).then(function () { return true; });
-    }).then(null, function () { return false; });
+  // Ya conectado y con alguien adentro: la llave del POS, los avisos, la contraseña y los perfiles
+  function despues(recien) {
+    llaves(); avisos(); traerClaves(); traerPropias(); traerPerfiles(recien);
+    setTimeout(ofrecerAvisos, recien ? 900 : 2500);
   }
   // Cada vez que alguien queda adentro (recién entró, o la app se volvió a abrir con la sesión puesta)
   function entro(recien) {
     if (!N()) return;
-    asegurar().then(function (si) {
+    asegurar(recien).then(function (si) {
       if (!quien()) return;
-      if (si) { LLAVE = null; PED = null; js(K.apar, null); repintar(); llaves(); avisos(); traerClaves(); revisar(); return; }
-      hayNube().then(function (si) {
-        if (!si || personal() || !quien()) return;
-        return quitado().then(hay7).then(function (s) {
-          if (personal() || !quien()) return;
-          if (s === false || TOPE) return pedir(recien && !d.querySelector('.ca-hoja,#moSheet.open'));
-          if (!(PED && PED.estado === 'falta')) { PED = { estado: 'falta' }; repintar(); }   // un renglón en el Inicio; con internet se conecta solo
-        });
-      });
+      if (si) despues(recien); else { traerPropias(); repintar(); }
     });
   }
   window.addEventListener('aramo-entro', function (e) {
-    var k = e.detail && e.detail.k;
+    var k = e.detail && e.detail.k, nombre = e.detail && e.detail.nombre;
+    NECESITA = false; js(K.salio, null);
+    if (ESCRITA && ESCRITA.k === k && norm(ESCRITA.nombre) === norm(nombre)) { LLAVE = ESCRITA; js(K.llave, ESCRITA); js(K.mala, null); }
+    ESCRITA = null;
     if (V && k !== 'todas') {
       var a = V; if (a.suc && a.suc !== k) a.h = ''; d.documentElement.classList.add('cap-yendo');
-      if (tieneSesion() && !a.permiso && !ENTRADA) { setTimeout(function () { V = a; irAlPOS(k); }, 0); return; }
+      if (personal() && !a.permiso) { setTimeout(function () { V = a; irAlPOS(k); }, 0); return; }
       // aparato nuevo: primero queda conectado, para que el POS abra de una vez
-      asegurar().then(function (si) { return si ? llaves().then(function () { return true; }) : hay7().then(function (s) { return s === false || TOPE; }); }).then(null, function () { return false; })
+      asegurar(true).then(function (si) { return si ? llaves().then(function () { return true; }) : HAY7 === false || FRENO > Date.now(); }).then(null, function () { return false; })
         .then(function (directo) { V = a; irAlPOS(k, !directo); });
       return;
     }
-    V = null; preguntarAlEntrar();
+    V = null;
     setTimeout(function () { entro(true); }, 0);
   });
+  function revisar() {
+    if (d.visibilityState !== 'visible') return Promise.resolve();
+    if (!personal()) return asegurar(false).then(function (si) { contar(); if (si && quien() && !enPantalla1()) despues(false); });
+    contar(); traerClaves(); traerPropias();                                    // también en la pantalla 1: la contraseña cambiada en otro aparato ya se sabe al escribirla
+    if (quien() && !enPantalla1()) traerPerfiles();
+    return Promise.resolve();
+  }
 
   /* ═══ 5 · LO QUE SE VE EN EL INICIO Y EN LA HOJA DE LA PERSONA ═══ */
   function boton(id, txt, chico, tono) {
     return '<button type="button" class="cai-urgente cap-tira' + (tono ? ' cap-tira--' + tono : '') + '" data-cap="' + id + '"><i class="cai-urg-p" aria-hidden="true"></i><span><b>' + txt + '</b><small>' + chico + '</small></span>' + ic('siguiente', 18) + '</button>';
   }
-  function tira() {                                                            // un renglón, solo cuando hace falta hacer algo
-    if (!quien() || !LISTO) return '';
-    if (esperan.length) return boton('dar', esc(esperan[0].nombre) + ' quiere entrar', 'Teléfono nuevo · tocá para dejarlo entrar');
-    if (!personal() && PED && PED.estado === 'falta') return boton('conectar', 'Falta conectar este aparato', 'Tocá y escribí la contraseña para ver los pedidos y usar el POS');
-    if (!personal() && PED && PED.estado === 'entrando' && !PED.id) return '';
-    if (!personal()) return PED && PED.estado !== 'listo' ? boton('ver-permiso', 'Este teléfono es nuevo', PED.estado === 'espera' ? 'Falta que le den permiso · número ' + PED.numero : 'Pedí permiso para recibir pedidos y usar el POS') : '';
-    if (AV.estado === 'pedir') return boton('prender', 'Prendé los avisos', 'Para que te lleguen los pedidos con la app cerrada', 'az');
-    if (AV.estado === 'ios' && !jl('aramo_avisos_ios_visto')) return boton('prender', 'Avisos con la app cerrada', 'En el iPhone hay que poner ARAMO en el inicio', 'az');
-    return '';
+  function tira() {                                                            // solo cuando hace falta hacer algo (y la tarjetita del líder, una vez)
+    if (!quien()) return '';
+    var h = '', P = window.AramoPerfil;
+    if (!personal() && NECESITA) h = boton('conectar', 'Falta conectar este teléfono', 'Tocá y escribí la contraseña para que te lleguen los pedidos');
+    else if (LISTO && personal()) {
+      if (AV.estado === 'pedir') h = boton('prender', 'Prendé los avisos', 'Para que te lleguen los pedidos con la app cerrada', 'az');
+      else if (AV.estado === 'ios' && !jl('aramo_avisos_ios_visto')) h = boton('prender', 'Avisos con la app cerrada', 'En el iPhone hay que poner ARAMO en el inicio', 'az');
+    }
+    if (P && P.esLider() && personal() && PERF === true && !jl(K.visto)) h += '<div class="cap-nueva">' + boton('perfiles', 'Personas y permisos', 'Decidí qué ve cada quien', 'az') +
+      '<button type="button" class="cap-x" data-cap="perfiles-no" aria-label="Cerrar este aviso">' + ic('cerrar', 20) + '</button></div>';
+    return h;
   }
   function filas() {
     if (!LISTO || !personal()) return '';
     var e = AV.estado, tx = e === 'on' ? 'Prendidos: te llegan aunque ARAMO esté cerrado' : e === 'negado' ? 'Bloqueados en los ajustes de este aparato' : e === 'off' ? 'Apagados con la campana' : e === 'no' ? 'Este aparato no puede recibirlos con la app cerrada' : 'Tocá para prenderlos';
     function fila(id, n, t, i, tono) { return '<button type="button" class="cae-nube" data-cap="' + id + '"><span class="cai-fico ca-ico ca-ico--suave ca-t-' + tono + '">' + ic(i, 22) + '</span><span><b>' + n + '</b><small>' + t + '</small></span>' + ic('siguiente', 20) + '</button>'; }
-    return '<h3 class="cae-h-sec">Este aparato</h3>' + fila(e === 'on' ? 'probar' : 'prender', 'Avisos de pedidos', e === 'on' ? tx + '. Tocá para probarlos' : tx, e === 'on' ? 'aviso' : 'avisoOff', e === 'on' ? 'verde' : 'ambar') + fila('lista', 'Teléfonos con permiso', 'Ver y quitar', 'telefono', 'azul');
+    var P = window.AramoPerfil;
+    return '<h3 class="cae-h-sec">Este aparato</h3>' + fila(e === 'on' ? 'probar' : 'prender', 'Avisos de pedidos', e === 'on' ? tx + '. Tocá para probarlos' : tx, e === 'on' ? 'aviso' : 'avisoOff', e === 'on' ? 'verde' : 'ambar') +
+      (!P || P.puede('ajustes') ? fila('lista', 'Teléfonos con permiso', 'Ver y quitar', 'telefono', 'azul') : '');
   }
   function probar(b) {
     var v = jl(K.av), sm = b.querySelector('small'); if (!v || !v.ep) return avisos();
@@ -413,15 +489,11 @@
     var b = e.target.closest && e.target.closest('[data-cap]'); if (!b || b.disabled) return;
     e.preventDefault(); e.stopPropagation();
     var a = b.getAttribute('data-cap');
-    if (a === 'num') contestar(+b.getAttribute('data-n'));
-    else if (a === 'negar') contestar(null);
-    else if (a === 'dar') { if (esperan[0]) abrirDar(esperan[0]); }
-    else if (a === 'conectar') pedirClave();
-    else if (a === 'ver-permiso') { if (PED && PED.estado === 'espera') hojaPermiso(); else pedir(true); }
-    else if (a === 'otra-vez') { js(K.apar, null); cerrarMia(); pedir(true); }
-    else if (a === 'despues') { V = null; C.cerrar(); }
-    else if (a === 'clave') { if (V) irAlPOS(V.suc, 1); }
-    else if (a === 'cuenta') { C.cerrar(); setTimeout(function () { if (window.CalmaCuenta) window.CalmaCuenta.abrir(); }, 360); }
+    if (a === 'conectar') pedirClave();
+    else if (a === 'avisar-si') { pedirPermiso().then(function () { avisos(); }); C.cerrar(); }   // el permiso se pide dentro del mismo toque
+    else if (a === 'avisar-no') C.cerrar();
+    else if (a === 'perfiles') { js(K.visto, true); if (entrada() && entrada().abrirPersonas) entrada().abrirPersonas(); repintar(); }
+    else if (a === 'perfiles-no') { js(K.visto, true); repintar(); }
     else if (a === 'prender') { if (AV.estado === 'ios') js('aramo_avisos_ios_visto', true); if (AV.estado === 'negado') hojaNegado(); else prenderTocando(); repintar(); }
     else if (a === 'probar') probar(b);
     else if (a === 'lista') hojaLista();
@@ -436,17 +508,26 @@
   d.addEventListener('change', function (e) { if (e.target && e.target.id === 'rSon') setTimeout(avisos, 300); });
 
   C.listo(function () {
+    js('aramo_aparato', null);                                                  // el permiso con número de antes ya no existe
     alAbrir();
     var n = N();
-    if (n && n.on) n.on(function (t) { if (t === 'auth') setTimeout(traerClaves, 1200); if (t === 'auth' && personal() && quien() && !enPantalla1() && !entrando) { if (PED) { PED = null; js(K.apar, null); repintar(); } clearTimeout(alAbrir.t); alAbrir.t = setTimeout(function () { llaves(); avisos(); revisar(); }, 800); } });
-    setInterval(function () { revisar(); }, 20000);
-    d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'visible' && quien() && !enPantalla1()) { if (PED && PED.estado === 'espera') preguntar(); setTimeout(function () { avisos(); revisar(); }, 1500); } });
+    if (n && n.on) n.on(function (t) {
+      if (t !== 'auth') return;
+      setTimeout(function () { contar(); traerClaves(); if (personal() && quien() && !enPantalla1()) { traerPerfiles(); clearTimeout(alAbrir.t); alAbrir.t = setTimeout(function () { llaves(); avisos(); }, 800); } }, 900);
+    });
+    setInterval(revisar, 20000);
+    window.addEventListener('online', function () { setTimeout(revisar, 1500); });
+    window.addEventListener('offline', function () { setTimeout(contar, 300); });
+    d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'visible') setTimeout(function () { revisar(); if (quien() && !enPantalla1()) avisos(); }, 1500); });
     try { navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.tipo === 'aparato') revisar(); }); } catch (e) {}
+    if (window.AramoPerfil) window.AramoPerfil.alCambiar(function () { repintar(); });
   });
 
   window.CalmaAparato = {
-    tira: tira, filas: filas, revisar: revisar, avisos: avisos, conClave: conClave, cambiarClave: cambiarClave,
-    salio: function () { apagar(); AV.estado = ''; PED = null; LLAVE = null; esperan = []; clearTimeout(sondeo); },   // «Salir»: nadie está adentro, este aparato ya no recibe
-    estado: function () { return { listo: LISTO, avisos: AV.estado, pedido: PED, esperan: esperan, volver: V }; }   // solo para las pruebas
+    tira: tira, filas: filas, revisar: revisar, avisos: avisos, conClave: conClave, cambiarClave: cambiarClave, propia: propia,
+    conexion: conexion, conectar: pedirClave, cambiarPerfil: cambiarPerfil, ponerPropia: ponerPropia, tienePropia: tienePropia,
+    perfiles: function () { return { nube: PERF === true, conectado: personal() }; }, traerPerfiles: traerPerfiles,
+    salio: function () { apagar(); AV.estado = ''; LLAVE = null; ESCRITA = null; NECESITA = false; js(K.llave, null); js(K.salio, true); contar(); },   // «Salir»: nadie está adentro, este aparato ya no recibe
+    estado: function () { return { listo: LISTO, avisos: AV.estado, conexion: conexion(), perfiles: PERF, volver: V }; }   // solo para las pruebas
   };
 })();

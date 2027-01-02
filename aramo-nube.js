@@ -245,7 +245,7 @@ function onRealtime(p){
   // Un cliente con cuenta sigue TODOS sus pedidos (los de su cuenta, aunque los haya hecho en otro teléfono).
   // Antes, al entrar con la cuenta, `solo` quedaba vacío y se botaban todas las novedades de sus pedidos.
   if(authUser&&!authPersonal){if(solo)solo.add(row.id);}
-  else if(solo&&!solo.has(row.id))return; // un cliente solo sigue sus propios encargos
+  else if(solo&&solo.size&&!solo.has(row.id))return; // un cliente solo sigue sus propios encargos (vacío: el personal, que los sigue todos)
   take(row.data);
 }
 // Hora de la nube: si el reloj del teléfono está corrido más de un minuto, el Taller usa la de la
