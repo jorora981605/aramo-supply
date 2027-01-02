@@ -499,9 +499,14 @@ async function posPublicarResumen(fecha){
   // y el Control dejaba de ver lo vendido.
   return resumen;
 }
+// Para el Inicio (v166): qué caja está abierta según la copia de ESTE aparato (el Inicio solo le cree si este aparato tiene la caja)
+function anotarCaja(){
+  try{const c=cajaAbierta();LS.set('aramo_pos_caja_'+SUC,{id:c?c.id:0,usuario:cargoDe(c),fecha:c?String(c.fecha_apertura||'').slice(0,10):'',at:Date.now()});}catch(e){}
+}
 async function guardarLocal(){
   clearTimeout(tLocal);
   if(!POS||!SUC)return;
+  anotarCaja();
   try{await idbPut(SUC,{bytes:POS.exportar(),version,sucio,guardado:Date.now()});}catch(e){console.warn('[pos]',e);}
 }
 function programarSubida(){

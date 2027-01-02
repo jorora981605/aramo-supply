@@ -3297,8 +3297,8 @@ function xpSeguirCon(dia){
 let _irCierre='';
 function xpIrAlCierre(fecha){
   if(soloFotos()){switchView('proveedores');return;}
-  if(scopeSide()==='both'){ciEscogerPedido(aramoDiaMas(fecha,-1));switchView('cierre',fecha);return;}   // «fecha» llega como el día siguiente al pedido
-  _irCierre=fecha;setTimeout(()=>{_irCierre='';},120000);
+  if(scopeSide()==='both'){if(fecha)ciEscogerPedido(aramoDiaMas(fecha,-1));switchView('cierre',fecha||undefined);return;}   // «fecha» llega como el día siguiente al pedido
+  _irCierre=fecha||'-';setTimeout(()=>{_irCierre='';},120000);
   openScopePicker();document.querySelector('#scopePicker [data-order-scope="both"]')?.click();
 }
 // Para la ventana y el Inicio: el de ayer desde el mediodía (en la mañana todavía se está comprando); uno más viejo, siempre.
@@ -3524,7 +3524,7 @@ wrap('chooseOrderScope',()=>{
   // Al cambiar de tienda desde la pestaña Cierre (solo de Ambos), se vuelve a Proveedores.
   if(scopeSide()!=='both'&&$('view-cierre')?.classList.contains('active'))switchView('proveedores');
   _pedVer=null;
-  if(_irCierre&&scopeSide()==='both'){const f=_irCierre;_irCierre='';setTimeout(()=>xpIrAlCierre(f),60);}
+  if(_irCierre&&scopeSide()==='both'){const f=_irCierre;_irCierre='';setTimeout(()=>xpIrAlCierre(f==='-'?'':f),60);}
   xpRefresh();
 });
 wrap('openProv',()=>xpRenderProvSuggest());

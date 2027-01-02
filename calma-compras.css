@@ -108,9 +108,9 @@ html.calma .cco-form .cco-borrar{display:flex;align-items:center;justify-content
 @media (min-width:700px){html.calma .cco-hoja.ui-hoja{width:min(560px,92vw);max-width:none}}
 @media (max-width:349px){html.calma .cco-form .cco-p3{grid-template-columns:1fr 1fr}html.calma .cco-form .cco-p3 > :last-child{grid-column:1/-1}}
 
-@media (min-width:1024px){html.calma .pu-in.cai:has([data-pu="compras-local"]:not([hidden])){--cai-fila:clamp(150px,24vh,250px)}}
+@media (min-width:1024px){html.calma .pu-in.cai:has([data-pu="compras-local"]:not([hidden])){--cai-fila:clamp(150px,26.5vh,250px)}}
 /* La tarjeta del Inicio: con ella todo se aprieta un poco para que en Los Ángeles Control siga cabiendo sin bajar (en Moravia, sin Control, sobra) */
 @media (max-width:1023px){
-  html.calma .pu-in.cai:has([data-pu="compras-local"]:not([hidden])){--cai-puerta:clamp(84px,13.6dvh,136px);--cai-ico:clamp(30px,5dvh,48px);--cai-ancha:clamp(52px,8.6dvh,92px);--cai-gap:clamp(6px,1.25dvh,12px)}
-  html.calma .pu-in.cai:has([data-pu="compras-local"]:not([hidden])):has(.cai-urgente){--cai-puerta:clamp(80px,12.4dvh,136px);--cai-ico:clamp(28px,4.7dvh,48px)}
+  html.calma .pu-in.cai:has([data-pu="compras-local"]:not([hidden])){--cai-puerta:clamp(80px,11.6dvh,128px);--cai-ico:clamp(28px,4.4dvh,44px);--cai-ancha:clamp(48px,7.2dvh,80px);--cai-gap:clamp(6px,1.1dvh,12px)}
+  html.calma .pu-in.cai:has([data-pu="compras-local"]:not([hidden])):has(.cai-urgente){--cai-puerta:clamp(74px,10.6dvh,128px);--cai-ico:clamp(28px,4dvh,44px)}
 }
