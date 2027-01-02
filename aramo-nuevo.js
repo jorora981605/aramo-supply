@@ -26,7 +26,7 @@ const MARCA='aramo_como_nueva',PEND='aramo_como_nueva_pend',INTENTOS='aramo_como
 // Lo que NO se borra: quién puede entrar y con qué contraseña, el permiso de este aparato y sus conexiones, y las copias guardadas.
 const SE_QUEDA=[
   /^aramo-nube-auth/,/^aramo-pos-auth/,/^sb-/,                                              // la cuenta con que está conectado
-  /^aramo_(personas|nube_personas|personas_subidas|claves_entrada|entrada_intentos)$/,       // «¿Quién entra?» y las contraseñas
+  /^aramo_(personas|nube_personas|personas_subidas|claves_entrada|perfiles|entrada_intentos)$/,       // «¿Quién entra?» y las contraseñas
   /^aramo_(aparato|aparatos_listo|entra_con_clave|es_personal)$/,/^aramo_llave_ok_/,         // el permiso de este aparato
   /^aramo_avisos_(tienda|preguntas|ios_visto)$/,                                             // los avisos con la app cerrada
   /^pos_clave_/,/^pos_disp(_nombre)?$/,/^pos_dueno_/,                                        // la llave de la caja y cuál aparato la tiene
