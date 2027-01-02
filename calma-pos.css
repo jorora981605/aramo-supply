@@ -1857,7 +1857,7 @@ html.calma.ca-po[data-perfil="empleado"] .pw-menu [data-pw="importar"],html.calm
 html.calma.ca-po[data-perfil="empleado"] .pw-notas{display:none!important}
 
 html.calma .ca-po-inicio{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;min-height:48px;margin:0;padding:0 16px 0 13px;border:0;border-radius:16px;background:var(--ar-v700);color:#fff;box-shadow:var(--ca-s-primario);font:800 16px/1 var(--ar-f-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}
-html.calma[data-theme="dark"] .ca-po-inicio{color:#0b1220}
+html.calma[data-theme="dark"] .ca-po-inicio{color:#fff}
 html.calma .ca-po-inicio:active{transform:scale(.97)}
 html.calma .ca-po-inicio:focus-visible{outline:3px solid var(--ar-v500);outline-offset:2px}
 
@@ -2043,6 +2043,7 @@ html.calma.ca-po .sidebar-nav .nav-link[href="#/"]::after{content:"Vender";font:
 html.calma.ca-po .sidebar-nav .nav-link[href="#/"].active::after{font-weight:800}
 
 /* Vender: el buscador y las categorías; los productos solo al tocar una */
+html.calma.ca-po[data-ca-venta]:not([data-ca-ventana]) .pos-left > [data-ca-cats]{-webkit-mask-image:none;mask-image:none}   /* en cuadritos no hay nada que deslizar: sin difuminar la orilla */
 html.calma.ca-po .pos-search-bar{padding:12px 12px 4px}
 html.calma .ca-po-tit b{text-wrap:balance}
 html.calma.ca-po[data-ca-venta]:not([data-ca-ventana]) .pos-products{display:none}
@@ -2058,6 +2059,7 @@ html.calma.ca-po[data-ca-venta] .pos-left > .alert-success{display:none}   /* ya
 
 /* la ventana de los productos: entre el encabezado y el carrito, que sigue a la vista */
 html.calma.ca-po[data-ca-ventana] .pos-left{position:fixed;z-index:930;left:0;right:0;top:var(--ca-po-top,64px);bottom:calc(var(--ca-po-nav) + var(--ef-alto,0px) + var(--ca-po-carro));overflow:hidden;background:var(--ar-fondo);animation:caPoEntra .2s var(--ca-ease) both}
+html.calma.ca-po[data-ca-ventana]:has(.pos-right[data-ca-vacio]) .pos-left{bottom:calc(var(--ca-po-nav) + var(--ef-alto,0px))}   /* sin nada en el carrito, la ventana llega hasta la barra */
 html.calma.ca-po[data-ca-ventana] .ca-vt{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:8px;padding:10px 12px 4px}
 html.calma.ca-po[data-ca-ventana] .ca-vt h2{order:1;flex:1 1 0;min-width:0;margin:0;font:var(--ca-t-seccion);font-size:21px;color:var(--ar-tinta)}
 html.calma.ca-po[data-ca-ventana] .ca-vt h2 > small{display:block;margin-top:1px;font:600 13px/1.2 var(--ar-f-ui);color:var(--ar-tinta-3)}
