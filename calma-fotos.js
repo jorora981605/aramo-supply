@@ -19,7 +19,8 @@
 
   // ── La foto de un producto por su nombre (la usan Inventario y las dos cajas) ──
   function idDe(n) { try { return window.ARAMO_CAT ? window.ARAMO_CAT.idDe(n) : ''; } catch (e) { return ''; } }
-  function archivoDe(nombre) { var t = String(nombre || '').replace(/\s+/g, ' ').trim(); return t ? FOTO[idDe(t)] || null : null; }
+  var SUELTOS = { 'manzana roja': 'manzana' };                  // nombres que solo existen en la caja
+  function archivoDe(nombre) { var t = String(nombre || '').replace(/\s+/g, ' ').trim(); return t ? FOTO[idDe(t)] || SUELTOS[t.toLowerCase()] || null : null; }
   window.CalmaFotos = { archivoDe: archivoDe, src: function (n) { var a = archivoDe(n); return a ? 'fotos/mini/' + a + '.webp' : ''; } };
 
   // ── La Feria: ya trae su mapa de fotos; solo se le suman las que faltan ──
