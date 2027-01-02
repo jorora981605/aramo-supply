@@ -4,7 +4,7 @@
    · La foto NUNCA pide nada sola: al pedido normal de ESA tienda se agrega con window.XPLista (lo mismo que escribir la cantidad a mano),
      después de ver un resumen y confirmar. Se manda desde «Ambos» como siempre. El Cierre de compras no se toca.
    · No hay nada que reconozca fotos: las sugerencias salen de la nota que escribió quien mandó y de pedidos anteriores, y así se dice.
-   · En el proyecto no hay usuarios «dueño»: la bandeja la ve todo el que entra a Inventario.
+   · La bandeja la ve quien tiene permiso de revisar (aramo-perfiles.js). El empleado ve en Inventario SOLO «Mandar fotos» (1 ene 2027).
    · En una sola tienda se ve SOLO esa tienda; en «Ambos», las dos por aparte. */
 (function () {
   'use strict';
@@ -18,7 +18,12 @@
   var esc = function (s) { return C.esc(String(s == null ? '' : s)); };
   var ic = function (n, t) { return typeof window.icono === 'function' ? window.icono(n, { t: t || 20 }) : C.icono(n, { t: t || 20 }); };
   var quien = function () { try { return (window.CalmaEntrada && window.CalmaEntrada.nombre()) || ''; } catch (e) { return ''; } };
-  var ctx = function () { try { return scopeSide(); } catch (e) { return 'both'; } };          // 'moravia' | 'angeles' | 'both'
+  var puede = function (q) { return !window.AramoPerfil || window.AramoPerfil.puede(q); };
+  var soloMandar = function () { return !!(window.AramoPerfil && window.AramoPerfil.esEmpleado()); };
+  var ctx = function () {                                                                    // 'moravia' | 'angeles' | 'both'
+    if (soloMandar()) { var q = window.AramoPerfil.quien(); if (q && NOMBRE[q.k]) return q.k; }   // el empleado, en SU tienda
+    try { return scopeSide(); } catch (e) { return 'both'; }
+  };
   var plural = function (n, a, b) { return n + ' ' + (n === 1 ? a : b); };
   var num = function (n) { return String(+(+n).toFixed(2)).replace('.', ','); };
   var leeNum = function (v) { var n = Number(String(v).replace(',', '.').replace(/[^\d.]/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
@@ -97,7 +102,7 @@
   function htmlTarjeta() {
     var s = ctx(), n = M().porRevisar(s === 'both' ? null : s), mal = mios().filter(function (x) { var e = estadoDe(x); return e.c === 'mal' || e.sin; }).length;
     return '<button type="button" data-mch="mandar">' + ic('foto', 22) + '<span><b>Mandar fotos</b><small' + (mal ? ' class="mch-rojo"' : '') + '>' + (mal ? mal + ' sin subir' : 'de mercadería') + '</small></span></button>' +
-      '<button type="button" data-mch="bandeja">' + ic('ojo', 22) + '<span><b>Fotos para revisar</b><small' + (n ? ' class="mch-hay"' : '') + '>' + (n ? plural(n, 'pendiente', 'pendientes') : 'Nada pendiente') + '</small></span></button>';
+      (!puede('revisar-fotos') ? '' : '<button type="button" data-mch="bandeja">' + ic('ojo', 22) + '<span><b>Fotos para revisar</b><small' + (n ? ' class="mch-hay"' : '') + '>' + (n ? plural(n, 'pendiente', 'pendientes') : 'Nada pendiente') + '</small></span></button>');
   }
   function ponerTarjetas() {
     if (!M()) return;
@@ -117,6 +122,30 @@
     var b = e.target.closest && e.target.closest('.mch-tarj [data-mch]'); if (!b) return;
     if (b.getAttribute('data-mch') === 'mandar') mandar(); else bandeja();
   });
+
+  /* ═══ 1b · El empleado: su Inventario es SOLO esto (lo demás lo esconde calma-mercaderia.css) ═══ */
+  function pintarSolo() {
+    var t = d.getElementById('mchSolo');
+    if (!soloMandar() || !M()) { if (t) t.remove(); return; }
+    var padre = d.querySelector('#view-proveedores .pv-wrap'); if (!padre) return;
+    if (!t) {
+      t = d.createElement('section'); t.id = 'mchSolo'; t.className = 'mch-solo';
+      t.innerHTML = '<button type="button" class="mch-solo-b" data-mch="mandar"><span>' + ic('foto', 40) + '</span><b>Mandar fotos</b></button><p class="mch-solo-p"></p><div class="mch-solo-hoy mch-enviados"></div>';
+      t.addEventListener('click', clicSolo); padre.appendChild(t);
+    }
+    var frase = 'Sacale foto a lo que falta' + (NOMBRE[ctx()] ? ' en ' + NOMBRE[ctx()] : '') + '. Los encargados la ven y hacen el pedido.', p = t.querySelector('.mch-solo-p');
+    if (p.textContent !== frase) p.textContent = frase;
+    var q = quien(), hoy = new Date().toDateString();
+    var L = mios().filter(function (x) { return (q ? x.por === q : x._mio) && new Date(x.at).toDateString() === hoy; });   // lo de ESTA persona, hoy
+    repintarEn(t.querySelector('.mch-solo-hoy'), L.length ? '<h3>Lo que mandaste hoy</h3>' + L.map(propio).join('') : '');
+  }
+  function clicSolo(e) {
+    var b = e.target.closest('[data-mch]'); if (!b) return;
+    var a = b.getAttribute('data-mch');
+    if (a === 'mandar') mandar();
+    else if (a === 'otra') reintentar(b.getAttribute('data-id'));
+    else if (a === 'foto') { if (falta(b)) return; var x = M().una(b.getAttribute('data-id')); if (x) visor(x.fotos, +b.getAttribute('data-i')); }
+  }
 
   /* ═══ 2 · El empleado: mandar ═══ */
   var B = { fotos: [], nota: '', tienda: '', nombre: '' };   // si cierran la hoja sin mandar, las fotos siguen aquí
@@ -222,7 +251,7 @@
   /* ═══ 3 · Los dueños: «Fotos para revisar» ═══ */
   var HB = null, V = { tienda: 'moravia', sel: {} };
   function bandeja() {
-    if (!M() || !UI() || HB) return;
+    if (!M() || !UI() || HB || !puede('revisar-fotos')) return;
     var s = ctx();
     V.tienda = s !== 'both' ? s : (!M().porRevisar('moravia') && M().porRevisar('angeles') ? 'angeles' : 'moravia'); V.sel = {};
     var h = HB = UI().hoja({ titulo: 'Fotos para revisar', sub: s === 'both' ? 'Cada tienda por aparte' : NOMBRE[s], clase: 'mch-hoja mch-bandeja', foco: 'titulo', alCerrar: function () { if (HB === h) HB = null; } });
@@ -346,7 +375,7 @@
   function HRc() { return R.h.cuerpo; }
 
   function abrirRevision(ids) {
-    if (!M() || !X() || !UI() || R) return;
+    if (!M() || !X() || !UI() || R || !puede('revisar-fotos')) return;
     var L = ids.map(function (id) { return M().una(id); }).filter(Boolean); if (!L.length) return;
     var tienda = L[0].tienda; L = L.filter(function (x) { return x.tienda === tienda; });   // nunca se juntan las dos tiendas
     var yo = R = { tienda: tienda, ids: L.map(function (x) { return x.id; }), filas: [], nota: {}, resp: L.length === 1 ? L[0].respuesta || '' : '', respTocada: false, paso: 1, ocupado: false,
@@ -567,11 +596,12 @@
 
   /* ═══ Al día ═══ */
   var pend = false;
-  function pintar() { ponerTarjetas(); if (HM) pintarEnviados(); if (HB) pintarBandeja(); }
+  function pintar() { ponerTarjetas(); pintarSolo(); if (HM) pintarEnviados(); if (HB) pintarBandeja(); }
   function luego() { if (pend) return; pend = true; setTimeout(function () { pend = false; pintar(); }, 100); }
   ['aramo-mercaderia', 'aramo-fotos', 'online', 'offline', 'aramo-entro'].forEach(function (n) { window.addEventListener(n, luego); });
   C.listo(function () {
     pintar();
+    if (window.AramoPerfil) window.AramoPerfil.alCambiar(function () { if (!puede('revisar-fotos') && HB) HB.cerrar(); luego(); });
     [400, 1500].forEach(function (ms) { setTimeout(pintar, ms); });
     if (F()) F().lista().then(luego);   // el estado de las fotos de este teléfono se conoce un momento después
     new MutationObserver(luego).observe(d.body, { attributes: true, attributeFilter: ['data-order-scope'] });

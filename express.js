@@ -637,6 +637,7 @@ function xpLastQty(prov,pid){
   return parts.length?`${parts.join(' · ')} (${d<=0?'hoy':d===1?'ayer':'hace '+d+' días'})`:'';
 }
 function xpOpenSheet(prov,pid){
+  if(soloFotos())return;
   if(!xpProd(prov,pid))return;
   xpBuildOverlays();
   XP.sheet={prov,pid,buf:{}};
@@ -3264,6 +3265,7 @@ function xpDatosDe(dia){
   return datos;
 }
 function xpVerDia(dia){
+  if(soloFotos()){switchView('proveedores');return;}
   if(!dia)return;
   if(!$('view-pedido')?.classList.contains('active'))switchView('pedido');
   _pedVer={dia,datos:xpDatosDe(dia)};_pdFiltro='todos';_pdTienda='todas';_pdEntrar=true;xpRenderPedido();window.scrollTo(0,0);
@@ -3294,6 +3296,7 @@ function xpSeguirCon(dia){
 // Al cierre de ese día. El cierre es de las dos tiendas: desde una sola, primero pide la contraseña de «Las dos» (regla del dueño).
 let _irCierre='';
 function xpIrAlCierre(fecha){
+  if(soloFotos()){switchView('proveedores');return;}
   if(scopeSide()==='both'){ciEscogerPedido(aramoDiaMas(fecha,-1));switchView('cierre',fecha);return;}   // «fecha» llega como el día siguiente al pedido
   _irCierre=fecha;setTimeout(()=>{_irCierre='';},120000);
   openScopePicker();document.querySelector('#scopePicker [data-order-scope="both"]')?.click();
@@ -3347,6 +3350,7 @@ function xpClearSide(side,solo=''){
 // Una persona anotó algo nuevo donde había un pedido de otro día: lo viejo queda en la copia (con su día) y ese lado empieza en blanco.
 window.xpGuardarViejo=(prov,side)=>{ciCopiaPedidoYa();xpArchiveSide(side,aramoLocalDate(),true,prov);xpClearSide(side,prov);};
 async function xpResetPedido(side=scopeSide()){
+  if(soloFotos())return;
   if(side==='both'){toast('Reiniciá una tienda a la vez','err');return;}
   if(!['moravia','angeles'].includes(side)||!activeOrderSides().includes(side)){toast('Elegí una tienda activa para reiniciar','err');return;}
   const ok=await AramoUI.confirmar({titulo:`¿Reiniciar el pedido de ${SIDE_NAME[side]}?`,texto:'Se guarda una copia del pedido para revisar la mercadería recibida. La otra tienda queda igual.',si:'Guardar y reiniciar',peligro:true});
@@ -3485,7 +3489,7 @@ function xpRefresh(){
 }
 window.xpRefresh=xpRefresh;
 // «Agregar lista» (calma-lista.js) usa el mismo lector y el mismo guardado de aquí
-window.XPLista={parse:xpParse,indice:xpIndex,grupo:xpGroupOf,prod:xpProd,tokens:xpTokens,puntaje:groupScore,oferta:xpTargetOffer,tiene:xpHasQty,cantidad:xpQty,poner:xpSet,lados:activeOrderSides};
+window.XPLista={parse:xpParse,indice:xpIndex,grupo:xpGroupOf,prod:xpProd,tokens:xpTokens,puntaje:groupScore,oferta:xpTargetOffer,tiene:xpHasQty,cantidad:xpQty,poner:(...a)=>soloFotos()?false:xpSet(...a),lados:activeOrderSides};
 
 function wrap(name,after){
   const orig=window[name];
@@ -3496,9 +3500,9 @@ function wrap(name,after){
 const VIEW_MAP={home:'proveedores',express:'proveedores',resumen:'pedido',mercado:'pedido',precios:'productos'};
 const _switchView=window.switchView;
 window.switchView=function(name,fechaCierre){
-  name=VIEW_MAP[name]||name;
+  name=soloFotos()?'proveedores':VIEW_MAP[name]||name;
   // En Ambos no hay pestaña «Proveedores» (los pedidos ya se hacen en cada tienda): se cae en Pedido. En una sola tienda no hay «Cierre de compras».
-  if(name==='proveedores'&&scopeSide()==='both'&&!XP.verProv)name='pedido';
+  if(name==='proveedores'&&scopeSide()==='both'&&!XP.verProv&&!soloFotos())name='pedido';
   if(name==='cierre'&&scopeSide()!=='both')name='proveedores';
   ['xpSheet','xpChain'].forEach(id=>{if($(id)?.classList.contains('open'))xpClose(id);});
   _pedVer=null;document.body.classList.remove('pd-viendo');   // al cambiar de pestaña se vuelve a lo de hoy
@@ -3524,6 +3528,16 @@ wrap('chooseOrderScope',()=>{
   xpRefresh();
 });
 wrap('openProv',()=>xpRenderProvSuggest());
+// El perfil cambia en vivo (el líder lo decide desde su teléfono): si pasa a empleado, se cierra todo y queda «Mandar fotos».
+window.AramoPerfil?.alCambiar(()=>{
+  if(soloFotos()){
+    const q=AramoPerfil.quien();if(q)chooseOrderScope(q.k==='angeles'?'lasr':'moravia');
+    _pedVer=null;_irCierre='';closeScopePicker();['xpSheet','xpChain'].forEach(id=>{if($(id)?.classList.contains('open'))xpClose(id);});
+    if($('sxPdf')?.classList.contains('open'))hojaPdfCerrar();if($('sxCierre')?.classList.contains('open'))ciCerrar();
+    switchView('proveedores');
+  }
+  xpRefresh();
+});
 
 // ── Enlaces de eventos ──
 $('providersNavList')?.addEventListener('click',e=>{

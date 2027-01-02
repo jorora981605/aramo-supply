@@ -1154,6 +1154,8 @@ html.solo-ped.calma #pedEspera{color:var(--ar-tinta-2);background:var(--ar-fondo
 // nuevo en cada comparación y con miles de productos eso tardaba casi medio segundo al abrir.
 const ORDEN_ES=new Intl.Collator('es',{sensitivity:'base'}).compare;
 const porNombre=(a,b)=>ORDEN_ES(String(a?.name||''),String(b?.name||''));   // productos: A-Z sin importar tildes ni mayúsculas
+// Empleado (orden del dueño, 1 ene 2027): en Inventario SOLO «Mandar fotos». Ninguna otra pantalla, ventana ni atajo.
+const soloFotos=()=>!!window.AramoPerfil?.esEmpleado();
 // ══════════════════════════════════════════
 // UNITS & DEFAULT DATA
 // ══════════════════════════════════════════
@@ -1305,6 +1307,7 @@ function applyOrderScope(){
 // Selector de tienda de Surtido (rediseño, Fase 2): el mismo diseño que "Elegir tienda", en una hoja
 // con Cancelar. Se dibuja al abrir (así usa los íconos de iconos.js). Los botones siguen con data-order-scope.
 function openScopePicker(){
+  if(soloFotos()){closeScopePicker();return;}   // el empleado no cambia de tienda
   applyOrderScope();
   const box=document.querySelector('#scopePicker .scope-picker-card'),cur=getOrderScope();
   const I=(n,t)=>typeof window.icono==='function'?window.icono(n,{t:t||22}):'';
@@ -1321,6 +1324,7 @@ function closeScopePicker(){
   document.body.classList.remove('scope-picker-open');
 }
 function chooseOrderScope(scope){
+  if(soloFotos()){const q=AramoPerfil.quien();if(q)scope=q.k==='angeles'?'lasr':'moravia';}
   S.orderScope=normalizeOrderScope(scope);
   localStorage.setItem('aramo_order_scope',S.orderScope);
   applyOrderScope();
@@ -2501,6 +2505,7 @@ function fillTestProviderPhones(){
 }
 
 function switchView(name){
+  if(soloFotos())name='proveedores';
   // El mercado ahora vive dentro de "Hoy"; cualquier enlace viejo cae ahí.
   if(name==='mercado')name='resumen';
   if(name==='precios')name='productos';   // la pestaña se llamaba Precios
@@ -2661,6 +2666,7 @@ document.getElementById('modalProvList').addEventListener('click',e=>{if(e.targe
 // PROVEEDOR DETAIL
 // ══════════════════════════════════════════
 function openProv(name){
+  if(soloFotos())return;
   S.currentProv=name;
   document.getElementById('provTitle').textContent=name;
   const provSearch=document.getElementById('provSearch');if(provSearch)provSearch.value='';
@@ -3609,6 +3615,7 @@ function attachSwipeToDelete(rowEl,onDelete){
 // ✏️ Editar un proveedor desde su tarjeta (sin ir a Config): se usa el mismo editor.
 let cfgModalProv=null;
 function abrirEditorProv(name){
+  if(soloFotos())return;
   if(!name||!getAllProviders()[name])return;
   cfgModalProv=name;
   document.getElementById('provEditTitle').textContent='✏️ '+name;
