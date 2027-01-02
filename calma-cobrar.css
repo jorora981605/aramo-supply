@@ -83,10 +83,6 @@ html.calma .cb-busca input{font:700 21px/1 var(--ar-f-ui)}
 html.calma .cb-busca input::placeholder{color:var(--ar-tinta-3);font-weight:600}
 html.calma .cb-busca-ic{color:var(--ar-tinta-3)}
 html.calma .cb-busca-x{width:48px;height:48px}
-html.calma .cb-busca-mic{width:52px;height:52px;border-radius:var(--ca-r-dentro);background:color-mix(in srgb,var(--ar-v700) 10%,var(--ar-sup));color:var(--ar-v700)}
-html.calma[data-theme="dark"] .cb-busca-mic{color:var(--ar-v300)}
-html.calma .cb-busca.oye{box-shadow:var(--ca-s-2),inset 0 0 0 2px var(--ar-peligro)}
-html.calma .cb-busca.oye .cb-busca-mic{animation:none;background:var(--ar-peligro);color:#fff}
 html.calma .cb-cuerpo.cb-buscando .cb-filas{margin-top:10px}
 
 /* la caja está en otro aparato: una franja delgada, azul (es un aviso de estado, no de peligro) */
@@ -324,13 +320,8 @@ html.calma .cb-dest-b.mas{border:0;background:transparent;box-shadow:inset 0 0 0
 html.calma .cb-partes{padding:14px 12px 14px 16px;border-radius:var(--ca-r-fila);box-shadow:var(--ca-s-1)}
 html.calma .cb-partes small{font:600 14px/1 var(--ar-f-ui)}
 /* fiado: lo que falta se ve en rojo, lo demás en ámbar */
-html.calma .cb-fiado,html.calma .cb-fiado-quien{border:0;border-radius:var(--ca-r-fila);background:color-mix(in srgb,var(--cb-am) 10%,var(--ar-sup));box-shadow:var(--ca-s-1)}
+html.calma .cb-fiado{border:0;border-radius:var(--ca-r-fila);background:color-mix(in srgb,var(--cb-am) 10%,var(--ar-sup));box-shadow:var(--ca-s-1)}
 html.calma .cb-fiado small{font:700 13px/1.2 var(--ar-f-ui)}
-html.calma .cb-fiado-quien.falta{background:var(--cb-o-s);color:var(--ar-peligro-tinta);box-shadow:inset 0 0 0 1.5px var(--cb-o-b)}
-html.calma .cb-fiado-quien small{font:700 13px/1.2 var(--ar-f-ui);opacity:.9}
-html.calma .cb-fiado-quien b{font:800 16px/1.2 var(--ar-f-ui)}
-html.calma .cb-fiado-quien-b{min-width:88px;min-height:48px;padding:0 16px;border-radius:999px;background:var(--ar-sup);color:var(--ar-tinta);box-shadow:var(--ca-s-1),inset 0 0 0 1.5px var(--ca-linea-2);font:800 15px/1 var(--ar-f-ui)}
-html.calma .cb-fiado-quien.falta .cb-fiado-quien-b{background:var(--ar-sup);color:var(--ar-peligro-tinta);box-shadow:var(--ca-s-1),inset 0 0 0 1.5px var(--cb-o-b)}
 html.calma .cb-fiado-falta{border:0;border-radius:var(--ca-r-fila);background:var(--cb-o-s);box-shadow:inset 0 0 0 1.5px var(--cb-o-b)}
 html.calma .cb-fiado-falta{gap:10px;padding:12px 14px}
 html.calma .cb-fiado-falta b{display:flex;align-items:flex-start;gap:8px;color:var(--ar-peligro-tinta);font:800 16px/1.3 var(--ar-f-ui)}
@@ -729,3 +720,34 @@ html.calma .cb-menu.cb-m1 button{grid-column:1/-1}
 html.calma .cb-menu [data-h="electronica"]{order:2;grid-column:1/-1}
 html.calma .cb-menu [data-h="electronica"].falta small{color:var(--ar-naranja-t,#a3420e);font-weight:700}
 html.calma[data-theme="dark"] .cb-menu [data-h="electronica"].falta small{color:#ffb37a}
+
+/* ── Abrir y cerrar la caja contando monedas y billetes (dueño, 1 ene 2027; las piezas son de pos/pos-conteo.css) ── */
+html.calma .cb-cuerpo.cb-conteo{padding:0 12px 10px;overscroll-behavior:contain}
+html.calma .cb-conteo-t{margin:0 4px;font:var(--ca-t-seccion);font-size:21px;letter-spacing:-.01em;text-wrap:balance}
+html.calma .cb-conteo-q{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:6px;min-height:44px;margin:0 4px;font:600 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .cb-conteo-q>span{margin-right:auto}
+html.calma .cb-conteo-q b{color:var(--ar-tinta);font-variant-numeric:tabular-nums}
+html.calma .cb-conteo-q .cb-otra{margin:0}
+html.calma .cb-conteo-q .cb-otra[hidden]{display:none}
+html.calma.ef-hay .cb-vista .cb-conteo~.cb-dock{padding-top:6px;padding-bottom:8px}
+html.calma .cb-conteo~.cb-dock .cb-principal{min-height:56px}
+html.calma .cb-conteo~.cb-dock .cb-principal>span{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}
+html.calma .cb-conteo-n{font:800 25px/1.1 var(--ar-f-ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+html.calma .cb-cuerpo.cb-conteo .pco-f{min-height:44px;margin-bottom:2px;padding-top:0;padding-bottom:0}
+html.calma .cb-cuerpo.cb-conteo .pco-g h3{padding:4px 2px 2px}
+html.calma .cb-cuerpo.cb-conteo .pco-moneda{width:40px;height:40px}
+/* con el teclado abierto queda la lista y el botón: el título estorba */
+html.calma .cb.cb-escribiendo .cb-conteo-t,html.calma .cb.cb-escribiendo .cb-conteo-q{display:none}
+
+/* ── Quién fía: un renglón, sin escoger ── */
+html.calma .cb-lofia{display:flex;align-items:center;gap:8px;margin:12px 4px 10px;font:600 15px/1.3 var(--ar-f-ui);color:var(--ar-tinta-2)}
+html.calma .cb-lofia .ic{color:var(--cb-am)}
+html.calma .cb-lofia b{color:var(--ar-tinta);font-weight:800;overflow-wrap:anywhere}
+
+/* ── iPhone instalado: la franja vacía de abajo ──
+   Con la barra del reloj transparente (APP.html), iOS le recorta a la página que no se puede correr justo el alto de esa barra: el POS quedaba
+   más corto que la pantalla y debajo de «Debe haber en caja» sobraba una franja. Con el documento un pelo más alto, iOS usa toda la pantalla.
+   Donde no hay barra transparente (Android, compu, navegador) safe-area-inset-top es 0 y no cambia nada. */
+@media (display-mode:standalone){
+html.calma:has(body.cb-body){height:calc(100% + env(safe-area-inset-top,0px))}
+}
