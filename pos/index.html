@@ -27,6 +27,7 @@
     <script src="../compras-local.js"></script>
     <script src="./pos-cotizacion.js"></script>
     <script src="./pos-pedidos.js"></script>
+    <script src="./pos-conteo.js"></script>
     <script src="./pos-web.js?v=20261130-vivo2"></script>
     <script src="./pos-main.js?v=20261227-reportes"></script>
     <script src="./pos-preload.js?v=20261020-pos-order-2"></script>
@@ -35,6 +36,7 @@
       <link rel="stylesheet" href="./pos-web.css?v=20261126-dia1">
       <link rel="stylesheet" href="./pos-fiados.css">
       <link rel="stylesheet" href="./pos-reportes.css">
+      <link rel="stylesheet" href="./pos-conteo.css">
 <script>/* Calma: el diseño nuevo de prueba. Apagado no carga nada: la app queda igual que siempre.
    ?calma=1 lo prende en este aparato y ?calma=0 lo apaga (queda guardado en aramo_calma). ?grande=1 es la letra grande. */
 (function(d){try{var L=localStorage,q=location.search,h=d.documentElement,m,c,una,DEF=/*CALMA_DEFECTO*/true;
@@ -46,7 +48,7 @@ if(una||!(m==='1'||DEF))return;
 h.classList.add('calma');
 if(L.getItem('aramo_grande')==='1'&&(c=d.querySelector('meta[name=viewport]'))){var a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),o=(screen.orientation||{}).type||'';
 if(a<700){h.classList.add('grande');c.content=c.content.replace(/width=device-width/,'width='+Math.max(320,Math.round((/landscape/.test(o)?b:a)/1.15))).replace(/,\s*(initial|maximum|minimum)-scale=[\d.]+/g,'');}}
-d.write('<link rel="stylesheet" href="../aramo-ui.css"><link rel="stylesheet" href="../calma.css"><link rel="stylesheet" href="../calma-pos.css"><script defer src="../iconos.js"><\/script><script defer src="../calma.js"><\/script><script defer src="../calma-pos.js"><\/script>');
+d.write('<link rel="stylesheet" href="../aramo-ui.css"><link rel="stylesheet" href="../calma.css"><link rel="stylesheet" href="../calma-pos.css"><script defer src="../iconos.js"><\/script><script defer src="../calma.js"><\/script><script defer src="../calma-fotos.js"><\/script><script defer src="../calma-pos.js"><\/script>');
 }catch(e){}})(document);/* fin Calma */</script>
     <link rel="stylesheet" href="./pos-efectivo.css?v=165">
     <script src="./pos-efectivo.js?v=165" defer></script>

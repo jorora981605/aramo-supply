@@ -15,6 +15,9 @@
 //      otro día sale como urgente (punto 57). La persona la dice pos-web.js (POSWEB.persona); sin sesión se pide el PIN como siempre.
 //   8) Punto de Venta en la compu: sin productos al abrir, categorías grandes que abren la ventana de productos, tiquetes siempre a la vista
 //      y carrito en renglones parejos (venta(), puntos 79 a 82 y 85).
+//   9) versión 166 (dueño, 1 ene 2027): «Inicio» fijo en todas las pantallas; en el teléfono el POS se rehízo (encabezado, avisos en un
+//      renglón, categorías, carrito de una línea y barra de 4); la caja se abre y se cierra contando monedas y billetes (PosConteo); el
+//      fiado dice solo quién lo da; la venta a medias no se pierde al salir; lo del negocio pide permiso (AramoPerfil).
 (function () {
   'use strict';
   var d = document, h = d.documentElement;
@@ -28,6 +31,7 @@
   }
   function ponerTienda() { var s = tienda(); if (s) h.setAttribute('data-ca-suc', s); else h.removeAttribute('data-ca-suc'); }
   ponerTienda();
+  h.classList.add('ca-po');                                            // este archivo solo lo carga el POS computadora
 
   function boton() {
     if (d.querySelector('.ca-po-pantalla')) return;
@@ -102,7 +106,7 @@
   d.addEventListener('click', function (e) {
     if (!TEL.matches || !e.target.closest) return;
     var cab = e.target.closest('.pos-cart-header');
-    if (cab) { h.classList.toggle('ca-po-carrito'); cab.setAttribute('aria-expanded', h.classList.contains('ca-po-carrito') ? 'true' : 'false'); }
+    if (cab) { cerrarV(true); h.classList.toggle('ca-po-carrito'); setTimeout(repasar, 0); cab.setAttribute('aria-expanded', h.classList.contains('ca-po-carrito') ? 'true' : 'false'); }
   });
   window.addEventListener('hashchange', function () { h.classList.remove('ca-po-carrito'); });
   function cabecera() {
@@ -119,14 +123,15 @@
      A la vista: Punto de Venta, Fiados (pos-fiados.js), Caja, Reportes, Configuración y «Más». Inventario, Facturación, Promociones y
      Cajeros van dentro de «Más». Los enlaces del programa siguen en la barra (el CSS los esconde): así los permisos los decide el
      programa, y lo que a un cajero no le sale en la barra tampoco le sale en «Más». En el celular, Configuración también va en «Más». */
-  var EN_MAS = [['inventario', 'Productos, precios y existencias'], ['facturacion', 'Facturas electrónicas'], ['promociones', 'Ofertas y descuentos'],
+  var EN_MAS = [['reportes', 'Lo vendido y las cuentas'], ['inventario', 'Productos, precios y existencias'], ['facturacion', 'Facturas electrónicas'], ['promociones', 'Ofertas y descuentos'],
     ['cajeros', 'Personas, PIN y permisos'], ['configuracion', 'Datos del negocio y del sistema']];
   function destino(a) { return (a.getAttribute('href') || '').replace(/^#\/?/, '').split(/[?\/]/)[0]; }
   function nombreNav(a) { return Array.prototype.filter.call(a.childNodes, function (x) { return x.nodeType === 3; }).map(function (x) { return x.nodeValue; }).join('').trim(); }
   function guardados() {
     var out = [];
     EN_MAS.forEach(function (x) {
-      if (x[0] === 'configuracion' && !TEL.matches) return;
+      if ((x[0] === 'configuracion' || x[0] === 'reportes') && !TEL.matches) return;   // en la compu esos dos están a la vista
+      if (PIDE[x[0]] && !puede(PIDE[x[0]])) return;
       var a = d.querySelector('.sidebar-nav > a.nav-link[href="#/' + x[0] + '"]');
       if (a) out.push({ a: a, d: x[0], n: nombreNav(a), s: x[1] });
     });
@@ -158,9 +163,17 @@
     var esc = window.Calma.esc, r = location.hash.replace(/^#\//, ''), html = guardados().map(function (x) {
       return '<a class="ca-po-fila" href="#/' + x.d + '" data-ca-d="' + x.d + '"' + (r === x.d && !h.hasAttribute('data-ca-fiados') ? ' aria-current="page"' : '') + '><i></i><span>' + esc(x.n) + '</span><small>' + esc(x.s) + '</small></a>';
     }).join('');
+    if (TEL.matches && d.getElementById('pwPill')) html += '<button type="button" class="ca-po-fila" data-ca-d="equipo"><i></i><span>Este teléfono</span><small>Nube, copia y nombre</small></button>';
     html += '<button type="button" class="ca-po-fila" data-calma="pantalla" data-ca-d="pantalla"><i></i><span>Pantalla</span><small>Letra grande y diseño de la app</small></button>';
     var hoja = window.Calma.hoja('Más', '<div class="ca-po-filas">' + html + '</div>', { clase: 'ca-po-hmas' });
-    if (hoja) hoja.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('a.ca-po-fila')) window.Calma.cerrar(); });
+    if (hoja) hoja.addEventListener('click', function (ev) {
+      if (!ev.target.closest) return;
+      if (ev.target.closest('a.ca-po-fila')) window.Calma.cerrar();
+      else if (ev.target.closest('[data-ca-d="equipo"]')) {
+        ev.stopPropagation(); window.Calma.cerrar();
+        setTimeout(function () { var p = d.getElementById('pwPill'); if (p) p.click(); }, 60);   // el menú de siempre de la nube
+      }
+    });
   });
   window.addEventListener('hashchange', function () { repasar(); });
   window.addEventListener('pos-fiados', function () { repasar(); });           // al cerrar Fiados, lo de atrás se vuelve a acomodar
@@ -372,11 +385,18 @@
     pliegue(L, 'ventas', 'Ventas del turno', total, [ventas]);
     pliegue(L, 'turno', 'Datos del turno', quien, [info]);
     [K[0], K[2], K[4], K[5]].forEach(function (x) { pon(x, 'data-ca-orig', ''); });
-    var R0 = R.children;
+    var R0 = $$(':scope > *:not(.ca-po-conteo)', R);
     if (R0.length > 2) {
       escribe(R0[0], 'Contá la plata');
       escribe(R0[1], 'Cuántos billetes y monedas hay');
       pon(R0[R0.length - 1], 'data-ca-orig', '');
+      /* las mismas monedas y billetes que al abrir: lo contado pasa a las casillas del programa, que es quien cierra */
+      if (window.PosConteo) {
+        var caj = $(':scope > .ca-po-conteo', R);
+        if (!caj) { caj = hacer('div', 'ca-po-conteo'); R.insertBefore(caj, R0[2]); contar(caj, R, { rotulo: 'Contaste' }); }
+        for (var j = 2; j < R0.length; j++) pon(R0[j], 'data-ca-orig', '');
+        pon(md, 'data-ca-conteo', '');
+      }
     }
     $$('.den-sub', R).forEach(function (x) { pon(x, 'data-ca-cero', cifra(x.textContent) ? false : ''); });
     var pie = $('.modal-footer', md);
@@ -618,7 +638,7 @@
       r.innerHTML = '<i>' + window.Calma.icono('persona', { t: 24 }) + '</i><span><small>Turno de</small><b></b></span><button type="button">Es otra persona</button>';
       r.lastChild.addEventListener('click', function () { otra = true; turno(); });
       bloque.appendChild(r);
-      setTimeout(function () { var m = $('.apertura-card .monto-input'); if (m && !otra) m.focus(); }, 160);
+      setTimeout(function () { var m = $('.apertura-card .monto-input') || (!TEL.matches && $('.apertura-card .pco-n')); if (m && !otra) m.focus(); }, 220);
     }
     escribe(r.querySelector('b'), p.nombre);
     r.lastChild.hidden = $$('.cajero-card', c).length < 2;
@@ -749,14 +769,14 @@
     if (!p) return;
     vAb = true; vF = ''; pon(h, 'data-ca-ventana', '');
     var i = $('.ca-vt input'); if (i) i.value = '';
-    p.scrollTop = 0; venta(); if (i) i.focus();
+    p.scrollTop = 0; venta(); if (i && !TEL.matches) i.focus();   // en el teléfono el teclado no sale solo
   }
   function cerrarV(callado) {
     if (!vAb) return;
     vAb = false; vF = ''; pon(h, 'data-ca-ventana', false);
     $$('.product-card').forEach(function (c) { pon(c, 'data-ca-fuera', false); pon(c, 'data-ca-1', false); });
     if (callado) return;
-    venta(); var q = buscadorV(); if (q && !hayCapa()) q.focus();
+    venta(); var q = buscadorV(); if (q && !TEL.matches && !hayCapa()) q.focus();
   }
   /* Enter en la caja de la ventana (o el lector de códigos): un código va al buscador del programa; unas letras venden el primero que sale */
   function enterV(i) {
@@ -808,6 +828,7 @@
     if (cab && !t) { t = hacer('div', 'ca-ct'); t.innerHTML = '<b></b><small></small>'; cab.appendChild(t); }
     if (t) { escribe(t.firstChild, act ? act.nombre || 'Tiquete ' + (T.tickets.indexOf(act) + 1) : 'Carrito'); escribe(t.lastChild, n ? n + (n === 1 ? ' producto' : ' productos') : 'Vacío'); }
     pon(der, 'data-ca-vacio', n ? false : '');
+    if (TEL.matches) barraCarrito(der, T, act, t, n);
     var dt = $(':scope > .pos-totales > div:not(.total-row) > button', der); if (dt) pon(dt, 'data-ca-dt', /sobre total/.test(dt.textContent) ? '' : false);
     $$('.cart-item', der).forEach(function (f, i) {
       var x = act && act.cart[i], nm = $('.cart-item-name', f);
@@ -850,7 +871,7 @@
 
   function venta() {
     var L = $('.app-main .pos-layout'), izq = L && $(':scope > .pos-left', L), der = L && $(':scope > .pos-right', L);
-    if (!izq || !der || TEL.matches) { cerrarV(true); pon(h, 'data-ca-venta', false); return; }
+    if (!izq || !der) { cerrarV(true); pon(h, 'data-ca-venta', false); return; }
     pon(h, 'data-ca-venta', '');
     var c = $(':scope > .ca-tq', izq), v = $(':scope > .ca-vt', izq);
     if (!c) {
@@ -873,7 +894,7 @@
       vigilar(q); vigilar(izq); vigilar(ar);
     }
     pedidos();
-    var bus = buscadorV(); if (bus) pon(bus, 'placeholder', 'Buscar o escanear');
+    var bus = buscadorV(); if (bus && !TEL.matches) pon(bus, 'placeholder', 'Buscar o escanear');   // en el teléfono lo acorta cabecera()
     /* categorías: «Todos» de primero y las demás en orden alfabético, cada una con su dibujo */
     var cats = null, K = izq.children, titulo = '';
     for (var j = 0; j < K.length; j++) if (!/(^| )(ca-|pos-|alert)/.test(K[j].className) && K[j].id !== 'caQuien' && $(':scope > button', K[j])) cats = K[j];
@@ -887,6 +908,14 @@
         if (/255, 255, 255/.test(b.style.color)) titulo = t;
         pon(b, 'aria-pressed', vAb ? (/255, 255, 255/.test(b.style.color) ? 'true' : 'false') : false);
       });
+      /* en el teléfono las categorías van en una tira: la que está abierta queda a la vista */
+      var sel = vAb && TEL.matches && $(':scope > button[aria-pressed="true"]', cats);
+      if (sel && cats.__sel !== titulo) {
+        cats.__sel = titulo;
+        var r = sel.getBoundingClientRect(), R = cats.getBoundingClientRect();
+        if (r.left < R.left + 12 || r.right > R.right - 12) cats.scrollLeft += r.left - R.left - (R.width - r.width) / 2;
+      }
+      if (!vAb) cats.__sel = '';
     }
     /* precio por kilo escrito como por kilo */
     var T = programa(), act = T && (T.tickets.filter(function (t) { return t.id === T.activeId; })[0] || T.tickets[0]);
@@ -895,18 +924,24 @@
     if (!barra && T) tiqSolo(c, T.tickets[0]); else if (barra) pinta(c, '');
     vigilar(barra);
     carrito(der, T, act);
+    fotos();
     if (vAb && $('.pm-overlay')) { cerrarV(true); }                    // al cobrar, los productos se quitan de en medio
     if (vAb) {
       var n = filtrarV(izq);
       escribe($('h2 > span', v), titulo); escribe($('h2 > small', v), n === 1 ? '1 producto' : n + ' productos');
       pon(v, 'data-ca-nada', n ? false : '');
     }
-    ubicar();
+    if (!TEL.matches) ubicar();
   }
   function escucharVenta() {
     d.addEventListener('click', function (e) {
       var t = e.target; if (!t.closest || !h.hasAttribute('data-ca-venta')) return;
       if (t.closest('[data-ca-cats] > button')) { abrirV(); return; }
+      if (TEL.matches) {
+        if (t.closest('.sidebar')) { cerrarV(true); h.classList.remove('ca-po-carrito'); }
+        var pc = t.closest('.product-card:not(.sinstock)');
+        if (pc) dijo(pc);
+      }
       var tq = t.closest('.ca-tq [data-tq]');
       if (tq) { if (tq.getAttribute('data-tq') === 'nuevo') tiqNuevo(); else tiqEditar(tq.closest('.ca-tq')); return; }
       if (t.closest('.ca-tq-t') && !t.closest('input') && e.detail === 2) { tiqEditar(t.closest('.ca-tq')); return; }
@@ -928,10 +963,220 @@
     if (TEL.addEventListener) TEL.addEventListener('change', simplificar);
   }
 
+  /* =========================================================
+     9 · VERSIÓN 166. «Inicio» fijo, el encabezado y los avisos del teléfono, la venta que no se pierde, las fotos, el conteo de la plata,
+     quién da el fiado y los permisos. Todo son piezas propias; del programa solo se leen cosas y se tocan sus mismos botones.
+     ========================================================= */
+  var TIENDAS = { moravia: 'Moravia', angeles: 'Los Ángeles' };
+  function ico(n, t) { return window.Calma.icono(n, { t: t || 20 }); }
+  /* un empleado vende, fía, abre y cierra la caja y atiende pedidos: lo del negocio pide permiso */
+  var PIDE = { inventario: 'precios', promociones: 'precios', reportes: 'ajustes', cajeros: 'ajustes', configuracion: 'ajustes' };
+  function puede(q) { var P = window.AramoPerfil; return !P || P.puede(q); }
+  function permisos() {
+    $$('.sidebar-nav > a.nav-link').forEach(function (a) { var q = PIDE[destino(a)]; pon(a, 'data-ca-no', q && !puede(q) ? '' : false); });
+    var r = location.hash.replace(/^#\/?/, '').split(/[?\/]/)[0];
+    if (PIDE[r] && !puede(PIDE[r])) location.replace(location.pathname + location.search + '#/');
+  }
+  /* quién vende (quien entró a ARAMO) y quién tiene la plata de la caja */
+  function quien() {
+    var p = null, k = null;
+    try { p = window.POSWEB.persona(); } catch (e) {}
+    try { k = window.POSWEB.aCargo(); } catch (e) {}
+    return { yo: (p && p.nombre) || (k && k.vende) || '', caja: (k && k.caja) || '' };
+  }
+
+  /* ---- «Inicio»: vuelve a ARAMO sin cerrar la caja y sin pedir la contraseña otra vez ---- */
+  var saliendo = false;
+  function irInicio() {
+    if (saliendo) return; saliendo = true; setTimeout(function () { saliendo = false; }, 4000);
+    guardarCarrito();
+    var W = window.POSWEB;
+    if (W && W.salir) W.salir(); else location.href = '../APP.html';
+  }
+  var tope = null, oyeAvisos = [];
+  function marco() {
+    if (!tope) {
+      tope = hacer('header', 'ca-po-top');
+      tope.innerHTML = '<div class="ca-po-tr"><button type="button" class="ca-po-inicio" aria-label="Volver al Inicio de ARAMO">' + ico('inicio', 22) + '<span>Inicio</span></button>' +
+        '<button type="button" class="ca-po-tit"><b></b><small></small></button></div><div class="ca-po-avisos" aria-live="polite"></div>';
+      $('.ca-po-inicio', tope).addEventListener('click', irInicio);
+      $('.ca-po-tit', tope).addEventListener('click', hojaCargo);
+      $('.ca-po-avisos', tope).addEventListener('click', tocarAviso);
+      d.body.appendChild(tope);
+      if (window.ResizeObserver) new ResizeObserver(altoTope).observe(tope);
+      if (window.PosPedidos) window.PosPedidos.on(function () { repasar(); });
+    }
+    var s = tienda(), q = quien(), b = $('.ca-po-tit', tope);
+    var nom = 'POS computadora' + (s ? ' · ' + TIENDAS[s] : '');
+    var sub = q.caja && q.yo && q.caja !== q.yo ? 'Caja: ' + q.caja + ' · vende ' + q.yo : q.caja || q.yo ? 'A cargo: ' + (q.caja || q.yo) : 'Sin caja abierta';
+    escribe(b.firstChild, nom); escribe(b.lastChild, sub);
+    pon(b, 'aria-label', nom + '. ' + sub + '. Ver quién hizo qué');
+    avisos();
+    altoTope();
+  }
+  function altoTope() {
+    if (!tope) return;
+    var v = tope.offsetHeight + 'px';
+    if (v !== '0px' && h.style.getPropertyValue('--ca-po-top') !== v) h.style.setProperty('--ca-po-top', v);
+  }
+  /* todo lo que antes flotaba en el teléfono (pedidos, precio que cambió, La Feria, la nube) en un solo renglón */
+  function avisos() {
+    var cont = $('.ca-po-avisos', tope), L = [];
+    if (TEL.matches) {
+      var pl = d.getElementById('pwPill'), nt = d.getElementById('pwNotas'), fe = $('.pw-feria.chico .pw-feria-pill'), P = window.PosPedidos;
+      [pl, nt].forEach(function (x) {                                       // cambian con atributos, que el vigilante de siempre no ve
+        if (x && oyeAvisos.indexOf(x) < 0) { oyeAvisos.push(x); new MutationObserver(function () { repasar(); }).observe(x, { attributes: true, childList: true, subtree: true }); }
+      });
+      if (pl && !pl.hidden) {
+        var c = pl.classList, t = de($('span', pl));
+        if (c.contains('off')) L.push(['nube', 'Sin internet', 'off', 'nube']);
+        else if (c.contains('lee')) L.push(['nube', 'Solo lectura', 'lee', 'ojo']);
+        else if (c.contains('mal')) L.push(['nube', 'Caja cerrada aquí', 'mal', 'alerta']);
+        else if (c.contains('ok') && t && t !== 'Guardado') L.push(['nube', t, 'junto', 'nube']);
+        if ($('em', pl)) L.push(['nube', 'Datos nuevos', 'lee', 'actualizar']);
+      }
+      if (P) {
+        var k = P.cuenta, n = k.nuevos, van = k.alistando + k.listos;
+        L.push(['ped', n ? (n === 1 ? '1 pedido nuevo' : n + ' pedidos nuevos') : van ? van + (van === 1 ? ' pedido en camino' : ' pedidos en camino') : 'Pedidos', n ? 'hay' : '', n ? 'aviso' : 'canasta']);
+      }
+      if (fe) L.push(['feria', limpio(fe.textContent).replace(/ de La Feria/, ' Feria'), 'feria', 'canasta']);
+      if (nt && !nt.hidden && puede('precios')) { var bb = $('.pw-n-t b', nt); if (bb) L.push(['precio', limpio(de(bb)), 'nota', 'precio']); }
+    }
+    pinta(cont, L.map(function (x) { return '<button type="button" data-av="' + x[0] + '" data-t="' + x[2] + '">' + ico(x[3], 18) + '<span>' + esc(x[1]) + '</span></button>'; }).join(''));
+    pon(cont, 'data-n', L.length);
+  }
+  function tocarAviso(e) {
+    var b = e.target.closest && e.target.closest('[data-av]'); if (!b) return;
+    var k = b.getAttribute('data-av');
+    if (k === 'ped') { if (window.PosPedidos) window.PosPedidos.abrir(); }
+    else if (k === 'precio') { var v = $('#pwNotas [data-pn=ver]'); if (v) v.click(); }
+    else if (k === 'feria') { var f = $('.pw-feria [data-fr=abrir]'); if (f) f.click(); }
+    else { e.stopPropagation(); var p = d.getElementById('pwPill'); if (p) p.click(); }   // sin parar aquí, el mismo toque cerraría el menú
+  }
+  /* tocar el nombre de arriba (teléfono): quién está a cargo y quién hizo qué */
+  function hojaCargo() {
+    var R = window.PosRegistro, W = window.POSWEB; if (!R || !W || !TEL.matches) return;
+    var k = null; try { k = W.aCargo(); } catch (e) {}
+    if (!k) { R.abrir(); return; }
+    var hj = window.Calma.hoja('A cargo', '<div class="pc">' + R.cargoHtml(k) + (k.misma || !k.caja ? '' : '<button type="button" class="pc-b" data-pc="tomar">Recibir la caja</button>') +
+      '<button type="button" class="pc-b" data-pc="registro">Quién hizo qué</button></div>', { clase: 'ca-po-hcargo' });
+    if (hj) hj.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-pc]'); if (!b) return;
+      window.Calma.cerrar();
+      if (b.getAttribute('data-pc') === 'registro') setTimeout(function () { R.abrir(); }, 60);
+      else W.invoke('caja:relevo', { a: W.aCargo().vende }).then(repasar, repasar);
+    });
+  }
+
+  /* ---- la venta a medias no se pierde: se guarda en el aparato y vuelve al entrar (por tienda, 12 horas) ---- */
+  var recuperado = false, guardadoTq = '';
+  function guardarCarrito() {
+    var T = programa(), s = tienda(); if (!T || !s) return;
+    var k = 'aramo_pos_tiquetes_' + s;
+    if (!recuperado) return recuperar(T, k);
+    var vale = T.tickets.some(function (t) { return t.cart.length || t.nombre; });
+    var v = vale ? JSON.stringify({ tickets: T.tickets, activeId: T.activeId }) : '';
+    if (v === guardadoTq) return;
+    guardadoTq = v;
+    try { if (v) localStorage.setItem(k, '{"at":' + Date.now() + ',' + v.slice(1)); else localStorage.removeItem(k); } catch (e) {}
+  }
+  function recuperar(T, k) {
+    recuperado = true;
+    var g = null; try { g = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+    if (!g || !g.tickets || !g.tickets.length || !(Date.now() - g.at < 12 * 36e5)) { try { localStorage.removeItem(k); } catch (e) {} return; }
+    var solo = T.tickets.length === 1 && !T.tickets[0].cart.length && !T.tickets[0].nombre && !T.tickets[0].encargo;
+    var mayor = g.tickets.concat(T.tickets).reduce(function (m, t) { return Math.max(m, t.id || 0); }, T.ticketIdRef.current || 0);
+    T.ticketIdRef.current = mayor;
+    T.setTickets(function (L) {
+      var ya = solo ? [] : L.slice(), nuevo = mayor;
+      g.tickets.forEach(function (t) {
+        if (ya.length >= 5 || (t.encargo && ya.some(function (x) { return x.encargo === t.encargo; }))) return;
+        if (!solo) { if (!t.cart.length) return; t = Object.assign({}, t, { id: ++nuevo }); }
+        ya.push(t);
+      });
+      T.ticketIdRef.current = Math.max(T.ticketIdRef.current, nuevo);
+      return ya.length ? ya : L;
+    });
+    if (solo && g.tickets.some(function (t) { return t.id === g.activeId; })) T.setActiveId(g.activeId);
+  }
+  window.addEventListener('pagehide', function () { if (recuperado) guardarCarrito(); });
+
+  /* ---- el carrito del teléfono: una línea con lo que lleva y cuánto va ---- */
+  var ultimo = { t: 0, txt: '' };
+  function dijo(card) {                                                   // lo que hay en existencia se dice al tocar, no en el cuadrito
+    var n = de($('.prod-name', card)), m = /Stock:\s*(-?\d+(?:\.\d+)?)\s*(kg|und)/.exec(de($('.prod-stock', card)));
+    ultimo = { t: Date.now(), txt: n + (m ? ' · hay ' + String(Number(Number(m[1]).toFixed(3))).replace('.', ',') + ' ' + m[2] : '') };
+    repasar(); setTimeout(repasar, 4100);
+  }
+  function barraCarrito(der, T, act, ct, n) {
+    if (!ct) return;
+    var tot = de($(':scope > .pos-totales .total-final > span:last-child', der));
+    var varios = T && T.tickets.length > 1 ? 'Tiquete ' + (T.tickets.indexOf(act) + 1) + ' de ' + T.tickets.length : '';
+    escribe(ct.firstChild, n ? n + (n === 1 ? ' producto' : ' productos') + (tot ? ' · ' + tot : '') : 'Carrito vacío');
+    var abierto = h.classList.contains('ca-po-carrito');
+    escribe(ct.lastChild, Date.now() - ultimo.t < 4000 ? ultimo.txt : (act && act.nombre) || varios || (abierto ? 'Tocá aquí para cerrarlo' : n ? 'Tocá para verlo' : 'Tocá un producto'));
+    /* «Otro tiquete» (dueño: siempre a la mano): cuando el programa todavía no dibuja su barra de tiquetes */
+    var pie = $(':scope > .pos-cobrar', der), o = pie && $(':scope > .ca-po-otro', pie);
+    if (pie && !o) { o = hacer('button', 'ca-po-otro'); o.innerHTML = ico('mas', 18) + '<span>Otro tiquete</span>'; o.addEventListener('click', function () { tiqNuevo(); }); pie.appendChild(o); }
+    if (o) o.hidden = !n || !!$(':scope > .tiq-bar', der);
+  }
+
+  /* ---- la foto de verdad en el cuadrito, si el producto la tiene (calma-fotos.js) ---- */
+  var FOTOS = {};
+  function fotos() {
+    var F = window.CalmaFotos; if (!F) return;
+    $$('.product-card').forEach(function (c) {
+      var n = de($('.prod-name', c)); if (c.__f === n) return; c.__f = n;
+      var f = FOTOS[n]; if (f === undefined) f = FOTOS[n] = F.src(n) || '';
+      if (f) { c.style.setProperty('--ca-foto', 'url("' + new URL('../' + f, location.href).href + '")'); c.setAttribute('data-ca-foto', ''); }
+      else { c.style.removeProperty('--ca-foto'); c.removeAttribute('data-ca-foto'); }
+    });
+  }
+
+  /* ---- contar la plata (PosConteo) sobre las casillas del programa ---- */
+  function contar(donde, casillas, o) {
+    return window.PosConteo.montar(donde, { rotulo: o.rotulo, alTerminar: o.alTerminar, alCambiar: function (total, det) {
+      var C = {}; det.forEach(function (x) { C[x.denominacion] = x.cantidad; });
+      $$('.den-row', casillas).forEach(function (r) {
+        var l = $('.den-label', r), i = $('.den-input', r); if (!l || !i) return;
+        var v = C[cifra(l.textContent)] ? String(C[cifra(l.textContent)]) : '';
+        if (i.value !== v) llenar(i, v);
+      });
+      repasar();
+    } });
+  }
+  /* abrir la caja: de una vez por monedas y billetes; el monto lo suma el programa de sus mismas casillas */
+  function conteoApertura() {
+    var c = $('.apertura-card'); if (!c || !window.PosConteo) return;
+    var den = $('.denominaciones-grid', c);
+    if (!den) {
+      var b = $$('.btn-modo-apertura', c).filter(function (x) { return /denomin/i.test(x.textContent); })[0];
+      if (b && !b.classList.contains('sel')) b.click();
+      return;
+    }
+    var caja = den.parentNode, host = $(':scope > .ca-po-conteo', caja);
+    pon(c, 'data-ca-conteo', '');
+    pon(den, 'data-ca-orig', ''); pon($('.btn-modo-apertura', caja).parentNode, 'data-ca-orig', '');
+    if (caja.nextElementSibling) pon(caja.nextElementSibling, 'data-ca-orig', '');          // los dos cuadritos que repetían cajero y fondo
+    if (!host) {
+      host = hacer('div', 'ca-po-conteo'); caja.appendChild(host);
+      contar(host, den, { rotulo: 'Empieza con', alTerminar: function () { var ab = $('.btn-abrir', c); if (ab) ab.focus(); } });
+    }
+  }
+
+  /* ---- el fiado queda a nombre de quien entró e hizo la factura: no se escoge ---- */
+  function loFia() {
+    var md = $('.pm-overlay .pm-modal'); if (!md) return;
+    var sel = $('.pm-modo-btn.sel', md), x = $(':scope > .ca-po-lofia', md), n = sel && /Fiado/.test(sel.textContent) ? quien().yo : '';
+    if (!n) { if (x) x.remove(); return; }
+    if (!x) { var pan = $(':scope > .pm-panel', md); if (!pan) return; x = hacer('div', 'ca-po-lofia'); md.insertBefore(x, pan); }
+    pinta(x, ico('persona', 20) + '<span>Lo fía <b>' + esc(n) + '</b></span>');
+  }
+
   var PAGINAS = [['Caja', 'caja', caja], ['Inventario', 'inventario', inventario], ['Reportes', 'reportes', reportes], ['Promociones', 'promos'],
     ['Configuración', 'config', config], ['Facturación', 'factura', factura]];
   function simplificar() {
-    mas();
+    permisos(); mas(); marco();
     var p = $('.app-main .page');
     if (p) {
       var t = limpio(de($('.page-title', p))), que = null;
@@ -941,7 +1186,7 @@
     }
     var pc = $('.app-main .page-container');
     if (pc && /Cajeros/.test(de($('h1', pc)))) cajeros(pc);
-    cierre(); ventanas(); historial(); turno(); vieja(); venta(); cargo();
+    cierre(); ventanas(); historial(); turno(); conteoApertura(); vieja(); venta(); cargo(); loFia(); guardarCarrito();
     var rows = $$('table[data-ca-t] tbody tr');
     for (var j = 0; j < rows.length; j++) if (TEL.matches && rows[j].children.length > 2) { if (!rows[j].hasAttribute('tabindex')) rows[j].setAttribute('tabindex', '0'); }
   }
@@ -994,6 +1239,7 @@
     boton();
     cabecera(); mas();
     mirar(); simplificar(); escuchar(); escucharVenta();
+    if (window.AramoPerfil) window.AramoPerfil.alCambiar(function () { repasar(); });
     // la tienda se escoge un instante después de abrir: se vuelve a leer unos segundos
     var n = 0, t = setInterval(function () { ponerTienda(); if (++n > 40 || tienda()) clearInterval(t); }, 500);
   });
