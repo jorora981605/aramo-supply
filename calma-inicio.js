@@ -639,7 +639,6 @@
     var nom = q('ccNombre'), mail = q('stEmail'), pass = q('stPass'), rep = q('ccRepite'), primero = null;
     if (!mail || !pass) return false;
     var limpio = limpioCorreo(mail.value); if (limpio !== mail.value) mail.value = limpio;
-    [mail, pass].forEach(function (x) { x.dispatchEvent(new Event('input', { bubbles: true })); });   // puerta.js manda lo que anota en «input»
     function mal(x, m) { campoMal(x, m); if (m && !primero) primero = x; }
     if (crear && nom) mal(nom, nom.value.trim() ? '' : 'Escribí tu nombre.');
     mal(mail, !limpio ? 'Escribí tu correo.' : CORREO.test(limpio) ? '' : 'Ese correo está incompleto. Es algo como nombre@gmail.com');
@@ -648,11 +647,21 @@
     if (primero) { try { primero.focus(); primero.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
     return !primero;
   }
-  // antes que puerta.js: se limpia y se revisa; si algo está mal, no se manda nada
+  /* «Iniciar sesión» y «Crear mi cuenta» se hacen AQUÍ, leyendo lo que se ve. Antes los mandaba puerta.js con lo que él anotaba de SUS campos:
+     como con alguien adentro él cree que ya hay sesión, no dibuja campos, anotaba nada y salía «Escribí un correo válido» con cualquier correo. */
   d.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.cc-pie [data-mo="personal-entrar"],.cc-pie [data-mo="personal-crear"]'); if (!b || !sheet() || !sheet().contains(b)) return;
-    ponerError('');
-    if (!revisarCampos(b.getAttribute('data-mo') === 'personal-crear')) { e.preventDefault(); e.stopImmediatePropagation(); }
+    var b = e.target.closest && e.target.closest('.cc-pie [data-mo="personal-entrar"],.cc-pie [data-mo="personal-crear"]'), sh = sheet(); if (!b || !sh || !sh.contains(b)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (b.disabled) return;
+    var crear = b.getAttribute('data-mo') === 'personal-crear', n = nube(); ponerError('');
+    if (!revisarCampos(crear)) return;
+    if (!n) { ponerError(SIN_NUBE); return; }
+    var mail = sh.querySelector('#stEmail').value, clave = sh.querySelector('#stPass').value;
+    (crear ? n.registrarCorreo(mail, clave, { role: 'staff' }) : n.entrarCorreo(mail, clave)).then(function (a) {
+      refrescar();
+      if (!crear && window.AramoUI) window.AramoUI.aviso(a && a.personal ? 'Listo: sesión iniciada' : 'Entraste, pero falta el permiso de personal.', { id: 'moToast', arriba: true, icono: false });
+      if (sh.querySelector(':scope > .cc')) abrirCuenta();                      // se vuelve a dibujar con lo que quedó
+    }, function () {});                                                         // el error ya quedó escrito en la hoja (envolverNube)
   }, true);
   d.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-mo="personal"]')) VISTA = 'entrar'; }, true);
   function medida(v) {
@@ -1260,8 +1269,9 @@
       if (ok === 'tope') { E.clave = ''; ponerError('Muchas contraseñas malas seguidas. Probá en 15 minutos, o entrá desde un aparato que ya use ARAMO.'); estado(); return; }
       if (!ok) {
         falloClave(); E.clave = '';
-        var esp = esperaMs();
-        ponerError(esp ? 'Muchos intentos seguidos. Esperá ' + Math.ceil(esp / 1000) + ' segundos.' : 'Esa contraseña no es. Probá otra vez.');
+        var esp = esperaMs(), suya = tienePropia(pers);
+        if (suya) render();                                                      // el letrero pasa a «Tu contraseña propia»
+        ponerError(esp ? 'Muchos intentos seguidos. Esperá ' + Math.ceil(esp / 1000) + ' segundos.' : suya ? pers + ' tiene contraseña propia. Esa no es.' : 'Esa contraseña no es. Probá otra vez.');
         estado(); try { if (vibrarReal) vibrarReal([60, 40, 60]); } catch (e) {}
         return;
       }
