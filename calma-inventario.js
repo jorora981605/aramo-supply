@@ -924,43 +924,12 @@
 })();
 
 /* =========================================================
-   AL DÍA: la alerta grande del cierre que falta  (orden del dueño, 24 dic 2026)
-   «si no se hizo el cierre aparece una alerta, sí alerta, que indique que es urgente de hacerlo. Eso es diario.»
-   La tarjeta roja de Pedido, Proveedores y Cierre la pinta express.js (XPDia) y se queda hasta que se haga. Aquí va la ventana que sale
-   sola una vez al día por aparato al abrir Inventario: el del pedido de ayer desde el mediodía (en la mañana todavía se está comprando);
-   el de un día más viejo, a cualquier hora. Nunca en la pantalla 1 ni en el Inicio: solo con Inventario a la vista.
+   EL CIERRE QUE FALTA ya no se avisa en Inventario.
+   El 24 dic 2026 el dueño pidió aquí una alerta diaria. El 1 ene 2027 lo cambió: «el "urgente cierre" no debe salir en
+   inventario… eso no es de ese perfil» y «los únicos que les van a salir son a los perfiles autorizados». Por eso no hay renglón
+   rojo, ni ventana al entrar, ni tarjeta en Pedido: queda en el Inicio (cuadrito «Cierre», solo con permiso de cierre de compras).
+   El Cierre de compras sigue donde estaba.
    ========================================================= */
-(function () {
-  'use strict';
-  if (!window.Calma) return;
-  var K = 'aramo_cierre_avisado';
-  function aLaVista() {
-    var b = document.body;
-    return document.visibilityState === 'visible' && !b.classList.contains('pu-lock') && !b.classList.contains('pd-viendo') &&
-      !document.querySelector('.pu.open,.mo.open,.loc.open,#loc.open,.ui-hoja,.overlay.open,.xp-ov.open,.ca-hoja,#sxCierre.open,#sxPdf.open') &&
-      !document.querySelector('#view-cierre.active,#view-config.active');
-  }
-  function mirar() {
-    var X = window.XPDia; if (!X || !window.AramoUI || !aLaVista()) return;
-    var hoy = Calma.dia.fecha(), antes = null;
-    try { antes = localStorage.getItem(K); } catch (e) {}
-    if (antes === hoy) return;
-    var L = X.urgentes();
-    if (!L.length) return;
-    try { localStorage.setItem(K, hoy); } catch (e) {}
-    var h = AramoUI.hoja({ titulo: L.length === 1 ? 'Urgente: falta hacer un cierre' : 'Urgente: faltan ' + L.length + ' cierres', clase: 'ca-urge-h', foco: 'titulo' });
-    h.cuerpo.innerHTML = X.alerta();
-    h.cuerpo.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-pd]'); if (!b) return;
-      h.cerrar();
-      var d = b.getAttribute('data-dia'); if (b.getAttribute('data-pd') === 'cierre') X.irAlCierre(d); else X.ver(d);
-    });
-    var no = document.createElement('button'); no.type = 'button'; no.className = 'ui-btn ui-btn--secundario ui-btn--l ui-crece'; no.textContent = 'Más tarde';
-    no.addEventListener('click', function () { h.cerrar(); }); h.pie.appendChild(no);
-  }
-  Calma.listo(function () { setInterval(mirar, 2500); });
-  window.CalmaCierreAviso = mirar;
-})();
 
 /* =========================================================
    «No hay» en un producto de Inventario  (orden del dueño, 24 dic 2026: «súper simple y rápido desde cualquier parte de la app»)

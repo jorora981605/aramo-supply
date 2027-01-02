@@ -2233,7 +2233,7 @@ function markUnsent(prov,side='both'){
   if(!p.notes)p.notes={};
   const changedSides=side==='both'?['moravia','angeles']:[side];
   changedSides.forEach(s=>{
-    if(p.sentByBranch[s]||p.notes['__lateConfirmed_'+s]){p.notes['__late_'+s]=Date.now();delete p.notes['__lateConfirmed_'+s];}
+    if((p.sentByBranch[s]&&!pedidoEnvioAjeno(p,s))||p.notes['__lateConfirmed_'+s]){p.notes['__late_'+s]=Date.now();delete p.notes['__lateConfirmed_'+s];}
     p.sentByBranch[s]=false;
   });
   p.sent=!!p.sentByBranch.moravia&&!!p.sentByBranch.angeles;
@@ -2292,6 +2292,9 @@ function pedidoTieneLado(p,side){return Object.values(p?.qtys?.[side]||{}).some(
 // siempre (__archive_<tienda>) y empieza el pedido nuevo (pedidoEstrenar). Ningún reloj ni aparato escribe nada solo.
 //   · Cuenta como de hoy: lo de hoy, y el pedido de ayer que se tocó después de las 7 p. m., mientras no tenga su cierre de compras.
 //   · Un pedido sin fecha conocida se deja a la vista: ante la duda no se esconde.
+//   · Orden del dueño del 1 ene 2027 («esto debe de ser al día… para no hacer enredos con el pedido»): lo de ayer se ve solo durante
+//     el día; a las 7 p. m. ya es de un día cerrado y no aparece en el de mañana. Y «Enviado» es del pedido de ESE día, no del
+//     último envío a ese proveedor (pedidoEnvioAjeno). Es solo la vista: nada se borra.
 const PEDIDO_CORTE=19,PEDIDO_LADOS=['moravia','angeles'];
 let _pedVer=null,_pedCrudo=0;   // _pedVer: {dia,datos} = se está viendo un pedido guardado (solo mirar) · _pedCrudo: leer todo tal cual
 let _pedGen=0,_pedMemo=new WeakMap(),_pedNoche={},_pedCierres={t:0,l:[]};
@@ -2315,11 +2318,21 @@ function _pedidoLadoViejo(p,side){
   if(!pedidoAlDia()||!pedidoTieneLado(p,side))return false;
   const dia=pedidoDia(p,side),hoy=pedidoDiaDeHora(Date.now());
   if(!dia||dia>=hoy)return false;
-  return dia!==aramoDiaMas(hoy,-1)||(pedidoCerrado(dia)&&!window.xpPedidoAgregado?.(p,side,dia))||!_pedidoDeNoche(side,dia);
+  const h=new Date().getHours();
+  return dia!==aramoDiaMas(hoy,-1)||h>=PEDIDO_CORTE||h<PEDIDO_MADRUGADA||(pedidoCerrado(dia)&&!window.xpPedidoAgregado?.(p,side,dia))||!_pedidoDeNoche(side,dia);
 }
+// ¿La marca de envío de esa tienda es de un pedido de OTRO día? (pasó con «Seguir con este pedido»: salía «Enviado» por el envío del lunes).
+// Un cambio hecho después de enviar el mismo pedido queda anotado con __late_ y ese sí sigue contando.
+function pedidoEnvioAjeno(p,side){
+  const at=+p?.notes?.['__sentAt_'+side]||0;
+  return pedidoAlDia()&&at>0&&!p.notes['__late_'+side]&&!p.notes['__lateConfirmed_'+side]&&pedidoDiaDeHora(at)<pedidoDia(p,side);
+}
+const PEDIDO_MARCAS_ENVIO=['__sentAt_','__sentSnapshot_','__link_','__late_','__lateConfirmed_'];
 function _pedidoVista(p){
   let m=_pedMemo.get(p);
-  if(!m||m.gen!==_pedGen||Date.now()-m.t>150){m={gen:_pedGen,t:Date.now(),viejos:PEDIDO_LADOS.filter(s=>_pedidoLadoViejo(p,s)),v:null};_pedMemo.set(p,m);}
+  if(!m||m.gen!==_pedGen||Date.now()-m.t>150){
+    const viejos=PEDIDO_LADOS.filter(s=>_pedidoLadoViejo(p,s));
+    m={gen:_pedGen,t:Date.now(),viejos,ajenos:PEDIDO_LADOS.filter(s=>!viejos.includes(s)&&pedidoTieneLado(p,s)&&pedidoEnvioAjeno(p,s)),v:null};_pedMemo.set(p,m);}
   return m;
 }
 const pedidoLadoViejo=(p,side)=>!!p&&_pedidoVista(p).viejos.includes(side);
@@ -2327,9 +2340,10 @@ const pedidoLadoViejo=(p,side)=>!!p&&_pedidoVista(p).viejos.includes(side);
 function pedidoVer(prov){
   if(_pedVer&&!_pedCrudo)return _pedVer.datos[prov];
   const p=S.pedidos[prov];if(!p||_pedCrudo)return p;
-  const m=_pedidoVista(p);if(!m.viejos.length)return p;
+  const m=_pedidoVista(p);if(!m.viejos.length&&!m.ajenos.length)return p;
   if(m.v)return m.v;
   const v={...p,qtys:{...p.qtys},extras:{...p.extras},notes:{...p.notes}},f={...sentFlags(p)};
+  m.ajenos.forEach(s=>{f[s]=false;PEDIDO_MARCAS_ENVIO.forEach(k=>delete v.notes[k+s]);});
   m.viejos.forEach(s=>{
     v.qtys[s]={};v.extras[s]=[];
     Object.keys(v.notes).forEach(k=>{if(!k.startsWith('__archive_')&&(k.endsWith('__'+s)||(k.startsWith('__')&&k.endsWith('_'+s))||(s==='moravia'&&!k.includes('__'))))delete v.notes[k];});
