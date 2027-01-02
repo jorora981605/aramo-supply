@@ -1153,6 +1153,7 @@ html.solo-ped.calma #pedEspera{color:var(--ar-tinta-2);background:var(--ar-fondo
 // Orden alfabético en español, uno solo para toda la app: localeCompare con opciones arma uno
 // nuevo en cada comparación y con miles de productos eso tardaba casi medio segundo al abrir.
 const ORDEN_ES=new Intl.Collator('es',{sensitivity:'base'}).compare;
+const porNombre=(a,b)=>ORDEN_ES(String(a?.name||''),String(b?.name||''));   // productos: A-Z sin importar tildes ni mayúsculas
 // ══════════════════════════════════════════
 // UNITS & DEFAULT DATA
 // ══════════════════════════════════════════
@@ -2395,7 +2396,7 @@ function summaryQty(value,unit){
 }
 function summaryRowsForProvider(prov){
   const p=pedidoVer(prov)||{qtys:{moravia:{},angeles:{}},extras:{moravia:[],angeles:[]},notes:{}},data=getAllProviders()[prov]||{},rows=[];
-  (data.products||[]).forEach(prod=>{
+  (data.products||[]).slice().sort(porNombre).forEach(prod=>{
     const qM=p.qtys?.moravia?.[prod.id]?.qty||'',qA=p.qtys?.angeles?.[prod.id]?.qty||'';
     if(+qM>0||+qA>0)rows.push({kind:'product',id:prod.id,name:prod.name,emoji:prod.emoji||'🌿',unitM:p.qtys?.moravia?.[prod.id]?.unit||prod.unit,unitA:p.qtys?.angeles?.[prod.id]?.unit||prod.unit,qM,qA,noteM:getProductNote(p,prod.id,'moravia'),noteA:getProductNote(p,prod.id,'angeles')});
   });
@@ -2761,17 +2762,8 @@ function renderProdTable(){
   const provQ=normalizeText(document.getElementById('provSearch')?.value||'');
   if(provQ)prods=prods.filter(pr=>normalizeText(pr.name).includes(provQ));
 
-  // Orden útil sin buscador: lo ya pedido arriba (para revisarlo/corregirlo),
-  // después lo que más se le compra a este proveedor, y el resto alfabético.
-  const qtyOf=pr=>(+p.qtys.moravia?.[pr.id]?.qty||0)+(+p.qtys.angeles?.[pr.id]?.qty||0);
-  const usos=histUsageCount(prov);
-  prods.sort((a,b)=>{
-    const da=qtyOf(a)>0?0:1, db=qtyOf(b)>0?0:1;
-    if(da!==db)return da-db;
-    const ua=usos[a.id]||0, ub=usos[b.id]||0;
-    if(ua!==ub)return ub-ua;
-    return ORDEN_ES(a.name,b.name);
-  });
+  // Siempre en orden alfabético (orden del dueño, 1 ene 2027): lo pedido se distingue por su marca, no por el lugar.
+  prods.sort(porNombre);
 
   const container=document.getElementById('prodCardList');
   container.innerHTML=prods.map(prod=>renderProdCard(prod,prov,p)).join('')
@@ -2780,19 +2772,6 @@ function renderProdTable(){
   container.querySelectorAll('.prod-tile').forEach(btn=>{
     btn.addEventListener('click',()=>openProdDetailModal(btn.dataset.pid));
   });
-}
-
-// Cuántas veces se le pidió cada producto a este proveedor en días anteriores.
-function histUsageCount(prov){
-  const counts={};
-  histGet().filter(h=>h.provider===prov).forEach(h=>{
-    ['moravia','angeles'].forEach(side=>{
-      Object.entries(h.qtys?.[side]||{}).forEach(([pid,v])=>{
-        if(+v?.qty>0)counts[pid]=(counts[pid]||0)+1;
-      });
-    });
-  });
-  return counts;
 }
 
 let _prodDetailId=null;
@@ -3168,11 +3147,11 @@ function buildMsg(prov,side='both',enlace=''){
   const p=prov?pedidoVer(prov):null;
   if(!p)return'';
   const provData=getAllProviders()[prov];
-  const prods=provData?.products||[];
+  const prods=(provData?.products||[]).slice().sort(porNombre);
   const lines=sideKey=>{
     const out=[];
     prods.forEach(pr=>{const q=p.qtys[sideKey]?.[pr.id]?.qty;if(+q>0){const note=getProductNote(p,pr.id,sideKey);out.push(`• ${pr.name}: ${q} ${p.qtys[sideKey][pr.id].unit||pr.unit}${note?' ('+note+')':''}`);}});
-    (p.extras[sideKey]||[]).forEach(e=>{if(e.name?.trim()&&+e.qty>0)out.push(`• ${e.name.trim()}: ${e.qty} ${e.unit||'kg'}`);});
+    (p.extras[sideKey]||[]).slice().sort(porNombre).forEach(e=>{if(e.name?.trim()&&+e.qty>0)out.push(`• ${e.name.trim()}: ${e.qty} ${e.unit||'kg'}`);});
     return out;
   };
   const lM=lines('moravia'),lA=lines('angeles');
@@ -3309,12 +3288,12 @@ function buildListaMsg(){
   provsWithData.forEach(prov=>{
     const p=getPedidoVer(prov);
     const provData=getAllProviders()[prov];
-    const prods=provData?.products||[];
+    const prods=(provData?.products||[]).slice().sort(porNombre);
     msg+=`▸ *${prov}*\n`;
     activeOrderSides().forEach((side,idx)=>{
       const lines=[];
       prods.forEach(pr=>{const q=p.qtys[side]?.[pr.id]?.qty;if(+q>0){const note=getProductNote(p,pr.id,side);lines.push(`   • ${pr.name}: ${q} ${p.qtys[side][pr.id].unit||pr.unit}${note?' ('+note+')':''}`);}});
-      (p.extras[side]||[]).forEach(e=>{if(e.name?.trim()&&+e.qty>0)lines.push(`   • ${e.name}: ${e.qty} ${e.unit||'kg'}`);});
+      (p.extras[side]||[]).slice().sort(porNombre).forEach(e=>{if(e.name?.trim()&&+e.qty>0)lines.push(`   • ${e.name}: ${e.qty} ${e.unit||'kg'}`);});
       if(lines.length)msg+=`  📍 #${idx+1} ${side==='moravia'?'Moravia':'Los Ángeles'}\n${lines.join('\n')}\n`;
     });
     if(isBranchActive('moravia')&&getBranchNote(p,'moravia'))msg+=`  📝 Moravia: ${getBranchNote(p,'moravia')}\n`;

@@ -449,12 +449,12 @@ function xpProvLines(prov){
   const p=pedidoVer(prov);
   if(!p)return{lines:[],extras:[]};
   const sides=activeOrderSides(),lines=[],extras=[];
-  (getAllProviders()[prov]?.products||[]).forEach(prod=>{
+  (getAllProviders()[prov]?.products||[]).slice().sort(porNombre).forEach(prod=>{
     const q={};let any=false;
     sides.forEach(s=>{const v=+p.qtys?.[s]?.[prod.id]?.qty||0;q[s]=v;if(v>0)any=true;});
     if(any)lines.push({prod,q,unit:normUnit(sides.map(s=>p.qtys[s]?.[prod.id]?.unit).find(Boolean)||prod.unit)});
   });
-  sides.forEach(s=>(p.extras?.[s]||[]).forEach(e=>{if(+e.qty>0)extras.push({...e,side:s});}));
+  sides.forEach(s=>(p.extras?.[s]||[]).slice().sort(porNombre).forEach(e=>{if(+e.qty>0)extras.push({...e,side:s});}));
   return{lines,extras};
 }
 function xpCount(prov){const l=xpProvLines(prov);return l.lines.length+l.extras.length;}
@@ -510,7 +510,7 @@ function xpSearchRun(){
   if(parsed.some(r=>r.explicit)){XP.parsed=parsed;res.innerHTML='';xpRenderParse();xpRenderProveedores();return;}
   xpRenderParse();
   const qt=xpTokens(txt),qn=normalizeText(txt);
-  const groups=xpIndex().map(g=>({g,s:Math.max(groupScore(qt,g),g.key.includes(qn)?.5:0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,15).map(x=>x.g);
+  const groups=xpIndex().map(g=>({g,s:Math.max(groupScore(qt,g),g.key.includes(qn)?.5:0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,15).map(x=>x.g).sort(porNombre);   // las que más se parecen, mostradas de la A a la Z
   res.innerHTML=groups.length?`<div class="pv-label">Productos</div>`+groups.map(g=>{
     const offers=g.offers.slice().sort((a,b)=>(a.otros-b.otros)||((xpPrice(a)||Infinity)-(xpPrice(b)||Infinity)));
     return `<div class="pv-prod"><span class="pv-prod-e">${smartEmoji(offers[0].prod)}</span><span class="pv-prod-n">${esc(g.name)}</span>
@@ -1609,7 +1609,7 @@ function ciLineas(prov,dia,idx=ciCopias()){
     const u=uniCorta(un||'kg');
     sumar('x:'+hojaClave(n||'extra')+'|'+u,{t:n||'Extra',e:'➕',u,uni:un||'kg',lista:+precio||0},s,+q);
   }));
-  return[...m.values()];
+  return[...m.values()].sort((a,b)=>ORDEN_ES(a.t,b.t));
 }
 // Cuánto de lo que llegó es de cada tienda en un cierre de la versión vieja (una sola cantidad total):
 // si llegó lo pedido, lo que pidió cada una; si llegó otra cantidad, se reparte según lo que pidió cada una.
@@ -3117,10 +3117,11 @@ function xpHistoryHtml(){
   if(!fechas.length)return'<details class="pd-hist"><summary>Historial de pedidos: 0 días</summary><p class="pd-hist-empty">Los pedidos reiniciados aparecen aquí.</p></details>';
   const fechaLabel=f=>new Date(f+'T12:00:00').toLocaleDateString('es-CR',{weekday:'short',day:'numeric',month:'short'});
   const detalle=row=>{
-    if(row.side&&Array.isArray(row.items))return row.items.length?row.items.map(x=>`${esc(x.name)}: ${fmtQ(x.qty)} ${esc(x.unit||'')}`).join('<br>'):'Pedido vacío en ese reinicio';
+    if(row.side&&Array.isArray(row.items))return row.items.length?row.items.slice().sort(porNombre).map(x=>`${esc(x.name)}: ${fmtQ(x.qty)} ${esc(x.unit||'')}`).join('<br>'):'Pedido vacío en ese reinicio';
     const d=row.detalle||{},sideRows=['moravia','angeles'].filter(s=>activeOrderSides().includes(s)).map(side=>{
       const vals=Object.entries(d.q?.[side]||{}).map(([pid,v])=>{const prod=(getAllProviders()[row.proveedor]?.products||[]).find(x=>String(x.id)===String(pid));return `${esc(niceName(prod?.name||pid))}: ${fmtQ(+v?.[0]||0)} ${esc(v?.[1]||'')}`;});
       (d.x?.[side]||[]).forEach(x=>vals.push(`${esc(x[0])}: ${fmtQ(+x[1]||0)} ${esc(x[2]||'')}`));
+      vals.sort(ORDEN_ES);
       return vals.length?`<b>${SIDE_NAME[side]}</b><br>${vals.join('<br>')}`:'';
     }).filter(Boolean);
     return sideRows.join('<br>')||'Sin detalle de productos guardado';
