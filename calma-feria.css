@@ -1341,3 +1341,14 @@ html.calma .fe-form>.fe-olvido{align-self:center;min-height:48px;margin-top:4px;
 html.calma .fe-otro{margin-top:16px;padding-top:14px;border-top:1px solid var(--ca-linea-2);text-align:center}
 html.calma .fe-otro>span{display:block;margin-bottom:8px;font:600 14px var(--ar-f-ui);color:var(--ar-tinta-2)}
 html.calma .fe-otro>.btn{min-height:52px}
+
+/* ═══ v166 (1 ene 2027) · fotos: recetas con el plato hecho ═══ */
+html.calma .receta.re-con-foto{min-height:0;gap:0;padding:0;overflow:hidden;align-items:stretch}
+html.calma .re-foto{display:block;flex:none;width:100%;aspect-ratio:4/3;overflow:hidden;background:var(--ar-sup-2)}
+html.calma .re-foto img,html.calma .re-hero img{display:block;width:100%;height:100%;object-fit:cover}
+html.calma .re-con-foto .re-n{display:block;padding:10px 12px 0;font-size:17px;overflow-wrap:anywhere}
+html.calma .re-con-foto .re-s{display:block;margin-top:auto;padding:8px 12px 12px}
+html.calma .re-hero{display:block;width:100%;height:min(66vw,300px);margin:8px 0 14px;overflow:hidden;border-radius:var(--ca-r-tarjeta);background:var(--ar-sup-2);box-shadow:var(--ca-s-1)}
+html.calma .ficha.ficha-plato{display:block;padding:0 4px}
+html.calma .ficha.ficha-plato h2{margin:0 0 4px}
+html.calma .ficha.ficha-plato .sub{margin:0}

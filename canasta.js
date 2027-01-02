@@ -807,12 +807,18 @@ const waNotaHtml=()=>C.wa&&(C.wa.cambio||'')===(C.cambio?.id||'')?`<details clas
 const botonWA=()=>CALMA()&&!MINI?`<button type="button" class="wa-grande wa-boton" data-act="wa-pegar">${icoWA('mensaje')}${leerBorradorWA()?'Seguir con el pedido de WhatsApp':'Pegar pedido de WhatsApp'}</button>`:'';
 
 // ══════════════ Recetas ══════════════
-function escalar(p,q4,personas){
-  const x=q4*personas/4;
+// Las recetas de ARAMO están escritas en la unidad de fábrica de cada producto («3 limones», «1 kg de yuca»). Si la tienda lo vende
+// en otra (el POS lo cobra por kilo, o al revés), se convierte con el peso aproximado: sin esto «6 limones» se pedían como 6 kilos.
+const KG_UNIDAD={lechuga:.5,repollo:1.5,brocoli:.4,coliflor:.8,ayote:2,elote:.3,apio:.5,espinaca:.25,vainica:.005,culantro:.1,culantro_coyote:.08,cebollino:.15,albahaca:.08,hierbabuena:.08,romero:.05,ajo:.05,aguacate:.25,papaya:1.5,pina:1.8,sandia:5,melon:1.5,pipa:1.5,tortillas:.5};
+function escalar(p,q4,personas,fabrica){
+  let x=q4*personas/4;
+  const f=fabrica&&(CFG.productos||[]).find(y=>y.k===p.k);
+  if(f&&f.u!==p.u){const kg=f.pu||KG_UNIDAD[f.k];if(kg){if(f.u==='kg'&&p.u==='unid')x/=kg;else if(f.u!=='kg'&&p.u==='kg')x*=kg;}}
   return p.u==='kg'?Math.max(p.s,Math.ceil(x/p.s-1e-9)*p.s):Math.max(1,Math.ceil(x-1e-9));
 }
 function ingredientes(r,personas,off){
-  return r.items.map(([k,q4])=>{const p=prod(k);return p?{p,q:escalar(p,q4,personas),on:!p.agotado&&!off?.has(k)}:null;}).filter(Boolean);
+  const fabrica=(CFG.recetas||[]).includes(r);   // las que crea la tienda ya vienen en la unidad con que ella vende
+  return r.items.map(([k,q4])=>{const p=prod(k);return p?{p,q:escalar(p,q4,personas,fabrica),on:!p.agotado&&!off?.has(k)}:null;}).filter(Boolean);
 }
 const costoReceta=(r,per)=>N.redondear5(ingredientes(r,per).filter(x=>x.on).reduce((t,x)=>t+x.q*x.p.p,0));
 
@@ -1116,8 +1122,12 @@ function tile(p,i){
     <span class="pt-c">${p.agotado?'':q?`<span class="step-q"><button type="button" data-act="menos" data-k="${kq}" aria-label="Menos ${esc(p.n)}">−</button><em${x.p.libre?' class="larga"':''}>${esc(x.p.libre?qtxt(q,x.u):qcorto(q,x?.u||p.u))}</em><button type="button" data-act="mas" data-k="${kq}" aria-label="Más ${esc(p.n)}">+</button></span>`:'<span class="pt-add" aria-hidden="true">+</span>'}</span>
   </div>`;
 }
+// La foto del plato (canasta-fotos.js), solo con el diseño Calma. Las recetas que crea la tienda no tienen: quedan como siempre.
+const fotoReceta=k=>document.documentElement.classList.contains('calma')?(window.ARAMO_FOTOS_RECETAS||{})[k]||null:null;
+const imgReceta=(f,cls)=>`<span class="${cls}"><img src="${esc(f.f)}" alt="" width="640" height="480" loading="lazy" decoding="async" draggable="false"></span>`;
 function receta(r,i){
-  const ing=r.items.map(([k])=>prod(k)).filter(Boolean);
+  const ing=r.items.map(([k])=>prod(k)).filter(Boolean),fr=fotoReceta(r.k);
+  if(fr)return `<button type="button" class="receta re-con-foto rc-${esc(r.c||'')}" style="--i:${Math.min(i||0,18)}" data-act="receta" data-k="${r.k}">${imgReceta(fr,'re-foto')}<span class="re-n">${esc(r.n)}</span><span class="re-s">Para ${C.personas} · ${$t(costoReceta(r,C.personas))}</span></button>`;
   return `<button type="button" class="receta rc-${esc(r.c||'')}" style="--i:${Math.min(i||0,18)}" data-act="receta" data-k="${r.k}"><span class="re-e">${r.e}</span><span class="re-n">${esc(r.n)}</span><span class="re-i">${ing.slice(0,5).map(p=>`<i>${foto(p.k,p.e)}</i>`).join('')}</span><span class="re-s">Para ${C.personas} · ${$t(costoReceta(r,C.personas))}</span></button>`;
 }
 const NUM_RX=/\b(un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|media|medio|kilo|kilos|docena)\b/;
@@ -1680,7 +1690,7 @@ function pintarHoja(){
   }else if(H.tipo==='receta'){
     const r=RECETAS().find(x=>x.k===H.k),L=ingredientes(r,H.personas,H.off).sort((a,b)=>porNombre(a.p,b.p)),tot=N.redondear5(L.filter(x=>x.on).reduce((t,x)=>t+x.q*x.p.p,0));
     el.innerHTML=`${CERRAR}
-      <div class="ficha rc-${esc(r.c||'')}"><span class="ficha-e">${r.e}</span><h2>${esc(r.n)}</h2><p class="sub">${esc(r.desc||'')}</p></div>
+      ${fotoReceta(r.k)?`${imgReceta(fotoReceta(r.k),'re-hero')}<div class="ficha ficha-plato"><h2>${esc(r.n)}</h2><p class="sub">${esc(r.desc||'')}</p></div>`:`<div class="ficha rc-${esc(r.c||'')}"><span class="ficha-e">${r.e}</span><h2>${esc(r.n)}</h2><p class="sub">${esc(r.desc||'')}</p></div>`}
       <p class="grupo-h">¿Para cuántas personas? <small>${H.personas}</small></p>
       <div class="gente">${[1,2,3,4,5,6,7,8].map(i=>`<button type="button" class="${i<=H.personas?'on':''}${i===H.personas?' ult':''}" data-act="h-per" data-v="${i}" aria-label="${i} ${i===1?'persona':'personas'}">🧑<small>${i}</small></button>`).join('')}</div>
       <p class="grupo-h">Ingredientes <small>tocá para quitar</small></p>
