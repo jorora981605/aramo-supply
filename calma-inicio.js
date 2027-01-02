@@ -590,7 +590,7 @@
   var ETQ = { 'personal-entrar': ['Entrando…', 'Iniciar sesión'], 'personal-crear': ['Creando…', 'Crear mi cuenta'], 'personal-salir': ['Saliendo…', 'Cerrar sesión'] };
   function ocupar(hook, si) {
     var sh = sheet(); if (!sh) return;
-    sh.querySelectorAll('.cc [data-mo="personal-entrar"],.cc [data-mo="personal-crear"],.cc [data-mo="personal-salir"]').forEach(function (b) {
+    sh.querySelectorAll('.cc-pie [data-mo="personal-entrar"],.cc-pie [data-mo="personal-crear"],.cc-pie [data-mo="personal-salir"]').forEach(function (b) {   // los botones van al pie (antes no se apagaban mientras entraba)
       b.disabled = !!si; b.setAttribute('aria-busy', si ? 'true' : 'false');
       if (b.getAttribute('data-mo') === hook) { var t = b.querySelector('span'); if (t && ETQ[hook]) t.textContent = ETQ[hook][si ? 0 : 1]; }
     });
