@@ -260,7 +260,7 @@ function itemsDe(o){
     if(i.estado==='nohay')return null;
     const q=i.qr!=null&&i.qr!==''?+i.qr:+i.q,pr=i.pr!=null&&i.pr!==''?+i.pr:+i.p;
     return{j,k:i.k,n:i.n,e:i.e,q,u:i.u,m:Math.round(q*pr)};
-  }).filter(Boolean);
+  }).filter(Boolean).sort((a,b)=>String(a.n||'').localeCompare(String(b.n||''),'es',{sensitivity:'base'}));   // en orden alfabético; j sigue siendo su lugar en el pedido
 }
 function hojaReclamo(H){
   const o=N.get(H.id);if(!o)return '<div class="pm-h"><h2>No encuentro ese pedido</h2></div>';

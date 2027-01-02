@@ -79,26 +79,30 @@ Calma.listo(function () {
   var CAT_ICO = { frutas: 'manzana', verduras: 'hoja', hierbas: 'hoja', raices: 'zanahoria', despensa: 'huevo', recetas: 'libro' };
 
   /* ───────────────────────── INICIO ───────────────────────── */
-  // Los pedidos en curso: TODOS arriba del saludo y todos iguales (dueño, 2026-12-22). Antes el más nuevo salía en la pieza verde y los
-  // demás en una franja aparte.
+  // UNA sola tarjeta de pedido, chata, arriba del saludo (dueño, 1 ene 2027: «que solo se vea la primera tarjeta»). canasta.js ya escogió
+  // cuál (la que pide respuesta o la más reciente) y deja el «y N más» que lleva a «Mis pedidos». Se toca entera.
   function pedidosArriba(ini) {
-    var frs = ini.querySelectorAll('.franja'); if (!frs.length) return null;
-    var box = d.createElement('section'); box.className = 'ca-fe-pedidos' + (frs.length > 1 ? ' varios' : ''); box.setAttribute('aria-label', frs.length > 1 ? 'Tus pedidos' : 'Tu pedido');
-    frs.forEach(function (fr) { var t = tarjetaPedido(fr, frs.length > 1); if (t) box.appendChild(t); });
+    var fr = ini.querySelector('.franja'); if (!fr) return null;
+    var box = d.createElement('section'); box.className = 'ca-fe-pedidos'; box.setAttribute('aria-label', 'Tu pedido');
+    var t = tarjetaPedido(fr); if (t) box.appendChild(t);
+    var mas = ini.querySelector('.fe-mas'); if (mas) box.appendChild(mas);
     return box.children.length ? box : null;
   }
-  function tarjetaPedido(fr, varios) {
+  function tarjetaPedido(fr) {
     var o = N.get(fr.getAttribute('data-id')); if (!o) return null;
-    var box = d.createElement('section');
-    var k = (fr.className.match(/\bf-(\w+)/) || [])[1] || 'enviado', conf = /cotizaci/i.test(fr.textContent || '');
+    var k = (fr.className.match(/\bf-(\w+)/) || [])[1] || 'enviado', pide = fr.getAttribute('data-pide') || '';
     var q = k === 'alistando' ? quienAtiende(o) : '', env = !!(o.retiro && o.retiro.envio);
-    var tit = conf ? 'Revisá el total' : k === 'enviado' ? 'Ya se lo mandamos a la tienda' : k === 'recibido' ? 'La tienda ya lo recibió' : k === 'alistando' ? (q ? q + ' lo está alistando' : 'Lo estamos alistando') : k === 'listo' ? (env ? 'Tu pedido va en camino' : 'Tu pedido está listo') : 'Tu pedido';
-    var def = false; try { def = !!N.definitivo(o); } catch (e) {}
+    var tit = pide || (k === 'cancelado' ? (fr.querySelector('span').textContent.split('·').pop() || '').trim() : k === 'enviado' ? 'Ya se lo mandamos a la tienda' : k === 'recibido' ? 'La tienda ya lo recibió' : k === 'alistando' ? (q ? q + ' lo está alistando' : 'Lo estamos alistando') : k === 'listo' ? (env ? 'Tu pedido va en camino' : 'Tu pedido está listo') : 'Tu pedido');
     var tot = 0; try { tot = N.totalDe(o); } catch (e) {}
-    box.className = 'ca-fe-heroe ca-fe-h-pedido' + (varios ? ' ca-fe-h-corto' : '');
-    box.innerHTML = '<p class="ca-fe-sobre"><i></i>Pedido ' + esc(o.ref) + '</p><h3 class="ca-fe-h-tit">' + esc(tit) + '</h3>' +
-      '<p class="ca-fe-h-txt">' + colones(tot) + ' · ' + (def ? 'total definitivo' : 'total estimado') + '</p>' + pasos4(o) +
-      '<button type="button" class="ca-fe-h-btn" data-act="ver" data-id="' + esc(o.id) + '">' + (conf ? 'Ver el total' : 'Ver cómo va') + ico('siguiente', 20) + '</button>';
+    var paso = '', F = N.FASES4 || [], idx = -1, avance = '';
+    try { paso = N.paso4De(o); } catch (e) {}
+    F.forEach(function (x, i) { if (x.k === paso) idx = i; });
+    if (k !== 'cancelado') avance = '<span class="ca-fe-pasos" aria-hidden="true">' + F.map(function (x, i) { return '<i class="' + (i < idx || (i === idx && paso === 'entregado') ? 'si' : i === idx ? 'ya' : '') + '"></i>'; }).join('') + '</span>';
+    var box = d.createElement('button'); box.type = 'button';
+    box.className = 'ca-fe-heroe ca-fe-h-pedido ca-fe-chico' + (pide ? ' pide' : '');
+    box.setAttribute('data-act', 'ver'); box.setAttribute('data-id', o.id);
+    box.innerHTML = '<span class="ca-fe-sobre"><i></i>Pedido ' + esc(o.ref) + (tot ? ' · ' + colones(tot) : '') + '</span><span class="ca-fe-h-tit">' + esc(tit) + '</span>' + avance +
+      '<span class="ca-fe-h-btn"><span class="sr">Ver cómo va</span>' + ico('siguiente', 22) + '</span>';
     fr.classList.add('ca-fe-oculta');
     return box;
   }
@@ -113,7 +117,7 @@ Calma.listo(function () {
       var invita = card.classList.contains('regalo'); if (invita) lab = 'Crear mi cuenta'; // el invitado: su primer pedido va con regalo
       box.className += ' ca-fe-h-premio';
       box.innerHTML = '<p class="ca-fe-sobre"><i></i>' + (invita ? 'Tu primer pedido' : 'Para vos') + '</p><h3 class="ca-fe-h-tit">' + (b ? b.innerHTML : '') + '</h3><p class="ca-fe-h-txt">' + (s ? s.innerHTML : '') + '</p>' +
-        '<button type="button" class="ca-fe-h-btn" data-act="' + esc(act) + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + '>' + esc(lab) + ico('siguiente', 20) + '</button>';
+        '<button type="button" class="ca-fe-h-btn" data-act="' + esc(act) + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + (invita ? ' data-v="crear"' : '') + '>' + esc(lab) + ico('siguiente', 20) + '</button>';
       card.classList.add('ca-fe-sr'); card.setAttribute('aria-hidden', 'true'); card.tabIndex = -1; // sigue en el texto de la página (lo lee el recorrido), pero no se ve
       return box;
     }
@@ -133,13 +137,13 @@ Calma.listo(function () {
       } catch (e) {}
     }
     if (!o || !o.items || !o.items.length) return;
-    var fotos = o.items.slice(0, 3).map(function (it) { return '<i>' + A.foto(it.k, it.e) + '</i>'; }).join('');
+    var fotos = o.items.slice().sort(function (a, b) { return String(a.n || '').localeCompare(String(b.n || ''), 'es', { sensitivity: 'base' }); }).slice(0, 3).map(function (it) { return '<i>' + A.foto(it.k, it.e) + '</i>'; }).join('');
     var tot = 0; try { tot = N.totalDe(o); } catch (e) {}
     var n = o.items.length, b = d.createElement('button');
     b.type = 'button'; b.className = 'ca-fe-siempre'; b.setAttribute('data-act', 'repetir'); b.setAttribute('data-id', o.id); if (express) b.setAttribute('data-express', express);
     b.innerHTML = '<span class="ca-fe-pila">' + fotos + '</span><span class="ca-fe-siempre-t"><small>Lo de siempre</small><b>' + n + (n === 1 ? ' producto' : ' productos') + ' · ' + colones(tot) + '</b></span><span class="ca-fe-siempre-b">' + ico('repetir', 18) + 'Pedir lo mismo</span>';
     if (rep) { rep.hidden = true; rep.classList.add('ca-fe-oculta'); }
-    menu.insertBefore(b, menu.firstChild);
+    return b;
   }
 
   function inicio() {
@@ -150,7 +154,6 @@ Calma.listo(function () {
     var ps = null; try { ps = pedidosArriba(ini); } catch (e) { ps = null; }
     if (ps) ini.insertBefore(ps, ini.firstChild);
     var h = null; try { h = ps ? null : heroeDe(ini); } catch (e) { h = null; }
-    if (h) (t || ini.firstChild).insertAdjacentElement('afterend', h);
     // 3 · «Más ideas» pasa a ser la sexta categoría
     var nav = $('tlPasillos'), ideas = $('tlIdeas');
     if (nav && ideas) {
@@ -159,9 +162,7 @@ Calma.listo(function () {
       ideas.innerHTML = '<span class="qd-e">' + (fr ? A.foto(CAT_FOTO.recetas, '', 'cat-f') : ico('libro', 34)) + '</span><b>Recetas</b><small>Para armar tu canasta</small>';
       nav.appendChild(ideas);
     }
-    // 4 · Lo de siempre
-    try { loDeSiempre(ini); } catch (e) {}
-    // 5 · UNA tarjeta: promos + invitar a un vecino
+    // 4 · UNA tarjeta: promos + invitar a un vecino
     var menu = ini.querySelector('#tlMenu'), ref = ini.querySelector('.referir-card'), pm = ini.querySelector('.pm-inicio');
     if (menu && (ref || pm)) {
       var ex = d.createElement('section'); ex.className = 'ca-fe-extra'; ex.setAttribute('aria-label', 'Para vos');
@@ -177,6 +178,12 @@ Calma.listo(function () {
       var tx = d.createElement('span'); tx.className = 'ca-fe-pr-t'; tx.innerHTML = '<b>Nuestra promesa</b><small>Mismo precio que la tienda · pagás lo que pesó · si llega feo, se repone</small>'; pr.insertBefore(tx, pt.nextSibling);
     }
     if (pr && menu) { var antes = menu.querySelector('.ca-fe-extra'); if (antes) menu.insertBefore(pr, antes); else menu.appendChild(pr); }
+    // 5 · el premio (o «Crear mi cuenta») y «Lo de siempre» van DEBAJO de las categorías: arriba nada estorba para llegar a comprar
+    var siempre = null; try { siempre = loDeSiempre(ini); } catch (e) {}
+    if (menu) {
+      var ref2 = menu.querySelector(':scope > .pm-promesa') || menu.querySelector(':scope > .ca-fe-extra');
+      [h, siempre].forEach(function (x) { if (x) menu.insertBefore(x, ref2); });
+    }
   }
   // «Pantalla» junto a Privacidad y Condiciones (lo arma mejorarHome después del inicio)
   function procesarExtras() {
@@ -293,8 +300,6 @@ Calma.listo(function () {
         b.innerHTML = '<span class="e">' + ico('pantalla', 22) + '</span><span class="t"><b>Pantalla</b><small>Letra grande y diseño de la app</small></span><span class="go" aria-hidden="true">›</span>';
         t.after(b);
       });
-      var cp = hoja.querySelector('.perfil-acceso #tlCuentaPerfil'), cb = cp && cp.querySelector(':scope > b');
-      if (cp && cb && /Iniciar sesi/.test(cb.textContent)) cp.classList.add('ca-fe-sin-titulo'); // el título y el párrafo ya están arriba
       iconizar(hoja); detalles(hoja);
     } catch (e) { try { console.warn('[calma-feria hoja]', e); } catch (x) {} }
     trabajando = false;

@@ -19,6 +19,8 @@ const CFG=window.ARAMO_CANASTA,N=window.AramoNube;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+// Todo producto sale en orden alfabético (dueño, 1 ene 2027), sin importar tildes ni mayúsculas. El orden de las CATEGORÍAS no cambia.
+const porNombre=(a,b)=>String(a?.n||'').localeCompare(String(b?.n||''),'es',{sensitivity:'base',numeric:true});
 const buzz=p=>{try{if(navigator.userActivation?.hasBeenActive!==false)navigator.vibrate&&navigator.vibrate(p);}catch{}};
 const MINI=/[?&]mini=1/.test(location.search);
 const DESK=window.matchMedia('(min-width: 1000px)');
@@ -58,7 +60,7 @@ const C={
   retiro:Object.assign({suc:null,modo:'asap',dia:0,hora:null,carro:false,placa:'',entrega:'tienda',ubi:null,senas:'',visto:false},LS.get('cn_retiro',{})),
   perfil:Object.assign({nombre:'',tel:'',correo:''},LS.get('cn_perfil',{})),
   pago:Object.assign({metodo:'sinpe',conCuanto:0},LS.get('cn_pago',{})),infoOpen:!!LS.get('cn_info_open',false),
-  factura:Object.assign({quiere:false,tipo:'fisica',cedula:'',nombre:'',correo:''},LS.get('cn_factura',{})),consent:!!LS.get('cn_consent',false),
+  factura:Object.assign({quiere:false,tipo:'fisica',cedula:'',nombre:'',correo:''},LS.get('cn_factura',{})),consent:LS.get('cn_consent',false),
   sust:LS.get('cn_sust','avisar'),
   nota:LS.get('cn_nota',''),
   mis:LS.get('cn_mis',[]),
@@ -85,7 +87,7 @@ const T=()=>N.tienda();
 let _cat=null;
 function cat(){return _cat||(_cat=N.catalogo(C.retiro.suc).filter(p=>!p.oculto));}
 const prod=k=>{k=claveBase(k);return cat().find(p=>p.k===k);};
-const RECETAS=()=>N.recetas();
+const RECETAS=()=>[...N.recetas()].sort(porNombre);
 // "Para completar": lo que suele ir con lo que ya está en la canasta (según el recetario)
 function sugerencias(){
   const en=new Set(Object.keys(C.cesta).map(claveBase));if(!en.size)return [];
@@ -95,7 +97,7 @@ function sugerencias(){
     if(!comun)return;
     ks.forEach(k=>{if(!en.has(k))puntos[k]=(puntos[k]||0)+comun;});
   });
-  return Object.entries(puntos).sort((a,b)=>b[1]-a[1]).map(([k])=>prod(k)).filter(p=>p&&!p.agotado).slice(0,4);
+  return Object.entries(puntos).sort((a,b)=>b[1]-a[1]).map(([k])=>prod(k)).filter(p=>p&&!p.agotado).slice(0,4).sort(porNombre);
 }
 
 // ══════════════ Cantidades y textos ══════════════
@@ -140,7 +142,9 @@ const pasoU=(p,u)=>u===p.u?(+p.s|| (u==='kg'?.5:1)):(u==='kg'?.5:1);
 function aBase(p,q,u){if(!u||u===p.u||!(+p.pu>0))return q;return limpiaQ(p.u==='kg'?q*p.pu:q/p.pu,p.u);}
 function deBase(p,qb,u){if(!u||u===p.u||!(+p.pu>0))return qb;return limpiaQ(u==='unid'?qb/p.pu:qb*p.pu,u);}
 function linea(k){const v=C.cesta[k],p=v&&conUnidad(prod(k),v.u);if(!p||!v)return null;const u=unidadDe(p,v.u),q=limpiaQ(v.q,u);return q>0?{k,p,...v,u,q,qb:aBase(p,q,u)}:null;}
-function cestaItems(){return Object.keys(C.cesta).map(linea).filter(Boolean);}
+function cestaItems(){return Object.keys(C.cesta).map(linea).filter(Boolean).sort((a,b)=>porNombre(a.p,b.p)||String(a.u).localeCompare(b.u));}
+// lo último que se echó a la canasta (su foto va en la barra del pie): el orden en que se agregó, no el alfabético
+const ultimoPuesto=()=>Object.keys(C.cesta).reverse().map(linea).find(Boolean);
 function cestaTotal(){return N.redondear5(disponibles().reduce((t,x)=>t+x.qb*x.p.p,0));}
 // Lo que se agota puede seguir en la canasta, pero se ve como agotado, no se cobra ni va en el pedido.
 const disponibles=()=>cestaItems().filter(x=>!x.p.agotado);
@@ -178,6 +182,20 @@ const pedidosVisibles=()=>misPedidos().filter(o=>o.estado!=='cancelado'||(o.rech
 const activo=()=>misPedidos().filter(o=>!['entregado','cancelado'].includes(o.estado))[0]||null;
 const ultimoEntregado=()=>misPedidos().find(o=>o.estado==='entregado')||null;
 const ultimoPedido=()=>misPedidos().find(o=>o.estado!=='cancelado')||null;
+const abierto=o=>!['entregado','cancelado'].includes(o.estado);
+const rechazadoHoy=o=>o.estado==='cancelado'&&!!o.rechazo&&Date.now()-Date.parse(o.updated||0)<864e5;
+const nuevosPrimero=(a,b)=>Date.parse(b.created||0)-Date.parse(a.created||0);
+const porVer=()=>misPedidos().filter(o=>abierto(o)||rechazadoHoy(o)).sort(nuevosPrimero);
+// Lo que el pedido necesita del cliente ('' si nada): es el que sale primero en el Inicio y en «Mis pedidos»
+function necesita(o){
+  if(!abierto(o))return '';
+  if(N.faseDe?.(o)==='confirmacion')return 'Revisá el total';
+  if((o.items||[]).some(i=>i.subPropuesta&&!i.subAceptada))return 'Te proponen un cambio';
+  const m=o.pago||{};
+  if(m.metodo==='sinpe'&&m.estado==='pendiente'&&!o.comprobante&&(o.estado==='listo'||(o.estado==='alistando'&&N.definitivo?.(o))))return 'Falta tu SINPE';
+  if(o.estado==='listo'&&o.recibidoTienda&&!o.recibidoCliente)return '¿Ya lo recibiste?';
+  return '';
+}
 function avance(o){const it=o.items||[],r=it.filter(x=>x.estado==='listo'||x.estado==='nohay').length;return{r,n:it.length};}
 const pesoReal=o=>(o.items||[]).reduce((t,i)=>t+(i.u==='kg'&&i.estado==='listo'?+(i.qr??i.q)||0:0),0);
 const suc=k=>(T().sucursales||[]).find(s=>s.k===k);
@@ -327,10 +345,13 @@ function faltaFactura(){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(f.correo||'').trim()))return{m:'Escribí un correo válido para la factura',b:'Escribí el correo de la factura',p:'pago',f:'tlCorreo'};
   return null;
 }
-function faltaPago(){
-  const ff=faltaFactura();if(ff)return ff;
-  if(!C.consent)return{m:'Aceptá el aviso de privacidad y las condiciones',b:'Aceptá la privacidad para enviar el pedido',p:'pago',f:'tlConsent'};
-  return null;
+const faltaPago=()=>faltaFactura();
+// El aviso de privacidad y las condiciones se aceptan UNA vez, al crear la cuenta (dueño, 1 ene 2027): pedir ya no depende de eso.
+// El pedido dice que alguien aceptó solo si de verdad aceptó, con la fecha y la versión de ese momento.
+const CONSENT_V='2026-10-18';
+function aceptado(){
+  const m=N.authEstado?.().user?.user_metadata?.consentimiento,c=m&&m.at?m:C.consent;
+  return c&&c.at?{at:c.at,version:c.version||CONSENT_V}:null;
 }
 const faltaAlgo=()=>faltaArmar()||faltaRetiro()||faltaDatos()||faltaPago();
 // A qué bloque de "Tu canasta" pertenece cada falta (factura y privacidad viven en "Tus datos")
@@ -628,9 +649,9 @@ function filasDe(texto){
       if(prev&&s.nombre&&!s.dijo.cuanto&&!s.plata&&s.nombre.split(' ').every(w=>ADJ.test(w))){prev.nota=[prev.nota,s.txt].filter(Boolean).join(' · ');return;}
       if(s.texto){L.push({id:++n,txt:s.txt,texto:true,nombre:'',k:'',op:[],nota:'',dijo:sinDecir()});return;}
       const f={id:++n,txt:s.txt,nombre:s.nombre,k:'',op:[],u:'',q:s.dijo.q,dijo:s.dijo,nota:s.nota,lb:s.lb,plata:s.plata||null};
-      if(s.opciones){f.op=s.opciones.slice(0,6).map(p=>p.k);f.motivo='varios';}
+      if(s.opciones){f.op=s.opciones.slice(0,6).sort(porNombre).map(p=>p.k);f.motivo='varios';}
       else if(s.p&&!s.sug)escogerWA(f,s.p);
-      else{f.op=[...new Set([...parecidos(s.nombre),...(s.p?[s.p.k]:[])])].slice(0,4);f.motivo=f.op.length?'parecido':'no';}
+      else{f.op=[...new Set([...parecidos(s.nombre),...(s.p?[s.p.k]:[])])].slice(0,4).sort((a,b)=>porNombre(prod(a),prod(b)));f.motivo=f.op.length?'parecido':'no';}
       L.push(f);
     });
   });
@@ -737,7 +758,7 @@ function escogerProductoWA(f){
   const q=h.cuerpo.querySelector('input'),lista=h.cuerpo.querySelector('.wa-lista');
   const pintar=()=>{
     const w=norm(q.value).split(/\s+/).filter(t=>t&&!VACIAS.has(t)).map(raizP);
-    lista.innerHTML=cat().filter(p=>{const n=norm(p.n);return w.every(t=>n.includes(t));}).slice(0,60)
+    lista.innerHTML=cat().filter(p=>{const n=norm(p.n);return w.every(t=>n.includes(t));}).sort(porNombre).slice(0,60)
       .map(p=>`<button type="button" class="wa-p" data-k="${esc(p.k)}"><span class="wa-f">${foto(p.k,p.e)}</span><span><b>${esc(p.n)}</b><small>${p.agotado?'Agotado hoy':porU(p)}</small></span></button>`).join('')||'<p class="wa-intro">No hay ninguno con ese nombre.</p>';
   };
   q.value=f?.nombre||'';pintar();if(!lista.querySelector('.wa-p')){q.value='';pintar();}
@@ -797,7 +818,7 @@ const costoReceta=(r,per)=>N.redondear5(ingredientes(r,per).filter(x=>x.on).redu
 
 // ══════════════ El recorrido: Inicio → Canasta → Entrega → Datos → Pago → Tu pedido ══════════════
 // Tu canasta es UNA pantalla de bloques; Canasta (lista), Entrega y Tus datos se abren desde su bloque y vuelven aquí.
-const PASOS=['armar','cat','canasta','lista','entrega','datos','cambio'];
+const PASOS=['armar','cat','canasta','lista','entrega','datos','cambio','mis','perfil'];
 const normPaso=p=>({confirmar:'canasta',sellar:'canasta',pago:'canasta'})[p]||(PASOS.includes(p)?p:'armar');
 const pedidoVisto=()=>C.actual?N.get(C.actual):null;
 function puedeIr(paso){return paso==='armar'?null:paso==='pago'?faltaArmar()||faltaRetiro()||faltaDatos():faltaArmar();}
@@ -819,7 +840,7 @@ function resumenPedido(o){
 function ir(paso){
   if(C.cambio&&(paso==='canasta'||paso==='lista'))paso='cambio'; // cambiando un pedido: "Tu canasta" es la pantalla de cambios
   C.actual=null;C.paso=normPaso(paso);C.animGrid=true;
-  if(C.paso!=='armar'&&C.paso!=='cat'&&C.paso!=='cambio'){asegurarRetiro();C.retiro.visto=true;guardar();}
+  if(!['armar','cat','cambio','mis','perfil'].includes(C.paso)){asegurarRetiro();C.retiro.visto=true;guardar();}
   empujar();render(true);arriba();
 }
 function ver(id){
@@ -897,7 +918,11 @@ function cuadros(){
 }
 // Franja delgada, del color del estado, por cada pedido en curso: abre Mi pedido
 function franjas(){
-  return pedidosVisibles().filter(o=>o.estado!=='entregado').slice(0,3).map(o=>{const ea=estadoDe(o);return `<button type="button" class="franja f-${ea.k}" data-act="ver" data-id="${o.id}"><span>Tu pedido <b>${esc(o.ref)}</b> · ${esc(ea.c)}</span><i aria-hidden="true">›</i></button>`;}).join('');
+  const pinta=(o,extra='')=>{const ea=estadoDe(o);return `<button type="button" class="franja f-${ea.k}" data-act="ver" data-id="${o.id}"${extra}><span>Tu pedido <b>${esc(o.ref)}</b> · ${esc(ea.c)}</span><i aria-hidden="true">›</i></button>`;};
+  if(!CALMA())return pedidosVisibles().filter(o=>o.estado!=='entregado').slice(0,3).map(o=>pinta(o)).join('');
+  // Una sola tarjeta (dueño, 1 ene 2027): la que pide respuesta; si ninguna, la más reciente. Las demás, en «Mis pedidos».
+  const L=porVer(),p=L.find(o=>necesita(o))||L[0];if(!p)return '';
+  return pinta(p,` data-pide="${esc(necesita(p))}"`)+(L.length>1?`<button type="button" class="fe-mas" data-act="nav" data-v="mis">y ${L.length-1} más</button>`:'');
 }
 // ── Cambiar un pedido ya enviado (mismo pedido, mismo Uber) ──
 const ordenCambio=()=>C.cambio?N.get(C.cambio.id):null;
@@ -995,6 +1020,60 @@ function mesaArmar(){
   <div class="prods" id="tlGrid"></div>
   </div>`;
 }
+// ── Mis pedidos (barra de abajo): los que van en curso arriba, los anteriores abajo con «Repetir» ──
+const primeraMayus=t=>String(t||'').replace(/^./,c=>c.toUpperCase());
+function barraPasos(o){
+  const paso=N.paso4De?.(o)||'',i=(N.FASES4||[]).findIndex(x=>x.k===paso);
+  return `<span class="fe-pasos" aria-hidden="true">${(N.FASES4||[]).map((p,j)=>`<i class="${j<i||(j===i&&paso==='entregado')?'si':j===i?'ya':''}"></i>`).join('')}</span>`;
+}
+function pedidoEnCurso(o){
+  const ea=estadoDe(o),pide=necesita(o);
+  return `<button type="button" class="fe-ped f-${ea.k}${pide?' pide':''}" data-act="ver" data-id="${o.id}"><span class="fe-ped-r">Pedido ${esc(o.ref)} · ${$t(N.totalDe(o))}</span><span class="fe-ped-t">${esc(pide||ea.t)}</span>${o.estado==='cancelado'?'':barraPasos(o)}<span class="fe-ped-d">${esc(primeraMayus(fdia(o.created)))} · ${esc(fh(o.created))}</span><span class="fe-ped-go"><span class="sr">Ver cómo va</span></span></button>`;
+}
+function pedidoAnterior(o){
+  const mal=o.estado==='cancelado',sePuede=(o.items||[]).some(i=>{const p=prod(i.k);return p&&!p.agotado&&i.estado!=='nohay';});
+  return `<div class="fe-ant"><button type="button" class="bit-r" data-act="ver" data-id="${o.id}"><span class="e pila">${[...(o.items||[])].sort(porNombre).slice(0,3).map(i=>`<i>${foto(i.k,i.e)}</i>`).join('')}</span><span class="t"><b>${esc(o.ref)} · ${$t(N.totalDe(o))}</b><small${mal?' class="mal"':''}>${mal?'Cancelado':'Entregado'} · ${esc(new Date(o.created).toLocaleDateString('es-CR',{day:'numeric',month:'short',...TZ}).replace('.',''))}</small></span></button>${sePuede?`<button type="button" class="fe-rep" data-act="repetir" data-id="${o.id}" aria-label="Repetir el pedido ${esc(o.ref)}">Repetir</button>`:''}</div>`;
+}
+function mesaMis(){
+  const L=[...misPedidos()].sort(nuevosPrimero),curso=porVer().sort((a,b)=>!!necesita(b)-!!necesita(a)),prev=L.filter(o=>!curso.some(x=>x.id===o.id)).slice(0,30);
+  const cab='<h2 class="fe-t">Mis pedidos</h2>';
+  if(!L.length)return `<div class="fe-pant" id="tlMis">${cab}<div class="fe-vacio"><span class="fe-vacio-i" aria-hidden="true">${svgI('paquete')}</span><b>Todavía no tenés pedidos</b><p>Cuando pidás, aquí ves cómo va cada uno.</p><button type="button" class="btn w" data-act="nav" data-v="inicio">Ir a comprar</button></div></div>`;
+  return `<div class="fe-pant" id="tlMis">${cab}
+    <p class="grupo-h">En curso</p>${curso.length?`<div class="fe-curso">${curso.map(pedidoEnCurso).join('')}</div>`:'<p class="fe-nada">Ahora no tenés ninguno en curso.</p>'}
+    ${prev.length?`<p class="grupo-h">Anteriores</p><div class="grupo fe-ants">${prev.map(pedidoAnterior).join('')}</div>`:''}</div>`;
+}
+
+// ── Mi perfil (barra de abajo): la cuenta, mis datos, avisos y ajustes, ayuda y condiciones ──
+const icoC=(n,t=22)=>window.Calma?.icono?.(n,{t})||'';
+function mesaPerfil(){
+  sincronizarPerfilAuth();
+  const a=N.authEstado?.()||{},P=C.perfil,dark=temaActual()==='dark',av=N.avisos,perm=av.soportado?.()?av.permiso?.():'';
+  const tarjeta=(ic,t,p,botones='')=>`<section class="fe-cuenta"><span class="fe-cuenta-i" aria-hidden="true">${icoC(ic,28)}</span><b>${t}</b><p>${p}</p>${botones}</section>`;
+  const S=cuentaActiva()?bloquesSocio(miCuenta().saldo):null;
+  const cuenta=S?S.cabeza:!a.disponible?tarjeta('nube','Pedís sin cuenta','La conexión para iniciar sesión todavía no está disponible.')
+    :a.user?tarjeta('mensaje','Confirmá tu correo',`Buscá nuestro mensaje en ${esc(a.email||'tu correo')} y después iniciá sesión.`,'<button type="button" class="btn w" data-act="cuenta" data-v="entrar">Iniciar sesión</button>')
+    :tarjeta('persona','Tu cuenta','Para pedir no hace falta. Con cuenta guardás tus pedidos y ganás hojas.','<button type="button" class="btn w" data-act="cuenta" data-v="entrar">Iniciar sesión</button><button type="button" class="btn ghost w" data-act="cuenta" data-v="crear">Crear cuenta</button>');
+  const dirs=cuentaActiva()?C.direcciones||[]:[];
+  const ajustes=[
+    perm?`<button type="button" class="fila-link" data-act="avisame"${perm==='default'?'':' disabled'}><span class="e">🔔</span><span class="t"><b>Avisos al teléfono</b><small>${perm==='granted'?'Activados':perm==='denied'?'Bloqueados en los ajustes del teléfono':'Tocá para activarlos'}</small></span></button>`:'',
+    `<button type="button" class="fila-link" data-act="tema"><span class="e">${dark?'☀️':'🌙'}</span><span class="t"><b>${dark?'Usar tema claro':'Usar tema oscuro'}</b></span></button>`,
+    `<button type="button" class="fila-link" data-calma="pantalla"><span class="e">${icoC('pantalla')}</span><span class="t"><b>Pantalla</b><small>Letra grande</small></span><span class="go" aria-hidden="true">›</span></button>`,
+  ].join('');
+  return `<div class="fe-pant" id="tlPerfil"><h2 class="fe-t">Mi perfil</h2>
+    ${cuenta}${S?S.premios:''}
+    <p class="grupo-h">Mis datos <small>para tus pedidos</small></p>
+    <div class="grupo"><label class="g-fila"><span class="g-l">Nombre</span><input id="tlDatosNom" placeholder="Tu nombre" autocomplete="name" value="${esc(P.nombre)}"></label>
+      <label class="g-fila"><span class="g-l">Teléfono</span><input id="tlDatosTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="8888-8888" maxlength="20" value="${esc(P.tel)}"></label>
+      <label class="g-fila"><span class="g-l">Correo <small>opcional</small></span><input id="tlDatosCorreo" type="email" autocomplete="email" placeholder="vos@correo.com" value="${esc(P.correo||perfilCorreo())}"></label></div>
+    ${dirs.length?`<p class="grupo-h">Mis direcciones</p><div class="grupo fe-dirs">${dirs.map(d=>`<div class="fe-dir"><b>${esc(d.nombre||'Dirección')}</b>${d.senas?`<small>${esc(d.senas)}</small>`:''}</div>`).join('')}</div>`:''}
+    <div class="grupo fe-per"><span class="t"><b>Personas en casa</b><small>Para las cantidades de las recetas</small></span><div class="step-q"><button type="button" data-act="personas" data-v="-1" aria-label="Menos personas">−</button><em>${+C.personas||4}</em><button type="button" data-act="personas" data-v="1" aria-label="Más personas">+</button></div></div>
+    <p class="grupo-h">Ajustes</p><div class="grupo">${ajustes}</div>
+    <p class="grupo-h">Más</p><div class="grupo">${fila('🎁','Mis premios y promos','Raspaditas y regalos','pm-promos')}${fila('🤝','Regalale a un vecino su primer envío','Compartí La Feria','compartir')}</div>
+    ${S?S.consumo:''}
+    ${ayudaHtml()}
+    ${cuentaActiva()?cuentaPerfilHtml():''}${LEGAL}</div>`;
+}
+
 // ── Categoría: banda de su color (← vuelve al Inicio) y los productos en mosaicos grandes ──
 function mesaCat(){
   if(C.pasillo!=='recetas'&&!ORDEN_CATS.includes(C.pasillo))C.pasillo='frutas';
@@ -1060,9 +1139,9 @@ function pintarGrid(){
   let lista=null;
   if(modoLista)g.innerHTML='';
   else if(recetas){lista=RECETAS();g.innerHTML=lista.map((r,i)=>receta(r,i)).join('');}
-  else if(enCat){lista=cat().filter(p=>p.c===C.pasillo);g.innerHTML=lista.map((p,i)=>tile(p,i)).join('');}
+  else if(enCat){lista=cat().filter(p=>p.c===C.pasillo).sort(porNombre);g.innerHTML=lista.map((p,i)=>tile(p,i)).join('');}
   else if(q){
-    const w=q.split(/\s+/).filter(t=>!VACIAS.has(t));lista=cat().filter(p=>{const n=norm(p.n);return w.every(t=>n.includes(t.replace(/(es|s)$/,'')));});
+    const w=q.split(/\s+/).filter(t=>!VACIAS.has(t));lista=cat().filter(p=>{const n=norm(p.n);return w.every(t=>n.includes(t.replace(/(es|s)$/,'')));}).sort(porNombre);
     g.innerHTML=lista.length?lista.map((p,i)=>tile(p,i)).join(''):`<div class="vacio"><b>🔍</b>No encontramos “${esc(C.q)}”.<button type="button" class="link" data-act="limpiar-q">Ver todo</button></div>`;
   }else g.innerHTML='';
   // Título: en la categoría es la banda de color (← vuelve al Inicio, nombre y cuántos hay); en el Inicio solo aparece al buscar
@@ -1119,7 +1198,7 @@ function lineaHtml(x){const ag=!!x.p.agotado,min=ag||x.q<=pasoU(x.p,x.u)+1e-9;re
 function mesaCambio(){
   const o=ordenCambio();
   if(!o)return titulo('No encontramos ese pedido en este teléfono',{volver:'armar',volverTxt:'Volver a la tienda'});
-  const it=cestaItems(),nuevos=itemsNuevos(),sim=N.simularCambio(o,nuevos),ks=new Set(nuevos.map(i=>i.k)),quit=o.items.filter(i=>!ks.has(i.k));
+  const it=cestaItems(),nuevos=itemsNuevos(),sim=N.simularCambio(o,nuevos),ks=new Set(nuevos.map(i=>i.k)),quit=o.items.filter(i=>!ks.has(i.k)).sort(porNombre);
   const env=o.retiro?.envio,dEnv=sim.envio-sim.envioAntes;
   return `<div class="sub-cab"><button type="button" class="atras" data-act="cambio-salir" aria-label="Dejar el pedido como estaba">${svgI('atras')}</button><h2>Cambiar tu pedido</h2></div>
   <div class="franja-cambio" id="tlFranjaCambio"><span><b>Pedido ${esc(o.ref)}</b><small>Es el mismo pedido y el mismo Uber: no se cobra otro envío.</small></span></div>
@@ -1220,25 +1299,28 @@ function mejorarPago(){
   if(C.factura.quiere&&!C.factura.nombre)C.factura.nombre=perfilNombre();
   const tp=FAC_TIPOS.find(x=>x[0]===C.factura.tipo)||FAC_TIPOS[0];
   const factura=`${CALMA()?'':`<p class="grupo-h">Factura electrónica <small>opcional</small></p>`}<div class="factura-box" id="tlFactura"><label class="check-line"><input type="checkbox" id="tlFacturaOn" ${C.factura.quiere?'checked':''}> Quiero factura electrónica${CALMA()?' (opcional)':''}</label>${C.factura.quiere?`<div class="factura-fields">${seg(FAC_TIPOS.map(([k,n])=>`<button type="button" class="${tp[0]===k?'on':''}" data-act="fact-tipo" data-v="${k}">${n}</button>`).join(''),'chico fac-tipo')}<input id="tlCedula" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Cédula (${tp[2].join(' o ')} números, sin guiones)" value="${esc(C.factura.cedula)}"><input id="tlFacNom" autocomplete="name" maxlength="80" placeholder="${tp[0]==='juridica'?'Razón social':'Nombre completo'}" value="${esc(C.factura.nombre||'')}"><input id="tlCorreo" type="email" autocomplete="email" maxlength="80" placeholder="Correo donde llega la factura" value="${esc(C.factura.correo)}"></div>${CALMA()?'':'<small class="nota">Es opcional. Cada producto lleva su código CABYS cuando la tienda lo tiene cargado.</small>'}`:''}</div>`;
-  const legal=`<label class="legal-check" id="tlConsent"><input type="checkbox" id="tlConsentOn" ${C.consent?'checked':''}> Acepto el <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a> y las <a href="condiciones.html" target="_blank" rel="noopener">condiciones</a>.</label>`;
-  if(!$('tlFactura'))destino.innerHTML=factura+legal;
+  if(!$('tlFactura'))destino.innerHTML=factura;
 }
 function mejorarHome(){
   if(C.paso!=='armar'||C.actual)return;
   const m=$('tlMesa');if(!m||$('tlHomeExtras'))return;
   const now=Date.now(),promos=(T().promos||[]).filter(p=>p&&(!p.hasta||Date.parse(p.hasta)>=now));
+  const ayuda=ayudaHtml();
+  const install=window.__aramoInstallPrompt?'<button type="button" class="fila-link" data-act="instalar"><span class="e">📲</span><span class="t"><b>Instalar ARAMO en tu inicio</b><small>Accedé más rápido desde tu teléfono.</small></span><span class="go">›</span></button>':'';
+  const help=`<section class="home-extras" id="tlHomeExtras">${promos.length?`<div class="promo-strip"><p class="grupo-h">✨ Esta semana</p>${promos.map(p=>`<article class="promo-card"><b>${esc(p.titulo||p.nombre||'Oferta')}</b><small>${esc(p.texto||'')}</small>${p.k?`<button type="button" class="link" data-act="promo" data-k="${esc(p.k)}">Ver oferta</button>`:''}</article>`).join('')}</div>`:''}${ayuda}${install?`<div class="grupo">${install}</div>`:''}${LEGAL}</section>`;
+  m.insertAdjacentHTML('beforeend',help);
+}
+const LEGAL='<p class="legal-foot"><a href="privacidad.html" target="_blank">Privacidad</a> · <a href="condiciones.html" target="_blank">Condiciones</a></p>';
+function ayudaHtml(){
   const baseFaq=[
     {q:'¿Cuánto tarda?',a:'La app muestra la primera hora disponible de la tienda y también permite programar el pedido.'},
     {q:'¿Cómo pago?',a:'Por SINPE Móvil. Te mostramos el número y el monto al hacer el pedido.'},
     {q:'¿Dónde entregan?',a:'La app valida la zona y muestra una tarifa estimada antes de confirmar el pedido.'}
   ];
   const faq=baseFaq.map(x=>(T().faq||[]).find(f=>norm(f.q)===norm(x.q))||x);
-  const install=window.__aramoInstallPrompt?'<button type="button" class="fila-link" data-act="instalar"><span class="e">📲</span><span class="t"><b>Instalar ARAMO en tu inicio</b><small>Accedé más rápido desde tu teléfono.</small></span><span class="go">›</span></button>':'';
   // El WhatsApp de ayuda es el de la tienda que el cliente tiene escogida (antes: el general o, si no había, el de la PRIMERA tienda = Moravia, aunque escogiera Los Ángeles).
   const wa=N.waDe(C.retiro.suc)||T().sucursales?.[0]?.whatsapp||'',waHelp=wa?`<a class="wa-btn" href="${N.wa(wa,'Hola ARAMO, necesito ayuda con un pedido')}">💬 WhatsApp de ARAMO</a>`:'<p class="nota">💬 WhatsApp de ARAMO: pendiente de configurar por la tienda.</p>';
-  const ayuda=`<details class="grupo ayuda" id="tlAyuda"><summary class="grupo-h">¿Necesitás ayuda?</summary><div class="ayuda-contenido">${faq.map(f=>`<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}${waHelp}</div></details>`;
-  const help=`<section class="home-extras" id="tlHomeExtras">${promos.length?`<div class="promo-strip"><p class="grupo-h">✨ Esta semana</p>${promos.map(p=>`<article class="promo-card"><b>${esc(p.titulo||p.nombre||'Oferta')}</b><small>${esc(p.texto||'')}</small>${p.k?`<button type="button" class="link" data-act="promo" data-k="${esc(p.k)}">Ver oferta</button>`:''}</article>`).join('')}</div>`:''}${ayuda}${install?`<div class="grupo">${install}</div>`:''}<p class="legal-foot"><a href="privacidad.html" target="_blank">Privacidad</a> · <a href="condiciones.html" target="_blank">Condiciones</a></p></section>`;
-  m.insertAdjacentHTML('beforeend',help);
+  return `<details class="grupo ayuda" id="tlAyuda"><summary class="grupo-h">¿Necesitás ayuda?</summary><div class="ayuda-contenido">${faq.map(f=>`<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}${waHelp}</div></details>`;
 }
 function mejorarPedido(o){
   if(!o||C.actual!==o.id)return;
@@ -1269,7 +1351,7 @@ function puesto(o,c){
   return (de?'en lugar de '+de:'se agregó')+' · '+qtxt(c.ahora,c.u);
 }
 function cambiosHtml(o){
-  return (N.cambiosDe?.(o)||[]).map(c=>{
+  return [...(N.cambiosDe?.(o)||[])].sort(porNombre).map(c=>{
     const pide=c.pide&&Math.abs(c.ahora-c.antes)>1e-9?qtxt(c.pide.q,c.pide.u):qtxt(c.antes,c.u);
     const precio=Math.abs(c.pAntes-c.pAhora)>.5?` · precio ${$c(c.pAntes)} → ${$c(c.pAhora)}`:'';
     const dif=(c.nohay?0:c.ahora*c.pAhora)-c.antes*c.pAntes;
@@ -1285,7 +1367,7 @@ function cotizacionInner(o){
 // Los cambios en renglones de texto, para la tarjeta de «Tu pedido» (los primeros 3; el resto está en «Ver detalle»)
 function cambiosCortos(o){
   // lo que no hubo y lo que va en su lugar sale de primero; después los pesos. Hasta 4 caben enteros
-  const L=[...(N.cambiosDe?.(o)||[])].sort((a,b)=>(a.nohay||puesto(o,a)?0:1)-(b.nohay||puesto(o,b)?0:1)),max=L.length<=4?4:3;if(!L.length)return '';
+  const L=[...(N.cambiosDe?.(o)||[])].sort((a,b)=>(a.nohay||puesto(o,a)?0:1)-(b.nohay||puesto(o,b)?0:1)||porNombre(a,b)),max=L.length<=4?4:3;if(!L.length)return '';
   const q=(n,u)=>u==='kg'?fq(n)+' kg':fq(n),t=c=>puesto(o,c)||(c.nohay?'no hubo':Math.abs(c.ahora-c.antes)<1e-9?`${$c(c.pAntes)} → ${$c(c.pAhora)}`:c.u==='kg'?`${fq(c.antes)} → ${q(c.ahora,c.u)}`:`${q(c.antes,c.u)} → ${q(c.ahora,c.u)}`);
   return `<ul class="preg-camb">${L.slice(0,max).map(c=>`<li><span>${esc(c.n)}</span><b>${esc(t(c))}</b></li>`).join('')}${L.length>max?`<li class="mas"><span>y ${L.length-max} cambios más, en «Ver detalle»</span></li>`:''}</ul>`;
 }
@@ -1337,7 +1419,7 @@ function mesaPedido(o){
   const horas=[hora(['enviado'])||(o.created?fh(o.created):''),hora(['recibido']),hora(['confirmacion','alistando']),hora(['entregado'])];
   const pasos=E==='cancelado'?'':`<ol class="pasos4" aria-label="Avance del pedido">${N.FASES4.map((p,i)=>`<li class="${i<idx||(i===idx&&paso==='entregado')?'si':i===idx?'ya':''}"><i></i><span class="sr">${esc(p.n)}</span></li>`).join('')}</ol>`;
   const antes=_okAntes[o.id],ahoraOk=new Set();let dif=0;
-  const items=o.items.map((i,j)=>{
+  const items=o.items.map((i,j)=>[i,j]).sort((a,b)=>porNombre(a[0],b[0])).map(([i,j])=>{   // j = su lugar en el pedido (no cambia al ordenar)
     const real=i.qr!=null&&i.qr!=='',q=real?+i.qr:+i.q,pr=i.pr!=null&&i.pr!==''?+i.pr:+i.p;
     const st=i.estado==='listo'?'ok':i.estado==='nohay'?'no':E==='alistando'?'wait':'';
     if(st==='ok')ahoraOk.add(j);
@@ -1449,11 +1531,11 @@ function actualizarMeta(){
 }
 // Las pantallas entran deslizándose (adelante desde la derecha, atrás desde la izquierda).
 // --t mantiene la fase de las animaciones continuas aunque la pantalla se vuelva a pintar.
-const VISTA_POS={armar:0,cat:1,canasta:2,cambio:2,lista:3,entrega:3,datos:3,pedido:5};
+const VISTA_POS={armar:0,cat:1,canasta:2,cambio:2,lista:3,entrega:3,datos:3,pedido:5,mis:1,perfil:1};
 let _pos=-1,_mt=0;
 function vistaActual(){
   if(C.actual)return 'pedido';
-  if(C.paso==='armar'||C.paso==='cat')return C.paso;
+  if(['armar','cat','mis','perfil'].includes(C.paso))return C.paso;
   if(C.cambio&&(C.paso==='cambio'||C.paso==='canasta'||C.paso==='lista'))return 'cambio';
   return cestaN()?C.paso:'canasta';
 }
@@ -1462,7 +1544,7 @@ let _sigMesa='';
 function pintarMesa(anim,red){
   const m=$('tlMesa'),o=pedidoVisto(),vista=vistaActual(),pos=VISTA_POS[vista]??0;
   const html=C.actual&&!o?titulo('No encontramos ese pedido en este teléfono',{volver:'armar',volverTxt:'Volver a la tienda'})
-    :o?mesaPedido(o):vista==='canasta'?mesaCanasta():vista==='lista'?mesaLista():vista==='cambio'?mesaCambio():vista==='entrega'?mesaEntrega():vista==='datos'?mesaDatos():vista==='cat'?mesaCat():mesaArmar();
+    :o?mesaPedido(o):vista==='canasta'?mesaCanasta():vista==='lista'?mesaLista():vista==='cambio'?mesaCambio():vista==='entrega'?mesaEntrega():vista==='datos'?mesaDatos():vista==='cat'?mesaCat():vista==='mis'?mesaMis():vista==='perfil'?mesaPerfil():mesaArmar();
   const sig=vista+'|'+(C.actual||'')+'|'+html+'|'+(vista==='armar'?JSON.stringify([T().promos,T().faq])+!!window.__aramoInstallPrompt:vista==='entrega'?JSON.stringify(C.direcciones):'');
   if(red&&!anim&&m.firstChild&&sig===_sigMesa){C.pulso=false;C.ultimo=null;C.toque=null;return;}
   _sigMesa=sig;
@@ -1495,15 +1577,46 @@ function pintarBit(){
   const ri=$('tlReini');if(ri)ri.hidden=MINI||!cestaN()||!!C.actual||!!C.cambio;
   const su=$('tlSuc');if(su){const s=suc(C.retiro.suc)||sucs()[0];su.textContent=s?sucursalCorta(s):'';}
   const av=$('tlAvatar');if(av){const nom=perfilNombre(),ok=!!N.authEstado?.().verificado&&perfilOk();av.className=ok?'av-ini n-'+miCuenta().nivel.k:'';av.innerHTML=ok?esc(nom[0].toUpperCase()):PERSONA;}
-  if(H?.tipo==='perfil'||H?.tipo==='pedidos')pintarHoja();
+  if((H?.tipo==='perfil'||H?.tipo==='pedidos')&&cuentaActiva())pintarHoja();   // el formulario de entrar o crear la cuenta no se repinta mientras se escribe
+  pintarMenu();pintarNav();
 }
+// El «Menú» (volver al Inicio de ARAMO) es SOLO del personal (dueño, 1 ene 2027): sale si alguien del personal entró en este aparato.
+// Un cliente no lo ve ni llega al Inicio desde La Feria.
+function esPersonal(){
+  try{if(window.AramoPerfil?.quien?.())return true;}catch{}
+  try{if(N.authEstado?.().personal)return true;}catch{}
+  try{const p=window.opener;if(p&&!p.closed&&p.location.origin===location.origin&&p.AramoPerfil?.quien?.())return true;}catch{}   // en la compu, La Feria abre en otra ventana desde el menú
+  return false;
+}
+function pintarMenu(){
+  const ver=!MINI&&esPersonal();
+  document.querySelector('a.tl-back')?.toggleAttribute('hidden',!ver);
+  $('tlInicio')?.toggleAttribute('hidden',CALMA()||ver);   // en el diseño nuevo, «Inicio» está en la barra de abajo
+}
+addEventListener('pageshow',()=>pintarMenu());
+// La barra de abajo: Inicio (el de La Feria), Mis pedidos y Mi perfil. Se esconde mientras se está pidiendo (canasta, entrega, datos).
+const NAV=[['inicio','casa','Inicio'],['mis','paquete','Mis pedidos'],['perfil','persona','Mi perfil']];
+function pintarNav(){
+  const nav=$('tlNav');if(!nav)return;
+  const v=vistaActual(),ver=CALMA()&&!MINI&&!window.__ARAMO_ANOTAR&&['armar','cat','mis','perfil','pedido'].includes(v);
+  nav.hidden=!ver;document.documentElement.classList.toggle('fe-con-nav',ver);
+  if(!ver)return;
+  const aqui=v==='mis'||v==='pedido'?'mis':v==='perfil'?'perfil':'inicio',n=misPedidos().filter(abierto).length;
+  const h=NAV.map(([k,i,t])=>`<button type="button" class="fe-bb${k===aqui?' on':''}" data-act="nav" data-v="${k}"${k===aqui?' aria-current="page"':''}><i aria-hidden="true">${svgI(i)}</i><span>${t}</span>${k==='mis'&&n?`<em class="fe-n" aria-label="${n} en curso">${n}</em>`:''}</button>`).join('');
+  if(nav._h!==h){nav._h=h;nav.innerHTML=h;}
+}
+// Con el teclado abierto en el teléfono la barra de abajo se quita, para que no tape lo que se escribe
+const escribe=el=>!!el?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea');
+let _tec=0;
+document.addEventListener('focusin',e=>{if(escribe(e.target)&&matchMedia('(pointer:coarse)').matches){clearTimeout(_tec);document.documentElement.classList.add('fe-teclado');}});
+document.addEventListener('focusout',()=>{clearTimeout(_tec);_tec=setTimeout(()=>{if(!escribe(document.activeElement))document.documentElement.classList.remove('fe-teclado');},200);});
 // Abajo, oscura: "Canasta · 5 · ₡6.800 →". Solo mientras elegís productos (Inicio y categorías); en Tu canasta el botón es "Pagar y pedir".
 function pintarBar(){
   const bar=$('tlBar'),inn=$('tlBarIn'),n=cestaN(),o=pedidoVisto();
   let h='';
   if(!o&&!C.actual&&n&&!MINI&&(C.paso==='armar'||C.paso==='cat')){
-    const it=cestaItems();
-    h=`<button type="button" class="tk" data-act="siguiente" aria-label="Ver mi canasta"><span class="tk-ico" id="tlTk">${it.slice(-1).map(x=>`<i>${foto(x.k,x.p.e)}</i>`).join('')}</span><span class="tk-t"><strong>${C.cambio?'Tu pedido '+esc(C.cambio.ref):'Canasta'} · ${n} · <span id="tlTot">${$t(_totBar)}</span></strong></span><span class="tk-go" aria-hidden="true">→</span></button>`;
+    const ult=ultimoPuesto();
+    h=`<button type="button" class="tk" data-act="siguiente" aria-label="Ver mi canasta"><span class="tk-ico" id="tlTk">${(ult?[ult]:[]).map(x=>`<i>${foto(x.k,x.p.e)}</i>`).join('')}</span><span class="tk-t"><strong>${C.cambio?'Tu pedido '+esc(C.cambio.ref):'Canasta'} · ${n} · <span id="tlTot">${$t(_totBar)}</span></strong></span><span class="tk-go" aria-hidden="true">→</span></button>`;
   }
   bar.classList.toggle('hide',!h);
   if(h){const tb=cestaTotal();inn.innerHTML=h;contar($('tlTot'),_totBar,tb,$t);_totBar=tb;}
@@ -1565,7 +1678,7 @@ function pintarHoja(){
     qi.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();qi.blur();ACT['h-ok']($('tlHOk'));}});
     $('tlHNota').addEventListener('input',e=>{H.nota=e.target.value;});
   }else if(H.tipo==='receta'){
-    const r=RECETAS().find(x=>x.k===H.k),L=ingredientes(r,H.personas,H.off),tot=N.redondear5(L.filter(x=>x.on).reduce((t,x)=>t+x.q*x.p.p,0));
+    const r=RECETAS().find(x=>x.k===H.k),L=ingredientes(r,H.personas,H.off).sort((a,b)=>porNombre(a.p,b.p)),tot=N.redondear5(L.filter(x=>x.on).reduce((t,x)=>t+x.q*x.p.p,0));
     el.innerHTML=`${CERRAR}
       <div class="ficha rc-${esc(r.c||'')}"><span class="ficha-e">${r.e}</span><h2>${esc(r.n)}</h2><p class="sub">${esc(r.desc||'')}</p></div>
       <p class="grupo-h">¿Para cuántas personas? <small>${H.personas}</small></p>
@@ -1592,17 +1705,16 @@ function hojasEstimadas(){const L=N.lealtad();return L.activa&&cuentaActiva()?Ma
 // Por ahora solo SINPE Móvil. Tarjeta, efectivo y link siguen preparados: se prenden con tienda.pagoTarjeta=true.
 function metodosPago(){const t=T(),env=esEnvio();return Object.entries(N.PAGOS).filter(([k])=>k==='sinpe'||(t.pagoTarjeta===true&&(k!=='link'||t.linkTarjeta)&&(!env||k==='link')));}
 const PERSONA='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
-let _hojasVis=0,_comoAbierto=false,_crearAbierto=false,_consumoAbierto=false;
+let _hojasVis=0,_comoAbierto=false,_consumoAbierto=false;
 function filaPedido(o){
   const cls={nuevo:'run',alistando:'run',listo:'ok',entregado:'ok',cancelado:'bad'},nom={nuevo:'Recibido',alistando:'Alistando',listo:'Lista',entregado:'Entregado',cancelado:'Cancelado'};
-  return `<button type="button" class="bit-r" data-act="ver" data-id="${o.id}"><span class="e pila">${(o.items||[]).slice(0,3).map(i=>`<i>${foto(i.k,i.e)}</i>`).join('')}</span><span class="t"><b>${esc(o.ref)} · ${$t(N.totalDe(o))}</b><small>${esc(fdia(o.created).replace(/^(\w)/,c=>c.toUpperCase()))} · ${esc(fh(o.created))}</small></span><span class="s ${cls[o.estado]||''}">${nom[o.estado]||o.estado}</span></button>`;
+  return `<button type="button" class="bit-r" data-act="ver" data-id="${o.id}"><span class="e pila">${[...(o.items||[])].sort(porNombre).slice(0,3).map(i=>`<i>${foto(i.k,i.e)}</i>`).join('')}</span><span class="t"><b>${esc(o.ref)} · ${$t(N.totalDe(o))}</b><small>${esc(fdia(o.created).replace(/^(\w)/,c=>c.toUpperCase()))} · ${esc(fh(o.created))}</small></span><span class="s ${cls[o.estado]||''}">${nom[o.estado]||o.estado}</span></button>`;
 }
 function cuentaPerfilHtml(){
   const a=N.authEstado?.()||{},email=perfilCorreo(),pendiente=!!a.user&&!a.verificado;
   if(!a.disponible)return `<div class="cuenta-segura perfil-cuenta"><b>📱 Cuenta temporal</b><small>La conexión para iniciar sesión todavía no está disponible. Podés continuar como invitado y hacer el pedido con tus datos de contacto.</small></div>`;
   if(a.verificado)return `<div class="cuenta-segura perfil-cuenta"><b>🔐 Cuenta activa</b><small>${esc(email||'Correo asociado')} · tu historial y tus hojas están asociados a tu cuenta.</small><button type="button" class="btn ghost" data-act="perfil-salir">Cerrar sesión</button></div>`;
-  if(CALMA()&&!pendiente)return `<div class="cuenta-segura perfil-cuenta" id="tlCuentaPerfil"><b>🔐 Iniciar sesión</b><small>Tus pedidos, hojas y premios.</small><label class="g-fila"><span class="g-l">Correo</span><input id="tlPEmail" type="email" autocomplete="email" placeholder="vos@correo.com" value="${esc(email)}"></label><label class="g-fila"><span class="g-l">Contraseña</span><input id="tlPPass" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres"></label><button type="button" class="btn" data-act="perfil-cuenta-entrar">Iniciar sesión</button><button type="button" class="link" data-act="perfil-recuperar">Olvidé mi contraseña</button><details class="ca-fe-crear"${_crearAbierto?' open':''}><summary>¿Primera vez? Crear cuenta</summary><small>Con el correo y la contraseña de arriba.</small><label class="g-fila"><span class="g-l">Nombre</span><input id="tlPNom" autocomplete="name" placeholder="Tu nombre" value="${esc(C.perfil.nombre)}"></label><label class="g-fila"><span class="g-l">Teléfono</span><input id="tlPTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="8888-8888" value="${esc(C.perfil.tel)}"></label><button type="button" class="btn ghost" data-act="perfil-cuenta-crear">Crear cuenta</button></details></div>`;
-  return `<div class="cuenta-segura perfil-cuenta" id="tlCuentaPerfil"><b>${pendiente?'📧 Confirmá tu correo':'🔐 Iniciar sesión'}</b><small>${pendiente?'Revisá tu correo para confirmar la cuenta. Después iniciá sesión aquí para mantenerla abierta.':'Iniciá sesión para ver tus hojas, compras, pedidos, consumo, premios y datos. Si todavía no tenés cuenta, podés crearla con estos mismos datos.'}</small><label class="g-fila"><span class="g-l">Nombre <small>para crear cuenta</small></span><input id="tlPNom" autocomplete="name" placeholder="Tu nombre" value="${esc(C.perfil.nombre)}"></label><label class="g-fila"><span class="g-l">Teléfono <small>para crear cuenta</small></span><input id="tlPTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="8888-8888" value="${esc(C.perfil.tel)}"></label><label class="g-fila"><span class="g-l">Correo</span><input id="tlPEmail" type="email" autocomplete="email" placeholder="vos@correo.com" value="${esc(email)}"></label><label class="g-fila"><span class="g-l">Contraseña</span><input id="tlPPass" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres"></label><div class="auth-line"><button type="button" class="btn" data-act="perfil-cuenta-entrar">Iniciar sesión</button><button type="button" class="btn ghost" data-act="perfil-cuenta-crear">Crear cuenta</button></div><button type="button" class="link" data-act="perfil-recuperar">Olvidé mi contraseña</button></div>`;
+  return `<div class="cuenta-segura perfil-cuenta" id="tlCuentaPerfil"><b>${pendiente?'📧 Confirmá tu correo':'🔐 Iniciar sesión'}</b><small>${pendiente?'Revisá tu correo para confirmar la cuenta. Después iniciá sesión aquí para mantenerla abierta.':'Iniciá sesión para ver tus hojas, compras, pedidos, consumo, premios y datos. Si todavía no tenés cuenta, podés crearla con estos mismos datos.'}</small><label class="g-fila"><span class="g-l">Nombre <small>para crear cuenta</small></span><input id="tlPNom" autocomplete="name" placeholder="Tu nombre" value="${esc(C.perfil.nombre)}"></label><label class="g-fila"><span class="g-l">Teléfono <small>para crear cuenta</small></span><input id="tlPTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="8888-8888" value="${esc(C.perfil.tel)}"></label><label class="g-fila"><span class="g-l">Correo</span><input id="tlPEmail" type="email" autocomplete="email" placeholder="vos@correo.com" value="${esc(email)}"></label><label class="g-fila"><span class="g-l">Contraseña</span><input id="tlPPass" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres"></label><label class="legal-check" id="tlConsent"><input type="checkbox" id="tlConsentOn"> Para crear la cuenta: acepto el <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a> y las <a href="condiciones.html" target="_blank" rel="noopener">condiciones</a>.</label><div class="auth-line"><button type="button" class="btn" data-act="perfil-cuenta-entrar">Iniciar sesión</button><button type="button" class="btn ghost" data-act="perfil-cuenta-crear">Crear cuenta</button></div><button type="button" class="link" data-act="perfil-recuperar">Olvidé mi contraseña</button></div>`;
 }
 function ligarPerfil(){
   const on=(id,fn)=>{const el=$(id);if(el)el.addEventListener('input',()=>fn(el.value));};
@@ -1611,18 +1723,96 @@ function ligarPerfil(){
   on('tlPEmail',v=>{C.authEmail=v;C.perfil.correo=v;guardar();});
   on('tlPPass',v=>{C.authPassword=v;});
   if(CALMA()){ // lo que se abrió se queda abierto aunque la hoja se vuelva a pintar
-    const cr=document.querySelector('.ca-fe-crear');if(cr)cr.addEventListener('toggle',()=>{_crearAbierto=cr.open;});
-    const co=document.querySelector('.ca-fe-consumo');if(co)co.addEventListener('toggle',()=>{_consumoAbierto=co.open;});
+    const co=$('tlSheet').querySelector('.ca-fe-consumo');if(co)co.addEventListener('toggle',()=>{_consumoAbierto=co.open;});
   }
+  const f=$('tlSheet').querySelector('form.fe-form');if(f)f.addEventListener('submit',e=>e.preventDefault());
+  ['tlPEmail','tlPPass','tlPNom','tlPTel','tlConsentOn'].forEach(id=>{const el=$(id);if(el)el.addEventListener('input',()=>{const er=$(id+'Err'),g=$('tlGenErr');if(er)er.hidden=true;if(g)g.hidden=true;el.removeAttribute('aria-invalid');});});
+  const pp=$('tlPPass');if(pp){pp.value=C.authPassword||'';medirClave();pp.addEventListener('input',medirClave);}   // lo escrito no se pierde al pasar de «Iniciar sesión» a «Crear cuenta»
+  const ac=$('tlConsentOn');if(ac&&H)ac.addEventListener('change',()=>{H.acepta=ac.checked;});
 }
+// Qué tan buena es la contraseña, mientras se escribe
+function medirClave(){
+  const m=$('tlFuerza'),v=$('tlPPass')?.value||'';if(!m)return;
+  const n=!v?0:v.length<8?1:v.length>=12||(v.length>=10&&/\d/.test(v)&&/\D/.test(v))?3:2;
+  m.dataset.n=n;m.querySelector('small').textContent=!v?'Mínimo 8 caracteres':n===1?`Faltan ${8-v.length} ${8-v.length===1?'carácter':'caracteres'}`:n===2?'Buena contraseña':'Muy buena contraseña';
+}
+// Los textos de los botones de la cuenta: en reposo y mientras trabajan
+const TXT_CUENTA={'perfil-cuenta-entrar':['Iniciar sesión','Entrando…'],'perfil-cuenta-crear':['Crear mi cuenta','Creando tu cuenta…'],'perfil-recuperar':['Olvidé mi contraseña','Enviando el enlace…']};
+// «Iniciar sesión» y «Crear cuenta» son dos pantallas que se distinguen de un vistazo (dueño, 1 ene 2027). H.modo: 'entrar' | 'crear' | 'correo'
+function hojaCuenta(){
+  const a=N.authEstado?.()||{},modo=H?.modo||(a.user&&!a.verificado?'correo':'entrar'),email=C.authEmail||perfilCorreo();
+  const cab=(ic,t,p)=>`<div class="fe-acc-cab"><span class="fe-acc-i" aria-hidden="true">${icoC(ic,30)}</span><h2>${t}</h2><p>${p}</p></div>`;
+  const marco=(clase,dentro)=>`${CERRAR}<div class="perfil-acceso fe-acc fe-${clase}">${dentro}</div>`;
+  const boton=(act,cls,tipo='button')=>{const oc=H?.ocupado===act;return `<button type="${tipo}" class="${cls}" data-act="${act}"${oc?' disabled':''}>${TXT_CUENTA[act][oc?1:0]}</button>`;};
+  const otro=(p,v,t)=>`<div class="fe-otro"><span>${p}</span><button type="button" class="btn ghost w" data-act="cuenta" data-v="${v}">${t}</button></div>`;
+  if(!a.disponible)return marco('entrar',cab('nube','Sin conexión para la cuenta','Todavía no se puede iniciar sesión. Igual podés pedir sin cuenta.'));
+  if(modo==='correo')return marco('correo',cab('mensaje','Revisá tu correo',`Te mandamos un mensaje a <b>${esc(email||'tu correo')}</b>. Tocá el enlace y después iniciá sesión aquí.`)
+    +`<button type="button" class="btn big w" data-act="cuenta" data-v="entrar">Ya lo confirmé: iniciar sesión</button>`+otro('¿El correo estaba mal?','crear','Cambiar el correo'));
+  const err=id=>`<p class="fe-err" id="${id}Err" role="alert" hidden></p>`;
+  const campo=(id,et,attrs,val='')=>`<label class="fe-campo" for="${id}"><span>${et}</span><input id="${id}" ${attrs} value="${esc(val)}" aria-describedby="${id}Err"></label>${err(id)}`;
+  const clave=(auto,ph)=>`<div class="fe-campo"><label for="tlPPass">Contraseña</label><div class="fe-clave"><input id="tlPPass" type="password" autocomplete="${auto}" placeholder="${ph}" aria-describedby="tlPPassErr"><button type="button" class="fe-ver" data-act="clave-ver" aria-pressed="false">Ver</button></div></div>`;
+  const correo=campo('tlPEmail','Correo','type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="vos@correo.com"',email);
+  if(modo==='crear')return marco('crear',cab('regalo','Creá tu cuenta','Guardá tus pedidos y ganá hojas con cada compra.')
+    +`<form class="fe-form" id="tlCuentaPerfil" novalidate>
+      ${campo('tlPNom','Nombre','autocomplete="name" placeholder="Tu nombre"',C.perfil.nombre)}
+      ${campo('tlPTel','Teléfono','type="tel" inputmode="tel" autocomplete="tel" placeholder="8888-8888" maxlength="20"',C.perfil.tel)}
+      ${correo}
+      ${clave('new-password','Inventá una')}<div class="fe-fuerza" id="tlFuerza" data-n="0"><span aria-hidden="true"><i></i><i></i><i></i></span><small aria-live="polite">Mínimo 8 caracteres</small></div>${err('tlPPass')}
+      <label class="legal-check" id="tlConsent"><input type="checkbox" id="tlConsentOn"${H?.acepta?' checked':''}> Acepto el <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a> y las <a href="condiciones.html" target="_blank" rel="noopener">condiciones</a>.</label>${err('tlConsentOn')}
+      <p class="fe-err fe-gen" id="tlGenErr" role="alert" hidden></p>
+      ${boton('perfil-cuenta-crear','btn big w','submit')}
+    </form>`+otro('¿Ya tenés cuenta?','entrar','Iniciar sesión'));
+  return marco('entrar',cab('persona','Hola de nuevo','Entrá con el correo y la contraseña de tu cuenta.')
+    +`<form class="fe-form" id="tlCuentaPerfil" novalidate>
+      ${correo}
+      ${clave('current-password','La de tu cuenta')}${err('tlPPass')}
+      <p class="fe-err fe-gen" id="tlGenErr" role="alert" hidden></p>
+      ${boton('perfil-cuenta-entrar','btn big w','submit')}
+      ${boton('perfil-recuperar','link fe-olvido')}
+    </form>`+otro('¿Primera vez?','crear','Crear cuenta'));
+}
+// Errores en palabras normales, junto a su campo (si el campo no está a la vista, en un aviso)
+function errorEn(id,msg){
+  const p=$(id+'Err'),el=$(id);
+  if(p){p.textContent=msg;p.hidden=false;}else toast(msg);
+  if(el){el.setAttribute('aria-invalid','true');el.focus({preventScroll:false});}
+  else p?.scrollIntoView({block:'nearest'});
+}
+function errorCuenta(e,modo){
+  const m=String(e?.message||e||'');
+  if(/correo válido|invalid.*(email|format)|email.*invalid/i.test(m))return errorEn('tlPEmail','Ese correo no está completo. Ejemplo: vos@correo.com');
+  if(/invalid.*(login|credential)/i.test(m))return errorEn('tlGen','El correo o la contraseña no coinciden.');
+  if(/already (registered|exists)|already been registered/i.test(m))return errorEn('tlPEmail','Ese correo ya tiene cuenta. Tocá «Iniciar sesión».');
+  if(/not confirmed/i.test(m))return errorEn('tlGen','Falta confirmar tu correo: buscá nuestro mensaje (mirá también en spam).');
+  if(/rate limit|security purposes|too many/i.test(m))return errorEn('tlGen','Fueron muchos intentos seguidos. Esperá un minuto y probá otra vez.');
+  if(/password|contraseña/i.test(m))return errorEn('tlPPass','Esa contraseña no sirve: usá 8 caracteres o más.');
+  if(/fetch|network|failed|timeout|no respond/i.test(m))return errorEn('tlGen','No hay conexión. Revisá el internet y probá otra vez.');
+  if(/todavía no está disponible/i.test(m))return errorEn('tlGen',m);
+  errorEn('tlGen',modo==='crear'?'No se pudo crear la cuenta. Probá otra vez en un momento.':modo==='recuperar'?'No se pudo enviar el enlace. Probá otra vez en un momento.':'No se pudo iniciar sesión. Probá otra vez en un momento.');
+}
+function ocupar(act,si){
+  if(H)H.ocupado=si?act:'';
+  const b=$('tlSheet').querySelector(`[data-act="${act}"]`);if(b){b.disabled=si;b.textContent=TXT_CUENTA[act][si?1:0];}
+}
+const esCorreo=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+function abrirCuenta(modo){const h={tipo:'perfil',modo:modo||''};if(H){H=h;pintarHoja();$('tlSheet').scrollTop=0;}else abrirHoja(h);}
+// «Mi perfil» es una pantalla; si venía de una hoja, la reemplaza sin dejarla en el historial
+function irPerfil(){
+  if(!H){ir('perfil');return;}
+  cerrarHoja(true);C.actual=null;C.paso='perfil';C.animGrid=true;
+  if(!MINI)history.replaceState({paso:C.paso,id:null,cat:C.pasillo},'',location.pathname+location.search);
+  render(true);arriba();
+}
+// Ya entró o creó la cuenta: se cierra la hoja y queda donde estaba, con su canasta
+function cuentaLista(msg){C.authPassword='';cargarDirecciones();toast(msg);if(H)cerrarHoja();render();}
 function hojaAcceso(){
-  if(CALMA())return `${CERRAR}<div class="perfil-acceso"><span class="pf-ico" aria-hidden="true">🔐</span><h2>Iniciar sesión</h2><p>Para comprar no hace falta cuenta.</p>${cuentaPerfilHtml()}</div>`;
+  if(CALMA())return hojaCuenta();
   return `${CERRAR}<div class="perfil-acceso"><span class="pf-ico" aria-hidden="true">🔐</span><h2>Iniciar sesión</h2><p>Entrá para ver tus hojas 🍃, compras, pedidos, consumo, premios, pedidos anteriores y tus datos.</p>${cuentaPerfilHtml()}<div class="cuenta-segura invitado-aviso"><b>¿Querés comprar sin cuenta?</b><small>También podés continuar como invitado. En el pedido solo te pediremos el nombre y el teléfono necesarios para atenderte.</small></div></div>`;
 }
 function hojaPerfil(){
   sincronizarPerfilAuth();
   const P=C.perfil,L=N.lealtad(),a=N.authEstado?.()||{},email=perfilCorreo(),dark=temaActual()==='dark',ped=misPedidos();
-  if(!a.verificado)return hojaAcceso();
+  if(!a.verificado||(CALMA()&&H?.modo))return hojaAcceso();
   const lista=ped.length?`<div class="grupo">${ped.slice(0,20).map(filaPedido).join('')}</div>`:'<p class="vacio"><b>🧺</b>Todavía no tenés pedidos. Los que hagás aparecen aquí con su estado.</p>';
   const extras=`<div class="grupo" style="margin-top:14px">${perfilOk()&&!H.editar?`<button type="button" class="fila-link" data-act="perfil-editar"><span class="e">✏️</span><span class="t"><b>Cambiar mis datos</b><small>${esc(P.nombre)} · ${esc(fmtTel(P.tel))}</small></span><span class="go" aria-hidden="true">›</span></button>`:''}<button type="button" class="fila-link" data-act="tema"><span class="e">${dark?'☀️':'🌙'}</span><span class="t"><b>${dark?'Usar tema claro':'Usar tema oscuro'}</b></span></button></div>`;
   if(!perfilOk()||H.editar){
@@ -1641,27 +1831,15 @@ function hojaPerfil(){
   }
   const c=miCuenta(),desde=P.desde||c.desde||new Date().toISOString(),fin=o=>['entregado','cancelado'].includes(o.estado);
   const activos=ped.filter(o=>!fin(o)),previos=ped.filter(fin);
-  const hoy=new Date(),meses=[...Array(6)].map((_,i)=>{const d=new Date(hoy.getFullYear(),hoy.getMonth()-5+i,1),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return{k,n:d.toLocaleDateString('es-CR',{month:'short'}).replace('.',''),v:c.meses[k]||0};});
-  const max=Math.max(1,...meses.map(m=>m.v));
+  const meses=mesesDe(c),max=Math.max(1,...meses.map(m=>m.v));
   // Calma: hojas, pedido en curso, premios y pedidos; el consumo en un renglón que se abre; la cuenta al final
-  if(CALMA())return `${CERRAR}
-  <div class="socio n-${c.nivel.k}"><i class="so-brillo" aria-hidden="true"></i>
-    <div class="so-top"><span class="so-marca">ARAMO<small>socio</small></span><span class="so-nivel">${c.nivel.e} ${c.nivel.n}</span></div>
-    <div class="so-hojas"><b id="tlHojas">${_hojasVis}</b><span>hojas 🍃</span></div>
-    <div class="so-bar"><i style="--a:${c.avance.toFixed(3)}"></i></div>
-     <p class="so-sig">${c.sig?`Te faltan <b>${c.falta} 🍃</b> para ${c.sig.e} ${c.sig.n}`:'¡Llegaste al nivel más alto! 👑'}</p>
-     <div class="so-pie"><span>${esc(perfilNombre())}</span><span>Socio desde ${esc(mesTxt(desde))}</span></div></div>
-  ${L.activa&&L.dobles?'<div class="dobles">🔥 <b>Hojas dobles</b> · cada pedido vale el doble</div>':''}
-  ${c.pendientes?`<p class="en-camino">🍃 +${c.pendientes} hojas en camino · se suman cuando recibás tu pedido</p>`:''}
+  if(CALMA()){const S=bloquesSocio(_hojasVis);return `${CERRAR}
+  ${S.cabeza}
   ${activos.length?`<p class="grupo-h">Tu pedido en curso</p><div class="grupo en-curso">${activos.map(filaPedido).join('')}</div>`:''}
-  ${L.activa&&L.premios.length?`<p class="grupo-h">Tus premios <small>1 🍃 por cada ${$c(L.porHoja)}</small></p><div class="premios">${L.premios.map(p=>{const ok=c.saldo>=+p.hojas,usar=C.premio===p.k;return `<div class="prem${ok?' ok':''}${usar?' usar':''}"><span class="pr-e">🎁</span><span class="t"><b>${esc(p.n)}</b><small>${ok?(usar?'✓ Se descuenta en tu próximo pedido':'¡Ya lo podés canjear!'):`Te faltan ${+p.hojas-c.saldo} 🍃`}</small><span class="pr-bar"><i style="--a:${Math.min(1,c.saldo/+p.hojas).toFixed(3)}"></i></span></span><span class="pr-h">${+p.hojas}<small>🍃</small></span>${ok&&!usar?`<button type="button" class="btn" data-act="premio-usar" data-k="${esc(p.k)}">Usar</button>`:''}</div>`;}).join('')}</div>`:''}
+  ${S.premios}
   ${previos.length?`<p class="grupo-h">Pedidos anteriores</p><div class="grupo">${previos.slice(0,20).map(filaPedido).join('')}</div>`:''}
-  <details class="ca-fe-consumo"${_consumoAbierto?' open':''}><summary><b>Tu consumo</b><small>lo comprado y los kilos</small></summary>
-  <div class="stats"><div><b>${$c(c.gastado)}</b><span>Comprado</span></div><div><b>${c.pedidos}</b><span>${c.pedidos===1?'Pedido':'Pedidos'}</span></div><div><b>${c.kilos?kg(c.kilos)+' kg':'—'}</b><span>De frescura</span></div>${c.ahorro?`<div><b>${$c(c.ahorro)}</b><span>Ahorrado</span></div>`:''}</div>
-  <p class="grupo-h">Por mes <small>últimos 6 meses</small></p>
-  <div class="grafico">${meses.map((m,i)=>`<div class="gb${i===5?' hoy':''}"><em>${m.v?$c(m.v).replace('₡',''):''}</em><i style="--h:${(m.v/max).toFixed(3)};--d:${i}"></i><small>${esc(m.n)}</small></div>`).join('')}</div>
-  ${c.top.length?`<p class="grupo-h">Lo que más llevás</p><div class="top">${c.top.slice(0,4).map((t,i)=>`<div class="tp" style="--i:${i}"><span class="tp-f">${foto(t.k,t.e)}</span><b>${esc(t.n)}</b><small>${t.veces} ${t.veces===1?'vez':'veces'}</small></div>`).join('')}</div>`:''}</details>
-  ${cuentaPerfilHtml()}${extras}`;
+  ${S.consumo}
+  ${cuentaPerfilHtml()}${extras}`;}
   return `${CERRAR}
   <div class="socio n-${c.nivel.k}"><i class="so-brillo" aria-hidden="true"></i>
     <div class="so-top"><span class="so-marca">ARAMO<small>socio</small></span><span class="so-nivel">${c.nivel.e} ${c.nivel.n}</span></div>
@@ -1676,9 +1854,29 @@ function hojaPerfil(){
   <div class="stats"><div><b>${$c(c.gastado)}</b><span>Comprado</span></div><div><b>${c.pedidos}</b><span>${c.pedidos===1?'Pedido':'Pedidos'}</span></div><div><b>${c.kilos?kg(c.kilos)+' kg':'—'}</b><span>De frescura</span></div>${c.ahorro?`<div><b>${$c(c.ahorro)}</b><span>Ahorrado</span></div>`:''}</div>
   <p class="grupo-h">Tu consumo <small>últimos 6 meses</small></p>
   <div class="grafico">${meses.map((m,i)=>`<div class="gb${i===5?' hoy':''}"><em>${m.v?$c(m.v).replace('₡',''):''}</em><i style="--h:${(m.v/max).toFixed(3)};--d:${i}"></i><small>${esc(m.n)}</small></div>`).join('')}</div>
-  ${c.top.length?`<p class="grupo-h">Lo que más llevás</p><div class="top">${c.top.slice(0,4).map((t,i)=>`<div class="tp" style="--i:${i}"><span class="tp-f">${foto(t.k,t.e)}</span><b>${esc(t.n)}</b><small>${t.veces} ${t.veces===1?'vez':'veces'}</small></div>`).join('')}</div>`:''}
+  ${c.top.length?`<p class="grupo-h">Lo que más llevás</p><div class="top">${c.top.slice(0,4).sort(porNombre).map((t,i)=>`<div class="tp" style="--i:${i}"><span class="tp-f">${foto(t.k,t.e)}</span><b>${esc(t.n)}</b><small>${t.veces} ${t.veces===1?'vez':'veces'}</small></div>`).join('')}</div>`:''}
   ${L.activa&&L.premios.length?`<p class="grupo-h">Tus premios <small>1 🍃 por cada ${$c(L.porHoja)}</small></p><div class="premios">${L.premios.map(p=>{const ok=c.saldo>=+p.hojas,usar=C.premio===p.k;return `<div class="prem${ok?' ok':''}${usar?' usar':''}"><span class="pr-e">🎁</span><span class="t"><b>${esc(p.n)}</b><small>${ok?(usar?'✓ Se descuenta en tu próximo pedido':'¡Ya lo podés canjear!'):`Te faltan ${+p.hojas-c.saldo} 🍃`}</small><span class="pr-bar"><i style="--a:${Math.min(1,c.saldo/+p.hojas).toFixed(3)}"></i></span></span><span class="pr-h">${+p.hojas}<small>🍃</small></span>${ok&&!usar?`<button type="button" class="btn" data-act="premio-usar" data-k="${esc(p.k)}">Usar</button>`:''}</div>`;}).join('')}</div>`:''}
   ${previos.length?`<p class="grupo-h">Pedidos anteriores</p><div class="grupo">${previos.slice(0,20).map(filaPedido).join('')}</div>`:''}${extras}`;
+}
+const mesesDe=c=>{const hoy=new Date();return [...Array(6)].map((_,i)=>{const d=new Date(hoy.getFullYear(),hoy.getMonth()-5+i,1),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return{k,n:d.toLocaleDateString('es-CR',{month:'short'}).replace('.',''),v:c.meses[k]||0};});};
+// Las tres partes del socio (hojas y nivel, premios, consumo): las usan la hoja de siempre y la pantalla «Mi perfil»
+function bloquesSocio(hojas){
+  const c=miCuenta(),L=N.lealtad(),desde=C.perfil.desde||c.desde||new Date().toISOString(),meses=mesesDe(c),max=Math.max(1,...meses.map(m=>m.v));
+  const cabeza=`<div class="socio n-${c.nivel.k}"><i class="so-brillo" aria-hidden="true"></i>
+    <div class="so-top"><span class="so-marca">ARAMO<small>socio</small></span><span class="so-nivel">${c.nivel.e} ${c.nivel.n}</span></div>
+    <div class="so-hojas"><b id="tlHojas">${hojas}</b><span>hojas 🍃</span></div>
+    <div class="so-bar"><i style="--a:${c.avance.toFixed(3)}"></i></div>
+     <p class="so-sig">${c.sig?`Te faltan <b>${c.falta} 🍃</b> para ${c.sig.e} ${c.sig.n}`:'¡Llegaste al nivel más alto! 👑'}</p>
+     <div class="so-pie"><span>${esc(perfilNombre())}</span><span>Socio desde ${esc(mesTxt(desde))}</span></div></div>
+  ${L.activa&&L.dobles?'<div class="dobles">🔥 <b>Hojas dobles</b> · cada pedido vale el doble</div>':''}
+  ${c.pendientes?`<p class="en-camino">🍃 +${c.pendientes} hojas en camino · se suman cuando recibás tu pedido</p>`:''}`;
+  const premios=L.activa&&L.premios.length?`<p class="grupo-h">Tus premios <small>1 🍃 por cada ${$c(L.porHoja)}</small></p><div class="premios">${L.premios.map(p=>{const ok=c.saldo>=+p.hojas,usar=C.premio===p.k;return `<div class="prem${ok?' ok':''}${usar?' usar':''}"><span class="pr-e">🎁</span><span class="t"><b>${esc(p.n)}</b><small>${ok?(usar?'✓ Se descuenta en tu próximo pedido':'¡Ya lo podés canjear!'):`Te faltan ${+p.hojas-c.saldo} 🍃`}</small><span class="pr-bar"><i style="--a:${Math.min(1,c.saldo/+p.hojas).toFixed(3)}"></i></span></span><span class="pr-h">${+p.hojas}<small>🍃</small></span>${ok&&!usar?`<button type="button" class="btn" data-act="premio-usar" data-k="${esc(p.k)}">Usar</button>`:''}</div>`;}).join('')}</div>`:'';
+  const consumo=`<details class="ca-fe-consumo"${_consumoAbierto?' open':''}><summary><b>Tu consumo</b><small>lo comprado y los kilos</small></summary>
+  <div class="stats"><div><b>${$c(c.gastado)}</b><span>Comprado</span></div><div><b>${c.pedidos}</b><span>${c.pedidos===1?'Pedido':'Pedidos'}</span></div><div><b>${c.kilos?kg(c.kilos)+' kg':'—'}</b><span>De frescura</span></div>${c.ahorro?`<div><b>${$c(c.ahorro)}</b><span>Ahorrado</span></div>`:''}</div>
+  <p class="grupo-h">Por mes <small>últimos 6 meses</small></p>
+  <div class="grafico">${meses.map((m,i)=>`<div class="gb${i===5?' hoy':''}"><em>${m.v?$c(m.v).replace('₡',''):''}</em><i style="--h:${(m.v/max).toFixed(3)};--d:${i}"></i><small>${esc(m.n)}</small></div>`).join('')}</div>
+  ${c.top.length?`<p class="grupo-h">Lo que más llevás</p><div class="top">${c.top.slice(0,4).sort(porNombre).map((t,i)=>`<div class="tp" style="--i:${i}"><span class="tp-f">${foto(t.k,t.e)}</span><b>${esc(t.n)}</b><small>${t.veces} ${t.veces===1?'vez':'veces'}</small></div>`).join('')}</div>`:''}</details>`;
+  return{c,cabeza,premios,consumo};
 }
 function abrirProd(k){
   track('product_view',{k,nombre:prod(k)?.n||k});
@@ -1738,7 +1936,7 @@ async function hacerPedidoYa(){
     retiro:{modo:C.retiro.modo,at:h.toISOString(),entrega:C.retiro.entrega,carro:C.retiro.entrega==='carro',placa:C.retiro.entrega==='carro'?C.retiro.placa.trim():'',envio},
     pago:{metodo:C.pago.metodo,conCuanto:C.pago.metodo==='efectivo'?+C.pago.conCuanto||0:0,estado:'pendiente'},
     factura:C.factura.quiere?{tipo:C.factura.tipo||'fisica',cedula:cedulaDig(C.factura.cedula),nombre:String(C.factura.nombre||'').trim().slice(0,80),correo:C.factura.correo.trim()}:null,
-    consentimiento:{at:new Date().toISOString(),version:'2026-10-18'},
+    ...(aceptado()?{consentimiento:aceptado()}:{}),
     sust:C.sust,nota:C.nota.trim(),
     items:itemData,
     premio:pr?{k:pr.k,n:pr.n,hojas:+pr.hojas,valor:+pr.valor}:null,hojasX:L.activa&&L.dobles?2:1,
@@ -1965,7 +2163,7 @@ function ligar(){
   on('tlFacNom',v=>{C.factura.nombre=v;guardar();pintarBar();});
   on('tlCorreo',v=>{C.factura.correo=v;guardar();pintarBar();});
   const fi=$('tlFacturaOn');if(fi)fi.addEventListener('change',e=>{C.factura.quiere=e.target.checked;guardar();render();});
-  const co=$('tlConsentOn');if(co)co.addEventListener('change',e=>{C.consent=e.target.checked;guardar();pintarBar();});
+  const cm=$('tlMesa').querySelector('.ca-fe-consumo');if(cm)cm.addEventListener('toggle',()=>{_consumoAbierto=cm.open;});   // «Tu consumo» en «Mi perfil»
   const info=$('tlInfoPedido');if(info)info.addEventListener('toggle',()=>{C.infoOpen=info.open;guardar();});
   on('tlUbiLink',v=>{const c=leerCoords(v);if(c){C.retiro.ubi=c;guardar();toast('📍 Ubicación lista');C.pulso=true;render();}else if(v.length>12)toast('Ese link no trae la ubicación; usá el botón 📍');});
 }
@@ -2016,7 +2214,17 @@ const ACT={
   // Entrega y Tus datos: "Listo" revisa lo suyo y vuelve a Tu canasta (si falta algo, lo marca sin salir)
   'listo-entrega'(){const f=faltaRetiro();if(f&&f.p==='entrega'){marcarCampo(f);return;}ir('canasta');},
   'listo-datos'(){const f=faltaDatos()||faltaPago();if(f){marcarCampo(f);return;}ir('canasta');},
-  tema(){const t=temaActual()==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('cn_theme',t);}catch{}pintarTema();pintarBit();},
+  tema(){const t=temaActual()==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('cn_theme',t);}catch{}pintarTema();if(C.paso==='perfil')render();else pintarBit();},
+  // la barra de abajo
+  nav(el){
+    const v=el.dataset.v,p=v==='mis'?'mis':v==='perfil'?'perfil':'armar';
+    if(p==='armar'){C.q='';C.parse=null;}
+    if(C.paso===p&&!C.actual){if(p==='armar')render(true);arriba();return;}
+    ir(p);
+  },
+  personas(el){C.personas=Math.min(8,Math.max(1,(+C.personas||4)+(+el.dataset.v)));guardar();buzz(5);render();},
+  cuenta(el){abrirCuenta(el.dataset.v);},
+  'clave-ver'(el){const i=$('tlPPass');if(!i)return;const ver=i.type==='password';i.type=ver?'text':'password';el.textContent=ver?'Ocultar':'Ver';el.setAttribute('aria-pressed',String(ver));i.focus();},
   ver(el){ver(el.dataset.id);},
   nuevo(){C.q='';C.parse=null;ir('armar');},
   repetir(el){
@@ -2075,7 +2283,6 @@ const ACT={
     $('tlStep6')?.scrollIntoView({behavior:'smooth',block:'center'});
   },
   'link-pago'(){abrir(T().linkTarjeta);},
-  consent(el){C.consent=!!el.checked;guardar();},
   instalar(){if(!_installPrompt)return;_installPrompt.prompt();_installPrompt.userChoice.finally(()=>{_installPrompt=null;window.__aramoInstallPrompt=null;render();});},
   promo(el){const p=(T().promos||[]).find(x=>x.k===el.dataset.k);if(p?.producto)abrirProd(p.producto);},
   // Cambiar un pedido ya enviado: el mismo pedido y el mismo Uber
@@ -2121,7 +2328,11 @@ const ACT={
   rating(el){N.cambiar(C.actual,o=>{o.rating=+el.dataset.v;},'cliente','Calificó con '+el.dataset.v).then(()=>{toast('¡Gracias por contarnos!');render();});},
   copiar(el){copiar(el.dataset.v);},
   // perfil y lealtad
-  perfil(){if(H){H.tipo='perfil';H.editar=false;pintarHoja();$('tlSheet').scrollTop=0;}else abrirHoja({tipo:'perfil'});},
+  // Con cuenta: la pantalla «Mi perfil». Sin cuenta: la hoja para iniciar sesión (o crearla, data-v="crear"); la canasta no se toca
+  perfil(el){
+    if(CALMA()){if(cuentaActiva())irPerfil();else abrirCuenta(el?.dataset?.v);return;}
+    if(H){H.tipo='perfil';H.editar=false;pintarHoja();$('tlSheet').scrollTop=0;}else abrirHoja({tipo:'perfil'});
+  },
   'perfil-editar'(){H.editar=true;pintarHoja();$('tlSheet').scrollTop=0;$('tlPNom')?.focus();},
   'perfil-cancelar'(){H.editar=false;pintarHoja();},
   'perfil-crear'(){
@@ -2148,23 +2359,37 @@ const ACT={
   'perfil-cuenta-entrar'(){
     const email=String($('tlPEmail')?.value||C.perfil.correo||C.authEmail||'').trim(),pass=String($('tlPPass')?.value||C.authPassword||'');
     C.authEmail=email;C.authPassword=pass;C.perfil.correo=email;guardar();
-    N.entrarCorreo(email,pass).then(async()=>{C.authPassword='';cargarDirecciones();if(N.avisos.permiso?.()==='granted')await N.avisos.push?.();toast('✅ Sesión iniciada: tus pedidos y hojas están protegidos');if(C.paso==='datos'){cerrarHoja();render();}else{pintarHoja();}}).catch(e=>toast(e.message||'No se pudo iniciar sesión'));
+    if(!esCorreo(email)){errorEn('tlPEmail',email?'Ese correo no está completo. Ejemplo: vos@correo.com':'Escribí tu correo');return;}
+    if(pass.length<8){errorEn('tlPPass',pass?'La contraseña tiene al menos 8 caracteres':'Escribí tu contraseña');return;}
+    ocupar('perfil-cuenta-entrar',true);
+    N.entrarCorreo(email,pass).then(async()=>{if(H)H.ocupado='';if(N.avisos.permiso?.()==='granted')await N.avisos.push?.();cuentaLista('✅ Sesión iniciada: tus pedidos y hojas están protegidos');}).catch(e=>{ocupar('perfil-cuenta-entrar',false);errorCuenta(e,'entrar');});
   },
   'perfil-cuenta-crear'(){
     const email=String($('tlPEmail')?.value||C.perfil.correo||C.authEmail||'').trim(),pass=String($('tlPPass')?.value||C.authPassword||'');
     const n=String($('tlPNom')?.value||C.perfil.nombre||'').trim(),t=String($('tlPTel')?.value||C.perfil.tel||'').trim();
-    if(n.length<2){toast('Escribí tu nombre');$('tlPNom')?.focus();return;}
-    if(telDig(t).length!==8){toast('Escribí un teléfono de 8 números');$('tlPTel')?.focus();return;}
+    if(n.length<2){errorEn('tlPNom','Escribí tu nombre');return;}
+    if(telDig(t).length!==8){errorEn('tlPTel','Escribí un teléfono de 8 números');return;}
     C.perfil={...C.perfil,nombre:n,tel:t};
     C.authEmail=email;C.authPassword=pass;C.perfil.correo=email;guardar();
-    N.registrarCorreo(email,pass,{full_name:perfilNombre(),phone:telDig(perfilTelefono())}).then(async r=>{C.authPassword='';if(r.confirmacion){pintarHoja();toast('📧 Cuenta creada. Revisá tu correo y luego iniciá sesión aquí.');return;}cargarDirecciones();if(N.avisos.permiso?.()==='granted')await N.avisos.push?.();toast('✅ Cuenta creada: tus pedidos viajan con vos');if(C.paso==='datos'){cerrarHoja();render();}else{pintarHoja();}}).catch(e=>toast(e.message||'No se pudo crear la cuenta'));
+    if(!esCorreo(email)){errorEn('tlPEmail',email?'Ese correo no está completo. Ejemplo: vos@correo.com':'Escribí tu correo');return;}
+    if(pass.length<8){errorEn('tlPPass','La contraseña lleva al menos 8 caracteres');return;}
+    if(!$('tlConsentOn')?.checked){errorEn('tlConsentOn','Marcá la casilla para crear la cuenta');return;}
+    const consentimiento={at:new Date().toISOString(),version:CONSENT_V};
+    ocupar('perfil-cuenta-crear',true);
+    N.registrarCorreo(email,pass,{full_name:perfilNombre(),phone:telDig(perfilTelefono()),consentimiento}).then(async r=>{
+      C.consent=consentimiento;guardar();if(H)H.ocupado='';   // aceptó: queda con su fecha y versión
+      if(r.confirmacion){C.authPassword='';if(H){H.modo='correo';pintarHoja();$('tlSheet').scrollTop=0;}toast('📧 Cuenta creada. Revisá tu correo y luego iniciá sesión aquí.');return;}
+      if(N.avisos.permiso?.()==='granted')await N.avisos.push?.();cuentaLista('✅ Cuenta creada: tus pedidos viajan con vos');
+    }).catch(e=>{ocupar('perfil-cuenta-crear',false);errorCuenta(e,'crear');});
   },
   'perfil-recuperar'(){
     const email=String($('tlPEmail')?.value||C.perfil.correo||C.authEmail||'').trim();
-    N.recuperarCorreo(email).then(()=>toast('📧 Si el correo existe, te llegará un enlace para cambiar la contraseña')).catch(e=>toast(e.message||'No se pudo enviar el enlace'));
+    if(!esCorreo(email)){errorEn('tlPEmail','Escribí tu correo y volvé a tocar «Olvidé mi contraseña»');return;}
+    ocupar('perfil-recuperar',true);
+    N.recuperarCorreo(email).then(()=>{ocupar('perfil-recuperar',false);toast('📧 Si el correo existe, te llegará un enlace para cambiar la contraseña');}).catch(e=>{ocupar('perfil-recuperar',false);errorCuenta(e,'recuperar');});
   },
-  'perfil-salir'(){N.salir().then(()=>{toast('Sesión cerrada en este teléfono');pintarHoja();});},
-  'premio-usar'(el){C.premio=el.dataset.k;guardar();pintarHoja();buzz(10);toast('🎁 Listo: se descuenta en tu próximo pedido');},
+  'perfil-salir'(){N.salir().then(()=>{toast('Sesión cerrada en este teléfono');if(H)pintarHoja();else render();});},
+  'premio-usar'(el){C.premio=el.dataset.k;guardar();if(H)pintarHoja();else render();buzz(10);toast('🎁 Listo: se descuenta en tu próximo pedido');},
   premio(el){C.premio=el.dataset.k||null;guardar();buzz(6);render();},
   // hojas
   'h-x'(){cerrarHoja();},
@@ -2208,7 +2433,7 @@ document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[role="button"][data-act]')){e.preventDefault();e.target.click();}
 });
 $('tlSheetBg').addEventListener('click',()=>cerrarHoja());
-$('tlBitBtn').addEventListener('click',()=>abrirHoja({tipo:'perfil'}));
+$('tlBitBtn').addEventListener('click',()=>ACT.perfil());
 // Lo que necesita feria-promos.js de La Feria (promesa, promos, raspadita y «llegó feo»)
 window.FeriaApp={C,abrirHoja,cerrarHoja,render,toast,fiesta,buzz,misPedidos,cuentaActiva,esEnvio,cestaTotal,suc,foto,track,qtxt,
   hoja:()=>H,unir:()=>!C.cambio&&!C.aparte&&cambiableActivo(C.retiro.suc),envioListo:()=>{const s=suc(C.retiro.suc);const e=esEnvio()&&s&&C.retiro.ubi?envioEstimado(s,C.retiro.ubi):null;return e&&!e.fuera?e:null;},
@@ -2228,6 +2453,7 @@ N.on(tipo=>{
     sincronizarPerfilAuth();
     if(a.email){C.authEmail=a.email;C.perfil.correo=a.email;guardar();}
     if(a.verificado){cargarDirecciones();if(C.mis.length===0){C.mis=N.lista().map(o=>o.id);guardar();}}
+    pintarMenu();
     if(!H)render(false,true);else pintarHoja();
   }
   // Con cuenta: los pedidos de la cuenta que llegan de la nube (otro teléfono, teléfono nuevo) entran a «mis pedidos»
@@ -2262,11 +2488,8 @@ if(kT!==null){P.delete('tienda');try{history.replaceState(null,'',location.pathn
 if(!MINI&&!C.cambio&&suc(kT)&&suc(kT).activa!==false&&C.retiro.suc!==kT){C.retiro.suc=kT;_cat=null;asegurarRetiro();guardar();}}}
 window.addEventListener('hashchange',()=>{if(importarHash()){history.replaceState({paso:C.paso,id:C.actual,cat:C.pasillo},'',location.pathname+location.search);render(true);arriba();}});
 // ══════════════ Equipo de la tienda ══════════════
-// En un equipo de la tienda solo aparece ⌂ para volver al menú. Los avisos de pedidos nuevos
+// El personal que entró ve «Menú» para volver al Inicio de ARAMO (pintarMenu). Los avisos de pedidos nuevos
 // y el acceso al Mostrador viven únicamente en la app de la tienda (APP.html), nunca aquí.
-const LOCAL_TIENDA=MINI?null:LS.get('aramo_local',null);
-document.querySelector('.tl-back')?.toggleAttribute('hidden',!LOCAL_TIENDA);
-$('tlInicio')?.toggleAttribute('hidden',!!LOCAL_TIENDA);
 // ⌂ vuelve al menú al instante. En la compu el Taller se abrió en otra pestaña desde el menú:
 // se cierra esta y queda la del menú (que nunca se fue). En el celular abre el menú guardado.
 document.querySelector('.tl-back')?.addEventListener('click',e=>{
