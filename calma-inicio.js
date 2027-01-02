@@ -463,7 +463,8 @@
    No se duplica la lógica de entrar: la hoja es la de siempre (ACT.personal → pintarPersonal) y los botones siguen
    siendo data-mo="personal-entrar|personal-crear|personal-salir". Aquí solo:
      · el botón de cuenta del Inicio y la fila de Ajustes (window.CalmaCuenta.boton() / .fila(), usados al armar cada uno);
-     · la hoja se acomoda en tres estados (sin sesión · sesión de personal · entró sin permiso) en cuanto se dibuja;
+     · la hoja se acomoda en tres estados (sin sesión · sesión de personal · entró sin permiso) en cuanto se dibuja; sin sesión son DOS pantallas
+       que no se confunden: «Iniciar sesión» y «Crear cuenta» (v166). Es el respaldo: el teléfono se conecta solo con la contraseña de entrada;
      · los errores de entrar quedan escritos en la hoja (se envuelve AramoNube.entrarCorreo / registrarCorreo: misma llamada);
      · «Usar código» e «Invitar a alguien del personal» (funciones de la nube de supabase-personal-invitaciones.sql; si el
        SQL todavía no está pegado, la hoja queda con el código de la cuenta y «Copiar», como antes);
@@ -511,7 +512,7 @@
   function fila() {
     var s = estado();
     var b = el('button', 'ui-lista-fila cai-cuenta-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('persona', 22) + '</span>' +
-      '<span>Cuenta de personal<small data-cai-cuenta-sub>' + esc(lineaEstado(s)) + '</small></span>' + ic('siguiente', 20));
+      '<span>Cuenta con correo<small data-cai-cuenta-sub>' + esc(s.tipo === 'fuera' ? 'De respaldo' : lineaEstado(s)) + '</small></span>' + ic('siguiente', 20));
     b.type = 'button'; b.setAttribute('data-mo', 'personal'); b.setAttribute('data-cai-cuenta-fila', s.tipo);
     return b;
   }
@@ -524,7 +525,7 @@
     });
     d.querySelectorAll('[data-cai-cuenta-fila]').forEach(function (f) {
       f.setAttribute('data-cai-cuenta-fila', s0.tipo);
-      var t = f.querySelector('[data-cai-cuenta-sub]'); if (t) t.textContent = lineaEstado(s0);
+      var t = f.querySelector('[data-cai-cuenta-sub]'); if (t) t.textContent = s0.tipo === 'fuera' ? 'De respaldo' : lineaEstado(s0);
     });
     if (s0.tipo !== 'fuera') sabeListo();                                   // se va sabiendo si la nube ya tiene los códigos
   }
@@ -572,6 +573,8 @@
     if (/invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos. Revisá y probá de nuevo.';
     if (/email not confirmed/i.test(m)) return 'Todavía falta confirmar el correo. Abrí el mensaje que te llegó y tocá el enlace.';
     if (/already registered|already been registered/i.test(m)) return 'Ese correo ya tiene cuenta. Tocá «Iniciar sesión».';
+    if (/password.*(weak|pwned|leaked|known|easy)|weak.*password/i.test(m)) return 'Esa contraseña es muy fácil de adivinar. Probá con otra.';
+    if (/email.*(invalid|not valid)|invalid.*email|unable to validate email/i.test(m)) return 'La nube no acepta ese correo. Revisá que esté bien escrito.';
     if (/rate limit|too many|security purposes/i.test(m)) return 'Hubo muchos intentos. Esperá un ratito y probá otra vez.';
     if (/failed to fetch|networkerror|load failed|network|no respondi|todav.a no est. disponible|sin librer/i.test(m)) return SIN_NUBE;
     return m || 'No se pudo. Probá de nuevo.';
@@ -584,7 +587,7 @@
     e.textContent = m; e.hidden = !m;
     if (m) { try { e.scrollIntoView({ block: 'nearest' }); } catch (x) {} }
   }
-  var ETQ = { 'personal-entrar': ['Entrando…', 'Iniciar sesión'], 'personal-crear': ['Creando…', 'Crear cuenta'], 'personal-salir': ['Saliendo…', 'Cerrar sesión'] };
+  var ETQ = { 'personal-entrar': ['Entrando…', 'Iniciar sesión'], 'personal-crear': ['Creando…', 'Crear mi cuenta'], 'personal-salir': ['Saliendo…', 'Cerrar sesión'] };
   function ocupar(hook, si) {
     var sh = sheet(); if (!sh) return;
     sh.querySelectorAll('.cc [data-mo="personal-entrar"],.cc [data-mo="personal-crear"],.cc [data-mo="personal-salir"]').forEach(function (b) {
@@ -598,9 +601,11 @@
       var f = n[p[0]]; if (typeof f !== 'function') return;
       n[p[0]] = function () {
         var args = arguments; ocupar(p[1], true); ponerError(''); pendiente = '';
+        var nom = sheet() && sheet().querySelector('#ccNombre');                       // el nombre de «Crear cuenta» viaja con la cuenta
+        if (p[0] === 'registrarCorreo' && nom && nom.value.trim()) args = [args[0], args[1], Object.assign({}, args[2], { nombre: nom.value.trim() })];
         return Promise.resolve().then(function () { return f.apply(n, args); }).then(function (r) {
           ocupar(p[1], false);
-          if (p[0] === 'registrarCorreo') pendiente = r && r.confirmacion ? 'Te mandamos un correo a ' + String(args[0] || '').trim() + ': abrilo, tocá el enlace y después iniciá sesión aquí.' : 'Cuenta creada.';
+          if (p[0] === 'registrarCorreo') { VISTA = 'entrar'; pendiente = r && r.confirmacion ? 'Te mandamos un correo a ' + String(args[0] || '').trim() + ': abrilo, tocá el enlace y después iniciá sesión aquí.' : 'Cuenta creada.'; }
           return r;
         }, function (e) {
           ocupar(p[1], false);
@@ -618,35 +623,93 @@
     l.appendChild(t); l.appendChild(caja); return l;
   }
   function errorVacio() { var p = el('p', 'cc-error'); p.setAttribute('role', 'alert'); p.hidden = true; return p; }
+  /* ── Lo escrito: el iPhone llena los campos solo (a veces sin avisar) y mete espacios o letras que no se ven. Se lee SIEMPRE lo que está a la
+     vista, se limpia y recién ahí se revisa (antes salía «Escribí un correo válido» con un correo bueno) ── */
+  var INVISIBLE = /[\s\u00a0\u00ad\u034f\u061c\u180e\u200b-\u200f\u2028-\u202f\u205f-\u206f\ufeff]/g;
+  function limpioCorreo(v) { return String(v || '').replace(INVISIBLE, '').replace(/[.,;]+$/, '').toLowerCase(); }
+  var CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  function campoMal(inp, m) {
+    var l = inp && inp.closest('.cc-campo'); if (!l) return;
+    var p = l.nextElementSibling; if (!(p && p.classList.contains('cc-campo-mal'))) { p = el('p', 'cc-campo-mal'); p.setAttribute('role', 'alert'); l.after(p); }
+    p.innerHTML = m ? ic('alerta', 16) + '<span>' + esc(m) + '</span>' : ''; p.hidden = !m;
+    l.classList.toggle('mal', !!m); inp.setAttribute('aria-invalid', m ? 'true' : 'false');
+  }
+  function revisarCampos(crear) {
+    var sh = sheet(), q = function (id) { return sh.querySelector('#' + id); };
+    var nom = q('ccNombre'), mail = q('stEmail'), pass = q('stPass'), rep = q('ccRepite'), primero = null;
+    if (!mail || !pass) return false;
+    var limpio = limpioCorreo(mail.value); if (limpio !== mail.value) mail.value = limpio;
+    [mail, pass].forEach(function (x) { x.dispatchEvent(new Event('input', { bubbles: true })); });   // puerta.js manda lo que anota en «input»
+    function mal(x, m) { campoMal(x, m); if (m && !primero) primero = x; }
+    if (crear && nom) mal(nom, nom.value.trim() ? '' : 'Escribí tu nombre.');
+    mal(mail, !limpio ? 'Escribí tu correo.' : CORREO.test(limpio) ? '' : 'Ese correo está incompleto. Es algo como nombre@gmail.com');
+    mal(pass, !pass.value ? 'Escribí tu contraseña.' : pass.value.length < 8 ? (crear ? 'Faltan letras o números: son 8 como mínimo.' : 'Las contraseñas de la cuenta tienen 8 o más.') : '');
+    if (crear && rep) mal(rep, !rep.value ? 'Escribila otra vez.' : rep.value !== pass.value ? 'No es igual a la de arriba.' : '');
+    if (primero) { try { primero.focus(); primero.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+    return !primero;
+  }
+  // antes que puerta.js: se limpia y se revisa; si algo está mal, no se manda nada
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.cc-pie [data-mo="personal-entrar"],.cc-pie [data-mo="personal-crear"]'); if (!b || !sheet() || !sheet().contains(b)) return;
+    ponerError('');
+    if (!revisarCampos(b.getAttribute('data-mo') === 'personal-crear')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  d.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-mo="personal"]')) VISTA = 'entrar'; }, true);
+  function medida(v) {
+    if (!v) return [0, 'Mínimo 8 letras o números'];
+    if (v.length < 8) return [1, 'Faltan ' + (8 - v.length)];
+    var tipos = [/[a-záéíóúñ]/, /[A-ZÁÉÍÓÚÑ]/, /\d/, /[^\wáéíóúñÁÉÍÓÚÑ]/].filter(function (r) { return r.test(v); }).length;
+    return v.length >= 12 || tipos >= 3 ? [3, 'Muy buena'] : [2, 'Sirve. Con más letras es más segura'];
+  }
+  function ojo(pass) {
+    var ver = el('button', 'cc-ver', ic('ojo', 22)); ver.type = 'button'; ver.setAttribute('aria-label', 'Mostrar la contraseña'); ver.setAttribute('aria-pressed', 'false');
+    ver.addEventListener('click', function () { var v = pass.type === 'password'; pass.type = v ? 'text' : 'password'; ver.setAttribute('aria-pressed', String(v)); ver.setAttribute('aria-label', v ? 'Esconder la contraseña' : 'Mostrar la contraseña'); });
+    return ver;
+  }
+  function entradaDe(inp, id, tipo, auto, ejemplo) {
+    if (!inp) { inp = el('input'); inp.id = id; inp.placeholder = ejemplo || ''; }
+    inp.classList.add('cc-in'); inp.type = tipo; inp.autocomplete = auto;
+    if (tipo !== 'text') { inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('autocorrect', 'off'); inp.spellcheck = false; }
+    if (ejemplo) inp.placeholder = ejemplo;
+    if (!inp.__cc) { inp.__cc = true; inp.addEventListener('input', function () { ponerError(''); campoMal(inp, ''); }); inp.addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var b = sheet().querySelector('.cc-pie [data-mo="personal-entrar"],.cc-pie [data-mo="personal-crear"]'); if (b) b.click(); }); }
+    return inp;
+  }
+  var VISTA = 'entrar';                                     // sin sesión: 'entrar' | 'crear'
   function armarHoja(sh) {
-    var s = estado(), email = sh.querySelector('#stEmail'), pass = sh.querySelector('#stPass');
+    var s = estado(), email = sh.querySelector('#stEmail'), pass = sh.querySelector('#stPass'), nombre = sh.querySelector('#ccNombre'), repite = sh.querySelector('#ccRepite');
     var guarda = [].slice.call(sh.children).filter(function (n) { return n.classList.contains('mo-grip') || n.classList.contains('mo-x'); });
     var cc = el('div', 'cc'), pie = el('div', 'ca-fijo cc-pie'), msg = pendiente; pendiente = '';
-    cc.setAttribute('data-estado', s.tipo);
-    var tono = s.tipo === 'sinpermiso' ? 'ambar' : s.tipo === 'personal' ? 'verde' : 'morado';
-    var sub = s.tipo === 'fuera' ? 'Entrá con tu cuenta para que lo que cambiés se guarde en la nube.'
+    var crear = s.tipo === 'fuera' && VISTA === 'crear';
+    cc.setAttribute('data-estado', s.tipo); if (s.tipo === 'fuera') cc.setAttribute('data-vista', crear ? 'crear' : 'entrar');
+    var tono = s.tipo === 'sinpermiso' ? 'ambar' : s.tipo === 'personal' ? 'verde' : crear ? 'azul' : 'verde';
+    var titulo = s.tipo !== 'fuera' ? 'Cuenta con correo' : crear ? 'Crear cuenta' : 'Hola de nuevo';
+    var sub = s.tipo === 'fuera' ? (crear ? 'Se hace una sola vez, con tu correo.' : 'Entrá con tu correo y tu contraseña.')
       : s.tipo === 'personal' ? 'Lo que cambiés en este aparato se guarda en la nube.' : '';
-    cc.innerHTML = '<div class="cc-cab ca-t-' + tono + '"><span class="cc-cab-ico ca-ico ca-ico--suave">' + ic(s.tipo === 'sinpermiso' ? 'candado' : 'persona', 24) + '</span>' +
-      '<h2 class="cc-tit">Cuenta de personal</h2></div>' + (sub ? '<p class="cc-sub cc-sub--cab">' + sub + '</p>' : '');
+    cc.innerHTML = '<div class="cc-cab ca-t-' + tono + '"><span class="cc-cab-ico ca-ico ca-ico--suave">' + ic(s.tipo === 'sinpermiso' ? 'candado' : crear ? 'mas' : 'persona', 24) + '</span>' +
+      '<h2 class="cc-tit">' + titulo + '</h2></div>' + (sub ? '<p class="cc-sub cc-sub--cab">' + sub + '</p>' : '');
 
     if (s.tipo === 'fuera') {
       var form = el('div', 'cc-form');
-      if (!email) { email = el('input'); email.id = 'stEmail'; email.type = 'email'; email.autocomplete = 'email'; email.placeholder = 'taller@correo.com'; }
-      if (!pass) { pass = el('input'); pass.id = 'stPass'; pass.type = 'password'; pass.autocomplete = 'current-password'; pass.placeholder = 'Mínimo 8 caracteres'; }
-      email.classList.add('cc-in'); pass.classList.add('cc-in'); pass.type = 'password';
-      var ver = el('button', 'cc-ver', ic('ojo', 22)); ver.type = 'button'; ver.setAttribute('aria-label', 'Mostrar la contraseña'); ver.setAttribute('aria-pressed', 'false');
-      ver.addEventListener('click', function () { var v = pass.type === 'password'; pass.type = v ? 'text' : 'password'; ver.setAttribute('aria-pressed', String(v)); ver.setAttribute('aria-label', v ? 'Esconder la contraseña' : 'Mostrar la contraseña'); });
-      form.appendChild(campo('Correo', email)); form.appendChild(campo('Contraseña', pass, ver));
-      var olv = el('button', 'cc-btn-q cc-olvide', '<span>Olvidé mi contraseña</span>'); olv.type = 'button'; olv.setAttribute('data-cc', 'olvide'); form.appendChild(olv);
+      email = entradaDe(email, 'stEmail', 'email', 'email', 'nombre@gmail.com'); email.inputMode = 'email';
+      pass = entradaDe(pass, 'stPass', 'password', crear ? 'new-password' : 'current-password', crear ? 'Mínimo 8' : 'Tu contraseña');
+      if (crear) { nombre = entradaDe(nombre, 'ccNombre', 'text', 'name', 'Como te dicen'); nombre.setAttribute('autocapitalize', 'words'); nombre.maxLength = 30; form.appendChild(campo('Tu nombre', nombre)); }
+      form.appendChild(campo('Correo', email)); form.appendChild(campo('Contraseña', pass, ojo(pass)));
+      if (crear) {
+        var med = el('div', 'cc-medida', '<span class="cc-medida-b" aria-hidden="true"><i></i><i></i><i></i></span><small></small>');
+        var medir = function () { var m = medida(pass.value); med.setAttribute('data-n', String(m[0])); med.querySelector('small').textContent = m[1]; };
+        form.appendChild(med); medir(); pass.addEventListener('input', medir);
+        repite = entradaDe(repite, 'ccRepite', 'password', 'new-password', 'La misma');
+        form.appendChild(campo('Repetí la contraseña', repite, ojo(repite)));
+      } else {
+        var olv = el('button', 'cc-btn-q cc-olvide', '<span>Olvidé mi contraseña</span>'); olv.type = 'button'; olv.setAttribute('data-cc', 'olvide'); form.appendChild(olv);
+      }
       cc.appendChild(form);
-      var ey = function () { ponerError(''); };
-      email.addEventListener('input', ey); pass.addEventListener('input', ey);
-      pass.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var b = sh.querySelector('.cc [data-mo="personal-entrar"]'); if (b) b.click(); } });
       cc.appendChild(errorVacio());
       if (msg) cc.appendChild(el('p', 'cc-aviso cc-aviso--ok', ic('ok', 20) + '<span>' + esc(msg) + '</span>'));
-      cc.appendChild(el('p', 'cc-nota', 'Si es tu primera vez, escribí tu correo y una contraseña de 8 letras o más y tocá «Crear cuenta». Después te autorizan con un código.'));
-      pie.innerHTML = '<button type="button" class="cc-btn" data-mo="personal-entrar"><span>Iniciar sesión</span></button>' +
-        '<div class="cc-q"><span>¿No tenés cuenta?</span><button type="button" class="cc-btn-q" data-mo="personal-crear"><span>Crear cuenta</span></button></div>';
+      if (crear) cc.appendChild(el('p', 'cc-nota', 'Después confirmás el correo que te llegue y alguien del personal te da permiso.'));
+      else if (!window.CalmaAparato || !window.CalmaAparato.conexion || window.CalmaAparato.conexion() !== 'sin-nube') cc.appendChild(el('p', 'cc-nota', 'Es un respaldo: al entrar con tu nombre y tu contraseña, el teléfono se conecta solo.'));
+      pie.innerHTML = '<button type="button" class="cc-btn" data-mo="' + (crear ? 'personal-crear' : 'personal-entrar') + '"><span>' + (crear ? 'Crear mi cuenta' : 'Iniciar sesión') + '</span></button>' +
+        '<div class="cc-q"><span>' + (crear ? '¿Ya tenés cuenta?' : '¿No tenés cuenta?') + '</span><button type="button" class="cc-btn-q" data-cc="' + (crear ? 'ir-entrar' : 'ir-crear') + '"><span>' + (crear ? 'Iniciar sesión' : 'Crear cuenta') + '</span></button></div>';
     } else if (s.tipo === 'personal') {
       cc.insertAdjacentHTML('beforeend', '<div class="cc-perfil"><span class="cc-av" aria-hidden="true">' + esc(s.inicial) + '<i class="cc-punto"></i></span>' +
         '<div class="cc-perfil-tx"><b>' + esc(s.nombre) + '</b><span>' + esc(s.email) + '</span><em><i class="cc-punto-s"></i>Sesión de personal activa</em></div></div>');
@@ -691,12 +754,16 @@
     pie.insertBefore(b, pie.firstChild);
   }
 
+  function ponerVista() { var sh = sheet(); if (!sh) return; armarHoja(sh); try { sh.scrollTop = 0; var f = sh.querySelector('.cc-form input'); if (f && !f.value) f.focus({ preventScroll: true }); } catch (e) {} }
+
   /* ── Acciones de la hoja (cada una busca su botón por data-cc; las de entrar y salir siguen siendo las de siempre) ── */
   function ocupado(b, si, txt) {
     var t = b.querySelector('span'); b.disabled = !!si; b.setAttribute('aria-busy', si ? 'true' : 'false');
     if (t) { if (si) { b.__txt = t.textContent; t.textContent = txt; } else if (b.__txt) { t.textContent = b.__txt; b.__txt = ''; } }
   }
   var ACCION = {
+    'ir-crear': function () { VISTA = 'crear'; ponerVista(); },
+    'ir-entrar': function () { VISTA = 'entrar'; ponerVista(); },
     // «Revisar de nuevo» (sin los códigos): vuelve a preguntarle a la nube si ya la autorizaron
     revisar: function (b) {
       ocupado(b, true, 'Revisando…');
@@ -752,8 +819,9 @@
     },
     // «Olvidé mi contraseña»: la app ya sabe mandar el enlace (AramoNube.recuperarCorreo)
     olvide: function (b) {
-      var inp = d.getElementById('stEmail'), mail = inp ? String(inp.value || '').trim() : '', n = nube();
-      if (!mail) { ponerError('Escribí tu correo arriba y tocá de nuevo.'); if (inp) inp.focus(); return; }
+      var inp = d.getElementById('stEmail'), mail = inp ? limpioCorreo(inp.value) : '', n = nube();
+      if (inp) inp.value = mail;
+      if (!CORREO.test(mail)) { campoMal(inp, mail ? 'Ese correo está incompleto. Es algo como nombre@gmail.com' : 'Escribí aquí tu correo y tocá de nuevo.'); if (inp) inp.focus(); return; }
       ponerError(''); ocupado(b, true, 'Mandando…');
       Promise.resolve().then(function () { return n.recuperarCorreo(mail); }).then(function () {
         ocupado(b, false);
@@ -795,8 +863,9 @@
           if (opt && opt.id === 'moToast' && typeof m === 'string') {
             if (ultimoError && m === ultimoError) { ultimoError = ''; if (d.querySelector('#moSheet .cc .cc-error:not([hidden])')) return { cerrar: function () {} }; }
             if (/inici. sesi.n de personal/i.test(m) && /no se guard/i.test(m)) {
-              a[0] = 'No se guardó en la nube. Iniciá sesión.';
-              a[1] = Object.assign({}, opt, { deshacer: abrirCuenta, textoDeshacer: 'Iniciar sesión', ms: 9000 });
+              var sinNube = !window.CalmaAparato || window.CalmaAparato.conexion() === 'sin-nube';
+              a[0] = 'No se guardó en la nube: este teléfono todavía no está conectado.';
+              a[1] = Object.assign({}, opt, { deshacer: sinNube ? abrirCuenta : function () { if (window.CalmaEntrada) window.CalmaEntrada.hojaPersona(); }, textoDeshacer: sinNube ? 'Iniciar sesión' : 'Ver', ms: 9000 });
             } else if (/UUID a aramo_staff/i.test(m)) {
               a[0] = /verificado/i.test(m) ? 'Entraste, pero falta el permiso de personal.' : 'Cuenta creada.';
             }
@@ -1116,7 +1185,7 @@
       (E.editar ? '<p class="cae-ayuda">Tocá el nombre que querés quitar.</p>' : '') +
       (quien ? '<div class="cae-quien' + (lista.length > 1 ? ' cae-quien--3' : '') + '" role="group" aria-label="Quién entra">' + quien + '</div>' : '') + conf + nota +
       (nuevo && !E.editar ? '<label class="cae-campo"><span class="cae-campo-et">' + (lp.todos.length ? 'Nombre de la otra persona' : 'Escribí tu nombre') + '</span><input id="caeNombre" class="ui-campo-in" type="text" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="' + esc(E.texto) + '"></label>' : '') +
-      '<h2 class="cae-sec cae-sec--clave">Contraseña de 4 números</h2>' +
+      '<h2 class="cae-sec cae-sec--clave">' + (tienePropia(personaElegida()) ? 'Tu contraseña propia' : 'Contraseña de 4 números') + '</h2>' +
       '<div class="loc-clave cae-clave cae-caja"><div class="loc-dig" id="caeDig" role="img" aria-label="Números escritos: ' + E.clave.length + '">' + dots + '</div>' +
       '<p class="cae-error" id="caeError" role="alert" hidden></p>' +
       '<div class="loc-pad" id="caePad">' + pad + '</div></div>' +
@@ -1163,6 +1232,8 @@
     if (E.cambio) { E.cambio = null; L.classList.remove('open'); d.body.classList.remove('pu-lock'); return; }   // se sigue donde estaba
     if (foco && k) { var b = L.querySelector('[data-loc="' + k + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
   }
+  function tienePropia(n) { var A = window.CalmaAparato; return !!(n && A && A.tienePropia && A.tienePropia(n)); }
+  function espera(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var enviando = false;
   function entrar() {
     if (enviando || !E.k) return;
@@ -1171,16 +1242,21 @@
     enviando = true;
     var txt = E.clave, bt = loc() && loc().querySelector('#caeEntrar'), A = window.CalmaAparato;
     var lento = setTimeout(function () { if (bt) { bt.disabled = true; bt.textContent = 'Un momento…'; } }, 350);
-    // en un aparato nuevo la contraseña la revisa la nube y de una vez lo deja conectado (calma-aparato.js); en los demás, aquí mismo
+    // en un aparato nuevo la contraseña la revisa la nube y de una vez lo deja conectado (calma-aparato.js); en los demás, aquí mismo.
+    // Quien tiene contraseña propia entra SOLO con esa: la de la tienda no le sirve (se revisa en la nube; sin internet, con la ya probada aquí)
     // entrar no espera a la nube (dueño: rápido, y que sin internet se pueda): si la contraseña es la de este aparato, a la media entra y la
     // conexión sigue por detrás. Si la nube contesta que esa contraseña ya la cambiaron, vuelve a la pantalla 1 a pedir la nueva.
-    var yaEntro = false, pronto = new Promise(function (si) { setTimeout(function () { claveOk(k, txt).then(function (ok) { if (ok) si('ya'); }, function () {}); }, 500); });
+    var es = A && A.propia ? A.propia(pers) : Promise.resolve(false);
+    var yaEntro = false, pronto = new Promise(function (si) {
+      Promise.all([espera(500), Promise.race([es, espera(900).then(function () { return tienePropia(pers); })])]).then(function (r) { if (!r[1]) claveOk(k, txt).then(function (ok) { if (ok) si('ya'); }, function () {}); });
+    });
     var deNube = huella(txt).then(function (h) { return A && A.conClave ? A.conClave(k, pers, h) : null; });
     deNube.then(function (r) { if (yaEntro && r === false) vieja(k, pers); }, function () {});
     Promise.race([pronto, deNube.then(function (r) { return r == null ? claveOk(k, txt) : r; })]).then(function (ok) {
       if (ok === 'ya') { ok = true; yaEntro = true; }
       enviando = false; clearTimeout(lento); if (bt) bt.textContent = 'Entrar';
       if (!E.k) return;
+      if (ok === 'sin') { E.clave = ''; estado(); ponerError('Sin internet no puedo revisar tu contraseña propia en este aparato. Probá cuando vuelva.'); return; }
       if (ok === 'tope') { E.clave = ''; ponerError('Muchas contraseñas malas seguidas. Probá en 15 minutos, o entrá desde un aparato que ya use ARAMO.'); estado(); return; }
       if (!ok) {
         falloClave(); E.clave = '';
@@ -1197,9 +1273,11 @@
       if (b) { pasando = true; try { b.click(); } finally { pasando = false; } }
     }, function () { enviando = false; clearTimeout(lento); if (bt) bt.textContent = 'Entrar'; estado(); ponerError('No se pudo revisar la contraseña. Probá otra vez.'); });
   }
-  function vieja(k, pers) {
+  function vieja(k, pers) { otraVez(k, pers, tienePropia(pers) ? pers + ' tiene contraseña propia. Escribila.' : 'Esa contraseña ya la cambiaron. Poné la nueva.'); }
+  // la nube dijo que esa contraseña no es: sale y se le pide otra vez
+  function otraVez(k, pers, msg) {
     var q = quienSesion(); if (!q || q.k !== k || q.nombre !== pers) return;
-    salir(); Promise.resolve().then(function () { abrirPaso(k); var ya = listaPaso(k).todos.filter(function (x) { return igual(x, pers); })[0]; if (ya) { E.sel = ya; render(); } ponerError('Esa contraseña ya la cambiaron. Poné la nueva.'); });
+    salir(); Promise.resolve().then(function () { abrirPaso(k); var ya = listaPaso(k).todos.filter(function (x) { return igual(x, pers); })[0]; if (ya) { E.sel = ya; render(); } ponerError(msg); });
   }
   function tecla(x) {
     if (esperaMs() || !E.k || enviando) return;
@@ -1266,28 +1344,42 @@
   }, true);
 
   /* ═══ B · EL INICIO: campana, pastilla de la persona y su hoja ═══ */
-  function puntoCuenta() { var s = window.CalmaCuenta && window.CalmaCuenta.estado ? window.CalmaCuenta.estado() : { tipo: 'fuera' }; return s.tipo === 'personal' ? 'ok' : 'aviso'; }
+  function conexion() { var A = window.CalmaAparato; if (A && A.conexion) return A.conexion(); var c = window.CalmaCuenta; return c && c.estado().tipo === 'personal' ? 'conectado' : 'falta'; }
+  function puntoCuenta() { return conexion() === 'conectado' ? 'ok' : 'aviso'; }
   function pastilla() {
     var q = quienSesion();
     if (!q) return '<button type="button" class="cai-persona cai-persona--nadie" data-cae="persona" aria-label="Todavía no dijiste quién entra. Tocá para escoger"><span class="cai-persona-av" aria-hidden="true">' + ic('persona', 20) + '</span><span class="cai-persona-tx">¿Quién sos?</span></button>';
     return '<button type="button" class="cai-persona" data-cae="persona" aria-haspopup="dialog" aria-label="Entró ' + esc(q.nombre) + '. Tocá para ver más"><span class="cai-persona-av" aria-hidden="true">' + esc(inicial(q.nombre)) +
       '<i class="cai-persona-punto cai-persona-punto--' + puntoCuenta() + '"></i></span><span class="cai-persona-tx">' + esc(q.nombre) + '</span></button>';
   }
-  function filaNube() {
+  /* «Conexión con la nube» era una fila para entrar con correo: ahora es solo el estado, porque el teléfono se conecta solo (v166) */
+  var CON = { conectado: ['Conectado', 'Aquí llegan los pedidos'], conectando: ['Conectando…', 'Se hace solo'],
+    'sin-internet': ['Sin internet', 'Se conecta solo cuando vuelva'], 'sin-nube': ['Todavía no está conectado', 'Por ahora no le llegan los pedidos de La Feria'],
+    clave: ['Falta la contraseña', 'Tocá para escribirla y conectarlo'], tope: ['En pausa un rato', 'Hubo muchas contraseñas malas: se reintenta solo'], falta: ['Todavía no está conectado', 'Se reintenta solo'] };
+  function filaConexion() {
+    var c = conexion(), t = CON[c] || CON.falta, tag = c === 'clave' ? 'button' : 'div';
+    return '<' + tag + (c === 'clave' ? ' type="button" data-cae="conectar"' : ' role="status"') + ' class="cae-con cae-con--' + c + '" data-cae-con><i aria-hidden="true"></i><span><b>' + t[0] + '</b><small>' + t[1] + '</small></span>' + (c === 'clave' ? ic('siguiente', 20) : '') + '</' + tag + '>';
+  }
+  window.addEventListener('aramo-conexion', function () { d.querySelectorAll('[data-cae-con]').forEach(function (x) { x.outerHTML = filaConexion(); }); });
+  // la cuenta con correo queda de respaldo, chiquita y al final
+  function filaCorreo() {
+    var P = window.AramoPerfil; if (P && P.esEmpleado()) return '';
     var s = window.CalmaCuenta && window.CalmaCuenta.estado ? window.CalmaCuenta.estado() : { tipo: 'fuera', email: '' };
-    var t = s.tipo === 'personal' ? 'Conectado · ' + s.email : s.tipo === 'sinpermiso' ? 'Entró, pero falta el permiso' : 'Sin esto, a este teléfono no le llegan los pedidos de La Feria. Se hace una sola vez.';
-    return '<button type="button" class="cae-nube" data-cae="cuenta"><span class="cai-fico ca-ico ca-ico--suave ca-t-' + (s.tipo === 'personal' ? 'verde' : 'ambar') + '">' + ic('persona', 22) + '</span>' +
-      '<span><b>Cuenta de personal</b><small class="cae-nube-' + s.tipo + '">' + esc(t) + '</small></span>' + ic('siguiente', 20) + '</button>';
+    var deCorreo = s.tipo !== 'fuera' && /@/.test(s.email);
+    return '<button type="button" class="cae-correo" data-cae="cuenta">' + (deCorreo ? 'Cuenta con correo: ' + esc(s.email) : 'Cuenta con correo (respaldo)') + '</button>';
   }
   function hojaPersona() {
     var q = quienSesion(); if (!q) { irAPaso(); return null; }
-    return C.hoja('Quién entró',
+    var A = window.CalmaAparato;
+    var h = C.hoja('Quién entró',
       '<div class="cae-h"><div class="cae-h-quien"><span class="cae-h-av" aria-hidden="true">' + esc(inicial(q.nombre)) + '</span><div><b>' + esc(q.nombre) + '</b>' +
       '<small>' + esc(nombreTienda(q.k || tiendaDelAparato())) + '</small><small>Entró ' + esc(cuando(q.at)) + '</small></div></div>' +
+      filaConexion() +
       '<div class="cae-h-bot"><button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae="cambiar">' + ic('persona', 20) + 'Cambiar de persona</button>' +
       '<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae="salir">' + ic('salir', 20) + 'Salir</button></div>' +
-      (window.CalmaAparato ? window.CalmaAparato.filas() : '') +
-      '<h3 class="cae-h-sec">Conexión con la nube</h3>' + filaNube() + '</div>', { clase: 'cae-hoja' });
+      (A ? A.filas() : '') + filaCorreo() + '</div>', { clase: 'cae-hoja' });
+    if (A && A.revisar && conexion() !== 'conectado') A.revisar();               // de una vez se intenta: el renglón cambia solo
+    return h;
   }
   // volver a la pantalla 1: tocando la pastilla de la tienda (así es la acción de siempre, «local»)
   function irAPaso(k) {
@@ -1307,7 +1399,13 @@
     else if (a === 'cambiar') { e.preventDefault(); C.cerrar(); setTimeout(function () { irAPaso(); }, 30); }
     else if (a === 'salir') { e.preventDefault(); C.cerrar(); setTimeout(salir, 30); }
     else if (a === 'cuenta') { e.preventDefault(); C.cerrar(); setTimeout(function () { if (window.CalmaCuenta) window.CalmaCuenta.abrir(); }, 360); }
+    else if (a === 'conectar') { e.preventDefault(); C.cerrar(); setTimeout(function () { if (window.CalmaAparato) window.CalmaAparato.conectar(); }, 360); }
   });
+  // Un empleado no entra a Ajustes (orden del dueño, 1 ene 2027). El engranaje va escondido (calma-aparato.css); esto es por si acaso
+  d.addEventListener('click', function (e) {
+    var P = window.AramoPerfil; if (!P || P.puede('ajustes') || !e.target.closest) return;
+    if (e.target.closest('[data-pu="ajustes-app"]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
 
   /* ═══ C · AJUSTES · Contraseña de entrada (una por tienda) ═══ */
   function ajustes(c) {
@@ -1343,9 +1441,11 @@
     pinta(); c.appendChild(card);
   }
 
-  /* ═══ C2 · AJUSTES · Personas que entran (una lista por tienda; en la nube si ya está pegado el SQL) ═══ */
+  /* ═══ C2 · AJUSTES · Personas que entran (una lista por tienda; en la nube si ya está pegado el SQL)
+     Al líder se le llama «Personas y permisos»: ahí mismo decide quién es autorizado y quién empleado, y se pone su contraseña propia ═══ */
+  function soyLider() { var P = window.AramoPerfil; return !!(P && P.esLider()); }
   function filaPersonas() {
-    var b = el('button', 'ui-lista-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('clientes', 22) + '</span><span>Personas que entran<small>Los nombres que salen al entrar</small></span>' + ic('siguiente', 20));
+    var b = el('button', 'ui-lista-fila', '<span class="cai-fico ca-ico ca-ico--suave ca-t-grafito">' + ic('clientes', 22) + '</span><span>' + (soyLider() ? 'Personas y permisos<small>Quién entra y qué ve cada quien</small>' : 'Personas que entran<small>Los nombres que salen al entrar</small>') + '</span>' + ic('siguiente', 20));
     b.type = 'button'; b.setAttribute('data-cae-aj', 'personas'); return b;
   }
   d.addEventListener('click', function (e) {
@@ -1353,10 +1453,18 @@
     var f = d.querySelector('#moSheet [data-sec="clave"]'); if (!f) return;
     e.preventDefault(); e.stopPropagation(); window.__caePersonas = true; f.click();   // se abre una hoja de Ajustes de las de siempre y se llena con este editor
   }, true);
+  function abrirPersonas() {                                                   // desde la tarjetita del Inicio
+    var g = d.querySelector('#puIn [data-pu="ajustes-app"]'); if (!g) return;
+    g.click(); var n = 0; (function paso() { var b = d.querySelector('#moSheet [data-cae-aj="personas"]'); if (b) { b.click(); return; } if (++n < 40) setTimeout(paso, 80); })();
+  }
+  var MOTIVO_P = { permiso: 'Este teléfono todavía no está conectado.', clave: 'No se pudo confirmar que sos vos. Salí, volvé a entrar con tu contraseña y probá de nuevo.', lider: 'Solo el líder puede cambiar esto.',
+    ultimo: 'No se puede: la tienda quedaría sin líder.', tope: 'Muchas contraseñas malas seguidas. Probá en 15 minutos.', nueva: 'Esa contraseña no sirve. Tienen que ser 4 números.' };
   function editorPersonas(c) {
     misIconos();
-    var a = c.parentNode, tit = a && a.querySelector('.aj6-tit'); if (tit) tit.textContent = 'Personas que entran';
+    var lider = soyLider(), A = window.CalmaAparato;
+    var a = c.parentNode, tit = a && a.querySelector('.aj6-tit'); if (tit) tit.textContent = lider ? 'Personas y permisos' : 'Personas que entran';
     var sel = tiendaDelAparato(), card = el('section', 'cai-card cae-aj cae-pe'), msgT = '', msgMal = false, ocupado = false;
+    var mia = el('section', 'cai-card cae-aj cae-mia');
     c.textContent = '';
     function N() { return window.CalmaNubeP && window.CalmaNubeP.activa() ? window.CalmaNubeP : null; }
     function actual(k) { return N() ? N().lista(k) : personas(k); }
@@ -1370,16 +1478,71 @@
           return '<button type="button" class="ui-opcion' + (k === sel ? ' on' : '') + '" data-cae-pe="t" data-k="' + k + '" aria-pressed="' + (k === sel) + '"><span>' + esc(nombreTienda(k)) + '</span></button>';
         }).join('') + '</div>' +
         '<h3 class="ui-grupo-tit cai-tit">Quién entra a ' + esc(nombreTienda(sel)) + '</h3>' +
-        (L.length ? '<ul class="cae-pe-lista">' + L.map(function (n, i) {
+        (lider ? '<dl class="cae-pe-que"><div><dt>Autorizado</dt><dd>Usa todo ARAMO, menos decidir permisos.</dd></div><div><dt>Empleado</dt><dd>Vende, atiende pedidos y La Feria, manda fotos y hace el cierre de caja. Nada más.</dd></div></dl>' : '') +
+        (L.length ? '<ul class="cae-pe-lista' + (lider ? ' cae-pe-lista--p' : '') + '">' + L.map(function (n, i) {
           return '<li><span class="cae-pe-n">' + esc(n) + '</span>' +
             '<button type="button" class="cae-pe-b" data-cae-pe="sube" data-i="' + i + '" aria-label="Subir a ' + esc(n) + '"' + (i === 0 ? ' disabled' : '') + '>' + ic('arriba', 20) + '</button>' +
             '<button type="button" class="cae-pe-b" data-cae-pe="baja" data-i="' + i + '" aria-label="Bajar a ' + esc(n) + '"' + (i === L.length - 1 ? ' disabled' : '') + '>' + ic('abajo', 20) + '</button>' +
-            '<button type="button" class="cae-pe-b cae-pe-x" data-cae-pe="quita" data-i="' + i + '" aria-label="Quitar a ' + esc(n) + '">' + ic('cerrar', 20) + '</button></li>';
+            '<button type="button" class="cae-pe-b cae-pe-x" data-cae-pe="quita" data-i="' + i + '" aria-label="Quitar a ' + esc(n) + '">' + ic('cerrar', 20) + '</button>' + (lider ? permisos(n) : '') + '</li>';
         }).join('') + '</ul>' : '<p class="aj6-txt">Todavía no hay nombres. Agregá el primero.</p>') +
         '<div class="cae-pe-nuevo"><label class="ui-campo"><span class="ui-campo-et">Agregar a alguien</span><input class="ui-campo-in" id="caePeNombre" type="text" maxlength="30" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label>' +
         '<button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-cae-pe="agrega"' + (ocupado ? ' disabled' : '') + '>Agregar</button></div>' +
         '<p class="cae-aj-msg' + (msgMal ? ' mal' : ' bien') + '" id="caePeMsg" role="' + (msgMal ? 'alert' : 'status') + '"' + (msgT ? '' : ' hidden') + '>' + esc(msgT) + '</p>';
     }
+    function permisos(n) {
+      var P = window.AramoPerfil, es = P.de(n, sel);
+      if (es === 'lider') return '<p class="cae-pe-lider">' + ic('candado', 16) + 'Líder: ve todo y decide los permisos</p>';
+      return '<div class="cae-pe-per" role="group" aria-label="Permiso de ' + esc(n) + '">' + [['autorizado', 'Autorizado'], ['empleado', 'Empleado']].map(function (x) {
+        return '<button type="button" data-cae-pe="perfil" data-p="' + x[0] + '" data-n="' + esc(n) + '" class="' + (es === x[0] ? 'on' : '') + '" aria-pressed="' + (es === x[0]) + '"' + (ocupado ? ' disabled' : '') + '>' + (es === x[0] ? ic('ok', 18) : '') + x[1] + '</button>';
+      }).join('') + '</div>';
+    }
+    function local(n, p) {
+      var P = window.AramoPerfil, m = {}; m[P.clave(n, sel)] = p; P.guardar(m);
+      pinta(); decir('Guardado solo en este teléfono (falta pegar el archivo 9).', false);
+    }
+    function cambiar(n, p) {
+      var P = window.AramoPerfil, que = n + ' quedó como ' + (p === 'empleado' ? 'empleado' : 'autorizado') + ' en ' + nombreTienda(sel) + '.';
+      if (P.de(n, sel) === p) return;
+      if (!A || !A.perfiles || (!A.perfiles().nube && A.conexion() !== 'conectado' && A.conexion() !== 'conectando' && A.conexion() !== 'sin-internet')) { local(n, p); return; }
+      ocupado = true; pinta(); decir('Guardando…', false);
+      A.cambiarPerfil(sel, n, p).then(function (r) {
+        ocupado = false;
+        if (r && r.ok) { pinta(); decir('Listo: ' + que, false); return; }
+        if (r && r.motivo === 'sin-nube') { local(n, p); return; }
+        pinta(); decir((r && MOTIVO_P[r.motivo]) || (r && r.motivo === 'sin-conexion' ? MOTIVO_P.permiso : 'No se pudo guardar. Revisá el internet y probá otra vez.'), true);
+      });
+    }
+    /* La contraseña propia del líder: como la de la tienda la saben varios, sin esto cualquiera podría entrar con su nombre */
+    function pintaMia(t, mal) {
+      var q = quienSesion(); if (!lider || !q) return;
+      var tiene = !!(A && A.tienePropia && A.tienePropia(q.nombre)), puede = !!(A && A.perfiles && A.perfiles().nube && A.perfiles().conectado);
+      function campo(id, et) { return '<label class="ui-campo"><span class="ui-campo-et">' + et + '</span><input class="ui-campo-in" id="' + id + '" type="password" inputmode="numeric" maxlength="4" autocomplete="off" pattern="[0-9]*"></label>'; }
+      mia.innerHTML = '<h3 class="ui-grupo-tit cai-tit">Mi contraseña (' + esc(q.nombre) + ')</h3>' +
+        '<p class="aj6-txt">' + (tiene ? 'Tenés una solo tuya: al entrar como ' + esc(q.nombre) + ' se pide esa, en cualquier teléfono.' : 'Ahora entrás con la de la tienda, que otras personas también saben. Ponete una solo tuya para que nadie más entre como ' + esc(q.nombre) + '.') + '</p>' +
+        (puede ? campo('caeMiaAct', tiene ? 'La tuya de ahora' : 'La de la tienda') + campo('caeMiaN1', 'La nueva (4 números)') + campo('caeMiaN2', 'Escribila otra vez') +
+          '<p class="cae-aj-msg' + (mal ? ' mal' : ' bien') + '" id="caeMiaMsg" role="' + (mal ? 'alert' : 'status') + '"' + (t ? '' : ' hidden') + '>' + esc(t || '') + '</p>' +
+          '<button type="button" class="ui-btn ui-btn--primario ui-btn--l" data-cae-mia="guardar">Guardar mi contraseña</button>' +
+          (tiene ? '<button type="button" class="ui-btn ui-btn--secundario ui-btn--l" data-cae-mia="quitar">Quitarla y usar la de la tienda</button>' : '')
+          : '<p class="aj6-txt">' + (A && A.perfiles && A.perfiles().nube ? 'Se puede cambiar cuando este teléfono esté conectado.' : 'Se puede poner cuando esté pegado el archivo 9.') + '</p>');
+    }
+    mia.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-cae-mia]'); if (!b || b.disabled) return;
+      var quitar = b.getAttribute('data-cae-mia') === 'quitar';
+      var v = function (id) { var x = mia.querySelector('#' + id); return x ? x.value : ''; };
+      var act = v('caeMiaAct'), n1 = v('caeMiaN1'), n2 = v('caeMiaN2');
+      function decirMia(t) { var m = mia.querySelector('#caeMiaMsg'); if (m) { m.textContent = t; m.hidden = false; m.className = 'cae-aj-msg mal'; m.setAttribute('role', 'alert'); } }
+      if (!/^\d{4}$/.test(act)) { decirMia('Escribí tu contraseña de ahora (4 números).'); return; }
+      if (!quitar) {
+        if (!/^\d{4}$/.test(n1)) { decirMia('La nueva tiene que ser de 4 números.'); return; }
+        if (n1 === FABRICA) { decirMia('1234 la sabe todo el mundo: poné otra.'); return; }
+        if (n1 !== n2) { decirMia('Las dos contraseñas nuevas no son iguales.'); return; }
+      }
+      b.disabled = true;
+      A.ponerPropia(act, quitar ? '' : n1).then(function (r) {
+        if (r && r.ok) { pintaMia(quitar ? 'Listo: volvés a entrar con la de la tienda.' : 'Listo: desde ahora entrás con tu contraseña.'); return; }
+        b.disabled = false; decirMia(r && r.motivo === 'clave' ? 'La de ahora no es. Probá otra vez.' : (r && MOTIVO_P[r.motivo]) || 'No se pudo guardar. Revisá el internet y probá otra vez.');
+      }, function () { b.disabled = false; decirMia('No se pudo guardar. Probá otra vez.'); });
+    });
     function decir(t, mal) { msgT = t; msgMal = !!mal; var m = card.querySelector('#caePeMsg'); if (m) { m.textContent = t; m.hidden = !t; m.className = 'cae-aj-msg' + (mal ? ' mal' : ' bien'); m.setAttribute('role', mal ? 'alert' : 'status'); } }
     // guardar la lista nueva: en la nube (se ve en todos) o, sin nube, en este aparato
     function poner(L, okTxt) {
@@ -1402,6 +1565,7 @@
       var b = e.target.closest && e.target.closest('[data-cae-pe]'); if (!b || b.disabled || ocupado) return;
       var a = b.getAttribute('data-cae-pe'), i = +b.getAttribute('data-i'), L = actual(sel);
       if (a === 't') { sel = b.getAttribute('data-k'); msgT = ''; pinta(); return; }
+      if (a === 'perfil') { cambiar(b.getAttribute('data-n'), b.getAttribute('data-p')); return; }
       if (a === 'agrega') { agregar(); return; }
       if (a === 'quita') { var q = L[i]; poner(L.filter(function (_, j) { return j !== i; }), q + ' ya no sale al entrar.'); return; }
       if (a === 'sube' && i > 0) { var A = L.slice(); var t = A[i - 1]; A[i - 1] = A[i]; A[i] = t; poner(A, 'Orden cambiado.'); return; }
@@ -1409,12 +1573,15 @@
     });
     card.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'caePeNombre') { e.preventDefault(); agregar(); } });
     pinta(); c.appendChild(card);
+    if (lider) { pintaMia(); c.appendChild(mia); }
     // al abrir se trae lo último de la nube (segundo plano) y se vuelve a dibujar
     if (window.CalmaNubeP) window.CalmaNubeP.refrescar(true).then(function () { if (card.isConnected && !ocupado) pinta(); });
+    if (lider && A && A.traerPerfiles) Promise.all([A.traerPerfiles(true), A.propia ? A.propia(quienSesion().nombre) : null]).then(function () { if (card.isConnected && !ocupado) { pinta(); if (!mia.querySelector('input:focus') && !Array.prototype.some.call(mia.querySelectorAll('input'), function (x) { return x.value; })) pintaMia(); } });
   }
 
   window.CalmaEntrada = {
-    guardarClave: guardarClave, ponerClaves: ponerClaves,
+    guardarClave: guardarClave, ponerClaves: ponerClaves, huella: huella, otraVez: otraVez, abrirPersonas: abrirPersonas,
+    huellaDe: function (k) { var g = hashGuardado(k); return g ? Promise.resolve(g) : huella(FABRICA); },
     repintar: repintar, filaPersonas: filaPersonas, pastilla: pastilla, quien: quienSesion, cuando: cuando, hojaPersona: hojaPersona, irAPaso: irAPaso, salir: salir, ajustes: ajustes,
     personas: personas, entradas: entradas, nombre: function () { var q = quienSesion(); return q ? q.nombre : ''; }
   };
