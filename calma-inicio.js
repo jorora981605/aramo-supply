@@ -644,7 +644,7 @@
     mal(mail, !limpio ? 'Escribí tu correo.' : CORREO.test(limpio) ? '' : 'Ese correo está incompleto. Es algo como nombre@gmail.com');
     mal(pass, !pass.value ? 'Escribí tu contraseña.' : pass.value.length < 8 ? (crear ? 'Faltan letras o números: son 8 como mínimo.' : 'Las contraseñas de la cuenta tienen 8 o más.') : '');
     if (crear && rep) mal(rep, !rep.value ? 'Escribila otra vez.' : rep.value !== pass.value ? 'No es igual a la de arriba.' : '');
-    if (primero) { try { primero.focus(); primero.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+    if (primero) { try { primero.focus({ preventScroll: true }); var l = primero.closest('.cc-campo'), m = l && l.nextElementSibling; (m && m.classList.contains('cc-campo-mal') ? m : primero).scrollIntoView({ block: 'center' }); } catch (e) {} }   // el mensaje queda a la vista, no detrás del botón
     return !primero;
   }
   /* «Iniciar sesión» y «Crear mi cuenta» se hacen AQUÍ, leyendo lo que se ve. Antes los mandaba puerta.js con lo que él anotaba de SUS campos:
