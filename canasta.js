@@ -2452,12 +2452,13 @@ N.on(tipo=>{
     const a=N.authEstado?.()||{};
     sincronizarPerfilAuth();
     if(a.email){C.authEmail=a.email;C.perfil.correo=a.email;guardar();}
-    if(a.verificado){cargarDirecciones();if(C.mis.length===0){C.mis=N.lista().map(o=>o.id);guardar();}}
+    if(a.verificado){cargarDirecciones();if(C.mis.length===0&&!a.personal){C.mis=N.lista().map(o=>o.id);guardar();}}
     pintarMenu();
     if(!H)render(false,true);else pintarHoja();
   }
   // Con cuenta: los pedidos de la cuenta que llegan de la nube (otro teléfono, teléfono nuevo) entran a «mis pedidos»
-  if(tipo==='encargo'&&cuentaActiva()){const tel=telDig(C.perfil.tel),nuevos=N.lista().filter(o=>o&&o.id&&!o.borrado&&!C.mis.includes(o.id)&&(!tel||telDig(o.cliente?.tel)===tel)).map(o=>o.id);
+  // Al personal la nube le manda TODOS los pedidos de la tienda: esos no son «mis pedidos» (ahí quedan solo los hechos en este aparato)
+  if(tipo==='encargo'&&cuentaActiva()&&!N.authEstado?.().personal){const tel=telDig(C.perfil.tel),nuevos=N.lista().filter(o=>o&&o.id&&!o.borrado&&!C.mis.includes(o.id)&&(!tel||telDig(o.cliente?.tel)===tel)).map(o=>o.id);
     if(nuevos.length){C.mis=[...C.mis,...nuevos].sort((a,b)=>Date.parse(N.get(b)?.created||0)-Date.parse(N.get(a)?.created||0));guardar();}}
   if(tipo==='encargo'||tipo==='tienda'){
     if(C.cambio&&!N.puedeCambiar(N.get(C.cambio.id))){toast('Tu pedido ya avanzó: ya no se puede cambiar');salirCambio(true);}
