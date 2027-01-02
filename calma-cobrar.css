@@ -736,6 +736,11 @@ html.calma .cb-conteo-n{font:800 25px/1.1 var(--ar-f-ui);font-variant-numeric:ta
 html.calma .cb-cuerpo.cb-conteo .pco-f{min-height:44px;margin-bottom:2px;padding-top:0;padding-bottom:0}
 html.calma .cb-cuerpo.cb-conteo .pco-g h3{padding:4px 2px 2px}
 html.calma .cb-cuerpo.cb-conteo .pco-moneda{width:40px;height:40px}
+/* Al ABRIR todavía no hay caja: «Debe haber en caja» no dice nada y le quita lugar a los billetes. Ahí se esconde y cabe todo sin deslizar. */
+html.calma.ef-hay:has(#cbAbrirOk){--ef-alto:0px}
+html.calma.ef-hay body:has(#cbAbrirOk) .efc{display:none}
+html.calma.ef-hay .cb .cb-conteo~.cb-dock:has(#cbAbrirOk){padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+html.calma .cb-cuerpo.cb-conteo:has(+.cb-dock #cbAbrirOk) .pco-f{margin-bottom:4px}
 /* con el teclado abierto queda la lista y el botón: el título estorba */
 html.calma .cb.cb-escribiendo .cb-conteo-t,html.calma .cb.cb-escribiendo .cb-conteo-q{display:none}
 
