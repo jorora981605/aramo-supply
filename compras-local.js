@@ -27,7 +27,7 @@ const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 const TABLA=SUPA_URL+'/rest/v1/aramo_cierres_compras',LLAVE='aramo_compras_local';
 const TIENDAS=['moravia','angeles'];
 const DIA_FILA='2001-01-01',DIA_FOTO='2000-01-01',ATRAS=70,CADA=20000;
-const PAGAN=['caja','bolsa','jefes','roger','joseph','credito'];
+const PAGAN=['caja','bolsa','jefes','roger','joseph','credito','sinpe'];   // 'sinpe' (1 ene 2027): no baja la caja; el Control decide quién la puso
 const dos=n=>String(n).padStart(2,'0');
 const isoDe=t=>{const d=new Date(t);return d.getFullYear()+'-'+dos(d.getMonth()+1)+'-'+dos(d.getDate());};
 const hoy=()=>isoDe(Date.now());
