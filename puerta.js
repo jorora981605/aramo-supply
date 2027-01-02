@@ -553,6 +553,53 @@ function bitacoraHoy(){
 function cierresUrgentes(){
   try{return LOCAL&&CALMA&&window.XPDia?XPDia.urgentes(LOCAL==='todas'?['moravia','angeles']:[LOCAL]).map(d=>({fecha:d.fecha,txt:XPDia.corto(d.dia)})):[];}catch{return[];}
 }
+// ── La caja que quedó abierta de un día anterior (cuadrito «Cierre de caja», 1 ene 2027) ──
+// Solo se dice lo que se sabe, y la caja nunca se cierra sola. Dos fuentes:
+//   1) este aparato, si es el que tiene la caja (pos-web.js deja anotado aramo_pos_caja_<tienda>);
+//   2) en Los Ángeles, además, lo que el POS ya manda a la nube para el Control (aramo_pos_dia). Moravia no manda nada.
+let _cajaNube={t:0,f:'',abiertas:[],cerradas:new Set()},_cajaPidiendo=false;
+const fechaAqui=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
+const repintaInicio=()=>{if($('puerta')?.classList.contains('open'))pintarPuerta();};
+function cajaSinCerrar(k){
+  if(!CALMA||(k!=='moravia'&&k!=='angeles'))return null;
+  const hoy=fechaAqui(new Date()),vieja=c=>!!(c&&c.id&&c.fecha&&c.fecha<hoy);
+  const L=LS.get('aramo_pos_caja_'+k,null),mia=!!LS.get('pos_dueno_'+k,false);
+  let c=mia&&vieja(L)?L:null;
+  if(k==='angeles'){
+    traerCajasNube();
+    if(c&&_cajaNube.cerradas.has(c.id+'|'+c.fecha))c=null;
+    // la de la nube, salvo que este aparato tenga la caja y sepa algo más nuevo
+    if(!c)c=_cajaNube.abiertas.find(x=>vieja(x)&&!(mia&&L&&L.at>x.at))||null;
+  }
+  if(!c)return null;
+  const [a,m,d]=c.fecha.split('-').map(Number);
+  return{fecha:c.fecha,usuario:c.usuario||'',txt:new Date(a,m-1,d).toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'}).replace(',','')};
+}
+async function traerCajasNube(){
+  if(_cajaPidiendo||Date.now()-_cajaNube.t<60000||navigator.onLine===false||typeof SUPABASE_URL==='undefined')return;
+  _cajaPidiendo=true;
+  try{
+    const desde=fechaAqui(new Date(Date.now()-30*864e5));
+    const r=await fetch(`${SUPABASE_URL}/rest/v1/aramo_pos_dia?select=fecha,updated_at,cajas:datos->cajas&tienda=eq.angeles&fecha=gte.${desde}&order=fecha.desc&limit=40`,
+      {headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY},cache:'no-store'});
+    if(!r.ok)return;
+    const por=new Map(),cerradas=new Set();
+    ((await r.json())||[]).forEach(f=>{const at=Date.parse(f.updated_at)||0;(f.cajas||f.datos?.cajas||[]).forEach(x=>{
+      const fecha=String(x.abre||'').slice(0,10),key=x.id+'|'+fecha;
+      if(x.cierra)cerradas.add(key);
+      const v=por.get(key);if(!v||at>v.at)por.set(key,{id:x.id,fecha,usuario:x.usuario||'',at});});});
+    const abiertas=[...por].filter(([key])=>!cerradas.has(key)).map(x=>x[1]).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+    const firma=JSON.stringify([abiertas.map(x=>x.id+'|'+x.fecha),[...cerradas].sort()]);
+    const cambio=firma!==_cajaNube.f;
+    _cajaNube={t:Date.now(),f:firma,abiertas,cerradas};
+    if(cambio)repintaInicio();
+  }catch{}
+  finally{_cajaPidiendo=false;if(Date.now()-_cajaNube.t>=60000)_cajaNube.t=Date.now()-45000;}   // si falló, se vuelve a preguntar en un rato
+}
+window.addEventListener('storage',e=>{if(/^(aramo_pos_caja_|pos_dueno_)/.test(e.key||''))repintaInicio();});
+window.addEventListener('pageshow',repintaInicio);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')repintaInicio();});
+window.AramoPerfil?.alCambiar(repintaInicio);
 window.addEventListener('aramo-cierres',()=>{if($('puerta')?.classList.contains('open'))pintarPuerta();});
 window.addEventListener('aramo-compras',()=>{if($('puerta')?.classList.contains('open'))pintarPuerta();});   // «Compras del local»: lo de hoy en su tarjeta
 function datosPuerta(){
@@ -580,6 +627,7 @@ function datosPuerta(){
     caja:{total:$c(total),n:cob.length},
     cadena:pasos.map((p,i)=>`${i?'<span class="pu-flecha">›</span>':''}<div class="pu-eslabon"><b>${p[0]}</b>${p[1]}<em>${esc(p[2])}</em></div>`).join(''),
     bit:bitacoraHoy(),
+    cajaVieja:LOCAL&&LOCAL!=='todas'?cajaSinCerrar(LOCAL):null,
     ...datosInicio(sr,a,{nuevos,alist,listos,total}),
   };
 }
@@ -626,9 +674,10 @@ function pintarPuerta(){
   const v=window.AramoPortadas.pintar(raiz,datosPuerta());
   // El Control es SOLO de Los Ángeles (LASR): su puerta sale únicamente si la tienda de este aparato es Los Ángeles
   // (en Moravia, o sin tienda escogida —que cuenta como Moravia—, no sale).
-  const sinControl=localK()!=='angeles';
+  const puede=q=>!window.AramoPerfil||window.AramoPerfil.puede(q);
+  const sinControl=localK()!=='angeles'||!puede('control');
   raiz.querySelectorAll('[data-pu="control"]').forEach(b=>{b.hidden=sinControl;});
-  raiz.querySelectorAll('[data-pu="compras-local"]').forEach(b=>{b.hidden=false;});   // las compras del local: en las dos tiendas, cada una las suyas
+  raiz.querySelectorAll('[data-pu="compras-local"]').forEach(b=>{b.hidden=!puede('compras-local');});   // las compras del local: en las dos tiendas, cada una las suyas
   raiz.querySelector('.po6-puertas')?.classList.toggle('sin-control',sinControl);
   if(v!==_portadaMontada){
     _portadaMontada=v;
@@ -2610,11 +2659,11 @@ function pedidoPrueba(){
 
 // ══════════════ Acciones ══════════════
 const ACT={
-  surtido(el){entrar('surtido',el);},'cierre-urgente'(el){const f=el?.dataset?.fecha;entrar('surtido',el);if(f)setTimeout(()=>XPDia.irAlCierre(f),60);},canasta(el){entrar('canasta',el);},mostrador(el){entrar('mostrador',el);},pos(el){entrar('pos',el);},'pos-compu'(el){entrar('pos-compu',el);},'pos-celular'(el){entrar('pos-celular',el);},
+  surtido(el){entrar('surtido',el);},'cierre-urgente'(el){if(window.AramoPerfil&&!AramoPerfil.puede('cierre-compras'))return;const f=el?.dataset?.fecha||'';entrar('surtido',el);setTimeout(()=>window.XPDia?.irAlCierre(f),60);},'caja-vieja'(){buzz(12);abrirPOS(esCompu()?'compu':'celular');},canasta(el){entrar('canasta',el);},mostrador(el){entrar('mostrador',el);},pos(el){entrar('pos',el);},'pos-compu'(el){entrar('pos-compu',el);},'pos-celular'(el){entrar('pos-celular',el);},
   puerta(){if(SOLO_PEDIDOS){cerrarSolo();return;}volverAlMenu();},
   // Control: la app de cierres del dueño, por tienda (control.html)
-  'compras-local'(){buzz(12);window.CalmaCompras?.abrir();},
-  control(){buzz(12);location.href='control.html?suc=angeles';}, // por ahora el Control es solo de Los Ángeles (LASR)
+  'compras-local'(){if(window.AramoPerfil&&!AramoPerfil.puede('compras-local'))return;buzz(12);window.CalmaCompras?.abrir();},
+  control(){if(window.AramoPerfil&&!AramoPerfil.puede('control'))return;buzz(12);location.href='control.html?suc=angeles';}, // por ahora el Control es solo de Los Ángeles (LASR)
   portada(){M.vista='portada';abrirHoja(window.AramoPortadas.selectorHtml());},
   'portada-usar'(el){window.AramoPortadas.elegir(+el.dataset.v);cerrarHoja();_portadaMontada=0;const r=$('puIn');if(r)r.dataset.v='';pintarPuerta();$('puerta').scrollTop=0;toast('🎨 Portada '+el.dataset.v+' · '+(window.AramoPortadas.LISTA.find(x=>x.n===+el.dataset.v)?.t||''));},
   compartir(){M.vista='compartir';pintarCompartir();},

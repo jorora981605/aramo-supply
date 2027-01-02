@@ -93,24 +93,34 @@
 
     /* Los pedidos de clientes se atienden dentro de cada ARAMO POS (su «Pedidos»): aquí solo una ficha chica en esas dos tarjetas */
     var antes = +t.antes || 0, nuevosHoy = t.nuevosHoy == null ? nuevos : +t.nuevosHoy || 0;   // los de un día anterior van aparte, en la tarjeta roja
-    var ficha = nuevosHoy > 0 ? '<span class="cai-ficha">' + plural(nuevosHoy, 'pedido nuevo', 'pedidos nuevos') + '</span>' : '';
+    var ficha = nuevosHoy > 0 ? '<span class="cai-ficha"><span>' + nuevosHoy + '<i> ' + (nuevosHoy === 1 ? 'pedido' : 'pedidos') + '</i> ' + (nuevosHoy === 1 ? 'nuevo' : 'nuevos') + '</span></span>' : '';
     var avisoNuevos = nuevosHoy > 0 ? ' · ' + plural(nuevosHoy, 'pedido nuevo', 'pedidos nuevos') : '';
 
-    /* La emergencia: pedidos NUEVOS de clientes sin atender en la tienda de este aparato. Una tarjeta muy delgada (un renglón), solo cuando hay;
-       es lo que hacía el botón «Atender» de la pieza verde (data-pu="mostrador"). Sin pedidos nuevos no sale nada (ni hueco). */
-    /* (dueño, 24 dic 2026) los de un DÍA ANTERIOR sin hacer van primero, en rojo y con «Máxima urgencia»; los nuevos de hoy siguen en su renglón. */
-    var antesTxt = antes > 0 ? plural(antes, 'pedido', 'pedidos') + ' ' + (t.antesTit || 'de otros días') + ' sin hacer' : '';
-    /* El cierre de compras que quedó sin hacer: también rojo. Lleva directo a ese cierre (pide la contraseña de «Las dos», como siempre). */
-    var cs = s.cierres || [], cierreRojo = cs.length ? '<button type="button" class="cai-urgente cai-antes cai-cierre" data-pu="cierre-urgente" data-cai="cierre" data-fecha="' + esc(cs[cs.length - 1].fecha) + '">' +
-      '<i class="cai-urg-p" aria-hidden="true"></i><span><b>' + (cs.length === 1 ? 'Falta el cierre de compras' : 'Faltan ' + cs.length + ' cierres de compras') + '</b><small>Urgente · pedido del ' + esc(cs[cs.length - 1].txt) + '</small></span>' + ic('siguiente', 18) + '</button>' : '';
-    var urgente = (antes > 0 ? '<button type="button" class="cai-urgente cai-antes" data-pu="mostrador" data-cai="antes" aria-label="Máxima urgencia: ' + esc(antesTxt) + '. Tocá para atenderlos">' +
-      '<i class="cai-urg-p" aria-hidden="true"></i><span><b>' + esc(antesTxt) + '</b><small>Máxima urgencia' + (t.antesTxt ? ' · ' + esc(t.antesTxt.charAt(0).toLowerCase() + t.antesTxt.slice(1)) : '') + '</small></span>' + ic('siguiente', 18) + '</button>' : '') +
-      cierreRojo +
-      (nuevosHoy > 0 ? '<button type="button" class="cai-urgente" data-pu="mostrador" data-cai="urgente" aria-label="' + plural(nuevosHoy, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '. Tocá para atenderlos">' +
-      '<i class="cai-urg-p" aria-hidden="true"></i><span>' + plural(nuevosHoy, 'pedido nuevo esperando', 'pedidos nuevos esperando') + '</span>' + ic('siguiente', 18) + '</button>' : '');
+    /* (dueño, 1 ene 2027) Las tarjetas rojas grandes se fueron: arriba, debajo del saludo, TRES cuadritos iguales y siempre en el mismo
+       lugar —Pedidos, Cierre de compras y Cierre de caja—, cada uno con su número. Sin nada pendiente quedan tranquilos, sin número.
+       Rojo = de otro día o urgente; los pedidos nuevos de hoy, en el tono de siempre. En la pantalla 1 no sale nada de esto. */
+    var puede = function (q) { return !window.AramoPerfil || window.AramoPerfil.puede(q); };
+    var empleado = !!(window.AramoPerfil && window.AramoPerfil.esEmpleado());
+    var cuadro = function (o) {
+      return '<button type="button" class="cai-cd' + (o.num ? ' hay ' + o.tono : '') + '" data-pu="' + o.k + '" data-cai="' + o.cai + '"' + (o.extra || '') + ' aria-label="' + esc(o.aria) + '">' +
+        '<span class="cai-cd-i">' + ic(o.i, 22) + '</span><b>' + o.n + '</b>' + (o.num ? '<em aria-hidden="true">' + (o.num > 99 ? '99+' : o.num) + '</em>' : '') + '</button>';
+    };
+    /* los de un día anterior sin hacer + los nuevos de hoy: un pedido nunca se cuenta dos veces (nuevosHoy ya quita los de otro día) */
+    var pedidos = antes + nuevosHoy;
+    var pedAria = antes > 0 ? plural(antes, 'pedido', 'pedidos') + ' ' + (t.antesTit || 'de otros días') + ' sin hacer' + (nuevosHoy > 0 ? ' y ' + plural(nuevosHoy, 'nuevo de hoy', 'nuevos de hoy') : '')
+      : nuevosHoy > 0 ? plural(nuevosHoy, 'pedido nuevo esperando', 'pedidos nuevos esperando') : '';
+    var cs = s.cierres || [], cv = D.cajaVieja || null;
+    var cuadros = cuadro({ k: 'mostrador', cai: 'pedidos', i: 'bolsa', n: 'Pedidos', num: pedidos, tono: antes > 0 ? 'rojo' : 'nuevo',
+        aria: pedAria ? 'Pedidos: ' + pedAria + '. Tocá para atenderlos' : 'Pedidos: nada pendiente. Tocá para verlos' }) +
+      (puede('cierre-compras') ? cuadro({ k: 'cierre-urgente', cai: 'cierre', i: 'recibo', n: 'Cierre de compras', num: cs.length, tono: 'rojo', extra: ' data-fecha="' + esc(cs.length ? cs[cs.length - 1].fecha : '') + '"',
+        aria: cs.length ? 'Cierre de compras: ' + (cs.length === 1 ? 'falta el del pedido del ' + cs[0].txt : 'faltan ' + cs.length + ' cierres') + '. Tocá para hacerlo' : 'Cierre de compras: al día. Tocá para abrirlo' }) : '') +
+      cuadro({ k: 'caja-vieja', cai: 'caja', i: 'efectivo', n: 'Cierre de caja', num: cv ? 1 : 0, tono: 'rojo',
+        aria: cv ? 'Cierre de caja: la caja de ' + zona + ' quedó abierta desde el ' + cv.txt + '. Tocá para cerrarla' : 'Cierre de caja. Tocá para abrir la caja de ' + zona });
+    var urgente = '<div class="cai-cuadros' + (puede('cierre-compras') ? '' : ' dos') + '" role="group" aria-label="Pendientes">' + cuadros + '</div>';
 
     /* Las puertas */
-    var dInv = '<span class="cai-dato"><strong>' + (prods ? plural(prods, 'producto', 'productos') : 'Pedido vacío') + '</strong>' +
+    var dInv = empleado ? '<span class="cai-dato"><strong>Mandar fotos</strong></span>'
+      : '<span class="cai-dato"><strong>' + (prods ? plural(prods, 'producto', 'productos') : 'Pedido vacío') + '</strong>' +
       (porEnviar > 0 ? pastilla('az', 'reloj', porEnviar + ' por enviar') : (prods ? pastilla('ok', 'ok', 'Enviado') : '')) + '</span>';
     var dFer = '<span class="cai-dato"><strong>' + (activos ? activos + ' en curso' : 'Sin pedidos') + '</strong>' + (+caja.n > 0 ? '<em>Caja web hoy ' + esc(cajaTxt) + '</em>' : '') + '</span>';
     var dPosC = '<span class="cai-dato"><em>Caja de ' + esc(zona) + '</em>' + ficha + '</span>';
@@ -119,18 +129,18 @@
     var puertas =
       puerta({ k: 'surtido', n: 'Inventario', tono: 'naranja', i: 'camion', tecla: '1', aria: '1 · Abrir Inventario', dato: dInv, fotos: ['tomate', 'zanahoria'] }) +
       puerta({ k: 'canasta', n: 'La Feria', tono: 'indigo', i: 'canasta', tecla: '2', aria: '2 · Abrir La Feria', dato: dFer, fotos: ['aguacate', 'banano'] }) +
+      /* Punto 105 (28 dic 2026): en las dos tiendas (puerta.js la destapa según el permiso). Desde el 1 ene 2027 va debajo de Inventario y La Feria */
+      puerta({ k: 'compras-local', n: 'Compras del local', tono: 'verde', i: 'carrito', aria: 'Compras del local: ' + (window.CalmaCompras ? window.CalmaCompras.dato().txt : 'anotar una compra'), dato: '<span class="cai-dato"><em>' + esc(window.CalmaCompras ? window.CalmaCompras.dato().txt : 'Anotar una compra') + '</em></span>', clase: 'cai-puerta--ancha cai-puerta--compras', oculta: true }) +
       '<div class="po6-pos2 dos cai-pos2" data-pos2><p class="cai-sobre-pos">ARAMO POS</p>' +
       puerta({ k: 'pos-compu', n: 'Computadora', tono: 'grafito', i: 'pantalla', tecla: '3', aria: 'Abrir ARAMO POS computadora' + avisoNuevos, dato: dPosC, clase: 'po6-door--pos' }) +
       puerta({ k: 'pos-celular', n: 'Celular', tono: 'grafito', i: 'telefono', aria: 'Abrir ARAMO POS celular' + avisoNuevos, dato: dPosM, clase: 'po6-door--pos' }) +
       '</div>' +
-      /* Punto 105 (28 dic 2026): en las dos tiendas (puerta.js la destapa); en Los Ángeles va arriba de Control */
-      puerta({ k: 'compras-local', n: 'Compras del local', tono: 'verde', i: 'carrito', aria: 'Compras del local: ' + (window.CalmaCompras ? window.CalmaCompras.dato().txt : 'anotar una compra'), dato: '<span class="cai-dato"><em>' + esc(window.CalmaCompras ? window.CalmaCompras.dato().txt : 'Anotar una compra') + '</em></span>', clase: 'cai-puerta--ancha cai-puerta--compras', oculta: true }) +
       puerta({ k: 'control', n: 'Control', tono: 'azul', i: 'grafico', tecla: '4', aria: '4 · Abrir Control', dato: dCtl, clase: 'cai-puerta--ancha po6-door--control', oculta: true });
 
     var nums = '<section class="cai-nums" aria-label="Hoy en números"><p class="ca-sobre">Hoy en números</p><ul>' +
       '<li><span>Caja web hoy</span><b>' + esc(cajaTxt) + '</b></li>' +
       '<li><span>Pedidos en curso</span><b>' + activos + '</b></li>' +
-      '<li><span>Productos por pedir</span><b>' + prods + '</b></li></ul></section>';
+      (empleado ? '' : '<li><span>Productos por pedir</span><b>' + prods + '</b></li>') + '</ul></section>';
 
     /* Arriba: renglón 1 = el nombre y, a la par, la campana de los avisos y los ajustes (dos botones redondos);
        renglón 2 = la tienda y quien entró (dos pastillas del MISMO tamaño). En compu todo va en un solo renglón. */

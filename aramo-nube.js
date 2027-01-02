@@ -1238,8 +1238,8 @@ function cuandoFue(t,ms){const ahora=ms||Date.now(),ini=_iniDia(ahora);return(_i
 // null si va al día; si no: {dia (AAAA-MM-DD del que quedó), nuevo (sin aceptar), t, txt («Entró anoche a las 11:30 p. m.»), para («Es para hoy a las 7:20 a. m.»), tarde}
 function deAntes(o,ms){
   if(!o||o.borrado||o.archivado||o.prueba||!['nuevo','alistando','listo'].includes(o.estado))return null;
-  const ahora=ms||Date.now(),ini=_iniDia(ahora),entro=Date.parse(o.created||o.log?.[0]?.t||0)||0,para=Date.parse(o.retiro?.at||0)||0;
-  const nuevo=o.estado==='nuevo'&&entro>0&&entro<ini,tarde=para>0&&para<ini;
+  const ahora=ms||Date.now(),ini=_iniDia(ahora),entro=Date.parse(o.created||o.log?.[0]?.t||0)||0,para=o.retiro?.at?Date.parse(o.retiro.at)||0:0;
+  const nuevo=o.estado==='nuevo'&&entro>0&&entro<ini,tarde=para>0&&para<ini;   // (1 ene 2027) sin hora de retiro para=0: Date.parse(0) daba el año 2000 y salía «de otro día»
   if(!nuevo&&!tarde)return null;
   const t=nuevo?entro:para;
   const es=para<ahora?'Era':'Es',paraD=para?_diaTxt(para,ahora)+' a las '+_hora(para):'',paraTxt=para?es+' para '+paraD:'';

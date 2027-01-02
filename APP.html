@@ -1153,6 +1153,9 @@ html.solo-ped.calma #pedEspera{color:var(--ar-tinta-2);background:var(--ar-fondo
 // Orden alfabético en español, uno solo para toda la app: localeCompare con opciones arma uno
 // nuevo en cada comparación y con miles de productos eso tardaba casi medio segundo al abrir.
 const ORDEN_ES=new Intl.Collator('es',{sensitivity:'base'}).compare;
+const porNombre=(a,b)=>ORDEN_ES(String(a?.name||''),String(b?.name||''));   // productos: A-Z sin importar tildes ni mayúsculas
+// Empleado (orden del dueño, 1 ene 2027): en Inventario SOLO «Mandar fotos». Ninguna otra pantalla, ventana ni atajo.
+const soloFotos=()=>!!window.AramoPerfil?.esEmpleado();
 // ══════════════════════════════════════════
 // UNITS & DEFAULT DATA
 // ══════════════════════════════════════════
@@ -1304,6 +1307,7 @@ function applyOrderScope(){
 // Selector de tienda de Surtido (rediseño, Fase 2): el mismo diseño que "Elegir tienda", en una hoja
 // con Cancelar. Se dibuja al abrir (así usa los íconos de iconos.js). Los botones siguen con data-order-scope.
 function openScopePicker(){
+  if(soloFotos()){closeScopePicker();return;}   // el empleado no cambia de tienda
   applyOrderScope();
   const box=document.querySelector('#scopePicker .scope-picker-card'),cur=getOrderScope();
   const I=(n,t)=>typeof window.icono==='function'?window.icono(n,{t:t||22}):'';
@@ -1320,6 +1324,7 @@ function closeScopePicker(){
   document.body.classList.remove('scope-picker-open');
 }
 function chooseOrderScope(scope){
+  if(soloFotos()){const q=AramoPerfil.quien();if(q)scope=q.k==='angeles'?'lasr':'moravia';}
   S.orderScope=normalizeOrderScope(scope);
   localStorage.setItem('aramo_order_scope',S.orderScope);
   applyOrderScope();
@@ -2233,7 +2238,7 @@ function markUnsent(prov,side='both'){
   if(!p.notes)p.notes={};
   const changedSides=side==='both'?['moravia','angeles']:[side];
   changedSides.forEach(s=>{
-    if(p.sentByBranch[s]||p.notes['__lateConfirmed_'+s]){p.notes['__late_'+s]=Date.now();delete p.notes['__lateConfirmed_'+s];}
+    if((p.sentByBranch[s]&&!pedidoEnvioAjeno(p,s))||p.notes['__lateConfirmed_'+s]){p.notes['__late_'+s]=Date.now();delete p.notes['__lateConfirmed_'+s];}
     p.sentByBranch[s]=false;
   });
   p.sent=!!p.sentByBranch.moravia&&!!p.sentByBranch.angeles;
@@ -2292,6 +2297,9 @@ function pedidoTieneLado(p,side){return Object.values(p?.qtys?.[side]||{}).some(
 // siempre (__archive_<tienda>) y empieza el pedido nuevo (pedidoEstrenar). Ningún reloj ni aparato escribe nada solo.
 //   · Cuenta como de hoy: lo de hoy, y el pedido de ayer que se tocó después de las 7 p. m., mientras no tenga su cierre de compras.
 //   · Un pedido sin fecha conocida se deja a la vista: ante la duda no se esconde.
+//   · Orden del dueño del 1 ene 2027 («esto debe de ser al día… para no hacer enredos con el pedido»): lo de ayer se ve solo durante
+//     el día; a las 7 p. m. ya es de un día cerrado y no aparece en el de mañana. Y «Enviado» es del pedido de ESE día, no del
+//     último envío a ese proveedor (pedidoEnvioAjeno). Es solo la vista: nada se borra.
 const PEDIDO_CORTE=19,PEDIDO_LADOS=['moravia','angeles'];
 let _pedVer=null,_pedCrudo=0;   // _pedVer: {dia,datos} = se está viendo un pedido guardado (solo mirar) · _pedCrudo: leer todo tal cual
 let _pedGen=0,_pedMemo=new WeakMap(),_pedNoche={},_pedCierres={t:0,l:[]};
@@ -2315,11 +2323,21 @@ function _pedidoLadoViejo(p,side){
   if(!pedidoAlDia()||!pedidoTieneLado(p,side))return false;
   const dia=pedidoDia(p,side),hoy=pedidoDiaDeHora(Date.now());
   if(!dia||dia>=hoy)return false;
-  return dia!==aramoDiaMas(hoy,-1)||(pedidoCerrado(dia)&&!window.xpPedidoAgregado?.(p,side,dia))||!_pedidoDeNoche(side,dia);
+  const h=new Date().getHours();
+  return dia!==aramoDiaMas(hoy,-1)||h>=PEDIDO_CORTE||h<PEDIDO_MADRUGADA||(pedidoCerrado(dia)&&!window.xpPedidoAgregado?.(p,side,dia))||!_pedidoDeNoche(side,dia);
 }
+// ¿La marca de envío de esa tienda es de un pedido de OTRO día? (pasó con «Seguir con este pedido»: salía «Enviado» por el envío del lunes).
+// Un cambio hecho después de enviar el mismo pedido queda anotado con __late_ y ese sí sigue contando.
+function pedidoEnvioAjeno(p,side){
+  const at=+p?.notes?.['__sentAt_'+side]||0;
+  return pedidoAlDia()&&at>0&&!p.notes['__late_'+side]&&!p.notes['__lateConfirmed_'+side]&&pedidoDiaDeHora(at)<pedidoDia(p,side);
+}
+const PEDIDO_MARCAS_ENVIO=['__sentAt_','__sentSnapshot_','__link_','__late_','__lateConfirmed_'];
 function _pedidoVista(p){
   let m=_pedMemo.get(p);
-  if(!m||m.gen!==_pedGen||Date.now()-m.t>150){m={gen:_pedGen,t:Date.now(),viejos:PEDIDO_LADOS.filter(s=>_pedidoLadoViejo(p,s)),v:null};_pedMemo.set(p,m);}
+  if(!m||m.gen!==_pedGen||Date.now()-m.t>150){
+    const viejos=PEDIDO_LADOS.filter(s=>_pedidoLadoViejo(p,s));
+    m={gen:_pedGen,t:Date.now(),viejos,ajenos:PEDIDO_LADOS.filter(s=>!viejos.includes(s)&&pedidoTieneLado(p,s)&&pedidoEnvioAjeno(p,s)),v:null};_pedMemo.set(p,m);}
   return m;
 }
 const pedidoLadoViejo=(p,side)=>!!p&&_pedidoVista(p).viejos.includes(side);
@@ -2327,9 +2345,10 @@ const pedidoLadoViejo=(p,side)=>!!p&&_pedidoVista(p).viejos.includes(side);
 function pedidoVer(prov){
   if(_pedVer&&!_pedCrudo)return _pedVer.datos[prov];
   const p=S.pedidos[prov];if(!p||_pedCrudo)return p;
-  const m=_pedidoVista(p);if(!m.viejos.length)return p;
+  const m=_pedidoVista(p);if(!m.viejos.length&&!m.ajenos.length)return p;
   if(m.v)return m.v;
   const v={...p,qtys:{...p.qtys},extras:{...p.extras},notes:{...p.notes}},f={...sentFlags(p)};
+  m.ajenos.forEach(s=>{f[s]=false;PEDIDO_MARCAS_ENVIO.forEach(k=>delete v.notes[k+s]);});
   m.viejos.forEach(s=>{
     v.qtys[s]={};v.extras[s]=[];
     Object.keys(v.notes).forEach(k=>{if(!k.startsWith('__archive_')&&(k.endsWith('__'+s)||(k.startsWith('__')&&k.endsWith('_'+s))||(s==='moravia'&&!k.includes('__'))))delete v.notes[k];});
@@ -2381,7 +2400,7 @@ function summaryQty(value,unit){
 }
 function summaryRowsForProvider(prov){
   const p=pedidoVer(prov)||{qtys:{moravia:{},angeles:{}},extras:{moravia:[],angeles:[]},notes:{}},data=getAllProviders()[prov]||{},rows=[];
-  (data.products||[]).forEach(prod=>{
+  (data.products||[]).slice().sort(porNombre).forEach(prod=>{
     const qM=p.qtys?.moravia?.[prod.id]?.qty||'',qA=p.qtys?.angeles?.[prod.id]?.qty||'';
     if(+qM>0||+qA>0)rows.push({kind:'product',id:prod.id,name:prod.name,emoji:prod.emoji||'🌿',unitM:p.qtys?.moravia?.[prod.id]?.unit||prod.unit,unitA:p.qtys?.angeles?.[prod.id]?.unit||prod.unit,qM,qA,noteM:getProductNote(p,prod.id,'moravia'),noteA:getProductNote(p,prod.id,'angeles')});
   });
@@ -2486,6 +2505,7 @@ function fillTestProviderPhones(){
 }
 
 function switchView(name){
+  if(soloFotos())name='proveedores';
   // El mercado ahora vive dentro de "Hoy"; cualquier enlace viejo cae ahí.
   if(name==='mercado')name='resumen';
   if(name==='precios')name='productos';   // la pestaña se llamaba Precios
@@ -2646,6 +2666,7 @@ document.getElementById('modalProvList').addEventListener('click',e=>{if(e.targe
 // PROVEEDOR DETAIL
 // ══════════════════════════════════════════
 function openProv(name){
+  if(soloFotos())return;
   S.currentProv=name;
   document.getElementById('provTitle').textContent=name;
   const provSearch=document.getElementById('provSearch');if(provSearch)provSearch.value='';
@@ -2747,17 +2768,8 @@ function renderProdTable(){
   const provQ=normalizeText(document.getElementById('provSearch')?.value||'');
   if(provQ)prods=prods.filter(pr=>normalizeText(pr.name).includes(provQ));
 
-  // Orden útil sin buscador: lo ya pedido arriba (para revisarlo/corregirlo),
-  // después lo que más se le compra a este proveedor, y el resto alfabético.
-  const qtyOf=pr=>(+p.qtys.moravia?.[pr.id]?.qty||0)+(+p.qtys.angeles?.[pr.id]?.qty||0);
-  const usos=histUsageCount(prov);
-  prods.sort((a,b)=>{
-    const da=qtyOf(a)>0?0:1, db=qtyOf(b)>0?0:1;
-    if(da!==db)return da-db;
-    const ua=usos[a.id]||0, ub=usos[b.id]||0;
-    if(ua!==ub)return ub-ua;
-    return ORDEN_ES(a.name,b.name);
-  });
+  // Siempre en orden alfabético (orden del dueño, 1 ene 2027): lo pedido se distingue por su marca, no por el lugar.
+  prods.sort(porNombre);
 
   const container=document.getElementById('prodCardList');
   container.innerHTML=prods.map(prod=>renderProdCard(prod,prov,p)).join('')
@@ -2766,19 +2778,6 @@ function renderProdTable(){
   container.querySelectorAll('.prod-tile').forEach(btn=>{
     btn.addEventListener('click',()=>openProdDetailModal(btn.dataset.pid));
   });
-}
-
-// Cuántas veces se le pidió cada producto a este proveedor en días anteriores.
-function histUsageCount(prov){
-  const counts={};
-  histGet().filter(h=>h.provider===prov).forEach(h=>{
-    ['moravia','angeles'].forEach(side=>{
-      Object.entries(h.qtys?.[side]||{}).forEach(([pid,v])=>{
-        if(+v?.qty>0)counts[pid]=(counts[pid]||0)+1;
-      });
-    });
-  });
-  return counts;
 }
 
 let _prodDetailId=null;
@@ -3154,11 +3153,11 @@ function buildMsg(prov,side='both',enlace=''){
   const p=prov?pedidoVer(prov):null;
   if(!p)return'';
   const provData=getAllProviders()[prov];
-  const prods=provData?.products||[];
+  const prods=(provData?.products||[]).slice().sort(porNombre);
   const lines=sideKey=>{
     const out=[];
     prods.forEach(pr=>{const q=p.qtys[sideKey]?.[pr.id]?.qty;if(+q>0){const note=getProductNote(p,pr.id,sideKey);out.push(`• ${pr.name}: ${q} ${p.qtys[sideKey][pr.id].unit||pr.unit}${note?' ('+note+')':''}`);}});
-    (p.extras[sideKey]||[]).forEach(e=>{if(e.name?.trim()&&+e.qty>0)out.push(`• ${e.name.trim()}: ${e.qty} ${e.unit||'kg'}`);});
+    (p.extras[sideKey]||[]).slice().sort(porNombre).forEach(e=>{if(e.name?.trim()&&+e.qty>0)out.push(`• ${e.name.trim()}: ${e.qty} ${e.unit||'kg'}`);});
     return out;
   };
   const lM=lines('moravia'),lA=lines('angeles');
@@ -3295,12 +3294,12 @@ function buildListaMsg(){
   provsWithData.forEach(prov=>{
     const p=getPedidoVer(prov);
     const provData=getAllProviders()[prov];
-    const prods=provData?.products||[];
+    const prods=(provData?.products||[]).slice().sort(porNombre);
     msg+=`▸ *${prov}*\n`;
     activeOrderSides().forEach((side,idx)=>{
       const lines=[];
       prods.forEach(pr=>{const q=p.qtys[side]?.[pr.id]?.qty;if(+q>0){const note=getProductNote(p,pr.id,side);lines.push(`   • ${pr.name}: ${q} ${p.qtys[side][pr.id].unit||pr.unit}${note?' ('+note+')':''}`);}});
-      (p.extras[side]||[]).forEach(e=>{if(e.name?.trim()&&+e.qty>0)lines.push(`   • ${e.name}: ${e.qty} ${e.unit||'kg'}`);});
+      (p.extras[side]||[]).slice().sort(porNombre).forEach(e=>{if(e.name?.trim()&&+e.qty>0)lines.push(`   • ${e.name}: ${e.qty} ${e.unit||'kg'}`);});
       if(lines.length)msg+=`  📍 #${idx+1} ${side==='moravia'?'Moravia':'Los Ángeles'}\n${lines.join('\n')}\n`;
     });
     if(isBranchActive('moravia')&&getBranchNote(p,'moravia'))msg+=`  📝 Moravia: ${getBranchNote(p,'moravia')}\n`;
@@ -3616,6 +3615,7 @@ function attachSwipeToDelete(rowEl,onDelete){
 // ✏️ Editar un proveedor desde su tarjeta (sin ir a Config): se usa el mismo editor.
 let cfgModalProv=null;
 function abrirEditorProv(name){
+  if(soloFotos())return;
   if(!name||!getAllProviders()[name])return;
   cfgModalProv=name;
   document.getElementById('provEditTitle').textContent='✏️ '+name;

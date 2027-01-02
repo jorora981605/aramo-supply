@@ -4,6 +4,7 @@
 html.calma .mch-tarj{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0}
 html.calma .mch-tarj button{display:flex;align-items:center;gap:8px;min-width:0;min-height:56px;margin:0;padding:8px 10px;border:0;border-radius:18px;background:var(--ar-sup);box-shadow:var(--ca-s-1);color:var(--ar-tinta);font:inherit;text-align:left;cursor:pointer;touch-action:manipulation}
 html.calma .mch-tarj button:active{transform:scale(.985)}
+html.calma .mch-tarj>button:only-child{grid-column:1/-1}
 html.calma .mch-tarj .ic{flex:none;color:var(--ar-tinta-2)}
 html.calma .mch-tarj button>span{min-width:0}
 html.calma .mch-tarj b{display:block;font:800 14px/1.2 var(--ar-f-ui)}
@@ -136,3 +137,18 @@ html.calma .mch-vis-f.mch-zoom{cursor:zoom-out}
 html.calma .mch-vis-f.mch-zoom img{width:240%;height:auto;max-width:none}
 
 @media (min-width:700px){html.calma .mch-hoja.ui-hoja{width:min(600px,94vw);max-width:none}html.calma .ui-hoja.mch-visor{width:100%}}
+
+/* ═══ Empleado (1 ene 2027): en Inventario ve ÚNICAMENTE «Mandar fotos»; la barra de abajo, Inicio y Proveedores ═══ */
+html.calma[data-perfil="empleado"] #view-proveedores .pv-wrap>:not(#mchSolo){display:none!important}
+html.calma[data-perfil="empleado"] #view-proveedores .scroll>:not(.pv-wrap){display:none!important}
+html.calma[data-perfil="empleado"] :is(#inventoryTools,#scopeSwitch){display:none!important}
+html.calma[data-perfil="empleado"] .nav-bottom .nav-btn:not(.nav-prov):not(#puHome){display:none!important}
+html.calma[data-perfil="empleado"] .nav-bottom .nav-prov{display:flex!important}
+html.calma .mch-solo{grid-column:1/-1;display:flex;flex-direction:column;align-items:stretch;gap:14px;box-sizing:border-box;width:min(520px,100%);margin:0 auto;padding-top:8px}
+html.calma .mch-solo-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:clamp(190px,32dvh,260px);margin:0;padding:20px;border:0;border-radius:28px;background:var(--ar-primario);box-shadow:var(--ca-s-1);color:var(--ar-sobre-primario);font:inherit;cursor:pointer;touch-action:manipulation}
+html.calma .mch-solo-b span{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:color-mix(in srgb,var(--ar-sobre-primario) 18%,transparent)}
+html.calma .mch-solo-b .ic{width:40px;height:40px}
+html.calma .mch-solo-b b{font:800 26px/1.15 var(--ar-f-ui)}
+html.calma .mch-solo-b:active{transform:scale(.985)}
+html.calma .mch-solo-p{margin:0;text-align:center;font:600 16px/1.4 var(--ar-f-ui);color:var(--ar-tinta-2);text-wrap:balance}
+html.calma .mch-solo-hoy h3{margin:6px 0 0;font:var(--ca-t-tarjeta);color:var(--ar-tinta)}
