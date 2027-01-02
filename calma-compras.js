@@ -16,8 +16,10 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var miles = function (n) { return String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
   var col = function (n) { return '₡' + miles(n); };
-  var PAGA = { caja: 'La caja', bolsa: 'La bolsa', jefes: 'Los Jefes', roger: 'Roger', joseph: 'Joseph', credito: 'Se debe' };
-  var PAGO_IC = { caja: 'caja', bolsa: 'billetera', jefes: 'clientes', roger: 'persona', joseph: 'persona', credito: 'reloj' };
+  var PAGA = { caja: 'La caja', bolsa: 'La bolsa', jefes: 'Los Jefes', roger: 'Roger', joseph: 'Joseph', credito: 'Se debe', sinpe: 'SINPE' };
+  var PAGO_IC = { caja: 'caja', bolsa: 'billetera', jefes: 'clientes', roger: 'persona', joseph: 'persona', credito: 'reloj', sinpe: 'sinpe' };
+  // lo que se ofrece al anotar (dueño, 1 ene 2027: «solo deja la caja, se debe, sinpe»). La bolsa, los Jefes, Roger y Joseph quedan en lo ya anotado.
+  var OFRECE = ['caja', 'credito', 'sinpe'];
   var COMO = { efectivo: 'efectivo', sinpe: 'SINPE', tarjeta: 'tarjeta' };
   var NOM = { moravia: 'Moravia', angeles: 'Los Ángeles' };
   var mas = function (f, n) { var x = new Date(f + 'T12:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
@@ -51,6 +53,7 @@
   var leeCant = function (v) { var n = Number(String(v).replace(',', '.').replace(/[^\d.]/g, '')); return isFinite(n) ? Math.round(n * 1000) / 1000 : 0; };
   var pagoTxt = function (x) {
     if (x.pago === 'credito') return 'Se debe' + (x.vence ? ' · pagar el ' + fechaCorta(x.vence) : '');
+    if (x.pago === 'sinpe') return 'Pagó por SINPE';
     return 'Pagó ' + String(PAGA[x.pago] || x.pago || '').replace(/^L/, 'l') + (x.pago !== 'caja' && COMO[x.como] ? ' · ' + COMO[x.como] : '');
   };
 
@@ -93,8 +96,8 @@
   function renglon(x) {
     var fotos = (x.fotos || []).length, mal = (x.fotos || []).some(function (id) { return estadoFoto(id).c === 'mal'; });
     var meta = [horaTxt(x.at), pagoTxt(x), x.recibio, fotos > 1 ? fotos + ' fotos' : '', mal ? 'una foto no subió' : ''].filter(Boolean).join(' · ');
-    return '<button type="button" class="cco-fila" data-compra="' + esc(x.id) + '" aria-label="Ver la compra a ' + esc(x.prov) + '"><span class="cco-fila-ic">' + ic(x.foto || fotos ? 'recibo' : 'tienda', 20) + '</span>' +
-      '<span class="cco-fila-t"><b>' + esc(x.prov) + '</b><small>' + esc(meta) + '</small>' + (x.nota ? '<small>' + esc(x.nota) + '</small>' : '') + '</span><b class="cco-fila-m">' + col(x.total) + '</b></button>';
+    return '<button type="button" class="cco-fila" data-compra="' + esc(x.id) + '" aria-label="Ver la compra' + (x.sinProv ? ': ' : ' a ') + esc(x.prov) + '"><span class="cco-fila-ic">' + ic(x.foto || fotos ? 'recibo' : 'tienda', 20) + '</span>' +
+      '<span class="cco-fila-t"><b>' + esc(x.prov) + '</b><small>' + esc(meta) + '</small>' + (x.nota && x.nota !== x.prov ? '<small>' + esc(x.nota) + '</small>' : '') + '</span><b class="cco-fila-m">' + col(x.total) + '</b></button>';
   }
   function pintarLista() {
     var S = hoja; if (!S) return;
@@ -169,8 +172,8 @@
       (x.fotos || []).map(function (id) { return cuadro(id, estadoFoto(id), false); }).join('');
     var L = x.lectura;
     var html = '<div class="cco-hoy"><small>' + esc(pagoTxt(x)) + '</small><b>' + col(x.total) + '</b></div>' +
-      '<dl class="cco-datos">' + dt('Se le compró a', x.prov) + dt('Tienda', NOM[S.tienda]) + dt('Día', diaTxt(x.f) + ' · ' + fechaCorta(x.f) + '/' + x.f.slice(0, 4)) +
-      dt('Para', x.para === 'local' ? 'Usar en el local' : 'Vender') + dt('Qué fue', x.nota) + dt('La anotó', [x.recibio, cuando(x.at)].filter(Boolean).join(' · ')) +
+      '<dl class="cco-datos">' + dt('Se le compró a', x.sinProv ? '' : x.prov) + dt('Tienda', NOM[S.tienda]) + dt('Día', diaTxt(x.f) + ' · ' + fechaCorta(x.f) + '/' + x.f.slice(0, 4)) +
+      dt('Para', x.para === 'local' ? 'Usar en el local' : 'Vender') + dt('Qué fue', x.nota || (x.sinProv ? x.prov : '')) + dt('La anotó', [x.recibio, cuando(x.at)].filter(Boolean).join(' · ')) +
       (x.corrigioAt || x.corrigio ? dt('La corrigió', [x.corrigio, x.corrigioAt ? cuando(x.corrigioAt) : ''].filter(Boolean).join(' · ')) : '') + '</dl>' +
       ((x.items || []).length ? '<h3 class="cco-h3">Productos</h3>' + renglonesProd(x.items) : '') +
       '<h3 class="cco-h3">Fotos de la factura</h3>' + (fotos ? '<div class="cco-fotos">' + fotos + '</div>' : '<p class="cco-desde">No tiene fotos. Se pueden agregar con «Corregir».</p>') +
@@ -218,8 +221,14 @@
   function catalogo() { try { return ((window.ARAMO_CAT && ARAMO_CAT.LISTA) || []).filter(function (p) { return p && p.n; }); } catch (e) { return []; } }
   function conocidos(tienda, max) {
     var v = {}, out = [];
-    if (tienda) A().lista(tienda).forEach(function (x) { var k = provN(x.prov); if (k && !v[k]) { v[k] = 1; out.push(x.prov); } });
+    if (tienda) A().lista(tienda).forEach(function (x) { if (x.sinProv) return; var k = provN(x.prov); if (k && !v[k]) { v[k] = 1; out.push(x.prov); } });
     return out.slice(0, max || 6);
+  }
+  // lo último que se compró en esa tienda, para anotarlo de un toque
+  function recientes(tienda) {
+    var v = {}, out = [];
+    if (tienda) A().lista(tienda).forEach(function (x) { var t = String(x.nota || '').trim(), k = norm(t); if (k && t.length <= 40 && !v[k]) { v[k] = 1; out.push(t); } });
+    return out.slice(0, 5);
   }
   function filaProd(i) {
     var un = i ? String(i.u || '') : 'kg', U = ['kg', 'unidad', 'caja']; if (un && U.indexOf(un) < 0) U.push(un); if (!un) U.unshift('');
@@ -231,7 +240,7 @@
   }
   function anotar(r) {
     var c = A(); if (!c || !window.AramoUI) return;
-    var h = c.hoy(), ayer = mas(h, -1), ctx = c.tiendaActual();
+    var h = c.hoy(), ctx = c.tiendaActual();
     var S = {
       tienda: r ? c.tiendaDe(r) : (ctx === 'todas' ? '' : ctx),   // en «Ambos» no se adivina: se escoge
       pago: r ? r.pago : 'caja', como: r && r.como || '', para: r && r.para || 'vender', f: r ? r.f : h, vence: 8,
@@ -245,22 +254,26 @@
       S.pedido = { ref: r.pedidoRef, tienda: S.tienda, prov: r.prov, fecha: r.pedidoFecha || '', items: (r.comparacion.filas || []).filter(function (f) { return f.pedido; }).map(function (f) { return f.pedido; }) };
     }
     if (r && r.vence) { var dd = Math.round((Date.parse(r.vence + 'T12:00:00') - Date.parse(r.f + 'T12:00:00')) / 864e5); S.vence = dd === 8 || dd === 15 ? dd : 'otra'; }
-    var dias = [{ v: h, t: 'Hoy' }, { v: ayer, t: 'Ayer' }]; if (r && r.f !== h && r.f !== ayer) dias.push({ v: r.f, t: diaTxt(r.f) });
     var items = r && r.items || [];
+    // lo de todos los días a la vista (cuánto, qué, con qué se pagó y qué día); lo demás va plegado en «Más detalles»
+    var pagos = OFRECE.slice(); if (r && pagos.indexOf(r.pago) < 0) pagos.push(r.pago);   // una compra vieja conserva con qué se pagó
+    var abiertoMas = !!(r && (!r.sinProv || items.length || r.para === 'local' || r.comparacion || r.lectura));
+    var camara = '<label class="cco-cam" aria-label="Tomar foto de la factura">' + ic('foto', 24) + '<span>Foto</span><input type="file" accept="image/*" capture="environment" hidden data-foto></label>';
     var html = '<datalist id="ccoCat">' + catalogo().map(function (p) { return '<option value="' + esc(p.n) + '"></option>'; }).join('') + '</datalist>' +
       (!r && ctx === 'todas' ? campo('tienda', '¿De cuál tienda es?', chips('tienda', [{ v: 'moravia', t: 'Moravia', ic: 'tienda' }, { v: 'angeles', t: 'Los Ángeles', ic: 'tienda' }], '', 'De cuál tienda es')) : '') +
-      campo('total', '¿Cuánto costó?', '<label class="cco-monto"><i aria-hidden="true">₡</i><input id="ccoT" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Cuánto costó" value="' + (r ? miles(r.total) : '') + '" data-ui-foco></label><p class="cco-suma" data-suma hidden></p>') +
-      campo('prov', '¿A quién se le compró?', '<div data-provs></div><input id="ccoProv" class="ui-campo-in" type="text" autocomplete="off" maxlength="60" aria-label="A quién se le compró" value="' + esc(r ? r.prov : '') + '">') +
-      campo('foto', 'Fotos de la factura', '<div class="cco-foto-bs"><label class="cco-foto-b">' + ic('foto', 22) + '<span>Tomar foto</span><input type="file" accept="image/*" capture="environment" hidden data-foto></label>' +
-        '<label class="cco-foto-b">' + ic('mas', 22) + '<span>De la galería</span><input type="file" accept="image/*" multiple hidden data-foto></label></div><div class="cco-fotos" data-fotos></div>' +
-        '<button type="button" class="cco-otro" data-leer hidden>' + ic('ojo', 18) + '<span>Leer la factura</span></button><div data-ped></div>') +
-      campo('que', '¿Qué se compró?', '<input id="ccoNota" class="ui-campo-in" type="text" autocomplete="off" maxlength="120" aria-label="Qué se compró" placeholder="Ej.: 2 cajas de tomate" value="' + esc(r && r.nota || '') + '">' +
-        '<div id="ccoProds" class="cco-prods">' + items.map(filaProd).join('') + '</div><button type="button" class="cco-otro" data-otro>' + ic('mas', 18) + '<span>' + (items.length ? 'Agregar otro producto' : 'Anotar producto por producto') + '</span></button>') +
-      campo('pago', '¿Con qué plata se pagó?', chips('pago', ['caja', 'bolsa', 'jefes', 'roger', 'joseph', 'credito'].map(function (k) { return { v: k, t: PAGA[k], ic: PAGO_IC[k] }; }), S.pago, 'Con qué plata se pagó')) +
+      campo('total', '¿Cuánto costó?', '<div class="cco-montofila"><label class="cco-monto"><i aria-hidden="true">₡</i><input id="ccoT" type="text" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" placeholder="0" aria-label="Cuánto costó" value="' + (r ? miles(r.total) : '') + '" data-ui-foco></label>' + camara + '</div><p class="cco-suma" data-suma hidden></p>' +
+        '<div class="cco-fotos" data-fotos></div><button type="button" class="cco-otro" data-leer hidden>' + ic('ojo', 18) + '<span>Leer la factura</span></button>') +
+      campo('que', '¿Qué se compró?', '<input id="ccoNota" class="ui-campo-in" type="text" autocomplete="off" enterkeyhint="done" maxlength="120" aria-label="Qué se compró" placeholder="Ej.: 2 cajas de tomate" value="' + esc(r && (r.nota || (r.sinProv && !items.length ? r.prov : '')) || '') + '"><div class="cco-sugs" data-sugs></div>') +
+      campo('pago', '¿Con qué se pagó?', chips('pago', pagos.map(function (k) { return { v: k, t: PAGA[k] || k, ic: PAGO_IC[k] }; }), S.pago, 'Con qué se pagó')) +
       campo('como', '¿En qué se pagó?', chips('como', [{ v: 'efectivo', t: 'Efectivo', ic: 'efectivo' }, { v: 'sinpe', t: 'SINPE', ic: 'sinpe' }, { v: 'tarjeta', t: 'Tarjeta', ic: 'tarjeta' }], S.como, 'En qué se pagó')) +
       campo('vence', '¿Cuándo hay que pagarla?', chips('vence', [{ v: '8', t: 'En 8 días' }, { v: '15', t: 'En 15 días' }, { v: 'otra', t: 'Otra fecha' }], String(S.vence), 'Cuándo hay que pagarla') + '<input id="ccoVence" class="ui-campo-in" type="date" aria-label="Fecha para pagar" value="' + esc(r && r.vence || '') + '">') +
-      campo('para', '¿Para qué es?', chips('para', [{ v: 'vender', t: 'Para vender', ic: 'canasta' }, { v: 'local', t: 'Para usar en el local', ic: 'tienda' }], S.para, 'Para qué es')) +
-      campo('dia', '¿Qué día fue?', chips('dia', dias.concat([{ v: 'otra', t: 'Otra fecha' }]), S.f, 'Qué día fue') + '<input id="ccoDia" class="ui-campo-in" type="date" aria-label="Día de la compra" max="' + h + '" hidden>') +
+      campo('dia', '¿Qué día fue?', chips('dia', [{ v: h, t: 'Hoy' }, { v: 'otra', t: 'Otra fecha' }], S.f, 'Qué día fue') + '<input id="ccoDia" class="ui-campo-in" type="date" aria-label="Día de la compra" max="' + h + '" hidden>') +
+      '<details class="cco-mas"' + (abiertoMas ? ' open' : '') + '><summary>' + ic('mas', 18) + '<b>Más detalles</b><small>productos, proveedor</small></summary><div class="cco-mas-c">' +
+        campo('para', '¿Para qué es?', chips('para', [{ v: 'vender', t: 'Para vender', ic: 'canasta' }, { v: 'local', t: 'Para usar en el local', ic: 'tienda' }], S.para, 'Para qué es')) +
+        campo('prods', 'Producto por producto', '<div id="ccoProds" class="cco-prods">' + items.map(filaProd).join('') + '</div><button type="button" class="cco-otro" data-otro>' + ic('mas', 18) + '<span>' + (items.length ? 'Agregar otro producto' : 'Anotar producto por producto') + '</span></button>') +
+        campo('prov', '¿A quién se le compró?', '<div data-provs></div><input id="ccoProv" class="ui-campo-in" type="text" autocomplete="off" maxlength="60" aria-label="A quién se le compró" value="' + esc(r && !r.sinProv ? r.prov : '') + '">') +
+        campo('foto', 'Factura', '<label class="cco-foto-b">' + ic('mas', 22) + '<span>Foto de la galería</span><input type="file" accept="image/*" multiple hidden data-foto></label><div data-ped></div>') +
+      '</div></details>' +
       '<p class="cco-quien">' + esc(r ? ['La anotó ' + (r.recibio || 'alguien'), cuando(r.at)].filter(Boolean).join(' · ') : quien() ? 'La anota ' + quien() + '.' : '') + '</p>' +
       (r ? '<button type="button" class="cco-borrar" data-borrar>' + ic('borrar', 18) + '<span>Borrar esta compra</span></button>' : '');
     var H = AramoUI.hoja({
@@ -270,17 +283,23 @@
     });
     var B = H.cuerpo; B.innerHTML = html;
     var $ = function (s) { return B.querySelector(s); }, sec = function (k) { return B.querySelector('[data-c="' + k + '"]'); };
-    var T = $('#ccoT'), prov = $('#ccoProv'), P = $('#ccoProds'), dia = $('#ccoDia');
+    var T = $('#ccoT'), prov = $('#ccoProv'), P = $('#ccoProds'), dia = $('#ccoDia'), nota = $('#ccoNota'), masD = $('.cco-mas');
     plata(T);
-    var falla = function (k, t) { B.querySelectorAll('.cco-error').forEach(function (e) { e.textContent = ''; }); if (k && sec(k)) { var s = sec(k); s.querySelector('.cco-error').textContent = t; s.scrollIntoView({ block: 'center' }); var i = s.querySelector('input:not([type=file]):not([hidden])'); if (i) i.focus({ preventScroll: true }); } return false; };
+    var falla = function (k, t) { B.querySelectorAll('.cco-error').forEach(function (e) { e.textContent = ''; }); if (k && sec(k)) { var s = sec(k); if (masD.contains(s)) masD.open = true; s.querySelector('.cco-error').textContent = t; s.scrollIntoView({ block: 'center' }); var i = s.querySelector('input:not([type=file]):not([hidden])'); if (i) i.focus({ preventScroll: true }); } return false; };
     var marca = function (g, v) { B.querySelectorAll('[data-g="' + g + '"] [data-v]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === String(v))); }); };
     var vistaPago = function () {
-      sec('como').hidden = S.pago === 'credito' || S.pago === 'caja'; sec('vence').hidden = S.pago !== 'credito'; $('#ccoVence').hidden = String(S.vence) !== 'otra';
-      if (S.pago === 'caja') S.como = 'efectivo'; else if (S.pago !== 'credito' && !S.tocado && !(r && r.pago === S.pago && r.como)) S.como = S.pago === 'bolsa' ? 'efectivo' : 'sinpe';
+      var otro = OFRECE.indexOf(S.pago) < 0;   // pagado con la bolsa o de un bolsillo (solo en lo ya anotado)
+      sec('como').hidden = !otro; sec('vence').hidden = S.pago !== 'credito'; $('#ccoVence').hidden = String(S.vence) !== 'otra';
+      if (S.pago === 'caja') S.como = 'efectivo'; else if (S.pago === 'sinpe') S.como = 'sinpe';
+      else if (otro && !S.tocado && !(r && r.pago === S.pago && r.como)) S.como = S.pago === 'bolsa' ? 'efectivo' : 'sinpe';
       marca('como', S.como);
     };
+    var pintarSugs = function () {
+      var L = recientes(S.tienda), x = L.map(function (n) { return '<button type="button" class="cco-sug" data-sug="' + esc(n) + '">' + esc(n) + '</button>'; }).join(''), box = $('[data-sugs]');
+      if (box.__html !== x) { box.__html = x; box.innerHTML = x; }
+    };
     var marcaDia = function () {
-      var esta = dias.some(function (x) { return x.v === S.f; });
+      var esta = S.f === h;
       marca('dia', esta ? S.f : 'otra'); dia.hidden = esta; if (!esta) dia.value = S.f;
     };
     var leeFila = function (f) { var q = function (k) { return f.querySelector('[data-p="' + k + '"]'); }; return { t: q('t').value.trim(), q: leeCant(q('q').value), u: q('u').value, precio: leePlata(q('p')) }; };
@@ -305,6 +324,7 @@
       $('[data-provs]').innerHTML = L.length ? chips('prov', L.map(function (n) { return { v: n, t: n }; }), '', 'A quién se le compró') : '';
       B.querySelectorAll('[data-g="prov"] [data-v]').forEach(function (b) { b.setAttribute('aria-pressed', String(!!v && provN(b.dataset.v) === v)); });
       prov.placeholder = L.length ? 'O escribí otro nombre' : 'Nombre del proveedor o negocio';
+      pintarSugs();
     };
 
     /* las fotos */
@@ -368,7 +388,7 @@
       var puso = [];
       S.lectura = { texto: res.texto || '', total: Math.round(+res.total) || 0, por: quien(), at: new Date().toISOString(),
         lineas: (res.lineas || []).map(function (l) { return { t: l.t, q: +l.q || 0, u: l.u || '', precio: +l.precio || 0, monto: +l.monto || 0, crudo: l.crudo || '' }; }) };
-      S.lecturaNueva = true; S.filasTocadas = false;
+      S.lecturaNueva = true; S.filasTocadas = false; if (S.lectura.lineas.length) masD.open = true;
       if (S.lectura.lineas.length) {
         P.innerHTML = S.lectura.lineas.map(function (l) { return filaProd({ t: l.t, q: l.q, u: l.u, precio: l.precio || (l.q && l.monto ? Math.round(l.monto / l.q) : 0) }); }).join('');
         atarFilas(); $('[data-otro] span').textContent = 'Agregar otro producto'; puso.push('los productos');
@@ -438,6 +458,7 @@
         if (g === 'como') S.tocado = true;
         vistaPago(); return;
       }
+      var sg = e.target.closest('[data-sug]'); if (sg) { nota.value = sg.dataset.sug; falla(); return; }
       if (tocaFoto(e)) return;
       var qf = e.target.closest('[data-quitar-foto]'); if (qf) return quitarFoto(qf.dataset.quitarFoto);
       if (e.target.closest('[data-leer]')) return leerFactura(false);
@@ -457,21 +478,23 @@
       var L = [], f = filas(), i;
       for (i = 0; i < f.length; i++) {
         var v = leeFila(f[i]); if (!v.t && !v.q && !v.precio) continue;
-        if (!v.t) return falla('que', 'Falta el nombre de un producto.');
-        if (!(v.q > 0)) return falla('que', 'Falta la cantidad de ' + v.t + '.');
-        if (!(v.precio > 0)) return falla('que', 'Falta el precio de ' + v.t + '.');
+        if (!v.t) return falla('prods', 'Falta el nombre de un producto.');
+        if (!(v.q > 0)) return falla('prods', 'Falta la cantidad de ' + v.t + '.');
+        if (!(v.precio > 0)) return falla('prods', 'Falta el precio de ' + v.t + '.');
         v.monto = Math.round(v.q * v.precio); L.push(v);
       }
       var suma = L.reduce(function (t, x) { return t + x.monto; }, 0), total = S.manual != null || !L.length ? leePlata(T) : suma, nombre = prov.value.trim(), vence = '';
       if (!(total > 0)) return falla('total', 'Escribí cuánto costó.');
-      if (!nombre) return falla('prov', 'Escribí a quién se le compró.');
+      // sin proveedor, la compra se llama por lo que se compró
+      var que = nota.value.trim(), titulo = nombre || que || (L.length ? L[0].t + (L.length > 1 ? ' y más' : '') : '');
+      if (!titulo) return falla('que', 'Escribí qué se compró.');
       if (!dia.hidden) { if (!/^\d{4}-\d{2}-\d{2}$/.test(dia.value) || dia.value > h) return falla('dia', 'Escogé el día de la compra (no puede ser después de hoy).'); S.f = dia.value; }
       if (S.pago === 'credito') {
         vence = String(S.vence) === 'otra' ? $('#ccoVence').value : mas(S.f, +S.vence);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(vence)) return falla('vence', 'Escogé la fecha para pagarla.');
         if (vence < S.f) return falla('vence', 'Esa fecha es antes de la compra.');
       }
-      var o = { tienda: S.tienda, f: S.f, prov: nombre, items: L, total: total, totalFijo: !!(L.length && total !== suma), pago: S.pago, como: S.pago === 'credito' ? '' : S.como, vence: vence, para: S.para, nota: $('#ccoNota').value.trim(), recibio: r ? r.recibio || quien() : quien(), fotos: S.fotos.slice() };
+      var o = { tienda: S.tienda, f: S.f, prov: titulo.slice(0, 60), sinProv: !nombre, items: L, total: total, totalFijo: !!(L.length && total !== suma), pago: S.pago, como: S.pago === 'credito' ? '' : S.como, vence: vence, para: S.para, nota: que, recibio: r ? r.recibio || quien() : quien(), fotos: S.fotos.slice() };
       if (r) { o.id = r.id; o.corrigio = quien(); o.corrigioAt = new Date().toISOString(); }
       if (S.lectura) o.lectura = S.lectura;
       if (S.lecturaNueva && S.lectura.total) o.facturaMonto = S.lectura.total;   // lo que dice el papel: el Control lo compara con lo anotado
@@ -486,7 +509,7 @@
         S.guardada = true;
         if (FT()) S.quitadas.forEach(function (id) { FT().quitar(id); });
         H.cerrar();
-        AramoUI.aviso((r ? 'Corregida: ' : 'Anotada en ' + NOM[x.tienda] + ': ') + col(total) + ' a ' + nombre + (S.pago === 'credito' ? '. Queda debiéndose.' : '.'));
+        AramoUI.aviso((r ? 'Corregida: ' : 'Anotada en ' + NOM[x.tienda] + ': ') + col(total) + (nombre ? ' a ' : ' · ') + titulo + (S.pago === 'credito' ? '. Queda debiéndose.' : '.'));
       }, function () { guardando = false; falla('total', 'No se pudo guardar. Probá otra vez.'); });
       return true;
     }

@@ -40,7 +40,7 @@ const miNombre=()=>{try{return window.POSWEB.estado().NOMBRE||'';}catch{return '
 
 // ── Estado ──
 const S={suc:null,caja:null,cajero:null,cajeros:[],prods:[],porId:new Map(),promos:[],cfg:{},descMax:100,top:new Map(),
-  q:'',porVoz:false,tk:[],act:null,seq:0,cant:null,pago:null,ultima:null,est:{k:''},hoy:null,apert:null,recien:null,
+  q:'',tk:[],act:null,seq:0,cant:null,pago:null,ultima:null,est:{k:''},hoy:null,apert:null,recien:null,
   ventas:[],vdia:'',resumen:null,descs:null,toque:Date.now(),nueva:false,viejo:false,pagando:false,nPedidos:0};
 const pila=['venta'];
 const vista=()=>pila[pila.length-1];
@@ -328,7 +328,6 @@ function barra(o){
 const bVolver=t=>`<button type="button" class="cb-pastilla" data-a="volver">${ic('atras',20)}<span>${t||'Volver'}</span></button>`;
 
 // ══════════════ Pantallas ══════════════
-const VOZ=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
 const V={},DESPUES={};
 
 // (dueño, 22 dic 2026) con el diseño Calma, abajo una barra como la de Pedidos. Los 3 puntos de arriba pasan a ser «Más».
@@ -360,8 +359,7 @@ V.venta=()=>barra({izq:`<button type="button" class="cb-pastilla" data-a="salir"
     <div class="cb-cuentas" id="cbCuentas"></div></div>
     <div class="cb-busca" id="cbBusca"><span class="cb-busca-ic">${ic('buscar',26)}</span>
       <input id="cbQ" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="¿Qué producto?" value="${esc(S.q)}" aria-label="Escribí el producto">
-      <button type="button" class="cb-busca-x" data-a="limpiar" aria-label="Borrar lo escrito" ${S.q?'':'hidden'}>${ic('cerrar',20)}</button>
-      ${VOZ?`<button type="button" class="cb-busca-mic" data-a="voz" aria-label="Decir el producto">${ic('microfono',24)}</button>`:''}</div>
+      <button type="button" class="cb-busca-x" data-a="limpiar" aria-label="Borrar lo escrito" ${S.q?'':'hidden'}>${ic('cerrar',20)}</button></div>
     <div id="cbRes"></div>
   </div>
   <footer class="cb-dock" id="cbDock"></footer>`+barraAbajo();
@@ -761,10 +759,10 @@ async function listoCant(){
     }
   }
   guardar();vib(14);
-  const editando=!!c.it,porVoz=S.porVoz;S.cant=null;S.q='';S.porVoz=false;S.recien=it.id;
+  const editando=!!c.it;S.cant=null;S.q='';S.recien=it.id;
   volver();
   // el buscador queda listo para el producto que sigue (el teclado vuelve solo)
-  if(!editando&&!porVoz&&vista()==='venta'){const i=D.getElementById('cbQ');if(i)i.focus();}
+  if(!editando&&vista()==='venta'){const i=D.getElementById('cbQ');if(i)i.focus();}
 }
 function elegir(p){
   if(!p)return;
@@ -1039,7 +1037,6 @@ async function pagar(){
   if(!esDesecho&&!vendeValido()&&(S.cajeros||[]).length&&!pedirVendedor()){pintar('atras');return;}
   if(!esDesecho&&(P.parte?P.parte.otro==='sinpe':P.metodo==='sinpe')&&!P.destino){aviso('Falta a quién le hicieron el SINPE');destinoNuevo();return;}
   if(P.metodo==='fiado'&&!P.parte&&!esDesechosN(t.n)&&(!t.n||!t.tel)){aviso('Para fiar hacen falta el nombre y el número del cliente');await ponerCliente({fiado:true});pintar();return;}
-  if(P.metodo==='fiado'&&!P.parte&&!responsableFiado()){aviso('Elegí quién es responsable de este fiado');await seleccionarResponsableFiado();return;}
   let d={metodo_pago:P.metodo,monto_recibido:registroTotal,cambio:0,pago_efectivo:0,pago_tarjeta:0,pago_sinpe:0,sinpe_destino:''};
   if(P.parte){const resto=T.total-P.parte.efectivo;d.metodo_pago='mixto';d.monto_recibido=P.parte.efectivo;d.pago_efectivo=P.parte.efectivo;if(P.parte.otro==='sinpe'){d.pago_sinpe=resto;d.sinpe_destino=P.destino;}else d.pago_tarjeta=resto;}
   else if(P.metodo==='efectivo'){const rec=P.recibido>T.total?P.recibido:T.total;d.monto_recibido=rec;d.cambio=rec-T.total;d.pago_efectivo=rec;}   // con cuánto pagó, igual que la compu: así el tiquete reimpreso allá dice lo mismo
@@ -1126,12 +1123,26 @@ V.abrir=()=>{
     <div class="cb-quienes">${S.cajeros.map(c=>`<button type="button" class="cb-quien" data-a="quien" data-id="${c.id}"><span class="cb-avatar" style="--c:${colorDe(c.color)}">${inicial(c.nombre)}</span><b>${esc(c.nombre)}</b><small>${c.sesion?'Ya entró: sin PIN':c.rol==='administrador'?'Administrador':'Cajero'}</small></button>`).join('')}</div></div>`;
   if(a.paso==='pin')return barra({izq})+`<div class="cb-cant"><div class="cb-cant-p"><span class="cb-avatar gr" style="--c:${colorDe(a.cajero.color)}">${inicial(a.cajero.nombre)}</span><div class="cb-cant-pt"><h1 class="cb-cant-n">Hola, ${esc(a.cajero.nombre)}</h1><p class="cb-sub" id="cbPinS">${a.solo==='vende'?'Poné tu PIN para empezar a vender':'Poné tu PIN para abrir la caja'}</p></div></div>
     <div class="cb-pin gr" id="cbPin">${[0,1,2,3].map(i=>`<i class="${i<a.pin.length?'on':''}"></i>`).join('')}</div><div class="cb-teclas">${teclado({coma:false})}</div></div>`;
+  if(conConteo())return barra({izq})+`<div class="cb-cuerpo cb-conteo" id="cbConteoCuerpo"><h1 class="cb-conteo-t">¿Con cuánto empieza la caja?</h1>
+    <p class="cb-conteo-q"><span>Turno de <b>${esc(a.cajero.nombre)}</b></span>${a.cajero.sesion&&S.cajeros.length>1?'<button type="button" class="cb-otra" data-a="otra-persona">Es otra persona</button>':''}<button type="button" class="cb-otra" data-a="conteo-cero"${+a.raw>0?'':' hidden'}>Borrar todo</button></p>
+    <div id="cbConteo"></div></div><footer class="cb-dock"><button type="button" class="cb-principal" data-a="abrir-ok" id="cbAbrirOk"><span>${abrirTxt(a.raw)}</span><i>${ic('flecha',20)}</i></button></footer>`;
   return barra({izq})+`<div class="cb-cant"><div class="cb-cant-pt solo"><h1 class="cb-cant-n">¿Con cuánto sencillo empieza la caja?</h1><p class="cb-sub">Lo que hay en el cajón antes de la primera venta</p></div>
     <div class="cb-visor" id="cbVisor"><div class="cb-visor-n"><small>₡</small><span>${(+a.raw||0).toLocaleString('es-CR')}</span></div><div class="cb-visor-s">Turno de ${esc(a.cajero.nombre)}${a.cajero.sesion&&S.cajeros.length>1?' <button type="button" class="cb-otra" data-a="otra-persona">Es otra persona</button>':''}</div></div>
     <div class="cb-teclas">${teclado({plata:true})}</div>
     <button type="button" class="cb-principal" data-a="abrir-ok" id="cbAbrirOk"><span>${+a.raw>0?'Abrir la caja':'Abrir sin sencillo'}</span><i>${ic('flecha',20)}</i></button></div>`;
 };
-DESPUES.abrir=pintarEstado;
+DESPUES.abrir=()=>{pintarEstado();const a=S.apert;if(!a||a.paso!=='monto'||!conConteo())return;
+  S.conteo=montarConteo(a.det,(total,det)=>{a.raw=String(total);a.det=det;
+    const s=D.querySelector('#cbAbrirOk span');if(s)s.innerHTML=abrirTxt(total);
+    const c=D.querySelector('[data-a="conteo-cero"]');if(c)c.hidden=!total;},()=>{const b=D.getElementById('cbAbrirOk');if(b)b.focus();});
+};
+// Abrir y cerrar la caja contando por denominación (dueño, 1 ene 2027). Sin el diseño nuevo queda el teclado de siempre.
+const conConteo=()=>CALMA&&!!window.PosConteo;
+const abrirTxt=raw=>+raw>0?`Abrir con <b class="cb-conteo-n">${col(raw)}</b>`:'Abrir sin sencillo';
+function montarConteo(det,alCambiar,alTerminar){
+  const el=D.getElementById('cbConteo');if(!el)return null;
+  return window.PosConteo.montar(el,{valor:det,alCambiar,alTerminar,sinTotal:true});   // el total va grande en el botón de abajo
+}
 const saludo=()=>{const h=new Date().getHours();return h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches';};
 async function teclaAbrir(k){
   const a=S.apert;if(!a||a.ocupado)return;
@@ -1153,16 +1164,21 @@ async function teclaAbrir(k){
 async function abrirCaja(){
   const a=S.apert;if(!a||a.ocupado)return;a.ocupado=true;
   try{
-    S.caja=await window.db.caja.abrir({usuario:a.cajero.nombre,monto_apertura:+a.raw||0,notas_apertura:'',denominaciones:[]});
-    LS.set('aramo_cobrar_sencillo_'+S.suc,a.raw||'');
+    const det=conConteo()?a.det||[]:[];
+    S.caja=await window.db.caja.abrir({usuario:a.cajero.nombre,monto_apertura:+a.raw||0,notas_apertura:'',denominaciones:det});
+    LS.set('aramo_cobrar_sencillo_'+S.suc,a.raw||'');if(conConteo())LS.set(LS_PIEZAS(),det);
     S.cajero=await window.db.cajeros.porNombre(S.caja.usuario);S.descMax=await window.db.caja.descuentoMax()??100;
     await fijarVendedor(a.cajero,!!a.pinOk);   // quien abre la caja es quien vende en este teléfono
     S.apert=null;window.POSWEB.subir();pila.length=1;pila[0]='venta';pintar('adelante');aviso(`Caja abierta. ¡A cobrar, ${S.caja.usuario}!`);
     if(S.pedidoUrl)setTimeout(abrirPedidoUrl,300);
   }catch(e){a.ocupado=false;if(!errorCaja(e))aviso('No se pudo abrir la caja');}
 }
-// el sencillo de la vez pasada, para no digitarlo otra vez
-function ponerSencillo(a){a.raw=String(LS.get('aramo_cobrar_sencillo_'+S.suc,'')||'');a.fresco=!!a.raw;}
+// el sencillo de la vez pasada, para no contarlo otra vez (con conteo: las mismas piezas, y el total sale de ellas)
+const LS_PIEZAS=()=>'aramo_cobrar_billetes_'+(S.suc||'');
+function ponerSencillo(a){
+  if(conConteo()){a.det=LS.get(LS_PIEZAS(),null)||[];a.raw=String(window.PosConteo.sumar(a.det)||'');return;}
+  a.raw=String(LS.get('aramo_cobrar_sencillo_'+S.suc,'')||'');a.fresco=!!a.raw;
+}
 // (dueño, 24 dic 2026) quien ya entró a ARAMO en ESTA tienda no pone otra clave: su nombre sale de primero en la lista, marcado (pos-web.js).
 // Sin esa sesión (o con la de la otra tienda) `yaEntro` es null y todo pregunta como siempre.
 const sesion=()=>{try{return window.POSWEB.sesion();}catch{return null;}};
@@ -1201,31 +1217,15 @@ async function fijarVendedor(c,conPin){
 const vendedorN=()=>vendeValido()?S.vende.n:(S.caja&&S.caja.usuario)||'';
 window.posQuienHace=()=>vendeValido()?S.vende.n:'';   // todo lo que se haga en este teléfono queda a su nombre (pos-web.js: quienHace)
 
-// Un fiado tiene un responsable explícito. Normalmente es quien ya se identificó
-// al entrar a vender, pero se puede cambiar desde el mismo panel antes de cobrar.
+// El fiado lo responde quien hizo la factura (dueño, 1 ene 2027: «debe ser automático»): quien vende en este teléfono, que es quien
+// entró a la app; si no hay nadie, el encargado de la caja. No se escoge ni se cambia desde el cobro.
 function responsableFiado(){
-  const P=S.pago;
-  return P&&P.fiadoVendedor?String(P.fiadoVendedor):vendeValido()?S.vende.n:'';
+  if(vendeValido())return S.vende.n;
+  const p=yaEntro();return p&&p.nombre||(S.caja&&S.caja.usuario)||'';
 }
 function responsableFiadoHtml(){
   const n=responsableFiado();
-  return `<div class="cb-fiado-quien${n?'':' falta'}"><span class="cb-fiado-quien-t">${ic('clientes',18)}<span><small>Responsable del fiado</small><b>${n?esc(n):'Seleccionar usuario'}</b></span></span><button type="button" class="cb-fiado-quien-b" data-a="fiado-quien">${n?'Cambiar':'Elegir'}</button></div>`;
-}
-async function seleccionarResponsableFiado(){
-  const P=S.pago,L=S.cajeros||[];
-  if(!P)return;
-  if(!S.caja){aviso('Abrí la caja antes de anotar un fiado');return;}
-  if(!L.length){aviso('No hay usuarios activos para asignar el fiado');return;}
-  const c=await preguntar({titulo:'¿Quién hace este fiado?',texto:'Elegí al usuario responsable. Su nombre queda guardado en la venta.',lista:true,opciones:L.map(x=>({n:x.nombre,v:x}))});
-  if(!c||!S.pago)return;
-  const suyo=!!(c.sesion&&yaEntro());   // quien ya entró a ARAMO no vuelve a poner su clave
-  const ok=suyo||await pedirPin({titulo:`PIN de ${c.nombre}`,sub:'El responsable confirma este fiado con su PIN.',verificar:async pin=>{const r=await window.db.cajeros.verificarPin(c.id,pin);return r===true||r&&r.ok?r:null;}});
-  if(!ok||!S.pago)return;
-  await fijarVendedor(c,!suyo);
-  S.pago.fiadoVendedor=c.nombre;
-  guardar();
-  pintarPago();
-  aviso(`Fiado asignado a ${c.nombre}`);
+  return n?`<p class="cb-lofia">${ic('clientes',18)}<span>Lo fía <b>${esc(n)}</b></span></p>`:'';
 }
 
 // 6 · Facturas (ventas) por día: ver, enviar, devolver un producto y anular, como en el POS computadora
@@ -1330,16 +1330,37 @@ V.caja=()=>{
   </div><footer class="cb-dock"><button type="button" class="cb-principal" data-a="cerrar-caja"><span>Cerrar la caja</span><i>${ic('candado',20)}</i></button></footer>`;
 };
 async function cerrarCaja(){
-  const r=S.resumen;if(!r||!r.caja)return;const c=r.caja,debe=(+c.monto_apertura||0)+(+(r.ventas||{}).efectivo||0);
-  const n=await pedirMonto({titulo:'¿Cuánto contaste en el cajón?',sub:`Debe haber ${col(debe)}`,cero:true,ok:'Seguir'});
-  if(n===undefined)return;
-  const dif=n-debe;
-  const si=await preguntar({titulo:dif===0?'Cuadra exacto':dif<0?`Faltan ${col(-dif)}`:`Sobran ${col(dif)}`,texto:`Contaste ${col(n)} y debía haber ${col(debe)}. Al cerrar, el turno de ${c.usuario||''} termina.`,opciones:[{n:'Cerrar la caja',v:true},{n:'Volver a contar',v:false}]});
-  if(!si)return;
+  const r=S.resumen;if(!r||!r.caja)return;
+  if(conConteo()){S.cierre={id:r.caja.id,det:[],total:0};if(vista()!=='contar')ir('contar');return;}
+  const n=await pedirMonto({titulo:'¿Cuánto contaste en el cajón?',sub:`Debe haber ${col((+r.caja.monto_apertura||0)+(+(r.ventas||{}).efectivo||0))}`,cero:true,ok:'Seguir'});
+  if(n!==undefined)await terminarCierre(r.caja.id,n,[]);
+}
+const debeDe=r=>(+r.caja.monto_apertura||0)+(+(r.ventas||{}).efectivo||0);
+const yaConte=n=>`Ya conté: <b class="cb-conteo-n">${col(n)}</b>`;
+V.contar=()=>{
+  const r=S.resumen,c=r&&r.caja;if(!c||!S.cierre)return barra({izq:bVolver('Volver')})+'<div class="cb-cuerpo"><p class="cb-vacio">No hay caja abierta.</p></div>';
+  return barra({izq:bVolver('Volver')})+`<div class="cb-cuerpo cb-conteo" id="cbConteoCuerpo"><h1 class="cb-conteo-t">¿Cuánto hay en el cajón?</h1>
+    <p class="cb-conteo-q"><span>Debe haber <b>${col(debeDe(r))}</b></span><button type="button" class="cb-otra" data-a="contar-escribir">Escribir el total</button></p>
+    <div id="cbConteo"></div></div><footer class="cb-dock"><button type="button" class="cb-principal" data-a="contar-ok" id="cbContarOk"><span>${yaConte(S.cierre.total)}</span><i>${ic('candado',20)}</i></button></footer>`;
+};
+DESPUES.contar=()=>{pintarEstado();const k=S.cierre;if(!k)return;
+  S.conteo=montarConteo(k.det,(total,det)=>{k.total=total;k.det=det;const s=D.querySelector('#cbContarOk span');if(s)s.innerHTML=yaConte(total);},()=>{const b=D.getElementById('cbContarOk');if(b)b.focus();});
+};
+async function terminarCierre(id,n,detalle){
+  if(S.cerrando)return;S.cerrando=true;
   try{
-    await window.db.caja.cerrar(c.id,{monto_apertura:c.monto_apertura,monto_cierre_real:n,notas_cierre:'Cerrada desde el teléfono',denominaciones:[]});
-    window.POSWEB.subir();S.caja=null;S.cajero=null;S.resumen=null;aviso('Caja cerrada. ¡Buen trabajo!');pedirApertura();pintar('atras');
-  }catch(e){if(!errorCaja(e))aviso('No se pudo cerrar la caja');}
+    // lo que debe haber se vuelve a leer: pudo entrar una venta o una salida mientras se contaba
+    const abierta=await window.db.caja.actual();
+    if(!abierta||abierta.id!==id){aviso('Esa caja ya estaba cerrada');S.caja=abierta||null;S.cierre=null;if(!S.caja)pedirApertura();else{pila.length=1;pila[0]='venta';}pintar('atras');return;}
+    S.resumen=await window.db.caja.resumen(id);
+    const c=S.resumen.caja,debe=debeDe(S.resumen),dif=n-debe;
+    const si=await preguntar({titulo:dif===0?'Cuadra exacto':dif<0?`Faltan ${col(-dif)}`:`Sobran ${col(dif)}`,texto:`Contaste ${col(n)} y debía haber ${col(debe)}. Al cerrar, el turno de ${c.usuario||''} termina.`,opciones:[{n:'Cerrar la caja',v:true},{n:'Volver a contar',v:false}]});
+    if(!si)return;
+    try{
+      await window.db.caja.cerrar(c.id,{monto_apertura:c.monto_apertura,monto_cierre_real:n,notas_cierre:'Cerrada desde el teléfono',denominaciones:detalle});
+      window.POSWEB.subir();S.caja=null;S.cajero=null;S.resumen=null;S.cierre=null;aviso('Caja cerrada. ¡Buen trabajo!');pedirApertura();pintar('atras');
+    }catch(e){if(!errorCaja(e))aviso('No se pudo cerrar la caja');}
+  }finally{S.cerrando=false;}
 }
 async function abrirMas(){
   const h=S.hoy||{n:0,total:0},FE=window.PosElectronica,nfe=FE?await FE.cuantas():0;
@@ -1526,7 +1547,6 @@ const ACC={
     if(cotEstado(t)==='cobrar')abrirCobroYa();
   },
   limpiar(){S.q='';const i=D.getElementById('cbQ');if(i){i.value='';i.focus();}pintarRes();},
-  voz:escuchar,
   nohay(el){const p=S.porId.get(+el.dataset.id)||S.porId.get(el.dataset.id);if(p){vib(14);NH().marcar(p,!noHay(p));}},
   prod(b){const p=S.porId.get(+b.dataset.id);if(p)elegir(p);},
   async cta(b){if(b.dataset.id===S.act){await ponerCliente();repintarVenta();return;}S.act=b.dataset.id;guardar();repintarVenta();},
@@ -1577,7 +1597,7 @@ const ACC={
   'ped-aceptar'(b){aceptarPedido(b.dataset.id);},
   pedidos(){if(window.PosPedidos)window.PosPedidos.abrir();},
   async 'fiado-ver'(b){if(await verFiado(b.dataset.k))ir('fiadoCli');},
-  'fiado-pagar':pagarFiado,'fiado-quien':seleccionarResponsableFiado,
+  'fiado-pagar':pagarFiado,
   bascula:conectarBascula,'fiado-recordar':recordarFiado,
   'fiado-pago'(b){verPagoFiado(+b.dataset.id);},
   async quien(b){const c=S.cajeros.find(x=>x.id===+b.dataset.id),a=S.apert;if(!c||!a)return;a.cajero=c;a.pin='';a.pinOk=false;
@@ -1587,7 +1607,11 @@ const ACC={
     a.paso='pin';pintar('adelante');},
   // abrir la caja a nombre de otra persona: se escoge de la lista y pone su PIN, como siempre
   'otra-persona'(){const a=S.apert;if(!a||a.ocupado)return;a.paso='quien';a.otra=true;pintar('adelante');},
-  'abrir-ok':abrirCaja,'cerrar-caja':cerrarCaja,cargo:menuCargo,precios(){window.PosPrecios.abrirLista();},
+  'abrir-ok':abrirCaja,'cerrar-caja':cerrarCaja,
+  'conteo-cero'(){if(S.conteo)S.conteo.limpiar();},
+  async 'contar-ok'(){const k=S.cierre;if(k)await terminarCierre(k.id,k.total,k.det);},
+  // quien ya tiene la cuenta hecha escribe el total de una vez
+  async 'contar-escribir'(){const k=S.cierre;if(!k)return;const n=await pedirMonto({titulo:'¿Cuánto contaste en el cajón?',sub:`Debe haber ${col(debeDe(S.resumen))}`,cero:true,ok:'Seguir'});if(n!==undefined)await terminarCierre(k.id,n,[]);},cargo:menuCargo,precios(){window.PosPrecios.abrirLista();},
   async 'cerrar-vieja'(){if(!S.caja)return;S.resumen=await window.db.caja.resumen(S.caja.id);ir('caja');},
 };
 D.addEventListener('click',e=>{
@@ -1625,28 +1649,11 @@ function programarAnclaBusqueda(){
   },ms));
 }
 D.addEventListener('focusin',e=>{if(e.target.id==='cbQ'){escribiendo(S.q.trim()||conTeclado);anclarBusqueda();programarAnclaBusqueda();}});
+D.addEventListener('focusin',e=>{if(e.target.classList&&e.target.classList.contains('pco-n'))escribiendo(true);});
+D.addEventListener('focusout',e=>{if(!(e.target.classList&&e.target.classList.contains('pco-n')))return;clearTimeout(tEscribe);tEscribe=setTimeout(()=>{const a=D.activeElement;if(!a||!a.classList.contains('pco-n'))escribiendo(false);},250);});
 // al salir del buscador la barra vuelve un momento después: así no corre «Cobrar» de lugar a medio toque
 D.addEventListener('focusout',e=>{if(e.target.id!=='cbQ')return;clearTimeout(tEscribe);tEscribe=setTimeout(()=>{if(!D.activeElement||D.activeElement.id!=='cbQ')escribiendo(false);},250);});
-D.addEventListener('input',e=>{if(e.target.id!=='cbQ')return;S.q=e.target.value;S.porVoz=false;S.toque=Date.now();escribiendo(S.q.trim()||conTeclado);pintarRes();anclarBusqueda();programarAnclaBusqueda();});
-
-// ── Buscar hablando ──
-let rec=null;
-function escuchar(){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
-  if(rec){try{rec.stop();}catch{}return;}
-  const caja=D.getElementById('cbBusca'),inp=D.getElementById('cbQ');
-  try{
-    rec=new SR();rec.lang='es-CR';rec.interimResults=true;rec.maxAlternatives=1;
-    rec.onresult=e=>{
-      let t='';for(const r of e.results)t+=r[0].transcript;
-      S.q=t.trim().replace(/[.¿?¡!]+$/,'');S.porVoz=true;if(inp)inp.value=S.q;pintarRes();
-      if(e.results[e.results.length-1].isFinal){const r=buscar(S.q);if(r.length===1||(r.length&&r[0]._n===norm(S.q)))elegir(r[0]);}
-    };
-    rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')aviso('Dale permiso al micrófono para buscar hablando');else if(e.error==='no-speech')aviso('No te escuché. Tocá el micrófono y decí el producto.');};
-    rec.onend=()=>{rec=null;const c=D.getElementById('cbBusca');c&&c.classList.remove('oye');const i=D.getElementById('cbQ');if(i)i.placeholder='¿Qué producto?';};
-    rec.start();caja&&caja.classList.add('oye');if(inp){inp.value='';inp.placeholder='Te escucho…';}S.q='';pintarRes();vib(12);
-  }catch{rec=null;aviso('El micrófono no está disponible aquí');}
-}
+D.addEventListener('input',e=>{if(e.target.id!=='cbQ')return;S.q=e.target.value;S.toque=Date.now();escribiendo(S.q.trim()||conTeclado);pintarRes();anclarBusqueda();programarAnclaBusqueda();});
 
 // ── Datos ──
 async function cargarProductos(){

@@ -534,7 +534,7 @@ function provConocidos(){
   const v=new Set(),out=[];
   const poner=n=>{n=String(n||'').trim();if(n&&!v.has(n.toLowerCase())){v.add(n.toLowerCase());out.push(n);}};
   (data.provEntrega||[]).forEach(x=>poner(x&&x.n));
-  listaEnt().slice().reverse().forEach(e=>poner(e&&e.prov));
+  listaEnt().slice().reverse().forEach(e=>poner(e&&!e.sinProv&&e.prov));   // sin proveedor, «prov» es lo que se compró
   return out;
 }
 function recordarProv(n){
@@ -682,6 +682,7 @@ function recibirEntrega(o){
         const num0=$('#cmNum').value.trim();if(num0)e.factura=num0;
         const rec=$('#cmRec').value.trim();if(rec)e.recibio=rec;
         if(r&&r.facturaMonto!=null)e.facturaMonto=r.facturaMonto;
+        if(r&&r.sinProv&&nombre===r.prov)e.sinProv=true;   // anotada sin proveedor: corregirla aquí no le inventa uno
         if(r)['mod','fotoMod','fotoLista','fotos','lectura','comparacion','pedidoRef','pedidoFecha','corrigio','corrigioAt'].forEach(k=>{if(r[k])e[k]=r[k];});
         e.totalFijo=!!(items.length&&totalE!==sumaI);
         data.entregas=listaEnt().filter(x=>x.id!==id);data.entregas.push(e);

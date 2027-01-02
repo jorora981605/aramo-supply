@@ -12,7 +12,10 @@ if(typeof clComputeWeek!=='function'||!window.Compras||!window.Compras.poner)ret
 const CO=window.Compras,PU=window.AramoPuente||null,AC=()=>window.AramoCompras||null;
 const ent=n=>Math.round(num(n));
 const PAGAN=['caja','bolsa','jefes','roger','joseph','credito'];
-const sirve=d=>!!(d&&d.id&&/^\d{4}-\d{2}-\d{2}$/.test(d.f||'')&&ent(d.total)>0&&PAGAN.includes(d.pago));
+const sirve=d=>!!(d&&d.id&&/^\d{4}-\d{2}-\d{2}$/.test(d.f||'')&&ent(d.total)>0&&(PAGAN.includes(d.pago)||d.pago==='sinpe'));
+// Una compra por SINPE la pone la misma persona que las compras por SINPE del Cierre de compras (Control → la plata de los tres:
+// «Las compras por SINPE las paga»; si no se ha escogido, Roger). Entra como compra en SINPE: no baja el cajón.
+const quienSinpe=()=>{const p=((data.socios||{}).pagos||{}).sinpe;return['bolsa','jefes','roger','joseph'].includes(p)?p:'roger';};
 
 /* ---------- traer lo de los demás aparatos y mandar lo de este ---------- */
 let FotosCx=null,pintarCx=()=>{};
@@ -28,6 +31,7 @@ function sincronizar(){
     if(d.borrada){if(v){CO.quitar(d.id);if(v.foto&&FotosCx)FotosCx.borrar('e:'+d.id);cambio=true;}return;}
     if(!sirve(d))return;
     const e={};Object.keys(d).forEach(k=>{if(k[0]!=='_'&&k!=='tienda')e[k]=d[k];});
+    if(e.pago==='sinpe'){e.pago=quienSinpe();e.como='sinpe';}
     if(v&&v.foto&&!e.foto&&FotosCx)FotosCx.borrar('e:'+d.id);
     CO.poner(e);cambio=true;
   });
@@ -104,7 +108,7 @@ function vInv(){
   const pg=grupo(V,e=>e.pago).sort((x,y)=>PAGAN.indexOf(x.k)-PAGAN.indexOf(y.k)),cl=k=>k==='caja'?'caja':k==='bolsa'?'bolsa':k==='credito'?'debe':'socio';
   const pago=pg.length?`<h2 class="cx-h2">¿Con qué plata se pagó?</h2><section class="cm-pg"><div class="cm-pg-bar" aria-hidden="true">${pg.map(g=>`<i class="${cl(g.k)}" style="flex:${g.monto}"></i>`).join('')}</div>
     <ul class="cm-pg-l">${pg.map(g=>`<li class="${cl(g.k)}"><i aria-hidden="true"></i><span>${esc(pagaT(g.k))}${u.plataActiva(b)&&['jefes','roger','joseph'].includes(g.k)?' <small>(la bolsa se lo devuelve)</small>':''}</span><b>${fmt(g.monto)}</b></li>`).join('')}</ul></section>`:'';
-  const pr=grupo(V,e=>String(e.prov||'').trim().toLowerCase()),mx=Math.max(1,...pr.map(g=>g.monto));
+  const pr=grupo(V.filter(x=>!x.e.sinProv),e=>String(e.prov||'').trim().toLowerCase()),mx=Math.max(1,...pr.map(g=>g.monto));
   const provs=pr.length>1?`<h2 class="cx-h2">¿A quién se le compró más? <span>${pr.length}</span></h2><ul class="iv-pr">${pr.slice(0,8).map(g=>`<li><span><b>${esc(g.nombre)}</b>${g.n>1?`<small>${g.n} compras</small>`:''}</span><b>${fmt(g.monto)}</b><i aria-hidden="true"><em style="width:${Math.max(3,Math.round(g.monto/mx*100))}%"></em></i></li>`).join('')}</ul>`:'';
   let dia='';
   const cada=L.length?`<h2 class="cx-h2">Cada compra <span>${L.length}</span></h2><div class="cm-qs iv-cada">${L.map(x=>{const s=per!=='dia'&&x.e.f!==dia?`<h3 class="iv-dia">${esc(u.diaBonito(x.e.f))}</h3>`:'';dia=x.e.f;return s+PZ.tarjeta(x);}).join('')}</div>`
