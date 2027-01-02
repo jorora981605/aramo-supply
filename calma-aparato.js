@@ -250,7 +250,7 @@
     var n = N(); if (!n) return Promise.resolve(null);
     if (!L) return Promise.resolve(personal() ? 'ya' : null);
     var lista = estadoNube().disponible ? Promise.resolve() : Promise.resolve(n.conectar()).then(null, function () {});
-    return lista.then(function () { return esPersonal(usuario() ? 6 : 1); }).then(function (si) {
+    return lista.then(function () { return esPersonal(usuario() ? 6 : 0); }).then(function (si) {   // sin cuenta puesta no hay nada que esperar: la nube contesta antes de que se entre
       if (si) { LLAVE = null; return 'ya'; }
       if (navigator.onLine === false) return null;
       if (HAY7 === false && Date.now() - sinSieteAt < 5 * 60e3) return null;
@@ -297,11 +297,11 @@
   // La pantalla 1 (calma-inicio.js) pregunta aquí antes de revisar la contraseña en el aparato. null = que la revise ella, como siempre.
   function conClave(k, nombre, h) {
     var L = ESCRITA = { k: k, nombre: nombre, h: h };
-    return propia(nombre).then(function (es) {
-      if (es) return revisarPropia(k, nombre, h);
-      if (!N() || personal() || navigator.onLine === false) return null;
-      return conTope(conectarCon(L, true), 12000).then(function (r) { return r === true ? true : r === false ? false : r === 'tope' ? 'tope' : null; }, function () { return null; });
-    });
+    if (tienePropia(nombre)) return revisarPropia(k, nombre, h);
+    if (!N() || navigator.onLine === false) return Promise.resolve(null);
+    if (personal()) return propia(nombre).then(function (es) { return es ? revisarPropia(k, nombre, h) : null; });
+    // aparato sin conectar: la nube revisa la contraseña (también la propia) y de una vez lo conecta
+    return conTope(conectarCon(L, true), 12000).then(function (r) { return r === true ? true : r === false ? false : r === 'tope' ? 'tope' : null; }, function () { return null; });
   }
 
   function pedirClave() { var q = quien(); if (entrada()) entrada().irAPaso((V && V.suc) || (q && q.k) || undefined); }
@@ -451,8 +451,8 @@
   function revisar() {
     if (d.visibilityState !== 'visible') return Promise.resolve();
     if (!personal()) return asegurar(false).then(function (si) { contar(); if (si && quien() && !enPantalla1()) despues(false); });
-    contar();
-    if (quien() && !enPantalla1()) { traerClaves(); traerPropias(); traerPerfiles(); }
+    contar(); traerClaves(); traerPropias();                                    // también en la pantalla 1: la contraseña cambiada en otro aparato ya se sabe al escribirla
+    if (quien() && !enPantalla1()) traerPerfiles();
     return Promise.resolve();
   }
 
@@ -513,7 +513,7 @@
     var n = N();
     if (n && n.on) n.on(function (t) {
       if (t !== 'auth') return;
-      setTimeout(function () { contar(); if (personal() && quien() && !enPantalla1()) { traerClaves(); traerPerfiles(); clearTimeout(alAbrir.t); alAbrir.t = setTimeout(function () { llaves(); avisos(); }, 800); } }, 300);
+      setTimeout(function () { contar(); traerClaves(); if (personal() && quien() && !enPantalla1()) { traerPerfiles(); clearTimeout(alAbrir.t); alAbrir.t = setTimeout(function () { llaves(); avisos(); }, 800); } }, 900);
     });
     setInterval(revisar, 20000);
     window.addEventListener('online', function () { setTimeout(revisar, 1500); });
